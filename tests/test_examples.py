@@ -19,7 +19,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 def test_packaged_examples_conform_to_the_documented_schema():
     schema = problem_schema()
-    assert schema["title"] == "nexde problem, version 1"
+    assert schema["title"] == "NeXDE problem, version 1"
     Draft202012Validator.check_schema(schema)
     validator = Draft202012Validator(schema)
     for name in PACKAGED_EXAMPLES:
@@ -74,7 +74,9 @@ def test_cli_metadata_resume_and_argument_errors(tmp_path):
     assert code == 0
     assert metadata == {"name": "nexde", "version": nexde.__version__}
     assert metadata["version"] == version("nexde")
-    assert distribution_metadata("nexde")["Summary"].startswith("nexde ")
+    package = distribution_metadata("nexde")
+    assert package["Summary"].startswith("NeXDE ")
+    assert package["License-Expression"] == "MIT"
     code, failure = call("solve")
     assert code == 2 and failure["error_type"] == "ArgumentError"
     partial = str(tmp_path / "partial.npz")

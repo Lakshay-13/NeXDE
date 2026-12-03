@@ -1,4 +1,4 @@
-"""Local stdio MCP tools for discovering, validating, and fitting nexde problems."""
+"""Local stdio MCP tools for discovering, validating, and fitting NeXDE problems."""
 
 import json
 from functools import partial
@@ -32,7 +32,7 @@ def create_server():
 
     registrations = (
         tool("capabilities", "List examples, devices, point generators, and Python builders.", capabilities),
-        tool("problem_schema", "Return the JSON Schema for a nexde problem.", problem_schema),
+        tool("problem_schema", "Return the JSON Schema for a NeXDE problem.", problem_schema),
         tool("example_problem", "Return a runnable ODE, PDE, inverse, or bundle example.", example,
              {"name": {"enum": list(EXAMPLES)}}, ("name",)),
         tool("validate_problem", "Check a problem and return its coordinate layout and sample counts.",
@@ -76,7 +76,7 @@ def main():
         import anyio
         from mcp.server.stdio import stdio_server
     except ModuleNotFoundError:
-        print("Install nexde[mcp] to run the nexde MCP connector.", file=sys.stderr)
+        print("Install nexde[mcp] to run the NeXDE MCP connector.", file=sys.stderr)
         return 2
 
     async def serve():

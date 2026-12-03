@@ -57,7 +57,7 @@ def _training_arguments(parser):
 
 
 def main(argv=None):
-    parser = _Parser(prog="nexde", description="Solve differential equations with a physics-informed neural network.")
+    parser = _Parser(prog="nexde", description="NeXDE physics-informed neural solvers for differential equations.")
     parser.add_argument("--version", action="version", version=json.dumps({"name": "nexde", "version": __version__}))
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("schema", help="print the version 1 input JSON Schema")

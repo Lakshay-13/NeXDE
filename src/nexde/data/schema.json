@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "nexde problem, version 1",
+  "title": "NeXDE problem, version 1",
   "type": "object",
   "required": ["coordinates"],
   "anyOf": [

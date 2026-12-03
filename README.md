@@ -145,6 +145,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.3.dev23** reuses stationary L-BFGS checks within a fit. A coupled inverse problem went from 1.50 s to 0.25 s on Metal and from 1.77 s to 0.78 s on CUDA MLX. Final losses and held-out errors were identical to dev22. [Paired replay](benchmarks/graph/STATIONARY_RESULTS.md)
 - **0.9.3.dev22** reuses accepted line search evaluations and accelerates the unstructured mesh operator on CPU and Metal. The installed replays report both wins and misses by device. [Paired replay](benchmarks/graph/RELEASE_COMPARISON.md)
 - Read stored checkpoints through the legacy `pinnrun` and `pinnfit` import paths. Resume training with the original problem definition. [Migration guide](docs/migration.md) · [Changelog](CHANGELOG.md)
 

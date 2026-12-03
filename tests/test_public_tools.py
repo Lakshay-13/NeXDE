@@ -104,7 +104,7 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             listing = {tool.name: tool for tool in (await session.list_tools()).tools}
             assert {"capabilities", "device_info", "problem_schema", "example_problem", "validate_problem",
                     "fit_and_predict", "fit_grid_and_predict", "fit_mesh_and_predict", "sample_and_predict"} == listing.keys()
-            assert "nexde problem" in listing["problem_schema"].description
+            assert "NeXDE problem" in listing["problem_schema"].description
             assert listing["fit_and_predict"].inputSchema == fit_predict_schema()
             Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(_request())
             validation = await session.call_tool("validate_problem", {"problem": _problem()})

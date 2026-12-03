@@ -10,6 +10,7 @@ class _Evaluation(NamedTuple):
     loss: float
     size: float
     gradient: object
+    stationary_rate: float | None = None
 
 
 class LBFGS:
@@ -96,11 +97,11 @@ class LBFGS:
             loss = float(self.backend.host(value))
             size = float(self.backend.host(self.xp.max(self.xp.abs(gradient))))
             evaluation = _Evaluation(loss, size, gradient)
-        loss, size, gradient = evaluation
+        loss, size, gradient, stationary_rate = evaluation
         if not math.isfinite(loss) or not math.isfinite(size):
             raise FloatingPointError("nonfinite loss or gradient before the L-BFGS update")
         precision = np.finfo(self.backend.dtype_name).eps
-        if size <= precision:
+        if size <= precision or stationary_rate == lr:
             return state, loss, evaluation
 
         direction = self._direction(gradient)
@@ -131,5 +132,7 @@ class LBFGS:
         near_stationarity = math.sqrt(precision) * scale
         if size <= near_stationarity or (size <= 4 * near_stationarity
                                          and 0 < predicted_decrease <= precision * scale):
-            return state, loss, evaluation
+            # The state, objective and curvature history are unchanged.
+            # The caller may reuse this no-op for the rest of a fixed-rate fit.
+            return state, loss, evaluation._replace(stationary_rate=lr)
         raise FloatingPointError("L-BFGS line search could not reduce the current loss")

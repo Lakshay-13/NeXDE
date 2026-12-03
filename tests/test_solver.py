@@ -111,6 +111,32 @@ def test_lbfgs_fit_preserves_committed_steps_on_error(monkeypatch):
         np.testing.assert_array_equal(actual, desired)
 
 
+def test_lbfgs_stationary_fit_does_not_repeat_an_exhausted_search(monkeypatch):
+    trainer = _linear_lbfgs()
+    calls = []
+    optimizer = trainer._lbfgs
+
+    def nearly_stationary(state):
+        return np.float64(1.), tuple(np.full_like(array, 1e-9) for array in state)
+
+    def exhausted(*args):
+        calls.append(1)
+        return None
+
+    monkeypatch.setattr(optimizer, "evaluate", nearly_stationary)
+    monkeypatch.setattr(optimizer, "_search", exhausted)
+    parameters = trainer.model.host_parameters()
+    assert trainer.fit(5, record_every=2) == [(2, 1.), (4, 1.), (5, 1.)]
+    assert len(calls) == 1
+    for previous, current in zip(parameters, trainer.model.host_parameters()):
+        np.testing.assert_array_equal(previous, current)
+    trainer.lr = .5
+    assert trainer.fit(2) == [(7, 1.)]
+    assert len(calls) == 2
+    assert trainer.step() == 1.
+    assert len(calls) == 3
+
+
 def test_single_tanh_jets_match_closed_form():
     w = np.array([[.6], [-.8]])
     b = np.array([.1])

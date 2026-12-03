@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.3.dev23
+
+- Reuse an exhausted stationary L-BFGS check across unchanged iterations of the same deterministic fit. Keep completed iteration counts, the accepted model and its reported loss, and the evaluations made by individual manual steps. [Beam and inverse replay](benchmarks/graph/STATIONARY_RESULTS.md)
+- Publish the project as NeXDE under the MIT License. The installation, Python import, JSON CLI, and local MCP entry points use lowercase `nexde`.
+
 ## 0.9.3.dev22
 
 - Reuse accepted loss and gradient evaluations across adjacent L-BFGS iterations and read line search statistics together on accelerators.
