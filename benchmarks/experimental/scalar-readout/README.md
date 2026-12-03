@@ -17,6 +17,17 @@ Table entries are medians across the two paired seeds. Time columns are candidat
 | heat1d-4096 | 0.909 | 0.909 | 1.024 | 1.454 | 0.620 | 0.004738 / 0.004738 | 1.160 / 1.160 | 68.8 / 315.9 |
 | heat1d-8192 | 0.913 | 0.912 | 1.312 | 1.630 | 0.817 | 0.005007 / 0.005007 | 1.246 / 1.246 | 99.2 / 329.9 |
 
+## Linux CPU
+
+The Intel Xeon w7-2475X replay used CPython 3.12.3 and the same model, precision, threads, training schedule, seeds, and checks. All eight pairs reproduced final losses and held-out checks exactly against the earlier native wheel and passed the JAX accuracy gates. Median times declined 18.2% for a fresh fit, 18.4% for warm fitting, and 17.0% to the common target compared with the previous wheel. JAX remained faster on all three clocks for all eight pairs.
+
+| Case | Fresh vs old wheel | Warm vs old wheel | Fresh vs JAX | Warm vs JAX | Target vs JAX | Common final loss | Held-out relative L₂ (%) | Peak RSS (MiB) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| poisson2d-4096 | 0.795 | 0.789 | 3.093 | 4.845 | 1.790 | 0.03021 / 0.03018 | 1.515 / 1.513 | 69.9 / 1000.2 |
+| poisson2d-8192 | 0.835 | 0.839 | 4.783 | 6.548 | 3.324 | 0.03552 / 0.03583 | 1.800 / 1.811 | 98.7 / 1005.5 |
+| heat1d-4096 | 0.795 | 0.793 | 2.485 | 3.974 | 1.346 | 0.004738 / 0.004738 | 1.160 / 1.160 | 65.9 / 994.0 |
+| heat1d-8192 | 0.821 | 0.820 | 4.094 | 5.855 | 2.083 | 0.005008 / 0.005009 | 1.246 / 1.246 | 88.8 / 1084.1 |
+
 ## Reproduce
 
 Run from the repository root with the two versions installed in separate environments. Give both environments the same NumPy and JAX versions. The runner checks each installed copy against the wheel and launches separate processes for every arm. The raw records include the setup, synchronized fit blocks, held-out checks, final losses, peak host memory, wheel and runner hashes, and pairing decisions.
@@ -28,4 +39,4 @@ PYTHONPATH=benchmarks OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 JAX_ENABLE_COMPIL
   --candidate ./candidate/bin/python ./candidate/nexde-0.9.3-platform.whl
 ```
 
-[Apple raw measurements](apple-scalar-readout.jsonl) · [Accuracy and timing protocol](../../nexde-protocol.md) · [Representative suite](../../representative-dev35.md)
+[Apple raw measurements](apple-scalar-readout.jsonl) · [Linux raw measurements](linux-scalar-readout.jsonl) · [Accuracy and timing protocol](../../nexde-protocol.md) · [Representative suite](../../representative-dev35.md)
