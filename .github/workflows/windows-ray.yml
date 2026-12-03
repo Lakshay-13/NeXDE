@@ -47,6 +47,10 @@ jobs:
           $request = "$env:GITHUB_WORKSPACE/examples/mesh_request.json"
           python $check $request --device cpu --dtype float64 --executor ray | Tee-Object -FilePath $explicit
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify callback imports in repeat workers
+        run: |
+          Set-Location $env:RUNNER_TEMP
+          python -m pytest -q "$env:GITHUB_WORKSPACE/tests/test_repeats.py" -k "import_a_callback"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: windows-ray-repeat-records

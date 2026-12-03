@@ -1,3 +1,4 @@
+from importlib.util import find_spec
 import json
 from pathlib import Path
 import subprocess
@@ -61,7 +62,10 @@ def test_parallel_fit_serializes_local_custom_residuals():
     np.testing.assert_array_equal(parallel([[.1], [.3]]), serial([[.1], [.3]]))
 
 
-def test_process_repeats_import_a_callback_from_the_callers_python_path(tmp_path):
+@pytest.mark.parametrize("executor", ("process", "ray"))
+def test_repeats_import_a_callback_from_the_callers_python_path(tmp_path, executor):
+    if executor == "ray" and find_spec("ray") is None:
+        pytest.skip("Ray unavailable")
     modules = tmp_path / "callbacks;local"
     modules.mkdir()
     (modules / "matrix_objective.py").write_text('''
@@ -87,13 +91,15 @@ sys.path.insert(0, sys.argv[1])
 from matrix_objective import equations
 solver = solver_1d((0, 1), equations, fields=("u", "v"), training={"hidden": [], "interior": 11})
 options = {"seeds": [10, 8], "workers": 2}
-parallel = solver.fit(5, executor="process", **options)
+executor = sys.argv[2]
+parallel = solver.fit(5, executor=executor, **options)
 serial = solver.fit(5, executor="serial", **options)
+assert parallel.report["executor"] == executor
 assert parallel.report["workers"] == 2
 np.testing.assert_array_equal(parallel([[.14], [.71]]), serial([[.14], [.71]]))
 '''
-    run = subprocess.run([sys.executable, "-c", code, str(modules)], cwd=tmp_path,
-                         capture_output=True, text=True, timeout=60)
+    run = subprocess.run([sys.executable, "-c", code, str(modules), executor], cwd=tmp_path,
+                         capture_output=True, text=True, timeout=180 if executor == "ray" else 60)
     assert run.returncode == 0, run.stderr or run.stdout
 
 
