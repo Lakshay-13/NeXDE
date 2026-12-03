@@ -23,13 +23,15 @@ The installed 0.9.3.dev27 replay rechecked DeepXDE and NeuroDiffEq on both CPU w
 
 The 0.9.3.dev27 coupled heat example passed on nine installed machine and device configurations. Each independently sampled field reached its accuracy bound, with a maximum relative L2 error of 0.642%. This is a correctness check. [Installed errors and losses](data/nexde-093dev27-coupled-heat.json)
 
+The build-only workflow verified the 0.9.3.dev27 source distribution and 30 wheels for CPython 3.10–3.15 across Windows x86-64, macOS arm64 and x86-64, and Linux arm64 and x86-64. Its installed checks covered JSON Schema, the coupled heat CLI, and a two-worker fit and checkpoint resume. [Workflow and distribution artifacts](https://github.com/Lakshay-13/NeXDE/actions/runs/47057060974)
+
 The 0.9.3.dev25 wheels passed 269 tests on Mac and 287 on Linux. They also passed 18 installed mesh device configurations, clean-install JSON CLI checks, and two-worker checks on Apple Metal, Linux CPU, CUDA MLX, and Linux Ray. [Dev25 mesh replay](graph/message-blocks/RESULTS.md) · [Device verifier](graph/verify_mesh.sh)
 
 The 0.9.3.dev24 wheels passed 267 tests on Mac and 285 on Linux. They passed the installed mesh example in seven Apple and eleven Linux device configurations, clean CPU installs, legacy checkpoint replay, JSON CLI validation, and two-worker fits on Linux CPU, CUDA MLX, Apple Metal, and Linux Ray. [CPU stencil replay](graph/cpu-stencils/RESULTS.md) · [Device checks](graph/verify_mesh.sh) · [Repeat verifier](graph/verify_mesh_repeats.py)
 
 The 0.9.3.dev23 wheels passed 265 tests on Apple M3 Max with Python 3.13 and 283 on an Intel Xeon w7-2475X workstation with Python 3.12 and an NVIDIA RTX PRO 5000 Blackwell. Independent mesh checks passed across seven Apple and eleven Linux device configurations. They covered CPU and CPU-XLA in float32 and float64, eager and compiled Metal in float32, eager PyTorch MPS in float32, PyTorch CUDA eager float32/float64 and compiled float32, CUDA MLX eager and compiled float32, and CUDA-XLA float32/float64. Clean installations verified metadata, JSON CLI and checkpoint prediction. The Linux clean install used NumPy 1.26.4. Legacy weights from 0.1.6 and resumed training from 0.6.0 reproduced their original predictions. [Audit and wheel hashes](installed-dev23.json) · [Device checks](graph/verify_mesh.sh)
 
-Two independent workers matched serial predictions for identical seeds on Linux CPU, Apple Metal, and CUDA MLX. Linux Ray also passed the independent two-worker check. Direct Windows execution remains open. [Repeat verifier](graph/verify_mesh_repeats.py)
+Two independent workers matched serial predictions for identical seeds on Linux CPU, Apple Metal, and CUDA MLX. Linux Ray also passed the independent two-worker check. Windows passed the two-worker process test in the distribution workflow. Windows Ray verification remains open. [Repeat verifier](graph/verify_mesh_repeats.py) · [Windows checks](https://github.com/Lakshay-13/NeXDE/actions/runs/47057060974)
 
 ## Reproduce a mesh comparison
 

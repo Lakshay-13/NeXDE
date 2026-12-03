@@ -170,7 +170,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
-- **0.9.3.dev27** adds the coupled heat example, publishes all seven library speed and loss comparisons in the README, and prepares the PyPI distribution workflow. The [experimental accelerator L-BFGS replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/optimizer-host/RESULTS.md) records the speed and accuracy misses.
+- **0.9.3.dev27** adds the coupled heat example and seven-library speed and loss comparisons. The source distribution and 30 native wheels passed build and install checks, including a two-worker Windows repeat and resume test. [Distribution checks](https://github.com/Lakshay-13/NeXDE/actions/runs/47057060974) · [Experimental accelerator L-BFGS results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/optimizer-host/RESULTS.md)
 - **0.9.3.dev25** batches stencil preparation and groups complete meshes during Linux CPU training. The 4,981-vertex Linux fit used 34.6% less paired fresh time at matched accuracy. [Matched replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/message-blocks/RESULTS.md)
 - **0.9.3.dev24** fuses sparse mesh differentiation and its reverse pass on CPU. The 4,981-vertex Apple CPU fit took 2.14 s fresh and 0.98 s to a common field-error target. [Matched CPU replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/cpu-stencils/RESULTS.md)
 - **0.9.3.dev23** reuses stationary L-BFGS checks within a fit. A coupled inverse problem went from 1.50 s to 0.25 s on Metal and from 1.77 s to 0.78 s on CUDA MLX. Final losses and held-out errors were identical to dev22. [Paired replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/STATIONARY_RESULTS.md)
@@ -181,7 +181,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 - Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
 - Qualify the strict inverse and fractional workloads at matched accuracy on GPU, including total cost and peak memory.
-- Verify native Windows installs and parallel repeats, then publish stable installation artifacts.
+- Verify Ray-based repeats on Windows and complete the first PyPI release.
 - Extend mesh operators to multiscale and rotation-equivariant models and investigate distributed fitting of a single field.
 
 ## License and artwork
