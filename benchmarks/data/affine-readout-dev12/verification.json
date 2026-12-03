@@ -1,0 +1,275 @@
+{
+  "version": "0.9.4.dev12",
+  "source_commit": "61533cfe85580d4241d66b67ec83aa615f3c3641",
+  "artifacts_sha256": {
+    "nexde-0.9.4.dev12-cp312-cp312-linux_x86_64.whl": "e5c0619ce18a7c44aeb3894849672594cd495c6f53479fe5784b228723ce721b",
+    "nexde-0.9.4.dev12-cp313-cp313-macosx_11_0_arm64.whl": "92617a3cc72502ef1300dc726f2e7c23d19a2e27760478d3bb2db1715a36794d",
+    "nexde-0.9.4.dev12.tar.gz": "becd3e09bfa1ffd185171179ad214d9a2c5d7b0d23b2b06073b150183010cb0e"
+  },
+  "installed_tests": {
+    "apple": {
+      "passed": 381,
+      "skipped": 82,
+      "warnings": 0,
+      "seconds": 181.34
+    },
+    "linux": {
+      "passed": 408,
+      "skipped": 55,
+      "warnings": 14,
+      "seconds": 347.51
+    }
+  },
+  "clean_installs": {
+    "apple_wheel": {
+      "dependency_check": "passed",
+      "manufactured_problem_errors": {
+        "weak_poisson": 9.00336383148461e-16,
+        "volterra": 6.669026186498373e-17,
+        "caputo": 1.3497861180517033e-16,
+        "fractional_laplacian": 0.004913002223046132,
+        "fractional_inverse": {
+          "order": 1.4911328692202344,
+          "field_relative_l2": 3.893096442569727e-05,
+          "residual_rms": 0.0007983444786349006
+        }
+      }
+    },
+    "linux_wheel": {
+      "dependency_check": "passed",
+      "manufactured_problem_errors": {
+        "weak_poisson": 6.044693137503887e-16,
+        "volterra": 8.60967578524312e-18,
+        "caputo": 5.612710774576433e-16,
+        "fractional_laplacian": 0.0049130022190408,
+        "fractional_inverse": {
+          "order": 1.4911328692202097,
+          "field_relative_l2": 3.8930964427549006e-05,
+          "residual_rms": 0.0007983444786110715
+        }
+      }
+    },
+    "apple_sdist": {
+      "dependency_check": "passed",
+      "manufactured_problem_errors": {
+        "weak_poisson": 9.00336383148461e-16,
+        "volterra": 6.669026186498373e-17,
+        "caputo": 1.3497861180517033e-16,
+        "fractional_laplacian": 0.004913002223046132,
+        "fractional_inverse": {
+          "order": 1.4911328692202344,
+          "field_relative_l2": 3.893096442569727e-05,
+          "residual_rms": 0.0007983444786349006
+        }
+      }
+    }
+  },
+  "installed_mcp_periodic_pde": {
+    "apple": {
+      "version": "0.9.4.dev12",
+      "status": "passed",
+      "workflow": "periodic PDE with readout",
+      "schema_matches": true,
+      "absolute_error": 0.0
+    },
+    "linux": {
+      "version": "0.9.4.dev12",
+      "status": "passed",
+      "workflow": "periodic PDE with readout",
+      "schema_matches": true,
+      "absolute_error": 2.7755575615628914e-17
+    }
+  },
+  "legacy_checkpoint_migration": {
+    "wheel_sha256": "92617a3cc72502ef1300dc726f2e7c23d19a2e27760478d3bb2db1715a36794d",
+    "nexde": "0.9.4.dev12",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  },
+  "two_process_repeat_checks": {
+    "apple-cpu": {
+      "wheel_sha256": "92617a3cc72502ef1300dc726f2e7c23d19a2e27760478d3bb2db1715a36794d",
+      "status": "passed",
+      "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+      "device": {
+        "device": "cpu",
+        "dtype": "float64",
+        "supported_dtypes": [
+          "float32",
+          "float64"
+        ],
+        "available": true,
+        "runtime": "numpy",
+        "native_derivatives": "cpu",
+        "message": null
+      },
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        19,
+        27,
+        41
+      ],
+      "single_seconds": 0.0019302498549222946,
+      "serial_seconds": 0.005381708033382893,
+      "parallel_seconds": 0.21388262510299683,
+      "maximum_bundle_absolute_error": 0.0,
+      "inverse_coefficient": {
+        "rate": {
+          "mean": 2.000003252434496,
+          "std": 4.553149413563368e-06,
+          "min": 1.999999992804019,
+          "max": 2.000009691393238
+        }
+      }
+    },
+    "apple-metal": {
+      "wheel_sha256": "92617a3cc72502ef1300dc726f2e7c23d19a2e27760478d3bb2db1715a36794d",
+      "status": "passed",
+      "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+      "device": {
+        "device": "metal",
+        "dtype": "float32",
+        "supported_dtypes": [
+          "float32"
+        ],
+        "available": true,
+        "runtime": "mlx",
+        "native_derivatives": "metal",
+        "message": null
+      },
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        19,
+        27,
+        41
+      ],
+      "single_seconds": 0.3680436247959733,
+      "serial_seconds": 0.04924120754003525,
+      "parallel_seconds": 1.522956875152886,
+      "maximum_bundle_absolute_error": 0.0,
+      "inverse_coefficient": {
+        "rate": {
+          "mean": 2.0000027815500894,
+          "std": 4.612165491913766e-06,
+          "min": 1.9999992847442627,
+          "max": 2.000009298324585
+        }
+      }
+    },
+    "linux-cpu": {
+      "wheel_sha256": "e5c0619ce18a7c44aeb3894849672594cd495c6f53479fe5784b228723ce721b",
+      "status": "passed",
+      "platform": "Linux-6.17.0-14-generic-x86_64-with-glibc2.39",
+      "device": {
+        "device": "cpu",
+        "dtype": "float64",
+        "supported_dtypes": [
+          "float32",
+          "float64"
+        ],
+        "available": true,
+        "runtime": "numpy",
+        "native_derivatives": "cpu",
+        "message": null
+      },
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        19,
+        27,
+        41
+      ],
+      "single_seconds": 0.004825224168598652,
+      "serial_seconds": 0.013425945304334164,
+      "parallel_seconds": 0.33901405707001686,
+      "maximum_bundle_absolute_error": 0.0,
+      "inverse_coefficient": {
+        "rate": {
+          "mean": 2.000003252434496,
+          "std": 4.553149413666732e-06,
+          "min": 1.999999992804019,
+          "max": 2.000009691393238
+        }
+      }
+    },
+    "linux-cuda": {
+      "wheel_sha256": "e5c0619ce18a7c44aeb3894849672594cd495c6f53479fe5784b228723ce721b",
+      "status": "passed",
+      "platform": "Linux-6.17.0-14-generic-x86_64-with-glibc2.39",
+      "device": {
+        "device": "cuda",
+        "dtype": "float32",
+        "supported_dtypes": [
+          "float32",
+          "float64"
+        ],
+        "available": true,
+        "runtime": "torch",
+        "native_derivatives": null,
+        "message": null
+      },
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        19,
+        27,
+        41
+      ],
+      "single_seconds": 0.2568751499056816,
+      "serial_seconds": 0.024251796305179596,
+      "parallel_seconds": 1.825577475130558,
+      "maximum_bundle_absolute_error": 0.0,
+      "inverse_coefficient": {
+        "rate": {
+          "mean": 2.0000027815500894,
+          "std": 4.612165491913766e-06,
+          "min": 1.9999992847442627,
+          "max": 2.000009298324585
+        }
+      }
+    },
+    "linux-cuda-mlx": {
+      "wheel_sha256": "e5c0619ce18a7c44aeb3894849672594cd495c6f53479fe5784b228723ce721b",
+      "status": "passed",
+      "platform": "Linux-6.17.0-14-generic-x86_64-with-glibc2.39",
+      "device": {
+        "device": "cuda-mlx",
+        "dtype": "float32",
+        "supported_dtypes": [
+          "float32"
+        ],
+        "available": true,
+        "runtime": "mlx",
+        "native_derivatives": "cuda",
+        "message": null
+      },
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        19,
+        27,
+        41
+      ],
+      "single_seconds": 0.3356815120205283,
+      "serial_seconds": 0.033832977525889874,
+      "parallel_seconds": 1.2615726049989462,
+      "maximum_bundle_absolute_error": 0.0,
+      "inverse_coefficient": {
+        "rate": {
+          "mean": 2.0000027815500894,
+          "std": 4.612165491913766e-06,
+          "min": 1.9999992847442627,
+          "max": 2.000009298324585
+        }
+      }
+    }
+  }
+}

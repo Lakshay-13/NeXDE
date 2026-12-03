@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The 0.9.4.dev12 preview reuses affine readout Jacobians. Installed wheel comparisons include five matched workloads on Apple CPU, Linux CPU, Metal, and CUDA. Each pair reports final loss, independent field and coefficient checks, and fresh and warm timings. [Paired readout results](experimental/joint-readout/affine-cache.md)
+
 The 0.9.4.dev11 preview fits weak, integral, and fractional problems through the readout optimizer. The Caputo replay records both the eight-update fit and the direct two-update follow-up. It includes matched CPU, Metal, and NVIDIA records and the CUDA time-to-target miss. [Caputo timing, loss, and installed verification](experimental/joint-readout/caputo.md)
 
 The 0.9.4.dev10 representative replay measures 13 workflows and adds joint readout refinement on the inverse diffusion and coupled inverse field problems. The replay retains the original Adam controls, reports all final losses and independent errors, and charges the staged fit's preparation and refinement. [CPU, Metal, and CUDA representative replay](representative-dev10.md) · [Inverse-only development replay](experimental/joint-readout/README.md)
