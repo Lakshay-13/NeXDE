@@ -78,6 +78,15 @@ def test_tetrahedral_mesh_mixed_derivatives_and_stencil_errors():
         model.derivatives(small, [(0, 1)])
 
 
+def test_mesh_cubic_stencils_expand_through_unequal_neighborhoods():
+    mesh = triangles(22, 19, 721)
+    x, y = mesh.vertices.T
+    data = MeshData(mesh, {"f": x**3 + x*x*y - 4*x*y*y + 3*y**3})
+    jets = identity(("x", "y")).derivatives(data, ((0, 0, 1), (0, 1, 1), (1, 1, 1)))
+    for key, value in (((0, 0, 1), 2), ((0, 1, 1), -8), ((1, 1, 1), 18)):
+        np.testing.assert_allclose(jets[key][:, 0], value, rtol=0., atol=1e-9)
+
+
 def test_mesh_operator_accepts_unsigned_cell_indices():
     mesh = triangles(5, 6, 704)
     values = mesh.vertices @ [.5, -.2]
@@ -85,6 +94,32 @@ def test_mesh_operator_accepts_unsigned_cell_indices():
     signed = MeshData(mesh, {"f": values})
     unsigned = MeshData(SimplexMesh(mesh.vertices, mesh.cells.astype(np.uint64)), {"f": values})
     np.testing.assert_array_equal(model.predict(signed), model.predict(unsigned))
+
+
+def test_message_blocks_preserve_shared_residual_loss_and_gradient(monkeypatch):
+    model = MeshOperator(("x", "y"), ("f",), ("u", "v"), width=7, layers=2, seed=571,
+                         coefficients={"k": .42})
+    data = [MeshData(mesh, {"f": mesh.vertices @ [.35, -.22]})
+            for mesh in (triangles(7, 6, 81), triangles(8, 8, 83), triangles(8, 6, 87))]
+    batch = model.training_points(data)
+    u, v, f = map(field, range(3))
+    physics = (u.d(0, 1) + coefficient("k")*v - f, v.d(1) + u*v)
+    weighted = Term(batch, physics, sample_weights=np.arange(1, len(batch)+1.))
+    observations = Term(batch, u - f, weight=.4)
+    monkeypatch.setattr(_meshgraph, "_cpu_edge_block", lambda model: None)
+    whole = Trainer(model, (weighted, observations))
+    prediction = model.predict(data)
+    loss, gradients = whole.loss_and_gradient()
+
+    monkeypatch.setattr(_meshgraph, "_cpu_edge_block", lambda model: 290)
+    blocked = Trainer(model, (weighted, observations))
+    assert [b for _, b, _ in blocked.groups[0].operator.messages] == list(batch.offsets[1:])
+    for expected, actual in zip(prediction, model.predict(data)):
+        np.testing.assert_allclose(actual, expected, rtol=1e-13, atol=1e-13)
+    blocked_loss, blocked_gradients = blocked.loss_and_gradient()
+    assert blocked_loss == pytest.approx(loss, rel=1e-12)
+    for expected, actual in zip(gradients, blocked_gradients):
+        np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-12)
 
 
 def test_message_passing_is_permutation_equivariant_and_batch_independent():

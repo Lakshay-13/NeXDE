@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.3.dev25
+
+- Batch equal-size Taylor systems during mesh preparation. Neighbor selection, rank checks, and derivative weights still use the same stencil rules.
+- Fit disconnected meshes in smaller Linux CPU blocks with globally normalized losses and a summed parameter gradient. Preserve complete meshes in each block. [Matched CPU and accelerator replay](benchmarks/graph/message-blocks/RESULTS.md)
+
 ## 0.9.3.dev24
 
 - Fuse the sparse derivative and transpose passes for CPU mesh operators. The optional C++ extension walks the existing derivative stencils directly in float32 or float64 and avoids materializing edge-by-derivative arrays.

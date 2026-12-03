@@ -1,0 +1,27 @@
+{
+  "precision": {"cpu": "float64", "metal": "float32", "cuda": "float32"},
+  "validation_block": 30,
+  "seeds": [61739, 71863, 91621],
+  "relative_error_factor": 1.10,
+  "relative_error_slack": 0.002,
+  "paired_loss_factor": 1.15,
+  "paired_loss_slack": 0.00001,
+  "initial_rtol": {"float32": 0.0008, "float64": 0.00000001},
+  "initial_atol": {"float32": 0.00002, "float64": 0.00000000002},
+  "fresh_ratio_target": 0.85,
+  "cases": {
+    "triangles-1k": {"base_shape":[8,8], "width":12, "layers":2, "steps":180, "target":0.105},
+    "triangles-5k": {"base_shape":[15,15], "width":12, "layers":2, "steps":180, "target":0.115}
+  },
+  "routes": {
+    "cpu": {"nexde":"cpu", "nexde-xla":"cpu-xla", "jax":"cpu-xla", "physicsnemo-eager":"cpu", "pina-eager":"cpu"},
+    "metal": {"nexde":"metal", "mlx":"metal", "physicsnemo-mps":"mps", "pina-mps":"mps"},
+    "cuda": {"nexde":"cuda-mlx", "nexde-xla":"cuda-xla", "mlx":"cuda-mlx", "jax":"cuda-xla",
+             "physicsnemo-eager":"cuda", "physicsnemo-compiled":"cuda", "pina-eager":"cuda", "pina-compiled":"cuda"}
+  },
+  "native_primary": {
+    "cpu": {"triangles-1k":"nexde", "triangles-5k":"nexde"},
+    "metal": {"triangles-1k":"nexde", "triangles-5k":"nexde"},
+    "cuda": {"triangles-1k":"nexde", "triangles-5k":"nexde"}
+  }
+}

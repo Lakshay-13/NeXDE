@@ -3,6 +3,7 @@
 from collections import Counter
 from itertools import product
 import math
+import sys
 
 import numpy as np
 
@@ -18,6 +19,7 @@ _scale_tanh_gradient = getattr(_cpu_jets, "scale_tanh_gradient", None)
 _mesh_stencil_forward = getattr(_cpu_jets, "mesh_stencil_forward", None)
 _mesh_stencil_pullback = getattr(_cpu_jets, "mesh_stencil_pullback", None)
 _METAL_SEGMENTED_MIN_VERTICES = 4096
+_CPU_EDGE_BLOCK_BYTES = 384 * 1024
 
 
 def _index(values, backend):
@@ -70,6 +72,27 @@ class _RowSum:
         return xp.zeros(shape, dtype=values.dtype).at[self.groups].add(values)
 
 
+def _stencil_weights(points, targets, rows, powers, selected, factors, orders):
+    """Solve equal-size Taylor systems without changing the order of any stencil."""
+    offsets = points[rows] - points[targets, None]
+    distances = np.linalg.norm(offsets, axis=-1)
+    scale = distances.max(axis=1)
+    invalid = ~np.isfinite(scale) | (scale <= 0)
+    if np.any(invalid):
+        target = targets[np.flatnonzero(invalid)[0]]
+        raise ValueError(f"mesh stencil at vertex {target} has an invalid length scale")
+    scaled = offsets / scale[:, None, None]
+    influence = 1 / np.sqrt(1 + (distances/scale[:, None])**2)
+    basis = np.prod(scaled[:, :, None, :] ** powers[None, None, :, :], axis=-1)
+    u, singular, vh = np.linalg.svd(basis * influence[..., None], full_matrices=False)
+    valid = singular[:, -1] > 1e-10 * singular[:, 0]
+    inverse = (vh[valid].swapaxes(1, 2)[:, selected] / singular[valid, None]) @ u[valid].swapaxes(1, 2)
+    scale_factors = factors / scale[valid, None]**orders
+    values = inverse * influence[valid, None] * scale_factors[..., None]
+    finite = np.isfinite(values).all(axis=(1, 2))
+    return np.flatnonzero(valid)[finite], values[finite].swapaxes(1, 2)
+
+
 def _neighborhood(mesh, edges, degree, derivative_keys, degree_limit, rings):
     """Fit local Taylor polynomials and retain only the requested derivative rows."""
     points = mesh.vertices
@@ -87,40 +110,45 @@ def _neighborhood(mesh, edges, degree, derivative_keys, degree_limit, rings):
     splits = np.r_[0, np.cumsum(degree)]
     neighbors = edges[:, 1]
     adjacent = tuple(set(neighbors[a:b]) for a, b in zip(splits, splits[1:]))
-    chosen, weights = [], []
+    visited = [{target} for target in range(len(points))]
+    frontier = list(adjacent)
+    best = [None] * len(points)
+    active = list(range(len(points)))
     target_count = (3*len(powers)+1)//2
-    for target, first in enumerate(adjacent):
-        seen = {target}
-        frontier = first
-        best = None
-        for _ in range(rings):
-            seen.update(frontier)
-            if len(seen) > len(powers):
-                rows = np.fromiter(sorted(seen - {target}), dtype=np.int64)
-                offsets = points[rows] - points[target]
-                distances = np.linalg.norm(offsets, axis=1)
-                scale = distances.max()
-                if not np.isfinite(scale) or scale <= 0:
-                    raise ValueError(f"mesh stencil at vertex {target} has an invalid length scale")
-                scaled = offsets / scale
-                influence = 1 / np.sqrt(1 + (distances/scale)**2)
-                basis = np.prod(scaled[:, None, :] ** powers[None, :, :], axis=2)
-                u, singular, vh = np.linalg.svd(basis * influence[:, None], full_matrices=False)
-                if singular[-1] > 1e-10 * singular[0]:
-                    inverse = (vh.T[selected] / singular) @ u.T
-                    derivative = inverse * influence * (factors / scale**orders)[:, None]
-                    if np.isfinite(derivative).all():
-                        best = (rows, derivative.T)
-                        if len(rows) >= target_count:
-                            break
-            frontier = set().union(*(adjacent[i] for i in frontier)) - seen
-            if not frontier:
-                break
-        if best is None:
+    for _ in range(rings):
+        groups = {}
+        for target in active:
+            visited[target].update(frontier[target])
+            count = len(visited[target]) - 1
+            if count >= len(powers):
+                groups.setdefault(count, []).append(target)
+        complete = set()
+        for count, group in groups.items():
+            # Bound the temporary Vandermonde array even for wide or high-order stencils.
+            block_size = max(1, min(256, 262144 // (count * powers.size)))
+            for start in range(0, len(group), block_size):
+                targets = np.asarray(group[start:start+block_size])
+                rows = np.array([sorted(visited[target] - {target}) for target in targets], dtype=np.intp)
+                accepted, values = _stencil_weights(points, targets, rows, powers, selected, factors, orders)
+                for index, weight in zip(accepted, values):
+                    target = targets[index]
+                    best[target] = rows[index], weight
+                    if count >= target_count:
+                        complete.add(target)
+        remaining = []
+        for target in active:
+            if target not in complete:
+                frontier[target] = set().union(*(adjacent[i] for i in frontier[target])) - visited[target]
+                if frontier[target]:
+                    remaining.append(target)
+        active = remaining
+        if not active:
+            break
+    for target, stencil in enumerate(best):
+        if stencil is None:
             raise ValueError(f"mesh vertex {target} has no well-conditioned degree-{degree_limit} derivative stencil "
                              f"within {rings} edge rings")
-        chosen.append(best[0])
-        weights.append(best[1])
+    chosen, weights = zip(*best)
     return np.repeat(np.arange(len(points)), list(map(len, chosen))), np.concatenate(chosen), np.concatenate(weights)
 
 
@@ -196,32 +224,19 @@ class _MeshDerivatives:
         return adjoint[0] + self.neighbor(edge_bar) - self.center(edge_bar)
 
 
-class MeshJets:
-    """Bind one disconnected batch to a shared message-passing operator."""
-
-    def __init__(self, model, batch, points, plan, *, with_input_jets=True):
+class _MessagePassing:
+    def __init__(self, model, nodes, positions, edges, degree):
         backend, self.width = model.backend, model.width
         self.xp, self.layers = backend.xp, model.layers
-        self.outputs = model.output_dimensions
         self.activation = model.activation == "tanh"
-        self.receiver = _RowSum(batch.edges[:, 0], len(batch), backend)
-        self.sender = _RowSum(batch.edges[:, 1], len(batch), backend)
-        self.mean_scale = backend.array(1 / batch.degree[:, None])
-        positions = points[:, :model.spatial_dimensions]
-        functions = points[:, model.spatial_dimensions:]
-        features = ((positions, functions) if model.positional_encoding else (functions,))
-        self.nodes = self.xp.concatenate((*features, backend.array(batch.boundary[:, None])), axis=1)
+        self.receiver = _RowSum(edges[:, 0], len(nodes), backend)
+        self.sender = _RowSum(edges[:, 1], len(nodes), backend)
+        self.mean_scale = backend.array(1 / degree[:, None])
         offsets = positions[self.sender.groups] - positions[self.receiver.groups]
         length = self.xp.sqrt(self.xp.sum(offsets * offsets, axis=1))[:, None]
+        self.nodes = nodes
         self.edges = self.xp.concatenate((offsets, length), axis=1)
-        self.derivatives = _MeshDerivatives(batch, plan, backend, model.stencil_degree, model.stencil_rings)
-        self.fixed = self.derivatives.forward(functions) if with_input_jets and functions.shape[1] else None
-        value_plan = JetPlan.from_derivatives((), model.spatial_dimensions)
-        self.boundary = (BoundConstraints(model.hard_constraints, positions, value_plan, backend)
-                         if model.hard_constraints else None)
         backend.evaluate(self.nodes, self.edges, self.mean_scale)
-        if self.fixed is not None:
-            backend.evaluate(self.fixed)
 
     def _activate(self, update):
         if not self.activation:
@@ -241,7 +256,7 @@ class MeshJets:
             return result
         return adjoint * (1 - value*value)
 
-    def _network(self, parameters, retain):
+    def forward(self, parameters, retain):
         nodes = self.nodes @ parameters[0] + parameters[1]
         edges = self.edges @ parameters[2] + parameters[3]
         tape = []
@@ -269,26 +284,10 @@ class MeshJets:
             nodes, edges = nodes + node_update, next_edges
         weight, bias = parameters[-2:]
         output = nodes @ weight + bias
-        if self.boundary is not None:
-            output = self.boundary.forward(output[None, ...])[0]
         return output, (tape, nodes, edges, weight)
 
-    def predict(self, parameters):
-        output, _ = self._network(parameters, retain=False)
-        return self.derivatives.forward(output)
-
-    def forward(self, parameters, retain=True):
-        output, tape = self._network(parameters, retain)
-        jet = self.derivatives.forward(output)
-        if self.fixed is not None:
-            jet = self.xp.concatenate((jet, self.fixed), axis=2)
-        return jet, tape
-
-    def pullback(self, adjoint, tape):
+    def pullback(self, output_bar, tape):
         layers, nodes, edges, read = tape
-        output_bar = self.derivatives.pullback(adjoint[..., :self.outputs])
-        if self.boundary is not None:
-            output_bar = self.boundary.pullback(output_bar[None, ...])[0]
         xp = self.xp
         gradient = [(nodes.T @ output_bar, xp.sum(output_bar, axis=0))]
         node_bar = output_bar @ read.T
@@ -320,3 +319,79 @@ class MeshJets:
         gradient.append((self.nodes.T @ node_bar, xp.sum(node_bar, axis=0),
                          self.edges.T @ edge_bar, xp.sum(edge_bar, axis=0)))
         return tuple(array for layer in reversed(gradient) for array in layer)
+
+
+def _cpu_edge_block(model):
+    backend = model.backend
+    if backend.kind == "numpy" and sys.platform == "linux":
+        # Keep the repeated edge activations and products in a smaller working set.
+        return _CPU_EDGE_BLOCK_BYTES // (model.width * np.dtype(backend.dtype_name).itemsize)
+    return None
+
+
+def _message_blocks(model, batch, nodes, positions):
+    limit = _cpu_edge_block(model)
+    if limit is None or len(batch.edges) <= limit or len(batch.data) == 1:
+        return ((0, len(batch), _MessagePassing(model, nodes, positions, batch.edges, batch.degree)),)
+    edges = np.r_[0, np.cumsum(batch.degree)]
+    cuts = [0]
+    for start, end in zip(batch.offsets, batch.offsets[1:]):
+        if start > cuts[-1] and edges[end] - edges[cuts[-1]] > limit:
+            cuts.append(start)
+    cuts.append(len(batch))
+    return tuple((a, b, _MessagePassing(model, nodes[a:b], positions[a:b],
+                                         batch.edges[edges[a]:edges[b]] - a, batch.degree[a:b]))
+                 for a, b in zip(cuts, cuts[1:]))
+
+
+class MeshJets:
+    """Bind one disconnected batch to a shared message-passing operator."""
+
+    def __init__(self, model, batch, points, plan, *, with_input_jets=True):
+        backend = model.backend
+        self.xp = backend.xp
+        self.outputs = model.output_dimensions
+        positions = points[:, :model.spatial_dimensions]
+        functions = points[:, model.spatial_dimensions:]
+        features = ((positions, functions) if model.positional_encoding else (functions,))
+        nodes = self.xp.concatenate((*features, backend.array(batch.boundary[:, None])), axis=1)
+        self.messages = _message_blocks(model, batch, nodes, positions)
+        self.derivatives = _MeshDerivatives(batch, plan, backend, model.stencil_degree, model.stencil_rings)
+        self.fixed = self.derivatives.forward(functions) if with_input_jets and functions.shape[1] else None
+        value_plan = JetPlan.from_derivatives((), model.spatial_dimensions)
+        self.boundary = (BoundConstraints(model.hard_constraints, positions, value_plan, backend)
+                         if model.hard_constraints else None)
+        if self.fixed is not None:
+            backend.evaluate(self.fixed)
+
+    def _network(self, parameters, retain):
+        if len(self.messages) == 1:
+            output, tape = self.messages[0][2].forward(parameters, retain)
+            tapes = (tape,)
+        else:
+            parts, tapes = zip(*(block.forward(parameters, retain) for _, _, block in self.messages))
+            output = self.xp.concatenate(parts, axis=0)
+        if self.boundary is not None:
+            output = self.boundary.forward(output[None, ...])[0]
+        return output, tapes
+
+    def predict(self, parameters):
+        output, _ = self._network(parameters, retain=False)
+        return self.derivatives.forward(output)
+
+    def forward(self, parameters, retain=True):
+        output, tape = self._network(parameters, retain)
+        jet = self.derivatives.forward(output)
+        if self.fixed is not None:
+            jet = self.xp.concatenate((jet, self.fixed), axis=2)
+        return jet, tape
+
+    def pullback(self, adjoint, tapes):
+        output_bar = self.derivatives.pullback(adjoint[..., :self.outputs])
+        if self.boundary is not None:
+            output_bar = self.boundary.pullback(output_bar[None, ...])[0]
+        if len(self.messages) == 1:
+            return self.messages[0][2].pullback(output_bar, tapes[0])
+        parts = [block.pullback(output_bar[a:b], tape)
+                 for (a, b, block), tape in zip(self.messages, tapes)]
+        return tuple(sum(column) for column in zip(*parts))
