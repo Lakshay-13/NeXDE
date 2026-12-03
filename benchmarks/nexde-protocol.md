@@ -38,6 +38,28 @@ python benchmarks/compare_nexde.py --device metal --wheel "$WHEEL" > nexde-metal
 python benchmarks/summarize_nexde.py nexde-cpu.jsonl nexde-metal.jsonl
 ```
 
+### Predeclared inverse refinement
+
+The staged replay adds an independent arm for inverse diffusion and the coupled inverse field. It runs 200 Adam updates followed by 20 joint readout updates, using eager Metal and the ordinary native CPU and CUDA MLX routes. It retains the original primary route on the other 11 workloads. Collocation, initial parameters, precision, MSE normalization, validation points, seeds, and accuracy bounds come from the existing suite. The external controls and original primary arms keep their 1,500-step Adam schedule. Each matched block rotates and reverses its trial order with the extra arm included. [Joint readout development comparison](experimental/joint-readout/README.md)
+
+The same raw replay supports two scores. The original score uses all 39 primary Adam pairs. The staged score uses the two predeclared readout cases and the same 11 other primary routes. Both select eligible controls per clock and retain the same accuracy thresholds and one-sided 95% upper ratio gate. Both charge the entire fresh process. Warm time excludes the first Adam block and includes any readout setup in a later block. The staged program records that setup separately. The common target is checked every 100 Adam updates and at the end of a fit, including the last readout update in the staged arm. [Replay and scorer](compare_representative_schedules.py)
+
+```sh
+python benchmarks/compare_representative_schedules.py --device cuda --wheel "$WHEEL" > cuda.jsonl
+python benchmarks/compare_representative_schedules.py --summary cuda.jsonl --markdown
+```
+
+### Caputo readout replay
+
+The 0.9.4.dev11 replay keeps the representative Caputo equation, the three benchmark seeds, the same networks and starting weights, and the independent reference `u(x)=x²`. The hard factor makes the training target representable by a constant readout. A predeclared arm fits that readout in eight damped updates. It uses eager Metal and the standard readout route on CPU and CUDA. NeXDE Adam and all external controls retain 1,500 updates and the frozen Adam schedule. The readout arm checks the common target after its eighth update. Its warm clock excludes its first update and setup, and its fresh clock pays for both. [Caputo driver](experimental/joint-readout/caputo_replay.py)
+
+A GPU follow-up constructs the readout trainer directly and checks the target after two updates. It keeps the same seeds, cases, and external control schedules. The readout trainer's preparation is included in the fresh time. Both runs use their own matched controls. [Direct readout driver](experimental/joint-readout/caputo_direct.py) · [Both replay results](experimental/joint-readout/caputo.md)
+
+```sh
+python benchmarks/experimental/joint-readout/caputo_replay.py --device cuda --wheel "$WHEEL" > caputo-cuda.jsonl
+python benchmarks/experimental/joint-readout/caputo_replay.py --summary caputo-cuda.jsonl --markdown
+```
+
 ## Large CPU and quadrature replays
 
 The CPU-XLA replay uses the four representative 4,096- and 8,192-point cases, the same three seeds and the same fresh, warm and time-to-target clocks. Only the external compiled arms enter the main score. The previous nexde wheel is recorded for the prediction optimization check. Use matching dependency versions for that internal comparison. [CPU replay driver](compare_xla_validation.py) · [Large CPU results](development.md#installed-dev9-large-cpu-and-metal-replays)

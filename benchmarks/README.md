@@ -1,8 +1,10 @@
 # NeXDE benchmarks
 
-The 0.9.4.dev10 preview measures joint readout refinement on the inverse diffusion and coupled inverse field problems. The replay retains the original Adam controls, reports all final losses and independent errors, and charges the staged fit's preparation and refinement. [CPU, Metal, and CUDA readout benchmark](experimental/joint-readout/README.md)
+The 0.9.4.dev11 preview fits weak, integral, and fractional problems through the readout optimizer. The Caputo replay records both the eight-update fit and the direct two-update follow-up. It includes matched CPU, Metal, and NVIDIA records and the CUDA time-to-target miss. [Caputo timing, loss, and installed verification](experimental/joint-readout/caputo.md)
 
-Each comparison fixes workloads, devices, precision, seeds, accuracy gates, and timing rules before scoring. Fresh time includes process startup, preparation, compilation, fitting, and final validation. Warm fitting excludes those setup costs. Time to target charges the work through the first passing check on a held-out field. Final common loss measures the same weighted residual objective. The independent field and coefficient errors qualify the comparison.
+The 0.9.4.dev10 representative replay measures 13 workflows and adds joint readout refinement on the inverse diffusion and coupled inverse field problems. The replay retains the original Adam controls, reports all final losses and independent errors, and charges the staged fit's preparation and refinement. [CPU, Metal, and CUDA representative replay](representative-dev10.md) · [Inverse-only development replay](experimental/joint-readout/README.md)
+
+Each comparison fixes workloads, devices, precision, seeds, accuracy gates, and timing rules before scoring. Fresh time includes process startup, preparation, compilation, fitting, and final validation. Warm fit starts after the first synchronized training block. The staged replay also records readout setup separately. Time to target charges the work through the first passing check on a held-out field. Final common loss measures the same weighted residual objective. The independent field and coefficient errors qualify the comparison.
 
 ## Newer workflows and compiled controls
 
@@ -24,13 +26,15 @@ Each comparison fixes workloads, devices, precision, seeds, accuracy gates, and 
 - **CUDA XLA compile and Adam state.** The dynamic loop shortened warm fitting by 22–33% against stock CUDA XLA across four workloads. Initial compilation still dominated the fresh clock, and the frozen inverse coefficient miss remains visible. [Profile, loss, and timing records](experimental/cuda-xla-state/README.md)
 - **GPU scalar readout experiments.** Custom shaders and broadcast products were tested on five workloads. The installed replays expose first-block regressions, alongside warm timings, common final losses, and memory. [Matched timings and raw records](experimental/gpu-readout/README.md)
 - **CUDA graph encoding.** An inverse-fit profile compares NeXDE with PINNx. The five-workload screen records the timing and memory effects of three MLX graph configurations. [Profile and matched accuracy checks](experimental/cuda-encoder/README.md)
+- **CUDA readout prefixes.** A six-workflow screen compares shorter Adam prefixes with the same installed wheel under independent development seeds. It shows where reaching the common target still takes longer. [All schedules and raw records](experimental/joint-readout/prefix-screen.md)
+- **Small Metal systems.** Eager execution reached the oscillator's validation target sooner. The 1,500-step eager fits took longer on all three cases. [Timing and accuracy](experimental/joint-readout/metal-startup.md)
 - **DeepXDE ablation.** A matched direct-PyTorch control measures the effect of the derivative interface in isolation while keeping the network, points, and optimizer. [Numerical results and source data](deepxde-ablation.md#why-the-deepxde-result-is-larger)
 
 ## Published-library comparison
 
 The direct 0.9.4.dev8 replay on Apple M3 Max compares DeepXDE 1.15.1, NeuroDiffEq 0.7.0, PINA 0.3.2.post2611, TorchPhysics 1.1.2, NVIDIA PhysicsNeMo 2.3.0, PINNx 0.0.4, and NeuralPDE.jl 7.5.0 on both Poisson and heat. All 42 pairs passed the frozen accuracy gates. [README timings and losses](../README.md#published-library-benchmarks) · [Full measurements](published-cpu-dev8.md) · [Historical 0.8.0 comparison](published-cpu.md) · [Frozen protocol](nexde-protocol.md#frozen-direct-comparison)
 
-The 0.9.3.dev35 representative suite ran 483 fresh processes against the strongest eligible compiled controls. The fixed-budget total qualified and cleared the 15% gate on Apple CPU and Metal. Metal also cleared the warm and time-to-target gates. The CUDA inverse accuracy miss and PINNx warm lead are visible in the per-case results. [Latest representative replay](representative-dev35.md)
+The 0.9.4.dev10 representative suite ran 501 fresh processes. The staged policy cleared the 15% fresh-time gate on Apple CPU, Apple Metal, and NVIDIA CUDA. CPU cleared the time-to-target gate. Metal and CUDA missed that gate, and PINNx led the CUDA warm clock. The original CUDA Adam accuracy miss remains visible against compiled MLX AD. [Latest representative replay](representative-dev10.md) · [Previous replay](representative-dev35.md)
 
 The installed 0.9.3.dev27 replay rechecked DeepXDE and NeuroDiffEq on both CPU workloads. All 12 pairs qualified. The same release reran the strict CUDA inverse case and reproduced the fixed-budget coefficient miss against compiled MLX AD. [New timings, losses, and raw results](published-cpu-dev27.md)
 

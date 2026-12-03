@@ -142,7 +142,15 @@ Median fresh time was lower against each library on both cases. On the 4,096-poi
 
 ### Representative cross-device benchmarks
 
-The 0.9.3.dev35 representative replay used 35.3% less fresh time on Apple CPU and 33.6% less on Apple Metal. Each qualified all 39 paired fits. CUDA qualified 38 of 39 fixed-budget pairs and missed its suite gates. PINNx led the CUDA warm clock on all 39 pairs. [Per-case timing, losses, memory, and raw records](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev35.md)
+The installed 0.9.4.dev10 preview ran 13 ODE and PDE workloads per device with three paired seeds. The staged policy used readout refinement on two inverse problems. Each clock uses the fastest eligible compiled control. All 39 primary pairs per device qualified. Bold values cleared the 15% suite gate.
+
+| Device | Fresh time change | Warm fit change | Time to common target change |
+|---|---:|---:|---:|
+| Apple CPU | **−36.5%** | **−17.9%** | **−74.8%** |
+| Apple Metal | **−28.5%** | **−39.7%** | −14.2% |
+| NVIDIA CUDA | **−30.6%** | +146.8% | −12.6% |
+
+On the strict CUDA inverse-diffusion seed, readout refinement lowered coefficient error from 34.87 ppm to 1.07 ppm. PINNx led the CUDA warm clock in all 39 comparisons. The full report includes the original 1,500-step Adam comparison, each case's timings and losses, peak memory, and missed gates. [Current representative replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev10.md) · [Previous replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev35.md)
 
 In the 0.9.4.dev6 replay of a 4,096-point coupled PDE with sine and GELU layers, NeXDE took 39.5% less paired fresh time than compiled JAX on Apple CPU, 39.8% less on Linux CPU, and 39.7% less than compiled MLX on NVIDIA CUDA. On Metal the fresh advantage over compiled MLX was 10.3%, below the 15% target. Each comparison matched the held-out accuracy across three seeds. [DeepXDE and compiled controls, with loss, error, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/activations/README.md)
 
@@ -185,7 +193,8 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
-- **0.9.4.dev10 preview** adds joint refinement of a dense model's output layer and physical coefficients. It holds the hidden layers fixed and solves a damped least-squares system on the selected device. [Inverse PDE example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/readout_refinement.py) · [Matched timing and accuracy](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/joint-readout/README.md)
+- **0.9.4.dev11 preview** extends readout refinement to weak forms, integral and fractional equations, paired conditions, and stochastic moments. Native differentiation carries the readout Jacobian through the same row operators used to evaluate the equations. [Runnable nonlocal examples](https://github.com/Lakshay-13/NeXDE/blob/main/examples/nonlocal_equations.py) · [Python API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#refine-a-fitted-models-readout)
+- **0.9.4.dev10** adds joint refinement of a dense model's output layer and physical coefficients. It holds the hidden layers fixed and solves a damped least-squares system on the selected device. [Inverse PDE example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/readout_refinement.py) · [Matched timing and accuracy](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/joint-readout/README.md)
 
 - **0.9.4.dev9** adds shared and per-layer trainable activation scales for dense PINNs. The periodic PDE example shows learned scales and separate held-out errors for both fields. [Python, JSON, and CLI](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#train-activation-scales) · [Matched timing, loss, and accuracy](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/adaptive-activations/README.md)
 - **0.9.4.dev8** reuses the native CPU derivative stencil for configurable activations. The 4,096-point sine/GELU PDE used 23.1% less fresh time on Apple CPU and 19.7% less on Linux CPU than dev7, with matching held-out accuracy. [Timing, loss, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cpu-activation-stencil/README.md)
@@ -206,7 +215,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 ## What's next
 
 - Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
-- Qualify the strict inverse and fractional workloads at matched accuracy on GPU, including total cost and peak memory.
+- Improve fractional and small-system time to target on GPU. Close the CUDA warm-fit gap against PINNx.
 - Extend mesh operators to multiscale and rotation-equivariant models, bring trainable activation scales to operator networks, and investigate distributed fitting of a single field.
 
 ## License and artwork
