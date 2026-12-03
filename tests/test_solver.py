@@ -223,6 +223,48 @@ def test_native_cpu_rejects_unsafe_buffers_and_plans():
 
 
 @pytest.mark.parametrize("dtype", ["float32", "float64"])
+def test_native_scalar_readout_matches_expanded_pullback(monkeypatch, dtype):
+    native = pytest.importorskip("nexde._cpu_jets")
+    original = native.readout_pull
+    points = np.random.default_rng(211).uniform(-1, 1, size=(2053, 2))
+    u = field()
+    terms = [
+        Term(points, u.d(0, 0) + 0.2*u.d(0, 1) - u.d(1, 1) + u),
+        Term(points[:31], u - 0.4, weight=2),
+    ]
+    masks = []
+
+    def record(*args):
+        masks.append(args[-1])
+        return original(*args)
+
+    def train(kernel):
+        monkeypatch.setattr(jets, "_CPU_READOUT_PULL", kernel)
+        trainer = Trainer(MLP((2, 29, 33, 1), seed=125, dtype=dtype), terms)
+        loss, gradients = trainer.loss_and_gradient()
+        history = trainer.fit(3, record_every=2)
+        return (loss, *gradients, history, *trainer.model.host_parameters(), *trainer.m, *trainer.v)
+
+    actual = train(record)
+    expected = train(None)
+    assert masks == [0b111001]*4
+    for found, reference in zip(actual, expected):
+        np.testing.assert_array_equal(found, reference)
+
+
+def test_native_scalar_readout_rejects_invalid_mask_and_aliasing():
+    native = pytest.importorskip("nexde._cpu_jets")
+    linear = np.ones((3, 2, 4))
+    value, first = np.ones((2, 4)), np.ones((2, 4))
+    adjoint = np.ones((3, 2, 1))
+    weight = np.ones((4, 1))
+    with pytest.raises(ValueError, match="match the coordinate derivative plan"):
+        native.readout_pull(linear, value, first, adjoint, weight, np.empty_like(linear), 1, ((1, 1),), 8)
+    with pytest.raises(ValueError, match="disjoint"):
+        native.readout_pull(linear, value, first, adjoint, weight, linear, 1, ((1, 1),), 4)
+
+
+@pytest.mark.parametrize("dtype", ["float32", "float64"])
 @pytest.mark.parametrize("derivatives", [((2,), (2, 2)), ((0, 0), (0, 2), (2, 2))])
 def test_large_coordinate_layer_matches_explicit_jet_and_pullback(dtype, derivatives):
     if jets._CPU_COORDINATE_PUSH is None:

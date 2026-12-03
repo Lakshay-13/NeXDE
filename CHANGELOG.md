@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3
+
+- Fuse the scalar output projection with the second-order tanh pullback for eligible large CPU collocation batches. This saves a hidden-width gradient allocation and preserves the existing parameter updates. [Matched CPU timings and accuracy](benchmarks/experimental/scalar-readout/README.md)
+
 ## 0.9.3.dev35
 
 - Use full float32 matrix multiplication within the solver on MLX 0.32.5 and later. The scoped setting preserves the caller's MLX configuration. It fixes a CUDA line-search failure in the coupled heat example.

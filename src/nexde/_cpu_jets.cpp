@@ -179,36 +179,44 @@ void push_fixed(const T* __restrict linear, const T* __restrict value, T* __rest
     }
 }
 
+template <class T, int first_count, int... pair_slots, class Adjoint>
+inline void pull_lane(const T* __restrict linear, const T* __restrict value, const T* __restrict first,
+                      const Adjoint& adjoint, T* __restrict out, std::size_t size, std::size_t i) {
+    constexpr std::array<int, sizeof...(pair_slots)> slots{pair_slots...};
+    const T h = value[i];
+    const T d1 = first[i];
+    const T d2 = T(-2)*h*d1;
+    const T d3 = (T(6)*h*h - T(2))*d1;
+    T bar0 = d1*adjoint(0);
+    std::array<T, first_count> first_bar;
+    for (int k = 1; k <= first_count; ++k) {
+        const auto index = k*size+i;
+        const T bar = adjoint(k);
+        bar0 += d2*linear[index]*bar;
+        first_bar[k-1] = d1*bar;
+    }
+    for (std::size_t k = 0; k < slots.size()/2; ++k) {
+        const auto index = (first_count+1+k)*size+i;
+        const auto a = slots[2*k];
+        const auto b = slots[2*k+1];
+        const T left = linear[a*size+i];
+        const T right = linear[b*size+i];
+        const T bar = adjoint(first_count+1+k);
+        bar0 += bar*(d2*linear[index] + d3*left*right);
+        first_bar[a-1] += d2*right*bar;
+        first_bar[b-1] += d2*left*bar;
+        out[index] = d1*bar;
+    }
+    out[i] = bar0;
+    for (int k = 1; k <= first_count; ++k) out[k*size+i] = first_bar[k-1];
+}
+
 template <class T, int first_count, int... pair_slots>
 void pull_fixed(const T* __restrict linear, const T* __restrict value, const T* __restrict first,
                 const T* __restrict adjoint, T* __restrict out, std::size_t size) {
-    constexpr std::array<int, sizeof...(pair_slots)> slots{pair_slots...};
     for (std::size_t i = 0; i < size; ++i) {
-        const T h = value[i];
-        const T d1 = first[i];
-        const T d2 = T(-2)*h*d1;
-        const T d3 = (T(6)*h*h - T(2))*d1;
-        T bar0 = d1*adjoint[i];
-        std::array<T, first_count> first_bar;
-        for (int k = 1; k <= first_count; ++k) {
-            const auto index = k*size+i;
-            bar0 += d2*linear[index]*adjoint[index];
-            first_bar[k-1] = d1*adjoint[index];
-        }
-        for (std::size_t k = 0; k < slots.size()/2; ++k) {
-            const auto index = (first_count+1+k)*size+i;
-            const auto a = slots[2*k];
-            const auto b = slots[2*k+1];
-            const T left = linear[a*size+i];
-            const T right = linear[b*size+i];
-            const T bar = adjoint[index];
-            bar0 += bar*(d2*linear[index] + d3*left*right);
-            first_bar[a-1] += d2*right*bar;
-            first_bar[b-1] += d2*left*bar;
-            out[index] = d1*bar;
-        }
-        out[i] = bar0;
-        for (int k = 1; k <= first_count; ++k) out[k*size+i] = first_bar[k-1];
+        const auto at = [=](std::size_t k) { return adjoint[k*size+i]; };
+        pull_lane<T, first_count, pair_slots...>(linear, value, first, at, out, size, i);
     }
 }
 
@@ -477,6 +485,16 @@ void pull_coordinates(const T* __restrict value, const T* __restrict slopes,
 }
 
 // Canonical second-order slots for a pair of first derivative axes are xx, xy, yy.
+int second_order_mask(const Pairs& pairs) {
+    int mask = 0;
+    for (const auto& [a, b] : pairs) {
+        const int bit = a == b ? 1 << (2*(a-1)) : 2;
+        if (a > b || bit <= mask) return -1;
+        mask |= bit;
+    }
+    return mask;
+}
+
 template <class Execute>
 void coordinate_stencil(int first_count, int mask, Execute execute) {
     using Zero = std::integral_constant<int, 0>;
@@ -548,14 +566,10 @@ PyObject* apply_coordinates(PyObject* args, bool reverse) {
     } catch (const std::bad_alloc&) {
         return PyErr_NoMemory();
     }
-    int mask = 0;
-    for (const auto& [a, b] : pairs) {
-        const int bit = a == b ? 1 << (2*(a-1)) : 2;
-        if (a > b || bit <= mask) {
-            PyErr_SetString(PyExc_ValueError, "coordinate derivative pairs must be unique and ordered");
-            return nullptr;
-        }
-        mask |= bit;
+    const int mask = second_order_mask(pairs);
+    if (mask < 0) {
+        PyErr_SetString(PyExc_ValueError, "coordinate derivative pairs must be unique and ordered");
+        return nullptr;
     }
     const auto slots = 1 + slopes.view.shape[0] + static_cast<Py_ssize_t>(pairs.size());
     if (field.view.ndim != 3 || field.view.shape[0] != slots || field.view.shape[1] == 0
@@ -583,6 +597,90 @@ PyObject* apply_coordinates(PyObject* args, bool reverse) {
 
 PyObject* coordinate_push_python(PyObject*, PyObject* args) { return apply_coordinates(args, false); }
 PyObject* coordinate_pull_python(PyObject*, PyObject* args) { return apply_coordinates(args, true); }
+
+template <class T, int first_count, int... pair_slots>
+void pull_readout(const T* __restrict linear, const T* __restrict value, const T* __restrict first,
+                  const T* __restrict adjoint, const T* __restrict weight, T* __restrict out,
+                  std::size_t rows, std::size_t width, unsigned active) {
+    constexpr auto slots = 1+first_count+sizeof...(pair_slots)/2;
+    const auto size = rows*width;
+    // Each scalar readout adjoint is shared by all hidden units in its row.
+    for (std::size_t row = 0; row < rows; ++row) {
+        std::array<T, slots> bars;
+        for (std::size_t k = 0; k < slots; ++k) bars[k] = adjoint[k*rows+row];
+        for (std::size_t col = 0; col < width; ++col) {
+            const auto at = [&](std::size_t k) { return (active & (1u << k)) ? bars[k]*weight[col] : T(0); };
+            pull_lane<T, first_count, pair_slots...>(linear, value, first, at, out, size, row*width+col);
+        }
+    }
+}
+
+template <class T>
+bool run_readout(char format, const Buffer& linear, const Buffer& value, const Buffer& first,
+                 const Buffer& adjoint, const Buffer& weight, const Buffer& out, int first_count,
+                 int mask, unsigned active) {
+    const auto compatible = [format](const Buffer& buffer) {
+        return buffer.has_type(format, sizeof(T), alignof(T));
+    };
+    if (!compatible(linear) || !compatible(value) || !compatible(first) || !compatible(adjoint)
+            || !compatible(weight) || !compatible(out)) return false;
+    const auto execute = [&](auto count, auto... slots) {
+        pull_readout<T, decltype(count)::value, (decltype(slots)::value+1)...>(
+            linear.data<T>(), value.data<T>(), first.data<T>(), adjoint.data<T>(), weight.data<T>(),
+            out.data<T>(), value.view.shape[0], value.view.shape[1], active);
+    };
+    Py_BEGIN_ALLOW_THREADS
+    coordinate_stencil(first_count, mask, execute);
+    Py_END_ALLOW_THREADS
+    return true;
+}
+
+PyObject* readout_pull_python(PyObject*, PyObject* args) {
+    PyObject *linear_obj, *value_obj, *first_obj, *adjoint_obj, *weight_obj, *out_obj, *pairs_obj;
+    int first_count;
+    unsigned active;
+    if (!PyArg_ParseTuple(args, "OOOOOOiOI", &linear_obj, &value_obj, &first_obj, &adjoint_obj,
+                          &weight_obj, &out_obj, &first_count, &pairs_obj, &active)) return nullptr;
+    Pairs pairs;
+    try {
+        if (first_count > 2 || !read_pairs(pairs_obj, first_count, pairs)) {
+            if (!PyErr_Occurred()) PyErr_SetString(PyExc_ValueError, "invalid scalar readout derivative plan");
+            return nullptr;
+        }
+    } catch (const std::bad_alloc&) {
+        return PyErr_NoMemory();
+    }
+    const int mask = second_order_mask(pairs);
+    if (mask < 0) {
+        PyErr_SetString(PyExc_ValueError, "scalar readout derivative pairs must be unique and ordered");
+        return nullptr;
+    }
+    Buffer linear, value, first, adjoint, weight, out;
+    if (!linear.get(linear_obj) || !value.get(value_obj) || !first.get(first_obj)
+            || !adjoint.get(adjoint_obj) || !weight.get(weight_obj) || !out.get(out_obj, true)) return nullptr;
+    const auto slots = 1 + first_count + static_cast<int>(pairs.size());
+    if (!active || active >= (1u << slots) || linear.view.ndim != 3 || value.view.ndim != 2
+            || linear.view.shape[0] != slots || value.view.shape[0] == 0 || value.view.shape[1] == 0
+            || linear.view.shape[1] != value.view.shape[0] || linear.view.shape[2] != value.view.shape[1]
+            || !first.has_shape(value) || !out.has_shape(linear)
+            || adjoint.view.ndim != 3 || adjoint.view.shape[0] != slots
+            || adjoint.view.shape[1] != value.view.shape[0] || adjoint.view.shape[2] != 1
+            || weight.view.ndim != 2 || weight.view.shape[0] != value.view.shape[1] || weight.view.shape[1] != 1) {
+        PyErr_SetString(PyExc_ValueError, "CPU scalar readout buffers do not match the coordinate derivative plan");
+        return nullptr;
+    }
+    if (out.overlaps(linear) || out.overlaps(value) || out.overlaps(first) || out.overlaps(adjoint)
+            || out.overlaps(weight)) {
+        PyErr_SetString(PyExc_ValueError, "CPU scalar readout output must be disjoint from the inputs");
+        return nullptr;
+    }
+    if (!run_readout<float>('f', linear, value, first, adjoint, weight, out, first_count, mask, active)
+            && !run_readout<double>('d', linear, value, first, adjoint, weight, out, first_count, mask, active)) {
+        PyErr_SetString(PyExc_TypeError, "CPU scalar readout buffers must have the same native, aligned float type");
+        return nullptr;
+    }
+    Py_RETURN_NONE;
+}
 
 #if defined(__APPLE__) && defined(__aarch64__)
 template <class T>
@@ -913,6 +1011,7 @@ PyObject* mesh_stencil_python(PyObject*, PyObject* args) {
 PyMethodDef methods[] = {
     {"push", push_python, METH_VARARGS, nullptr},
     {"pull", pull_python, METH_VARARGS, nullptr},
+    {"readout_pull", readout_pull_python, METH_VARARGS, nullptr},
     {"coordinate_push", coordinate_push_python, METH_VARARGS, nullptr},
     {"coordinate_pull", coordinate_pull_python, METH_VARARGS, nullptr},
     {"univariate_push", univariate_python<false>, METH_VARARGS, nullptr},

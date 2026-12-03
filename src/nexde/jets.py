@@ -18,6 +18,7 @@ _CPU_DTYPES = (np.dtype("float32"), np.dtype("float64"))
 _CPU_TANH = getattr(_cpu_jets, "tanh", None)
 _CPU_COORDINATE_PUSH = getattr(_cpu_jets, "coordinate_push", None)
 _CPU_COORDINATE_PULL = getattr(_cpu_jets, "coordinate_pull", None)
+_CPU_READOUT_PULL = getattr(_cpu_jets, "readout_pull", None)
 _CPU_UNIVARIATE_PUSH = getattr(_cpu_jets, "univariate_push", None)
 _CPU_UNIVARIATE_PULL = getattr(_cpu_jets, "univariate_pull", None)
 
@@ -318,11 +319,28 @@ def forward(parameters, stack, plan, xp, *, retain=True, accelerator=None, outpu
     return stack, tape
 
 
+def _scalar_readout_pullback(adjoint, weight, previous, plan, slots):
+    _, linear, activation, _ = previous
+    if (_cpu_jets is None or _CPU_READOUT_PULL is None or adjoint.shape[-1] != 1
+            or not 1 <= plan.first_count <= 2 or plan.chain or not isinstance(activation, tuple)
+            or linear.shape[1]*linear.shape[2] < 65536):
+        return None
+    value, first = activation
+    if not all(_cpu_compatible(array) and array.dtype == linear.dtype
+               for array in (linear, value, first, adjoint, weight)):
+        return None
+    result = np.empty_like(linear)
+    active = sum(1 << k for k in slots)
+    _CPU_READOUT_PULL(linear, value, first, adjoint, weight, result, plan.first_count, plan.pairs, active)
+    return result
+
+
 def pullback(start, tape, plan, xp, *, accelerator=None, output_slots=None, input_adjoint=False):
     if input_adjoint and (tape[0][0].ndim != 3 or output_slots is not None):
         raise ValueError("input adjoints require dense input and output derivative stacks")
     gradients = []
     adjoint = start
+    readout_pulled = False
     for i in range(len(tape) - 1, -1, -1):
         layer_input, linear, activation, weight = tape[i]
         if isinstance(activation, _CoordinateActivation):
@@ -335,7 +353,7 @@ def pullback(start, tape, plan, xp, *, accelerator=None, output_slots=None, inpu
             activation = (value, 1 - value * value)
         if isinstance(activation, _GPUCoordinateActivation):
             adjoint = activation.kernel.pullback(weight, activation.field, adjoint)
-        elif activation is not None:
+        elif activation is not None and not (readout_pulled and i == len(tape)-2):
             adjoint = (hidden_pullback(linear, activation, adjoint, plan, xp) if accelerator is None
                        else accelerator.pullback(linear, activation, adjoint))
         if i > 0 and i == len(tape)-1 and output_slots is not None:
@@ -345,10 +363,13 @@ def pullback(start, tape, plan, xp, *, accelerator=None, output_slots=None, inpu
             weight_gradient = sum(layer_input[k].T @ adjoint[k] for k in output_slots)
             gradients.extend((bias_gradient, weight_gradient))
             if xp is np:
-                propagated = np.zeros_like(layer_input, dtype=np.result_type(adjoint, weight))
-                product = np.multiply if weight.shape[1] == 1 else np.matmul
-                for k in output_slots:
-                    product(adjoint[k], weight.T, out=propagated[k])
+                propagated = _scalar_readout_pullback(adjoint, weight, tape[i-1], plan, output_slots)
+                readout_pulled = propagated is not None
+                if not readout_pulled:
+                    propagated = np.zeros_like(layer_input, dtype=np.result_type(adjoint, weight))
+                    product = np.multiply if weight.shape[1] == 1 else np.matmul
+                    for k in output_slots:
+                        product(adjoint[k], weight.T, out=propagated[k])
                 adjoint = propagated
             else:
                 active = set(output_slots)

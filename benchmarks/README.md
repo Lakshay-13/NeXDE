@@ -4,6 +4,7 @@ Each comparison fixes workloads, devices, precision, seeds, accuracy gates, and 
 
 ## Newer workflows and compiled controls
 
+- **Fused CPU scalar readout, 0.9.3.** Large Poisson and heat fits on Apple CPU used 8.2% less median warm time than the previous wheel at identical field error and loss. Compiled JAX still led the fixed-budget clocks. [Case timings and raw runs](experimental/scalar-readout/README.md)
 - **CUDA inverse coefficient precision.** Compensated reduction passed an exact cancellation probe and preserved paired accuracy. It yielded effectively the same fitted coefficients and increased fresh time against released NeXDE. [Inverse experiment](inverse-compensation/RESULTS.md)
 - **Accelerator mesh experiments.** Fixed input binding, native CUDA segmented reductions, fused Metal transpose sums, and padded low-degree gathers were checked against released NeXDE and compiled MLX. The data include slow first runs and an identical-wheel control. [Installed experiments](graph/accelerator-probes/RESULTS.md)
 - **Host-side L-BFGS experiment, 0.9.3.dev26.** The full accelerator roster produced 72 completed trials. Metal and CUDA missed the paired fresh-time gate, and the CUDA replay had one accuracy miss. [Scores, experimental patch, and raw runs](graph/optimizer-host/RESULTS.md)
