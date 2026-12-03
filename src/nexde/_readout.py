@@ -5,12 +5,31 @@ import math
 import numpy as np
 
 from ._activation import scaled_affines
+from .expression import _ROW_OPERATORS
 from .jets import affine, forward, initial_jet
 
 
 _INITIAL_DAMPING = 1e-4
 _MIN_DAMPING = 1e-12
 _MAX_DAMPING = 1e12
+
+
+def _affine_residual(graph):
+    """Check whether the bound residual has a constant parameter Jacobian."""
+    for index, (node, args) in enumerate(graph.nodes):
+        if not graph.active[index]:
+            continue
+        op = node.op
+        if op in ("field", "coefficient", "add", "sub", "neg") or op in _ROW_OPERATORS:
+            continue
+        if op == "mul" and not (graph.active[args[0]] and graph.active[args[1]]):
+            continue
+        if op == "div" and not graph.active[args[1]]:
+            continue
+        if op == "pow" and node.value in (0, 1):
+            continue
+        return False
+    return True
 
 
 class _DampedQR:
@@ -111,6 +130,8 @@ class ReadoutLeastSquares:
         terms = [term for group in groups for term in group.terms] + [group.term for group in projected]
         if any(term.loss_function != "mse" for term in terms):
             raise ValueError("the readout optimizer requires MSE residuals")
+        self._affine = all(_affine_residual(graph) for term in terms for graph in term.graphs)
+        self._scaled_jacobian = None
         self._needs_row_columns = bool(projected) or any(graph.maps for term in terms for graph in term.graphs)
 
     def _prepare(self, parameters):
@@ -131,6 +152,7 @@ class ReadoutLeastSquares:
         self.backend.evaluate(tuple(features for _, features in basis))
         self._basis = tuple(basis)
         self._hidden = hidden
+        self._scaled_jacobian = None
         if self._needs_row_columns and self._column_indices is None:
             self._column_indices = self.backend.array(np.arange(self.column_count))
             self._component_indices = self.backend.array(np.arange(self.weight_shape[1]))
@@ -223,16 +245,27 @@ class ReadoutLeastSquares:
         if self.coefficient_count:
             columns += (parameters[-1],)
         vector = xp.concatenate(columns)
-        residual, jacobian = self._residual_system(vector, True)
+        cached = self._scaled_jacobian
+        residual, jacobian = self._residual_system(vector, cached is None)
+        squared_loss = residual @ residual
+        if cached is None:
+            norms = xp.sqrt(xp.sum(jacobian * jacobian, axis=0))
+            loss, largest_norm = map(float, self.backend.host(xp.stack((squared_loss, xp.max(norms)))))
+            if not math.isfinite(loss) or not math.isfinite(largest_norm):
+                raise FloatingPointError("nonfinite residual or Jacobian before readout update")
+            floor = max(1e-8 * largest_norm, 1e-20)
+            scales = xp.where(norms > floor, norms, floor)
+            matrix = jacobian / scales
+            if self._affine:
+                self._scaled_jacobian = matrix, scales
+        else:
+            loss = float(self.backend.host(squared_loss))
+            if not math.isfinite(loss):
+                raise FloatingPointError("nonfinite residual before readout update")
+            matrix, scales = cached
         if self._qr is None:
             self._qr = _DampedQR(self.backend, residual.shape[0], vector.shape[0], self.compiled)
-        norms = xp.sqrt(xp.sum(jacobian * jacobian, axis=0))
-        loss, largest_norm = map(float, self.backend.host(xp.stack((residual @ residual, xp.max(norms)))))
-        if not math.isfinite(loss) or not math.isfinite(largest_norm):
-            raise FloatingPointError("nonfinite residual or Jacobian before readout update")
-        floor = max(1e-8 * largest_norm, 1e-20)
-        scales = xp.where(norms > floor, norms, floor)
-        delta = self._qr(jacobian / scales, residual, self.damping) / scales
+        delta = self._qr(matrix, residual, self.damping) / scales
         candidate = vector + lr * delta
         trial, _ = self._residual_system(candidate, False)
         candidate_loss = float(self.backend.host(trial @ trial))

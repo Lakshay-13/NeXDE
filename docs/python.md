@@ -259,6 +259,8 @@ Use `resume` to advance an existing optimizer and preserve its sampled objective
 
 Use `optimizer="readout"` to update the final affine layer and trainable physical coefficients together. The optimizer holds hidden parameters fixed and takes damped least-squares steps on the original MSE residuals. A step is accepted when it lowers the objective on the fixed training cloud. Fixed sample weights and exact output constraints are supported.
 
+For residuals that are affine in the fitted parameters, NeXDE prepares the column-scaled Jacobian once per hidden representation. Each update evaluates the residual at the current readout and coefficient values.
+
 ```python
 from nexde import solve
 

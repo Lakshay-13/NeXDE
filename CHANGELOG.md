@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev12
+
+- Reuse the scaled readout Jacobian across updates when the residual is affine in the readout weights and coefficients. Rebuild the columns when the hidden weights change. [Readout API](docs/python.md#refine-a-fitted-models-readout)
+
 ## 0.9.4.dev11
 
 - Apply joint readout refinement to weak forms, integral and fractional equations, paired conditions, and stochastic moments. The optimizer differentiates the supplied row operators and retains the original weighted MSE. Sum contributions from repeated references to the same field or coefficient. [Readout API](docs/python.md#refine-a-fitted-models-readout)

@@ -47,6 +47,7 @@ def test_readout_linearizes_weighted_residuals_with_nonlinear_coefficients():
     np.testing.assert_allclose(2*jacobian.T @ residual, np.concatenate([a.ravel() for a in native]),
                                atol=2e-13, rtol=2e-13)
     trainer.fit(12)
+    assert trainer._readout._scaled_jacobian is None
     assert trainer.loss() < 1e-18
     assert model.coefficients["rate"] == pytest.approx(1.5, abs=1e-9)
     np.testing.assert_allclose(model.predict(points), 1 + 2.25*points, atol=1e-9)
@@ -76,6 +77,26 @@ def test_readout_linearizes_mapped_residual_rows_with_hard_constraints():
                                atol=2e-13, rtol=2e-13)
 
 
+def test_readout_reuses_affine_columns_until_hidden_weights_change():
+    points = np.linspace(.04, .96, 32)[:, None]
+    terms = (Term(points, field() - np.cos(6*points[:, 0])),)
+    model = MLP((1, 4, 1), seed=13)
+    trainer = Trainer(model, terms, optimizer="readout")
+    trainer.fit(1)
+    original = trainer._readout._scaled_jacobian
+    assert original is not None
+    trainer.fit(2)
+    assert trainer._readout._scaled_jacobian is original
+
+    hidden, *_ = model.host_parameters()
+    Trainer(model, terms, optimizer="adam").fit(1)
+    assert not np.array_equal(model.host_parameters()[0], hidden)
+    trainer.fit(1)
+    replaced = trainer._readout._scaled_jacobian
+    assert replaced is not original
+    assert not np.array_equal(replaced[0], original[0])
+
+
 @pytest.mark.parametrize("device", ("cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx", "cuda-xla"))
 def test_readout_fits_weak_integral_and_fractional_equations(device):
     info = device_info(device)
@@ -102,6 +123,7 @@ def test_readout_resume_with_volterra_residual(tmp_path):
 
     first = trainer()
     first.fit(1)
+    assert first._readout._scaled_jacobian is not None
     path = tmp_path / "volterra.npz"
     first.save(path)
     resumed = Trainer.load(path, terms)
