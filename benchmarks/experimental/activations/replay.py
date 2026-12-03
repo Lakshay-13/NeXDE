@@ -40,7 +40,7 @@ def physical_terms(x, xp, u, v, uxx, uxy, uyy, vxx, vxy, vyy):
     return -uxx-uyy+.5*uxy+.25*v-1.5*s-.125*c, -vxx-vyy-.5*vxy+.25*u-.75*c-.25*s
 
 
-def data(seed, dtype):
+def data(seed, dtype, adaptive_activation=None):
     import numpy as np
 
     train, holdout, init = (np.random.default_rng(child) for child in np.random.SeedSequence(seed).spawn(3))
@@ -53,17 +53,21 @@ def data(seed, dtype):
     for n, m in zip(widths, widths[1:]):
         limit = math.sqrt(6/(n+m))
         weights.extend((init.uniform(-limit, limit, (n, m)).astype(dtype), np.zeros(m, dtype=dtype)))
+    if adaptive_activation is not None:
+        count = 1 if adaptive_activation == "shared" else len(widths) - 2
+        weights.append(np.ones(count, dtype=dtype))
     return points, tuple(weights), validation, reference
 
 
 class NativeFit:
-    def __init__(self, method, dtype, points, weights):
+    def __init__(self, method, dtype, points, weights, adaptive_activation=None):
         from nexde import FeatureMap, MLP, Term, Trainer, coordinate, cos, field, sin
 
         x, y = coordinate(0), coordinate(1)
         u, v = field(), field(1)
+        scaling = {} if adaptive_activation is None else {"adaptive_activation": adaptive_activation}
         model = MLP(CONFIG["widths"], activation=("sin", "gelu"), parameters=weights, device=method, dtype=dtype,
-                    feature_map=FeatureMap(2, (sin(x), cos(x), sin(y), cos(y))))
+                    feature_map=FeatureMap(2, (sin(x), cos(x), sin(y), cos(y))), **scaling)
         residual = (-u.d(0, 0)-u.d(1, 1)+.5*u.d(0, 1)+.25*v-1.5*sin(x+y)-.125*cos(x-y),
                     -v.d(0, 0)-v.d(1, 1)-.5*v.d(0, 1)+.25*u-.75*cos(x-y)-.25*sin(x+y))
         self.trainer = Trainer(model, [Term(points, residual)])
@@ -89,7 +93,7 @@ def memory(backend):
 
 
 class CompiledHessianFit:
-    def __init__(self, route, dtype, points, weights):
+    def __init__(self, route, dtype, points, weights, adaptive_activation=None):
         from nexde.backend import Backend
 
         backend = self.backend = Backend(route, dtype)
@@ -107,8 +111,13 @@ class CompiledHessianFit:
             self.state = (parameters, tuple(map(xp.zeros_like, parameters)), tuple(map(xp.zeros_like, parameters)))
 
             def network(p, x):
-                w0, b0, w1, b1, w2, b2 = p
-                z = xp.sin(feature_columns(x, xp) @ w0 + b0) @ w1 + b1
+                w0, b0, w1, b1, w2, b2 = p[:6]
+                z = feature_columns(x, xp) @ w0 + b0
+                if adaptive_activation is not None:
+                    z = p[-1][0] * z
+                z = xp.sin(z) @ w1 + b1
+                if adaptive_activation is not None:
+                    z = p[-1][-1] * z
                 z = z * ((1 + erf(z / math.sqrt(2))) / 2)
                 return z @ w2 + b2
 
@@ -186,7 +195,7 @@ class CompiledHessianFit:
 
 
 class DeepXDEFit:
-    def __init__(self, device, dtype, points, weights):
+    def __init__(self, device, dtype, points, weights, adaptive_activation=None):
         os.environ["DDE_BACKEND"] = "pytorch"
         import deepxde as dde
         import torch
@@ -211,6 +220,12 @@ class DeepXDEFit:
                 layer.bias.copy_(self.array(weights[2*i+1]))
         self.points = self.array(points).requires_grad_()
         self.parameters = tuple(self.model.parameters())
+        if adaptive_activation is not None:
+            scales = torch.nn.Parameter(self.array(weights[-1]).clone())
+            self.model.register_parameter("adaptive_scales", scales)
+            self.model.activation = [lambda value: torch.sin(scales[0] * value),
+                                     lambda value: torch.nn.functional.gelu(scales[-1] * value), None]
+            self.parameters += (scales,)
         self.optimizer = torch.optim.Adam(self.parameters, foreach=False, fused=False)
         if self.device == "cuda":
             torch.cuda.reset_peak_memory_stats()
@@ -234,7 +249,7 @@ class DeepXDEFit:
         loss = self.objective()
         grads = self.torch.autograd.grad(loss, self.parameters)
         self.dde.grad.clear()
-        ordered = tuple((grad.T if i % 2 == 0 else grad).detach().cpu().numpy() for i, grad in enumerate(grads))
+        ordered = tuple((grad.T if grad.ndim == 2 else grad).detach().cpu().numpy() for grad in grads)
         return loss.detach().item(), ordered
 
     def fit(self, steps, rate):
@@ -269,16 +284,17 @@ def measure(args):
     device, method = args.device, args.method
     options = CONFIG["devices"][device]
     dtype = options["dtype"]
-    points, weights, validation, reference = data(args.seed, dtype)
+    adaptive_activation = getattr(args, "adaptive_activation", None)
+    points, weights, validation, reference = data(args.seed, dtype, adaptive_activation)
     with redirect_stdout(sys.stderr):
         if method in options["candidates"]:
-            arm = NativeFit(method, dtype, points, weights)
+            arm = NativeFit(method, dtype, points, weights, adaptive_activation)
         elif method == "deepxde":
-            arm = DeepXDEFit(device, dtype, points, weights)
+            arm = DeepXDEFit(device, dtype, points, weights, adaptive_activation)
         else:
             route = {("cpu", "jax-hessian"): "cpu-xla", ("cuda", "jax-hessian"): "cuda-xla",
                      ("metal", "mlx-hessian"): "metal", ("cuda", "mlx-hessian"): "cuda-mlx"}[device, method]
-            arm = CompiledHessianFit(route, dtype, points, weights)
+            arm = CompiledHessianFit(route, dtype, points, weights, adaptive_activation)
         loss, gradients = arm.initial()
         arm.synchronize()
         gradient = np.concatenate([g.ravel() for g in gradients])
@@ -350,6 +366,8 @@ def run(args):
     import numpy as np
 
     options, case = CONFIG["devices"][args.device], CONFIG["case"]
+    if args.adaptive_activation is not None:
+        case = {**case, "name": f'{case["name"]}-{args.adaptive_activation}-scales'}
     methods = [*options["candidates"], *options["controls"]]
     gpu = None
     if args.device == "cuda":
@@ -361,6 +379,7 @@ def run(args):
     emit({"kind": "metadata", "device": args.device, "platform": platform.platform(), "versions": versions(),
           "cpu": processor(), "gpu": gpu, "wheel": args.wheel.name, "wheel_sha256": verify_wheel(args.wheel),
           "files": {path.name: sha256(path.read_bytes()).hexdigest() for path in sources},
+          "adaptive_activation": args.adaptive_activation,
           "seeds": CONFIG["seeds"], "methods": methods, "load_average": os.getloadavg()})
     errors = 0
     with TemporaryDirectory(prefix="nexde-activation-replay-") as temp:
@@ -375,6 +394,8 @@ def run(args):
                 start = perf_counter()
                 command = [sys.executable, str(Path(__file__).resolve()), "--device", args.device, "--method", method,
                            "--seed", str(seed), "--started", repr(start), "--gradient", str(path)]
+                if args.adaptive_activation is not None:
+                    command.extend(("--adaptive-activation", args.adaptive_activation))
                 try:
                     output = subprocess.run(command, capture_output=True, text=True, timeout=args.timeout)
                     if output.returncode:
@@ -398,6 +419,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", choices=CONFIG["devices"], required=True)
     parser.add_argument("--wheel", type=Path)
+    parser.add_argument("--adaptive-activation", choices=("shared", "layerwise"))
     parser.add_argument("--timeout", type=float, default=360.)
     parser.add_argument("--method", help=argparse.SUPPRESS)
     parser.add_argument("--seed", type=int, help=argparse.SUPPRESS)

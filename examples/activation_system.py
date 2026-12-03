@@ -5,10 +5,10 @@ import json
 
 import numpy as np
 
-from nexde import cos, sin, solver_2d
+from nexde import AdaptiveActivation, cos, sin, solver_2d
 
 
-def build_solver():
+def build_solver(adaptive_activation: AdaptiveActivation | None = None):
     def equations(variables):
         x, y, u, v = (variables[name] for name in ("x", "y", "u", "v"))
         return (
@@ -21,6 +21,7 @@ def build_solver():
         features=lambda vars: (sin(vars["x"]), cos(vars["x"]), sin(vars["y"]), cos(vars["y"])),
         reference=lambda vars: (sin(vars["x"] + vars["y"]), .5*cos(vars["x"] - vars["y"])),
         activation=("sin", "gelu"),
+        adaptive_activation=adaptive_activation,
         training={"hidden": (20, 20), "steps": 200, "interior": 144, "validation": 169,
                   "record_every": 50, "seed": 16, "optimizer": "lbfgs", "accuracy_target": .03},
     )
@@ -36,9 +37,14 @@ def independent_errors(solution):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--adaptive-activation", choices=("shared", "layerwise"))
     args = parser.parse_args()
-    solution = build_solver().fit(device=args.device)
-    print(json.dumps({"device": solution.report["device"], "dtype": solution.report["dtype"],
-                      "activation": solution.report["activation"], "steps": solution.report["iterations"],
-                      "relative_l2_by_field": independent_errors(solution).tolist(),
-                      "final_training_loss": solution.report["final_training_loss"]}, indent=2))
+    solution = build_solver(adaptive_activation=args.adaptive_activation).fit(device=args.device)
+    result = {"device": solution.report["device"], "dtype": solution.report["dtype"],
+              "activation": solution.report["activation"], "steps": solution.report["iterations"],
+              "relative_l2_by_field": independent_errors(solution).tolist(),
+              "final_training_loss": solution.report["final_training_loss"]}
+    if args.adaptive_activation is not None:
+        result["adaptive_activation"] = solution.report["adaptive_activation"]
+        result["activation_scales"] = solution.report["activation_scales"]
+    print(json.dumps(result, indent=2))

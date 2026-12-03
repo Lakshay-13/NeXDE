@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev9
+
+- Learn a shared preactivation scale or a scale per hidden layer of a dense PINN. Native coordinate derivatives include the learned scales, and checkpoint resume restores their optimizer state. [Adaptive activation options](docs/python.md#train-activation-scales)
+
 ## 0.9.4.dev8
 
 - Apply the native CPU stencil to first and second coordinate derivatives of configurable activations. The periodic two-field PDE used 23.1% less fresh time on Apple CPU and 19.7% less on Linux CPU than dev7, with the same held-out accuracy. [Paired replay](benchmarks/experimental/cpu-activation-stencil/README.md)

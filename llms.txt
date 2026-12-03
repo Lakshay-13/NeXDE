@@ -73,6 +73,8 @@ Call `nexde fit-predict-schema` for the request schema and `nexde fit-predict -`
 
 Set `problem.training.activation` to a name or an array with one name per hidden layer. `nexde capabilities` lists the available names. Run `nexde example activation-system` for a two-field PDE with periodic input features and sine and GELU layers. Its analytic field reference is used only for validation. [Python and JSON activation options](docs/python.md#choose-network-activations)
 
+Set `problem.training.adaptive_activation` to `"shared"` or `"layerwise"` to train preactivation scales on a dense PINN. A fit reports `activation_scales`. [Trainable scales](docs/python.md#train-activation-scales)
+
 Call `nexde sample-predict-schema` for the Bayesian request and run `nexde sample-predict examples/bayesian_nuts.json`. Python and MCP use the same request schema for `sample_and_predict`. Set `sampling.method` to `nuts` for adaptive trajectory lengths and per-chain divergence and depth-limit counts. The default `hmc` uses a fixed leapfrog count. Put named Gaussian noise scales and sampler settings under `sampling`. Use `sample_posterior` in Python to retrieve raw draws. [Sampling API](docs/python.md#sample-a-bayesian-posterior)
 
 Run `nexde fit-grid-predict-schema` for the Fourier tool contract, then `nexde fit-grid-predict examples/fourier_request.json`. The Python function and local MCP tool are both `fit_grid_and_predict`. Use `problem` for coordinates, input fields and equations, `train` for full input functions and optional observations, and `inputs` for prediction. A request can carry `validation` and `training` settings. [Runnable grid request](examples/fourier_request.json)

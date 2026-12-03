@@ -16,7 +16,9 @@ except ImportError:
 Activation = Literal["tanh", "sin", "sigmoid", "softplus", "silu", "swish", "relu", "elu", "selu", "gelu",
                      "identity", "linear"]
 ActivationSpec = Activation | Sequence[Activation]
+AdaptiveActivation = Literal["shared", "layerwise"]
 ACTIVATION_NAMES = get_args(Activation)
+ADAPTIVE_ACTIVATIONS = get_args(AdaptiveActivation)
 _ALIASES = {"swish": "silu", "linear": "identity"}
 
 
@@ -32,6 +34,40 @@ def activation_schedule(value, layers, label="activation"):
     if not isinstance(value, Sequence) or len(value) != layers:
         raise ValueError(f"{label} needs one name or exactly {layers} names, one per layer")
     return tuple(activation_name(name, label) for name in value)
+
+
+def adaptive_activation_mode(value, layers, label="adaptive_activation"):
+    if value is not None:
+        if not isinstance(value, str) or value not in ADAPTIVE_ACTIVATIONS:
+            raise ValueError(f"{label} must be 'shared', 'layerwise', or None")
+        if not layers:
+            raise ValueError(f"{label} requires at least one hidden layer")
+    return value
+
+
+def scaled_affines(parameters, mode):
+    """Fold each preactivation scale into its affine weights and bias."""
+    if mode is None:
+        return parameters
+    weights, scales = parameters[:-1], parameters[-1]
+    effective = []
+    for index in range(0, len(weights) - 2, 2):
+        scale = scales[0 if mode == "shared" else index // 2]
+        effective.extend((weights[index] * scale, weights[index + 1] * scale))
+    return (*effective, *weights[-2:])
+
+
+def scaled_affine_pullback(parameters, gradients, mode, xp):
+    weights, scales = parameters[:-1], parameters[-1]
+    affine_gradients, scale_gradients = [], []
+    for index in range(0, len(weights) - 2, 2):
+        scale = scales[0 if mode == "shared" else index // 2]
+        weight_bar, bias_bar = gradients[index:index + 2]
+        affine_gradients.extend((scale * weight_bar, scale * bias_bar))
+        scale_gradients.append(xp.sum(weights[index] * weight_bar) + xp.sum(weights[index + 1] * bias_bar))
+    if mode == "shared":
+        scale_gradients = [sum(scale_gradients)]
+    return (*affine_gradients, *gradients[-2:], xp.stack(scale_gradients))
 
 
 def stage_activations(value, widths):

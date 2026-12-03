@@ -16,7 +16,8 @@ from ._gpu_jets import gpu_activation
 from ._lbfgs import LBFGS
 from ._meshgraph import MeshJets
 from ._multifidelity import MultiFidelityJets
-from ._activation import Activation, ActivationSpec, activation_name, activation_schedule, stage_activations
+from ._activation import (Activation, ActivationSpec, AdaptiveActivation, activation_name, activation_schedule,
+                          adaptive_activation_mode, scaled_affine_pullback, scaled_affines, stage_activations)
 from ._operator import OperatorJets, predict_grid as _operator_grid
 from .backend import Backend, _cuda_xla_combines_affines
 from .constraints import BoundConstraints, FeatureMap, HardConstraint, fixed_graph
@@ -39,11 +40,12 @@ def _point_array(points, backend, dimensions):
 
 
 @lru_cache(maxsize=16)
-def _jax_value_prediction(jax, xp, activations):
+def _jax_value_prediction(jax, xp, activations, adaptive_activation):
     plan = JetPlan.from_derivatives((), 0)
 
     def evaluate(parameters, points):
-        jet, _ = forward(parameters, points, plan, xp, retain=False, activations=activations)
+        weights = scaled_affines(parameters, adaptive_activation)
+        jet, _ = forward(weights, points, plan, xp, retain=False, activations=activations)
         return jet[0]
 
     return jax.jit(evaluate)
@@ -51,7 +53,7 @@ def _jax_value_prediction(jax, xp, activations):
 
 class _FieldModel:
     def _initialize(self, layers, device, dtype, seed, parameters, coefficients, hard_constraints,
-                    *, extras=(), without_bias=(), constraint_dimensions=None):
+                    *, extras=(), initial_extras=(), without_bias=(), constraint_dimensions=None):
         if coefficients is None:
             coefficients = {}
         if (not isinstance(coefficients, Mapping) or
@@ -80,7 +82,7 @@ class _FieldModel:
                 values.append(rng.uniform(-radius, radius, (n, m)))
                 if i not in without_bias:
                     values.append(np.zeros(m))
-            values.extend(np.zeros(shape) for shape in extras)
+            values.extend(initial_extras or (np.zeros(shape) for shape in extras))
             parameters = values
         with self.backend.scope():
             self.parameters = tuple(self.backend.array(x) for x in parameters)
@@ -117,7 +119,8 @@ class _FieldModel:
             points = _point_array(points, self.backend, self.input_dimensions)
             if (requested and len(plan.keys) == 1 and self.backend.kind == "jax"
                     and type(self) is MLP and self.feature_map is None and not self.hard_constraints):
-                evaluate = _jax_value_prediction(self.backend.jax, self.backend.xp, self.activations)
+                evaluate = _jax_value_prediction(self.backend.jax, self.backend.xp, self.activations,
+                                                 self.adaptive_activation)
                 return {(): self.backend.host(evaluate(self.parameters, points))}
             stack = self._inputs(points, plan)
             values = self._predict_jets(self.parameters, stack, plan)
@@ -143,7 +146,7 @@ class _FieldModel:
         return transform if transform.constraints else None
 
     def host_parameters(self):
-        """Copy weights and biases to the host in affine layer order."""
+        """Copy the trainable model arrays to the host in their stored order."""
         return tuple(self.backend.host(p).copy() for p in self.parameters)
 
     def save(self, path):
@@ -180,7 +183,8 @@ class MLP(_FieldModel):
 
     def __init__(self, widths, *, device="cpu", dtype=None, seed=0, parameters=None,
                  coefficients: Mapping[str, float] | None = None, hard_constraints=(),
-                 feature_map: FeatureMap | None = None, activation: ActivationSpec = "tanh"):
+                 feature_map: FeatureMap | None = None, activation: ActivationSpec = "tanh",
+                 adaptive_activation: AdaptiveActivation | None = None):
         self.widths = tuple(widths)
         if len(self.widths) < 2 or any(not isinstance(w, int) or w < 1 for w in self.widths):
             raise ValueError("widths must contain positive input and output dimensions")
@@ -190,15 +194,39 @@ class MLP(_FieldModel):
         self.feature_map = feature_map
         self.input_dimensions = self.widths[0] if feature_map is None else feature_map.dimensions
         self.output_dimensions = self.widths[-1]
-        self._has_hidden = len(self.widths) > 2
-        self.activations = activation_schedule(activation, len(self.widths)-2)
-        self._initialize((self.widths,), device, dtype, seed, parameters, coefficients, hard_constraints)
+        hidden = len(self.widths) - 2
+        self._has_hidden = hidden > 0
+        self.activations = activation_schedule(activation, hidden)
+        self.adaptive_activation = adaptive_activation_mode(adaptive_activation, hidden)
+        extras, initial_extras = (), ()
+        if self.adaptive_activation is not None:
+            count = 1 if self.adaptive_activation == "shared" else hidden
+            extras, initial_extras = ((count,),), (np.ones(count),)
+            if parameters is not None:
+                parameters = tuple(parameters)
+                if len(parameters) == 2 * (hidden + 1):
+                    parameters += initial_extras
+        self._initialize((self.widths,), device, dtype, seed, parameters, coefficients, hard_constraints,
+                         extras=extras, initial_extras=initial_extras)
+
+    @property
+    def activation_scales(self) -> tuple[float, ...]:
+        """Return the learned preactivation scales in hidden layer order."""
+        if self.adaptive_activation is None:
+            return ()
+        return tuple(map(float, self.backend.host(self.parameters[-1])))
+
+    def _predict_jets(self, parameters, stack, plan):
+        return super()._predict_jets(scaled_affines(parameters, self.adaptive_activation), stack, plan)
 
     def _architecture(self):
-        return {"widths": self.widths, "activation": self.activations}
+        data = {"widths": self.widths, "activation": self.activations}
+        if self.adaptive_activation is not None:
+            data["adaptive_activation"] = self.adaptive_activation
+        return data
 
     def _checkpoint_spec(self):
-        if all(name == "tanh" for name in self.activations):
+        if self.adaptive_activation is None and all(name == "tanh" for name in self.activations):
             return {"format": "pinnfit-1", "widths": self.widths, **self._checkpoint_data()}
         return {"format": "nexde-dense-1", **self._architecture(), **self._checkpoint_data()}
 
@@ -212,10 +240,11 @@ class MLP(_FieldModel):
             raise ValueError("use DeepGalerkin.load or load_model for a Deep Galerkin checkpoint")
         try:
             widths = spec["widths"]
-            count = 2 * (len(widths) - 1)
+            scaling = adaptive_activation_mode(spec.get("adaptive_activation"), len(widths) - 2)
+            count = 2 * (len(widths) - 1) + (scaling is not None)
         except (KeyError, TypeError) as error:
             raise ValueError("checkpoint is missing model widths") from error
-        return cls(widths, activation=spec.get("activation", "tanh"),
+        return cls(widths, activation=spec.get("activation", "tanh"), adaptive_activation=scaling,
                    **cls._restore_kwargs(file, spec, device, dtype, count, "feature_map"))
 
 
@@ -1185,6 +1214,7 @@ class Trainer:
         self._checkpoint_base_objective = None
         self._checkpoint_adaptation = None
         self.backend = model.backend
+        self._adaptive_activation = getattr(model, "adaptive_activation", None)
         self.iteration = 0
         xp = self.backend.xp
         self.compiled = self.backend.kind in ("mlx", "jax") if compile is None else bool(compile)
@@ -1353,12 +1383,16 @@ class Trainer:
                 groups = tuple(self._prepare_terms((replace(term, weight=1.),))[1][0] for term in terms)
 
                 def evaluate(parameters, coefficients):
+                    weights = scaled_affines(parameters, self._adaptive_activation)
                     if not gradients:
-                        return xp.stack([group.loss(parameters, coefficients) for group in groups])
+                        return xp.stack([group.loss(weights, coefficients) for group in groups])
                     maxima, means = [], []
                     for group in groups:
-                        _, gradient = group.loss_and_gradient(parameters, coefficients)
-                        absolute = tuple(xp.abs(block) for block in gradient[:len(parameters)])
+                        _, gradient = group.loss_and_gradient(weights, coefficients)
+                        gradient = gradient[:len(weights)]
+                        if self._adaptive_activation is not None:
+                            gradient = scaled_affine_pullback(parameters, gradient, self._adaptive_activation, xp)
+                        absolute = tuple(xp.abs(block) for block in gradient)
                         maxima.append(xp.max(xp.stack([xp.max(block) for block in absolute])))
                         means.append(sum(xp.sum(block) for block in absolute) /
                                      sum(math.prod(block.shape) for block in absolute))
@@ -1377,19 +1411,24 @@ class Trainer:
             parameters, coefficients = parameters[:-1], parameters[-1]
         else:
             coefficients = None
+        effective = scaled_affines(parameters, self._adaptive_activation)
+        xp = self.backend.xp
         if self._grouped_affines:
-            xp = self.backend.xp
             plans = tuple(group.plan for group in self.groups)
             points = tuple(group.stack for group in self.groups)
             slots = tuple(group.output_slots for group in self.groups)
-            jets, tape = grouped_forward(parameters, points, plans, xp, output_slots=slots)
+            jets, tape = grouped_forward(effective, points, plans, xp, output_slots=slots)
             losses, adjoints, _ = zip(*(group.loss_and_adjoint(jet, None, weights)
                                         for group, jet in zip(self.groups, jets)))
             gradients = grouped_pullback(adjoints, tape, plans, xp, output_slots=slots)
-            return sum(losses), gradients
-        result = [group.loss_and_gradient(parameters, coefficients, weights) for group in self.groups]
-        losses, gradients = zip(*result)
-        return sum(losses), tuple(sum(block) for block in zip(*gradients))
+        else:
+            result = [group.loss_and_gradient(effective, coefficients, weights) for group in self.groups]
+            losses, contributions = zip(*result)
+            gradients = tuple(sum(block) for block in zip(*contributions))
+        if self._adaptive_activation is not None:
+            affine = scaled_affine_pullback(parameters, gradients[:len(effective)], self._adaptive_activation, xp)
+            gradients = (*affine, *gradients[len(effective):])
+        return sum(losses), gradients
 
     def loss_and_gradient(self):
         """Return the current scalar loss and layer gradients as host arrays."""
@@ -1407,7 +1446,8 @@ class Trainer:
     def loss(self):
         """Evaluate the current scalar training loss."""
         with self.backend.scope():
-            value = sum(g.loss(self.model.parameters, self.model._coefficients, *self._weight_inputs)
+            weights = scaled_affines(self.model.parameters, self._adaptive_activation)
+            value = sum(g.loss(weights, self.model._coefficients, *self._weight_inputs)
                         for g in self.groups)
             result = float(self.backend.host(value))
         if not math.isfinite(result):

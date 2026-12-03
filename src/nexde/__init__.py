@@ -1,7 +1,7 @@
 """A differentiable collocation solver for strong-form physics-informed networks."""
 
 from .backend import device_info
-from ._activation import Activation, ActivationSpec
+from ._activation import Activation, ActivationSpec, AdaptiveActivation
 from ._version import __version__
 from .adaptive_quadrature import AdaptiveQuadrature
 from .builders import bundle_solver, dgm_solver, multifidelity_solver, operator_solver, solver_1d, solver_2d, solver_nd
@@ -28,7 +28,8 @@ from .tooling import (capabilities, fit_and_predict, fit_grid_and_predict, fit_g
                       fit_mesh_and_predict, fit_mesh_predict_schema, fit_predict_schema, sample_and_predict,
                       sample_predict_schema)
 
-__all__ = ["Activation", "ActivationSpec", "AdaptiveQuadrature", "Box", "CSG", "Chebyshev", "Condition", "DeepGalerkin", "DeepONet", "Ellipsoid", "Expr", "Extrusion",
+__all__ = ["Activation", "ActivationSpec", "AdaptiveActivation", "AdaptiveQuadrature", "Box", "CSG", "Chebyshev",
+           "Condition", "DeepGalerkin", "DeepONet", "Ellipsoid", "Expr", "Extrusion",
            "FeatureMap", "FourierData", "FourierOperator", "FourierSolution", "FourierSolver", "GaussLegendre", "GeneratorInput",
            "GeneratorSpec", "Geometry", "Grid", "Halton", "Hammersley",
            "HardConstraint", "Loss", "MLP", "MeshCondition", "MeshData", "MeshOperator", "MeshSolution", "MeshSolver",

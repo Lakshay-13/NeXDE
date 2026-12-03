@@ -15,7 +15,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 from numpy.typing import ArrayLike
 
-from ._activation import ActivationSpec, activation_name, activation_schedule, stage_activations
+from ._activation import (ActivationSpec, AdaptiveActivation, activation_name, activation_schedule,
+                          adaptive_activation_mode, stage_activations)
 from .adaptive_quadrature import AdaptiveQuadrature, _refine_box
 from .backend import Backend, COMPILE_CHOICES, check_precision, normalize_device
 from ._checkpoint import objective_signature
@@ -39,6 +40,7 @@ _FUNCTIONS = {"cos": cos, "exp": exp, "log": log, "sin": sin, "tanh": tanh}
 _NUMBERS = {"pi": math.pi, "e": math.e}
 _RESERVED = {*_FUNCTIONS, *_NUMBERS, "D"}
 _DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 32], "activation": "tanh",
+             "adaptive_activation": None,
              "lr": None, "seed": 0, "device": "cpu", "dtype": None, "record_every": 100,
              "compile": None, "accuracy_target": None, "optimizer": "adam", "history_size": 10,
              "sampling": "random", "loss": "mse", "adaptive_every": None, "adaptive_weights": False,
@@ -550,9 +552,11 @@ def _read_dgm(raw):
                       activation_name(obj.get("output_activation", "identity"), "output_activation"))
 
 
-def _check_dgm_training_activation(dgm, settings):
+def _check_network_activations(dgm, operator, multifidelity, settings):
     if dgm is not None and settings["activation"] != "tanh" and settings["activation"] != ("tanh",)*len(settings["hidden"]):
         raise ValueError("use dgm gate_activation, candidate_activation, or output_activation instead of training.activation")
+    if settings["adaptive_activation"] is not None and any(model is not None for model in (dgm, operator, multifidelity)):
+        raise ValueError("training.adaptive_activation requires a dense MLP")
 
 
 @dataclass(frozen=True)
@@ -692,7 +696,7 @@ class Problem:
             if count is not None:
                 raw_training.setdefault(key, count)
         settings = _settings(raw_training)
-        _check_dgm_training_activation(dgm, settings)
+        _check_network_activations(dgm, operator, multifidelity, settings)
         if settings["accuracy_target"] is not None and reference is None:
             raise ValueError("an accuracy target needs independent reference expressions")
         return cls(axes, tuple(bounds), fields, equations, conditions, reference, settings,
@@ -713,6 +717,8 @@ def _settings(settings):
     activation = new["activation"]
     new["activation"] = (activation_name(activation, "training.activation") if isinstance(activation, str)
                          else activation_schedule(activation, len(new["hidden"]), "training.activation"))
+    new["adaptive_activation"] = adaptive_activation_mode(
+        new["adaptive_activation"], len(new["hidden"]), "training.adaptive_activation")
     if new["optimizer"] not in ("adam", "lbfgs"):
         raise ValueError("optimizer must be adam or lbfgs")
     if new["sampling"] not in ("random", "latin"):
@@ -950,14 +956,16 @@ def _adaptive_fit(trainer, cfg, interior_regions, initial_terms):
 def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
           warm_start: str | Path | MLP | DeepONet | MultiFidelity | DeepGalerkin | Solution | None = None,
           repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
-          executor: str | None = None, activation: ActivationSpec | None = None, **overrides) -> Solution | RepeatResult:
+          executor: str | None = None, activation: ActivationSpec | None = None,
+          adaptive_activation: AdaptiveActivation | None = None, **overrides) -> Solution | RepeatResult:
     """Fit once or by seed, optionally starting with existing network weights."""
     if not isinstance(problem, Problem):
         problem = Problem.from_dict(problem)
-    options = {"repeats": repeats, "workers": workers, "seeds": seeds, "executor": executor, "activation": activation}
+    options = {"repeats": repeats, "workers": workers, "seeds": seeds, "executor": executor,
+               "activation": activation, "adaptive_activation": adaptive_activation}
     overrides.update((name, value) for name, value in options.items() if value is not None)
     cfg = _settings({**problem.training, **overrides})
-    _check_dgm_training_activation(problem.dgm, cfg)
+    _check_network_activations(problem.dgm, problem.operator, problem.multifidelity, cfg)
     _check_gradient_weighting(problem, cfg)
     if cfg["accuracy_target"] is not None and problem.reference is None:
         raise ValueError("an accuracy target needs independent reference expressions")
@@ -988,11 +996,14 @@ class Solver:
                  geometry: Geometry | Mapping | None = None, regions: Sequence[Region | Mapping] = (),
                  hard_constraints: Mapping | None = None, features: Residual | None = None,
                  reference: Residual | None = None, training: Mapping | None = None, activation: ActivationSpec | None = None,
+                 adaptive_activation: AdaptiveActivation | None = None,
                  train_generator: GeneratorInput | None = None, validation_generator: GeneratorInput | None = None,
                  operator: Mapping | None = None, fokker_planck: Mapping | None = None,
                  multifidelity: Mapping | None = None, dgm: Mapping | None = None):
-        if activation is not None:
-            training = {**({} if training is None else _mapping(training, "training")), "activation": activation}
+        options = {"activation": activation, "adaptive_activation": adaptive_activation}
+        network_options = {key: value for key, value in options.items() if value is not None}
+        if network_options:
+            training = {**({} if training is None else _mapping(training, "training")), **network_options}
         description = {"coordinates": coordinates, "conditions": tuple(conditions),
                        "observations": tuple(observations), "regions": tuple(regions), "geometry": geometry,
                        "reference": reference}
@@ -1065,6 +1076,8 @@ def validate_problem(problem: Problem | Mapping) -> dict:
     activation = activation_schedule(parsed.training["activation"], len(parsed.training["hidden"]))
     if any(name != "tanh" for name in activation):
         report["activation"] = activation
+    if parsed.training.get("adaptive_activation") is not None:
+        report["adaptive_activation"] = parsed.training["adaptive_activation"]
     if parsed.sde is not None:
         report["stochastic"] = parsed.sde.describe()
     quadrature = parsed.training.get("adaptive_quadrature")
@@ -1099,6 +1112,8 @@ def _solve_one(problem, cfg, resume):
     model_type = MLP
     activation = activation_schedule(cfg["activation"], len(cfg["hidden"]))
     architecture = {"widths": widths, "activation": activation}
+    if cfg["adaptive_activation"] is not None:
+        architecture["adaptive_activation"] = cfg["adaptive_activation"]
     definition = {**architecture, "feature_map": problem.feature_map}
     if operator is not None:
         sensors = len(problem.parameters)
@@ -1232,6 +1247,9 @@ def _solve_one(problem, cfg, resume):
         report["dgm"] = problem.dgm.report()
     if any(name != "tanh" for name in activation):
         report["activation"] = activation
+    if cfg["adaptive_activation"] is not None:
+        report["adaptive_activation"] = cfg["adaptive_activation"]
+        report["activation_scales"] = model.activation_scales
     if problem.sde is not None:
         report["stochastic"] = problem.sde.describe()
     if "_initial_weights" in cfg:

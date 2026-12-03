@@ -6,7 +6,7 @@ from dataclasses import replace
 import numpy as np
 from numpy.typing import ArrayLike
 
-from ._activation import ACTIVATION_NAMES
+from ._activation import ACTIVATION_NAMES, ADAPTIVE_ACTIVATIONS
 from ._version import __version__
 from .backend import DEVICE_CHOICES
 from .fourier import FourierData, FourierSolver
@@ -25,6 +25,7 @@ def capabilities() -> dict:
             "examples": list(EXAMPLES), "generators": list(GENERATOR_KINDS), "devices": DEVICE_CHOICES,
             "executors": list(EXECUTORS),
             "activations": list(ACTIVATION_NAMES),
+            "adaptive_activations": list(ADAPTIVE_ACTIVATIONS),
             "python_builders": ["solver_1d", "solver_2d", "solver_nd", "bundle_solver", "operator_solver",
                                 "fourier_operator_solver", "mesh_operator_solver", "multifidelity_solver", "dgm_solver", "sde_solver",
                                 "fokker_planck_solver"],

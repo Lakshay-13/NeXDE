@@ -74,6 +74,19 @@ The supported names are `tanh`, `sin`, `sigmoid`, `softplus`, `silu` (`swish`), 
 
 For multi-fidelity corrections, supply one shared name or one activation specification per correction stage. A stage accepts either a shared name or a name per hidden layer. The Deep Galerkin gate choice also sets the input embedding. Checkpoints store the selected activations, and resume and weight transfer require a matching activation configuration. `nexde capabilities` lists the names for tools.
 
+### Train activation scales
+
+Dense PINNs and parameter bundles accept `adaptive_activation="shared"` for one trainable scale or `"layerwise"` for one per hidden layer. Each scale starts at 1 and multiplies the hidden preactivation before applying the selected function. The optimizer updates the scales alongside the network and any physical coefficients. The result reports `activation_scales` in hidden-layer order, with one entry in shared mode. [Runnable two-field PDE](../examples/activation_system.py)
+
+```python
+from nexde import example, solve
+
+solution = solve(example("activation-system"), adaptive_activation="layerwise")
+print(solution.model.activation_scales)
+```
+
+Use `training.adaptive_activation` in JSON and MCP requests or `--adaptive-activation layerwise` with `nexde solve` and `nexde demo`. Checkpoints retain the learned scales and optimizer moments.
+
 ## Fit a family of solutions
 
 `bundle_solver(coordinates, parameters, equations, ...)` uses the same condition and generator options as `solver_nd`. It trains one field over parameter ranges. A parameter can represent an initial value, boundary data, a coefficient, or the amplitude of a forcing basis. Call `.bind(**parameters)` on the fitted solution, a single repeat, or the full repeat result to fix inputs. Repeat predictions have shape `(seeds, points, fields)`.

@@ -1,0 +1,373 @@
+{
+    "seed": 80311,
+    "steps": 100,
+    "gpu": "NVIDIA RTX PRO 5000 Blackwell, 580.95.05",
+    "versions": {
+        "nexde": "0.9.4.dev8",
+        "numpy": "2.4.6",
+        "jax": "0.10.2",
+        "jaxlib": "0.10.2",
+        "mlx": "0.32.5",
+        "pinnx": "0.0.4"
+    },
+    "wheel_sha256": "9807fdc5bd0b6e676969693ba62dea43e04b277e69d440d445e60731e2c90f47",
+    "profile_script_sha256": "4a73f3ce178228cf493390b69341f4df913f223e15cc3133160c7551eeeb3f3a",
+    "profiles": [
+        {
+            "case": "poisson1d",
+            "profile": {
+                "lowered_s": 0.1005066204816103,
+                "compile_s": 3.0592378238216043,
+                "text_lines": 1487,
+                "operations": {
+                    "parameter": 159,
+                    "dot": 3,
+                    "add": 72,
+                    "bitcast": 102,
+                    "slice": 63,
+                    "broadcast": 97,
+                    "subtract": 28,
+                    "constant": 68,
+                    "multiply": 128,
+                    "concatenate": 22,
+                    "pad": 3,
+                    "reduce": 11,
+                    "tanh": 13,
+                    "sqrt": 6,
+                    "divide": 12,
+                    "get-tuple-element": 152,
+                    "fusion": 26,
+                    "copy": 77,
+                    "dynamic-slice": 2,
+                    "compare": 2,
+                    "iota": 1
+                },
+                "compile_memory": "CompiledMemoryStats(generated_code_size_in_bytes=12432, argument_size_in_bytes=30368, output_size_in_bytes=40156, alias_size_in_bytes=0, temp_size_in_bytes=2528744, host_generated_code_size_in_bytes=0, host_argument_size_in_bytes=0, host_output_size_in_bytes=0, host_alias_size_in_bytes=0, host_temp_size_in_bytes=0)",
+                "fusions": 31,
+                "dots": 3,
+                "while_ops": 1,
+                "conditionals": 1
+            },
+            "diagnostic_fit": {
+                "status": "ok",
+                "dtype": "float32",
+                "steps": 100,
+                "widths": [
+                    1,
+                    48,
+                    48,
+                    1
+                ],
+                "initial_loss": 49.99322509765625,
+                "final_loss": 1.6442455053329468,
+                "total_s": 5.74084435403347,
+                "warm_s": 0.004543403163552284,
+                "first_block_s": 0.004761392250657082,
+                "setup_s": 4.626926162280142,
+                "block_times_s": [
+                    0.004761392250657082,
+                    0.004543403163552284
+                ],
+                "validation": [
+                    {
+                        "updates": 100,
+                        "field_relative_l2": 0.07701303564348667,
+                        "field_relative_by_component": [
+                            0.07701303564348667
+                        ],
+                        "coefficient_relative_error": {}
+                    }
+                ],
+                "time_to_target": null,
+                "host_peak_rss_bytes": 1515134976,
+                "device_peak_allocated_bytes": 167969792
+            },
+            "compiled_hlo_sha256": "cc2c25a0eee00da31d322bf70a6ba116bc611acf87b973b9630469a60ed7fed8"
+        },
+        {
+            "case": "poisson2d-8192",
+            "profile": {
+                "lowered_s": 0.07605459075421095,
+                "compile_s": 3.7433319156989455,
+                "text_lines": 1659,
+                "operations": {
+                    "parameter": 163,
+                    "dot": 3,
+                    "add": 84,
+                    "constant": 76,
+                    "broadcast": 92,
+                    "bitcast": 141,
+                    "slice": 81,
+                    "tanh": 13,
+                    "multiply": 161,
+                    "subtract": 26,
+                    "concatenate": 24,
+                    "pad": 6,
+                    "reduce": 14,
+                    "sqrt": 6,
+                    "divide": 12,
+                    "get-tuple-element": 158,
+                    "fusion": 30,
+                    "copy": 77,
+                    "dynamic-slice": 2,
+                    "compare": 2,
+                    "iota": 1
+                },
+                "compile_memory": "CompiledMemoryStats(generated_code_size_in_bytes=123688, argument_size_in_bytes=30944, output_size_in_bytes=40924, alias_size_in_bytes=0, temp_size_in_bytes=63796712, host_generated_code_size_in_bytes=0, host_argument_size_in_bytes=0, host_output_size_in_bytes=0, host_alias_size_in_bytes=0, host_temp_size_in_bytes=0)",
+                "fusions": 36,
+                "dots": 3,
+                "while_ops": 1,
+                "conditionals": 1
+            },
+            "diagnostic_fit": {
+                "status": "ok",
+                "dtype": "float32",
+                "steps": 100,
+                "widths": [
+                    2,
+                    48,
+                    48,
+                    1
+                ],
+                "initial_loss": 103.25882720947266,
+                "final_loss": 5.47800350189209,
+                "total_s": 6.350689270533621,
+                "warm_s": 0.008262299001216888,
+                "first_block_s": 0.008410201407968998,
+                "setup_s": 5.1963194869458675,
+                "block_times_s": [
+                    0.008410201407968998,
+                    0.008262299001216888
+                ],
+                "validation": [
+                    {
+                        "updates": 100,
+                        "field_relative_l2": 0.17020448947468347,
+                        "field_relative_by_component": [
+                            0.17020448947468347
+                        ],
+                        "coefficient_relative_error": {}
+                    }
+                ],
+                "time_to_target": null,
+                "host_peak_rss_bytes": 1582878720,
+                "device_peak_allocated_bytes": 136314368
+            },
+            "compiled_hlo_sha256": "dac5a8e767c63363f44e7250bd6591e7498dc21b9acddf645a4700f6a805e060"
+        },
+        {
+            "case": "heat1d-8192",
+            "profile": {
+                "lowered_s": 0.07209163345396519,
+                "compile_s": 3.7244293987751007,
+                "text_lines": 1697,
+                "operations": {
+                    "parameter": 176,
+                    "dot": 4,
+                    "add": 68,
+                    "constant": 85,
+                    "broadcast": 102,
+                    "multiply": 161,
+                    "subtract": 27,
+                    "bitcast": 149,
+                    "slice": 76,
+                    "concatenate": 28,
+                    "tanh": 11,
+                    "divide": 18,
+                    "reduce": 13,
+                    "pad": 5,
+                    "sqrt": 6,
+                    "get-tuple-element": 155,
+                    "fusion": 32,
+                    "copy": 77,
+                    "dynamic-slice": 2,
+                    "compare": 2,
+                    "iota": 1
+                },
+                "compile_memory": "CompiledMemoryStats(generated_code_size_in_bytes=88652, argument_size_in_bytes=30944, output_size_in_bytes=40924, alias_size_in_bytes=0, temp_size_in_bytes=50589160, host_generated_code_size_in_bytes=0, host_argument_size_in_bytes=0, host_output_size_in_bytes=0, host_alias_size_in_bytes=0, host_temp_size_in_bytes=0)",
+                "fusions": 38,
+                "dots": 4,
+                "while_ops": 1,
+                "conditionals": 1
+            },
+            "diagnostic_fit": {
+                "status": "ok",
+                "dtype": "float32",
+                "steps": 100,
+                "widths": [
+                    2,
+                    48,
+                    48,
+                    1
+                ],
+                "initial_loss": 7.454189300537109,
+                "final_loss": 2.2579779624938965,
+                "total_s": 6.080055921338499,
+                "warm_s": 0.007507679983973503,
+                "first_block_s": 0.007589995861053467,
+                "setup_s": 5.009221368469298,
+                "block_times_s": [
+                    0.007589995861053467,
+                    0.007507679983973503
+                ],
+                "validation": [
+                    {
+                        "updates": 100,
+                        "field_relative_l2": 0.6700060472874431,
+                        "field_relative_by_component": [
+                            0.6700060472874431
+                        ],
+                        "coefficient_relative_error": {}
+                    }
+                ],
+                "time_to_target": null,
+                "host_peak_rss_bytes": 1593942016,
+                "device_peak_allocated_bytes": 136314368
+            },
+            "compiled_hlo_sha256": "ff91d8de14cde96e3b0aa460cfac7115fb26e09879fd1328f111bada5d6a5688"
+        },
+        {
+            "case": "inverse-diffusion",
+            "profile": {
+                "lowered_s": 0.08027277048677206,
+                "compile_s": 3.6240557646378875,
+                "text_lines": 1584,
+                "operations": {
+                    "parameter": 185,
+                    "dot": 4,
+                    "add": 83,
+                    "bitcast": 79,
+                    "broadcast": 103,
+                    "slice": 34,
+                    "multiply": 153,
+                    "constant": 74,
+                    "reduce": 17,
+                    "subtract": 19,
+                    "concatenate": 7,
+                    "tanh": 11,
+                    "divide": 22,
+                    "sqrt": 7,
+                    "get-tuple-element": 186,
+                    "fusion": 26,
+                    "copy": 89,
+                    "dynamic-slice": 2,
+                    "compare": 2,
+                    "iota": 1
+                },
+                "compile_memory": "CompiledMemoryStats(generated_code_size_in_bytes=13036, argument_size_in_bytes=30380, output_size_in_bytes=40204, alias_size_in_bytes=0, temp_size_in_bytes=2236424, host_generated_code_size_in_bytes=0, host_argument_size_in_bytes=0, host_output_size_in_bytes=0, host_alias_size_in_bytes=0, host_temp_size_in_bytes=0)",
+                "fusions": 34,
+                "dots": 4,
+                "while_ops": 1,
+                "conditionals": 1
+            },
+            "diagnostic_fit": {
+                "status": "ok",
+                "dtype": "float32",
+                "steps": 100,
+                "widths": [
+                    1,
+                    48,
+                    48,
+                    1
+                ],
+                "initial_loss": 10.62432861328125,
+                "final_loss": 4.872976303100586,
+                "total_s": 5.95022329967469,
+                "warm_s": 0.00465631578117609,
+                "first_block_s": 0.005300803110003471,
+                "setup_s": 4.936168686486781,
+                "block_times_s": [
+                    0.005300803110003471,
+                    0.00465631578117609
+                ],
+                "validation": [
+                    {
+                        "updates": 100,
+                        "field_relative_l2": 0.562305987611317,
+                        "field_relative_by_component": [
+                            0.562305987611317
+                        ],
+                        "coefficient_relative_error": {
+                            "kappa": 0.22283202409744263
+                        }
+                    }
+                ],
+                "time_to_target": null,
+                "host_peak_rss_bytes": 1569181696,
+                "device_peak_allocated_bytes": 168017408
+            },
+            "compiled_hlo_sha256": "9da0b172b4f822509c126623036140fd3c95b1852e7e6d6de126c5e23f0be48a"
+        },
+        {
+            "case": "caputo",
+            "profile": {
+                "lowered_s": 0.05701737105846405,
+                "compile_s": 2.8889725832268596,
+                "text_lines": 1210,
+                "operations": {
+                    "parameter": 138,
+                    "dot": 3,
+                    "add": 42,
+                    "bitcast": 79,
+                    "constant": 53,
+                    "reduce": 10,
+                    "slice": 27,
+                    "broadcast": 66,
+                    "tanh": 7,
+                    "multiply": 86,
+                    "subtract": 18,
+                    "concatenate": 9,
+                    "pad": 4,
+                    "sqrt": 6,
+                    "divide": 12,
+                    "get-tuple-element": 152,
+                    "fusion": 23,
+                    "copy": 77,
+                    "dynamic-slice": 2,
+                    "compare": 2,
+                    "iota": 1
+                },
+                "compile_memory": "CompiledMemoryStats(generated_code_size_in_bytes=37756, argument_size_in_bytes=30368, output_size_in_bytes=40156, alias_size_in_bytes=0, temp_size_in_bytes=3151336, host_generated_code_size_in_bytes=0, host_argument_size_in_bytes=0, host_output_size_in_bytes=0, host_alias_size_in_bytes=0, host_temp_size_in_bytes=0)",
+                "fusions": 27,
+                "dots": 3,
+                "while_ops": 1,
+                "conditionals": 1
+            },
+            "diagnostic_fit": {
+                "status": "ok",
+                "dtype": "float32",
+                "steps": 100,
+                "widths": [
+                    1,
+                    48,
+                    48,
+                    1
+                ],
+                "initial_loss": 0.9758003354072571,
+                "final_loss": 0.005629195366054773,
+                "total_s": 5.653982670977712,
+                "warm_s": 0.005170496180653572,
+                "first_block_s": 0.005311266519129276,
+                "setup_s": 4.360369537957013,
+                "block_times_s": [
+                    0.005311266519129276,
+                    0.005170496180653572
+                ],
+                "validation": [
+                    {
+                        "updates": 100,
+                        "field_relative_l2": 0.10505462111520517,
+                        "field_relative_by_component": [
+                            0.10505462111520517
+                        ],
+                        "coefficient_relative_error": {}
+                    }
+                ],
+                "time_to_target": null,
+                "host_peak_rss_bytes": 1534787584,
+                "device_peak_allocated_bytes": 136304896
+            },
+            "compiled_hlo_sha256": "de80562f8dab24e8d8b31ec7a1716935deabcb71b19f41c2f5cc2663964b642e"
+        }
+    ]
+}

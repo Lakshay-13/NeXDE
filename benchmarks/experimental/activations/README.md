@@ -72,6 +72,8 @@ The 0.9.4.dev7 stream fix was verified on Apple Metal with MLX 0.27.1 and 0.32.5
 
 Install the wheel to replay and run from the repository. Use environments with the versions in each raw file's metadata. Build and run each device on the corresponding hardware. [Replay source](replay.py)
 
+The original replay and verifier used for these records are preserved at commit `3b9d586`. The current files also accept optional trainable scales. [Original replay](https://github.com/Lakshay-13/NeXDE/blob/3b9d58662edbdd9e2225da911a0dc3d404ca84d2/benchmarks/experimental/activations/replay.py) · [Original verifier](https://github.com/Lakshay-13/NeXDE/blob/3b9d58662edbdd9e2225da911a0dc3d404ca84d2/benchmarks/experimental/activations/verify.py) · [Trainable scale replay](../adaptive-activations/README.md)
+
 ```sh
 python -m pip install /path/to/nexde.whl
 python benchmarks/experimental/activations/replay.py --device cpu --wheel /path/to/nexde.whl

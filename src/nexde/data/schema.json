@@ -29,6 +29,15 @@
       }
     },
     {
+      "if": {"required": ["training"], "properties": {"training": {
+        "required": ["adaptive_activation"], "properties": {"adaptive_activation": {"enum": ["shared", "layerwise"]}}
+      }}},
+      "then": {
+        "not": {"anyOf": [{"required": ["operator"]}, {"required": ["multifidelity"]}, {"required": ["dgm"]}]},
+        "properties": {"training": {"properties": {"hidden": {"minItems": 1}}}}
+      }
+    },
+    {
       "if": {"required": ["sde"]},
       "then": {
         "properties": {"coordinates": {"maxProperties": 1}},
@@ -371,6 +380,11 @@
         "executor": {"enum": ["auto", "serial", "process", "ray"], "default": "auto"},
         "activation": {"$ref": "#/$defs/activationSchedule", "default": "tanh",
                        "description": "Dense hidden activation. For DeepONet this sets the trunk, and for multi-fidelity it sets the base."},
+        "adaptive_activation": {
+          "enum": ["shared", "layerwise", null],
+          "default": null,
+          "description": "Train a shared preactivation scale or a separate scale per hidden layer of a dense PINN."
+        },
         "hidden": {
           "type": "array",
           "items": {

@@ -185,6 +185,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev9** adds shared and per-layer trainable activation scales for dense PINNs. The periodic PDE example shows learned scales and separate held-out errors for both fields. [Python, JSON, and CLI](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#train-activation-scales) · [Matched timing, loss, and accuracy](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/adaptive-activations/README.md)
 - **0.9.4.dev8** reuses the native CPU derivative stencil for configurable activations. The 4,096-point sine/GELU PDE used 23.1% less fresh time on Apple CPU and 19.7% less on Linux CPU than dev7, with matching held-out accuracy. [Timing, loss, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cpu-activation-stencil/README.md)
 - **0.9.4.dev7** fixes fit synchronization on older supported MLX versions, including Apple Metal with MLX 0.27.1. [Installed verification](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/activations/stream-compatibility.json)
 - **0.9.4.dev6** adds configurable activations across dense PINNs and neural operators, with analytic coordinate derivatives and checkpoint support. The new two-field periodic PDE example uses sine and GELU layers and checks both fields independently. [Activation API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#choose-network-activations) · [Runnable PDE example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/activation_system.py)
@@ -204,7 +205,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 - Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
 - Qualify the strict inverse and fractional workloads at matched accuracy on GPU, including total cost and peak memory.
-- Extend mesh operators to multiscale and rotation-equivariant models, add trainable activation scaling, and investigate distributed fitting of a single field.
+- Extend mesh operators to multiscale and rotation-equivariant models, bring trainable activation scales to operator networks, and investigate distributed fitting of a single field.
 
 ## License and artwork
 

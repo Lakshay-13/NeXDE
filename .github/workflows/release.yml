@@ -43,7 +43,8 @@ jobs:
           "$py" -m pip install dist/*.tar.gz pytest jsonschema
           cd "$RUNNER_TEMP"
           "$py" -m pytest -q "$GITHUB_WORKSPACE/tests/test_examples.py" "$GITHUB_WORKSPACE/tests/test_activations.py" \
-            -k "coupled_heat_cli or packaged_examples_conform or activation_configuration"
+            "$GITHUB_WORKSPACE/tests/test_adaptive_activations.py" \
+            -k "coupled_heat_cli or packaged_examples_conform or activation_configuration or scaled_solver_schema or scaling_resumes"
           "$py" -m pytest -q "$GITHUB_WORKSPACE/tests/test_sampling.py"
       - name: Test the optional Sobol sampler
         run: |
@@ -76,8 +77,8 @@ jobs:
           CIBW_TEST_REQUIRES: pytest jsonschema
           CIBW_TEST_COMMAND: >-
             python -c "from nexde import _cpu_jets" &&
-            python -m pytest -q "{project}/tests/test_examples.py" "{project}/tests/test_repeats.py" "{project}/tests/test_activations.py"
-            -k "coupled_heat_cli or packaged_examples_conform or process_repeats_checkpoint or activation_configuration" &&
+            python -m pytest -q "{project}/tests/test_examples.py" "{project}/tests/test_repeats.py" "{project}/tests/test_activations.py" "{project}/tests/test_adaptive_activations.py"
+            -k "coupled_heat_cli or packaged_examples_conform or process_repeats_checkpoint or activation_configuration or scaled_solver_schema or scaling_resumes" &&
             python -m pytest -q "{project}/tests/test_sampling.py" &&
             python -m pytest -q "{project}/tests/test_mesh_operator.py" -k "cpu_graph or cpu_mesh" &&
             python -m pytest -q "{project}/tests/test_solver.py" -k native_scalar_readout &&

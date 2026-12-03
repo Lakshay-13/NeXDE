@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 from zipfile import BadZipFile
 
+from ._activation import ADAPTIVE_ACTIVATIONS
 from ._version import __version__
 from .backend import DEVICE_CHOICES, device_info
 from .problem import EXAMPLES, Problem, example, problem_schema, solve, validate_problem
@@ -45,6 +46,8 @@ def _training_arguments(parser):
     parser.add_argument("--optimizer", choices=("adam", "lbfgs"))
     parser.add_argument("--lr", type=float)
     parser.add_argument("--compile", action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument("--adaptive-activation", choices=ADAPTIVE_ACTIVATIONS,
+                        help="train one shared scale or a separate scale in each hidden layer")
     parser.add_argument("--adaptive-every", type=int, help="updates between adaptive changes")
     parser.add_argument("--adaptive-weights", choices=("residual", "gradient", "minimax"), help="adaptive loss weighting")
     parser.add_argument("--adaptive-rate", type=float, help="minimax weight update rate")
@@ -150,8 +153,8 @@ def main(argv=None):
                 raise FileExistsError(f"checkpoint already exists: {args.checkpoint}")
             if not args.checkpoint.parent.is_dir():
                 raise FileNotFoundError(f"no checkpoint directory: {args.checkpoint.parent}")
-        names = ("device", "dtype", "steps", "seed", "compile", "optimizer", "lr", "seeds", "repeats",
-                 "workers", "executor", "adaptive_every", "adaptive_weights", "adaptive_sampling", "adaptive_rate")
+        names = ("device", "dtype", "steps", "seed", "compile", "optimizer", "lr", "seeds", "repeats", "workers",
+                 "executor", "adaptive_activation", "adaptive_every", "adaptive_weights", "adaptive_sampling", "adaptive_rate")
         overrides = {key: getattr(args, key) for key in names if getattr(args, key) is not None}
         result = solve(problem, resume=args.resume, warm_start=args.warm_start, **overrides)
         report = result.report.copy()

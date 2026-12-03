@@ -1,0 +1,47 @@
+{
+  "nexde": "0.9.4.dev9",
+  "artifacts_sha256": {
+    "nexde-0.9.4.dev9-cp312-cp312-linux_x86_64.whl": "e35b645b59c709f4490b72258dc919f350ceed7dcfb01ae0ea92824b90ffbca1",
+    "nexde-0.9.4.dev9-cp313-cp313-macosx_11_0_arm64.whl": "b33de68eb619e8a885602d5e209802c3e8fac9f4f1b332f7412db79006bb695d",
+    "nexde-0.9.4.dev9.tar.gz": "0d1d1ce44e9e23ea9b26af392319e6f8d15ee1ebdbf04119c1943c34d76055de"
+  },
+  "systems": {
+    "apple": {
+      "full_suite_passed": 359,
+      "full_suite_skipped": 76,
+      "live_stdio_mcp": "passed",
+      "public_pde_device_and_mode_checks": 8,
+      "max_independent_field_relative_l2": 0.01142555821446785,
+      "repeat_device_checks": 2,
+      "max_repeat_difference_from_serial": 0.0
+    },
+    "linux": {
+      "full_suite_passed": 384,
+      "full_suite_skipped": 51,
+      "live_stdio_mcp": "passed",
+      "public_pde_device_and_mode_checks": 10,
+      "max_independent_field_relative_l2": 0.010112201997075502,
+      "repeat_device_checks": 2,
+      "max_repeat_difference_from_serial": 0.0
+    }
+  },
+  "additional_checks": {
+    "clean_apple_wheel_install": {
+      "pip_check": "passed",
+      "targeted_schema_and_resume": 2
+    },
+    "clean_apple_source_install": {
+      "pip_check": "passed",
+      "targeted_schema_and_resume": 2,
+      "cli_layerwise_pde": "passed"
+    },
+    "clean_linux_wheel_install": {
+      "pip_check": "passed",
+      "targeted_schema_resume_and_bundle": 4,
+      "cli_layerwise_pde": "passed"
+    },
+    "apple_wheel_and_source_metadata": "twine check --strict passed",
+    "apple_and_linux_wheel_metadata": "lowercase distribution, import, CLI and MCP entry points verified",
+    "legacy_predictions": "exact from pinnrun 0.1.6 and resumed pinnfit 0.6.0"
+  }
+}
