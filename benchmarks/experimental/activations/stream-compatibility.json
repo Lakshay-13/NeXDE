@@ -1,0 +1,174 @@
+{
+  "version": "0.9.4.dev7",
+  "reproduced_older_runtime_failure": "MLX 0.27.1 expects a Stream for synchronize. The preceding release passed a device.",
+  "recorded_dev6_tests": "See the paired benchmark and device records in README.md.",
+  "artifact_sha256": {
+    "nexde-0.9.4.dev7.tar.gz": "959028e44040a87fef9bff3d9e804ef260e84cae70b1023c8155ab2ab37b2923",
+    "nexde-0.9.4.dev7-cp313-cp313-macosx_11_0_arm64.whl": "954e647f69296d55fbee66b3799bc3293e6f8bdeabc9f6472e83852dd18730f5",
+    "nexde-0.9.4.dev7-cp312-cp312-linux_x86_64.whl": "bfe692a3cb8ef63b02660c87ff27faf279ac483b7b856538d65206cfd3184399"
+  },
+  "source_snapshot_sha256": "e594224e86fd846c5551bc23ad784c56a0381a6dff4c0a3ee2acbc5f750f6d25",
+  "clean_source_distribution": {
+    "import": "nexde",
+    "cli": "nexde",
+    "distribution": "nexde",
+    "dependencies_ok": true
+  },
+  "tests": {
+    "apple_full": {
+      "passed": 327,
+      "skipped": 73
+    },
+    "linux_activation_mlx_tools_repeats": {
+      "passed": 36,
+      "skipped": 3
+    }
+  },
+  "match_to_dev6_current_mlx": {
+    "metal": "identical field errors and training loss",
+    "cuda": "identical field errors and training loss"
+  },
+  "routes": [
+    {
+      "runtime": "mlx 0.27.1",
+      "status": "passed",
+      "device": {
+        "device": "metal",
+        "dtype": "float32",
+        "supported_dtypes": [
+          "float32"
+        ],
+        "available": true,
+        "runtime": "mlx",
+        "native_derivatives": "metal",
+        "message": null
+      },
+      "wheel_sha256": "954e647f69296d55fbee66b3799bc3293e6f8bdeabc9f6472e83852dd18730f5",
+      "field_relative_l2": [
+        0.004899756148003605,
+        0.01800152300593413
+      ],
+      "final_training_loss": 4.033287041238509e-05,
+      "steps": 200,
+      "repeats": {
+        "workers": 2,
+        "executor": "process",
+        "seeds": [
+          172,
+          211
+        ],
+        "max_difference_serial": 0.0,
+        "max_sampled_absolute_error": 0.00013493470797854012
+      }
+    },
+    {
+      "runtime": "mlx 0.32.5",
+      "status": "passed",
+      "device": {
+        "device": "metal",
+        "dtype": "float32",
+        "supported_dtypes": [
+          "float32"
+        ],
+        "available": true,
+        "runtime": "mlx",
+        "native_derivatives": "metal",
+        "message": null
+      },
+      "wheel_sha256": "954e647f69296d55fbee66b3799bc3293e6f8bdeabc9f6472e83852dd18730f5",
+      "field_relative_l2": [
+        0.007001990340507574,
+        0.01744060109172012
+      ],
+      "final_training_loss": 4.2178657167823985e-05,
+      "steps": 200,
+      "repeats": {
+        "workers": 2,
+        "executor": "process",
+        "seeds": [
+          172,
+          211
+        ],
+        "max_difference_serial": 0.0,
+        "max_sampled_absolute_error": 4.081897387819833e-05
+      }
+    },
+    {
+      "runtime": "mlx 0.32.5 with CUDA",
+      "status": "passed",
+      "device": {
+        "device": "cuda-mlx",
+        "dtype": "float32",
+        "supported_dtypes": [
+          "float32"
+        ],
+        "available": true,
+        "runtime": "mlx",
+        "native_derivatives": "cuda",
+        "message": null
+      },
+      "wheel_sha256": "bfe692a3cb8ef63b02660c87ff27faf279ac483b7b856538d65206cfd3184399",
+      "field_relative_l2": [
+        0.007600363610357352,
+        0.020325024373096443
+      ],
+      "final_training_loss": 4.0636608900967985e-05,
+      "steps": 200,
+      "repeats": {
+        "workers": 2,
+        "executor": "process",
+        "seeds": [
+          172,
+          211
+        ],
+        "max_difference_serial": 0.0,
+        "max_sampled_absolute_error": 3.700427661257333e-05
+      }
+    },
+    {
+      "runtime": "torch 2.10.0+cu130",
+      "status": "passed",
+      "device": {
+        "device": "cuda",
+        "dtype": "float32",
+        "supported_dtypes": [
+          "float32",
+          "float64"
+        ],
+        "available": true,
+        "runtime": "torch",
+        "native_derivatives": null,
+        "message": null
+      },
+      "wheel_sha256": "bfe692a3cb8ef63b02660c87ff27faf279ac483b7b856538d65206cfd3184399",
+      "field_relative_l2": [
+        0.004990034151998429,
+        0.015912441591710583
+      ],
+      "final_training_loss": 4.2688974644988775e-05,
+      "steps": 200,
+      "repeats": {
+        "workers": 2,
+        "executor": "process",
+        "seeds": [
+          172,
+          211
+        ],
+        "max_difference_serial": 0.0,
+        "max_sampled_absolute_error": 0.00013547114978151864
+      }
+    }
+  ],
+  "legacy_migration": {
+    "wheel_sha256": "954e647f69296d55fbee66b3799bc3293e6f8bdeabc9f6472e83852dd18730f5",
+    "nexde": "0.9.4.dev7",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  }
+}

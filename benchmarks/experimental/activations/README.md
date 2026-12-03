@@ -66,6 +66,8 @@ The two-seed 8,192-point Apple CPU-XLA Poisson check retained identical losses a
 
 The recorded phase used Apple M3 Max and Intel Xeon w7-2475X hosts and an NVIDIA RTX PRO 5000 Blackwell. Raw records contain exact package versions, measured wheel hashes, and individual runs. [Apple CPU](apple-cpu.jsonl) · [Linux CPU](linux-cpu.jsonl) · [Metal](metal.jsonl) · [CUDA](cuda.jsonl) · [Record checksums](SHA256SUMS)
 
+The 0.9.4.dev7 stream fix was verified on Apple Metal with MLX 0.27.1 and 0.32.5 and on NVIDIA with MLX 0.32.5. The current MLX routes reproduced the dev6 public example's field errors and loss exactly. Two workers agreed exactly with serial predictions on those routes and on PyTorch CUDA. The timing tables above identify the dev6 wheels that were measured. [Stream compatibility and clean-install records](stream-compatibility.json)
+
 ## Reproduce
 
 Install the wheel to replay and run from the repository. Use environments with the versions in each raw file's metadata. Build and run each device on the corresponding hardware. [Replay source](replay.py)

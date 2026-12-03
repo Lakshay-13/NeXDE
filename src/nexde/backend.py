@@ -214,7 +214,7 @@ class Backend:
 
     def synchronize(self):
         if self.kind == "mlx":
-            self.xp.synchronize(self.mlx_device)
+            self.xp.synchronize(self.xp.default_stream(self.mlx_device))
         elif self.kind == "jax":
             self.jax.block_until_ready(self.pending)
         elif self.device == "mps":

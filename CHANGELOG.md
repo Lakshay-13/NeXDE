@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev7
+
+- Synchronize the selected MLX device's default stream explicitly. Older supported MLX releases accept a stream argument, and the same call works on current Metal and CUDA MLX. [MLX stream API](https://ml-explore.github.io/mlx/build/html/python/_autosummary/mlx.core.synchronize.html)
+
 ## 0.9.4.dev6
 
 - Select a shared or per-layer activation for dense, DeepONet and multi-fidelity models. Deep Galerkin adds separate gate, candidate and output choices. Fourier blocks and mesh message passing accept the same built-in names. [Activation API](docs/python.md#choose-network-activations)

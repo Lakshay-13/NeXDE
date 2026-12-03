@@ -1,9 +1,30 @@
 """Check intermediate MLX training graphs and public checkpoint semantics."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
 from nexde import MLP, Term, Trainer, coordinate, device_info, field, sin
+from nexde.backend import Backend
+
+
+def test_mlx_synchronizes_the_selected_devices_default_stream():
+    device, stream = object(), object()
+    synchronized = []
+
+    def default_stream(selected):
+        assert selected is device
+        return stream
+
+    def synchronize(selected):
+        assert selected is stream
+        synchronized.append(selected)
+
+    backend = SimpleNamespace(kind="mlx", mlx_device=device,
+                              xp=SimpleNamespace(default_stream=default_stream, synchronize=synchronize))
+    Backend.synchronize(backend)
+    assert synchronized == [stream]
 
 
 @pytest.mark.parametrize("device", ["metal", "cuda-mlx"])
