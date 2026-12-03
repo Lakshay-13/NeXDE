@@ -80,9 +80,9 @@ A matched DeepXDE ablation replaced its derivative interface with direct PyTorch
 
 ## Compare libraries
 
-The comparison charges startup, setup, compilation, fitting, and validation to fresh time. Warm fit and time to a common independent error target are reported separately. Every published benchmark includes the final common objective, held-out error, and slower or missed cases. [Benchmark index](benchmarks/README.md)
+The comparison charges startup, setup, compilation, fitting, and validation to fresh time. Warm fit and time to a common independent error target are reported separately. The fitting tables show final common loss and held-out error, including slower runs and missed accuracy gates. [Benchmark index](benchmarks/README.md)
 
-### Compiled controls on a 4,981-vertex mesh
+### Released and compiled controls on a 4,981-vertex mesh
 
 Medians from the 0.9.3.dev22 installed-wheel replay, across three paired seeds. Each pair of numbers gives NeXDE / control. See the full report for exact per-seed ratios, the 1,670-vertex case, memory, and results against released PhysicsNeMo and PINA.
 

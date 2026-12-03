@@ -1,0 +1,42 @@
+{
+  "commit": "eb1c9d0fda2153f03cab122d18575f78b460326d",
+  "paired_workflows": 30,
+  "artifacts": {
+    "mac": {
+      "final": "nexde-0.9.3.dev23-cp313-cp313-macosx_11_0_arm64.whl",
+      "sha256": "47397cc891ecc0a588b787e8c0a44485ee7301f03dd6baec9852c5cc3c4469b2",
+      "measured_sha256": "84a714e20b72ca8c31c971ea17b959494321d4e12a73e370466fc62d60d60689",
+      "previous_sha256": "f35c9faa3092212f8c97087eb07abb5369eaaaa87b9918511931dad373585276",
+      "tests": "265 passed, 62 skipped",
+      "device_routes": 7,
+      "repeats": {
+        "repeats-metal": {
+          "executor": "process",
+          "max_delta": 3.5762786865234375e-07
+        }
+      }
+    },
+    "linux": {
+      "final": "nexde-0.9.3.dev23-cp312-cp312-linux_x86_64.whl",
+      "sha256": "07ed54a5f743076dd5f3695f65d3dc69a7dba16a6258acdbe472b07c0c04e2a4",
+      "measured_sha256": "b5ae4fbdb8def8309f29c6bac0b20ff1ff9bc9ea491de8f95171f9d754c9ce88",
+      "previous_sha256": "805a82d729af7d39920ff154aaedfe94c14bf53f6617e6ad484501f55f2f5339",
+      "tests": "283 passed, 44 skipped",
+      "device_routes": 11,
+      "repeats": {
+        "repeats-cuda-mlx": {
+          "executor": "process",
+          "max_delta": 5.662441253662109e-07
+        },
+        "repeats-ray": {
+          "executor": "ray",
+          "max_delta": 0.0
+        },
+        "repeats-cpu": {
+          "executor": "process",
+          "max_delta": 0.0
+        }
+      }
+    }
+  }
+}
