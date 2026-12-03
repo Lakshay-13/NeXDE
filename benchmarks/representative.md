@@ -80,6 +80,8 @@ The matched 4,096-point heat replay tested both nexde CPU routes alongside DeepX
 
 A host-specific C++ build using `-march=native` returned identical checked field predictions in the 250-update development probe. Its measured warm ratio against the portable build was `1.013` for Poisson and `0.991` for heat.
 
+An additional one-seed development run used smaller point blocks at 4,096 and 8,192 points. Blocking reduced native CPU time by 29.3% on the largest Linux Poisson case. That case still took 3.03 times the compiled JAX fresh time. [Losses, accuracy, memory, and all block sizes](experimental/cpu-tiles/RESULTS.md)
+
 ## GPU development diagnostics
 
 The first-layer compactness experiment paired all 13 workloads across three development seeds on each GPU. Its initial loss and gradients matched on Metal. The large Poisson and heat cases used roughly 5–8% less fresh time than the original Metal route. The CUDA prototype used runtime compilation for the new kernel. It added startup time and left the warm time higher on several large cases. The installed release enables the compact path on Metal. The generated CUDA shader sources and all 26 portable shader assets match the preceding release.
