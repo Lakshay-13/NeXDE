@@ -1,3 +1,4 @@
+from array import array
 from itertools import permutations
 import json
 import subprocess
@@ -178,6 +179,43 @@ def test_cpu_graph_reduction_matches_the_array_fallback(dtype, monkeypatch):
     fallback = _meshgraph._RowSum(groups, 6, backend)(values)
     np.testing.assert_array_equal(actual, expected)
     np.testing.assert_array_equal(fallback, expected)
+
+
+@pytest.mark.parametrize("format", ["i", "l", "I", "q"])
+def test_cpu_mesh_index_buffers(format):
+    if _meshgraph._mesh_stencil_forward is None:
+        pytest.skip("optional CPU mesh kernels are unavailable")
+    send, receive, offsets = (array(format, values) for values in ([0, 1], [1, 0], [0, 1, 2]))
+    field = np.array([[5.], [8.]])
+    output = np.empty_like(field)
+    vertices = np.array([[1., 2.], [3., 4.]])
+    edges = np.zeros_like(field)
+    weights = np.array([[2.], [-2.]])
+    jets = np.empty((2, 2, 1))
+    scratch = np.empty_like(field)
+    if format in ("I", "q") or send.itemsize != 4:
+        for kernel, args in (
+            (_meshgraph._scatter_rows, (field, receive, output)),
+            (_meshgraph._add_edge_endpoints, (vertices, edges, send, receive)),
+            (_meshgraph._mesh_stencil_forward, (field, weights, offsets, receive, jets)),
+        ):
+            with pytest.raises(TypeError, match="int32 indices"):
+                kernel(*args)
+        return
+
+    _meshgraph._scatter_rows(field, receive, output)
+    np.testing.assert_array_equal(output, [[8.], [5.]])
+    _meshgraph._add_edge_endpoints(vertices, edges, send, receive)
+    np.testing.assert_array_equal(edges, [[5.], [5.]])
+    _meshgraph._sum_edge_endpoints(vertices, edges, send, receive)
+    np.testing.assert_array_equal(vertices, [[5., 5.], [5., 5.]])
+    _meshgraph._mesh_stencil_forward(field, weights, offsets, receive, jets)
+    np.testing.assert_array_equal(jets, [[[5.], [8.]], [[6.], [6.]]])
+    _meshgraph._mesh_stencil_pullback(jets, weights, offsets, receive, output, scratch)
+    np.testing.assert_array_equal(output, [[-19.], [32.]])
+    receive[1] = -1
+    with pytest.raises(ValueError, match="outside"):
+        _meshgraph._add_edge_endpoints(vertices, edges, send, receive)
 
 
 @pytest.mark.parametrize("dtype", ["float32", "float64"])

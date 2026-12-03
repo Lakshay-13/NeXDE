@@ -78,7 +78,8 @@ jobs:
             python -c "from nexde import _cpu_jets" &&
             python -m pytest -q "{project}/tests/test_examples.py" "{project}/tests/test_repeats.py"
             -k "coupled_heat_cli or packaged_examples_conform or process_repeats_checkpoint" &&
-            python -m pytest -q "{project}/tests/test_sampling.py"
+            python -m pytest -q "{project}/tests/test_sampling.py" &&
+            python -m pytest -q "{project}/tests/test_mesh_operator.py" -k "cpu_graph or cpu_mesh"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: distribution-wheels-${{ matrix.os }}

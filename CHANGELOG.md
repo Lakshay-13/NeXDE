@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3.dev34
+
+- Support both native representations of signed 32-bit mesh indices on Windows in row reductions, endpoint passes, and Taylor stencils. Test the native mesh kernels in the wheel workflow.
+
 ## 0.9.3.dev31
 
 - Add seeded Hammersley and Sobol sampling, plus Chebyshev roots and extrema, through the public Python and JSON generator interfaces. Sobol uses the optional `qmc` extra. [Generator example](examples/collocation_generators.py)

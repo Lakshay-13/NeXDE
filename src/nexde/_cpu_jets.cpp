@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <new>
 #include <tuple>
 #include <type_traits>
@@ -34,6 +35,11 @@ struct Buffer {
         return view.format[0] == format && view.format[1] == '\0'
             && view.itemsize == static_cast<Py_ssize_t>(itemsize)
             && reinterpret_cast<std::uintptr_t>(view.buf) % alignment == 0;
+    }
+
+    bool has_int32_indices() const {
+        return has_type('i', sizeof(std::int32_t), alignof(std::int32_t))
+            || (sizeof(long) == sizeof(std::int32_t) && has_type('l', sizeof(long), alignof(long)));
     }
 
     bool has_shape(const Buffer& other) const {
@@ -621,19 +627,26 @@ PyObject* tanh_python(PyObject*, PyObject* args) {
 }
 #endif
 
+inline std::int32_t read_int32_index(const char* data, Py_ssize_t index) {
+    // A signed C long on Windows can have the same width as int without aliasing int.
+    std::int32_t value;
+    std::memcpy(&value, data + index * sizeof(value), sizeof(value));
+    return value;
+}
+
 template <class T>
 bool scatter_rows(const Buffer& input, const Buffer& groups, const Buffer& output) {
     const auto rows = input.view.shape[0];
     const auto destinations = output.view.shape[0];
     const auto width = input.view.len / input.view.itemsize / rows;
     const T* __restrict values = input.data<T>();
-    const auto* __restrict indices = groups.data<std::int32_t>();
+    const auto* __restrict indices = groups.data<char>();
     T* __restrict result = output.data<T>();
     bool valid = true;
     Py_BEGIN_ALLOW_THREADS
     std::fill(result, result + destinations * width, T(0));
     for (Py_ssize_t row = 0; row < rows; ++row) {
-        const auto destination = indices[row];
+        const auto destination = read_int32_index(indices, row);
         if (destination < 0 || destination >= destinations) {
             valid = false;
             break;
@@ -667,7 +680,7 @@ PyObject* scatter_rows_python(PyObject*, PyObject* args) {
                   && output.has_type('f', sizeof(float), alignof(float));
     const bool f64 = input.has_type('d', sizeof(double), alignof(double))
                   && output.has_type('d', sizeof(double), alignof(double));
-    if (!(f32 || f64) || !groups.has_type('i', sizeof(std::int32_t), alignof(std::int32_t))) {
+    if (!(f32 || f64) || !groups.has_int32_indices()) {
         PyErr_SetString(PyExc_TypeError, "scatter needs float32 or float64 values and int32 indices");
         return nullptr;
     }
@@ -685,14 +698,14 @@ bool edge_endpoints(const Buffer& vertices, const Buffer& edges, const Buffer& s
     const auto width = edges.view.shape[1];
     auto* vertex_data = vertices.data<T>();
     auto* edge_data = edges.data<T>();
-    const auto* first = send.data<std::int32_t>();
-    const auto* second = receive.data<std::int32_t>();
+    const auto* first = send.data<char>();
+    const auto* second = receive.data<char>();
     bool valid = true;
     Py_BEGIN_ALLOW_THREADS
     if constexpr (Transpose) std::fill(vertex_data, vertex_data + vertex_count*2*width, T(0));
     for (Py_ssize_t edge = 0; edge < edge_count; ++edge) {
-        const auto src = static_cast<Py_ssize_t>(first[edge]);
-        const auto dst = static_cast<Py_ssize_t>(second[edge]);
+        const auto src = static_cast<Py_ssize_t>(read_int32_index(first, edge));
+        const auto dst = static_cast<Py_ssize_t>(read_int32_index(second, edge));
         if (src < 0 || src >= vertex_count || dst < 0 || dst >= vertex_count) {
             valid = false;
             break;
@@ -734,8 +747,7 @@ PyObject* edge_endpoints_python(PyObject*, PyObject* args) {
                   && output.has_type('f', sizeof(float), alignof(float));
     const bool f64 = input.has_type('d', sizeof(double), alignof(double))
                   && output.has_type('d', sizeof(double), alignof(double));
-    if (!(f32 || f64) || !send.has_type('i', sizeof(std::int32_t), alignof(std::int32_t))
-                      || !receive.has_type('i', sizeof(std::int32_t), alignof(std::int32_t))) {
+    if (!(f32 || f64) || !send.has_int32_indices() || !receive.has_int32_indices()) {
         PyErr_SetString(PyExc_TypeError, "edge endpoints need float32 or float64 values and int32 indices");
         return nullptr;
     }
@@ -793,8 +805,8 @@ bool mesh_stencil(const Buffer& input, const Buffer& weights, const Buffer& offs
     const auto size = vertices * features;
     const auto* __restrict source = input.data<T>();
     const auto* __restrict coefficients = weights.data<T>();
-    const auto* split = offsets.data<std::int32_t>();
-    const auto* column = neighbors.data<std::int32_t>();
+    const auto* split = offsets.data<char>();
+    const auto* column = neighbors.data<char>();
     auto* __restrict result = output.data<T>();
     auto* __restrict outgoing = scratch.data<T>();
     const auto edges = neighbors.view.shape[0];
@@ -809,15 +821,15 @@ bool mesh_stencil(const Buffer& input, const Buffer& weights, const Buffer& offs
     }
     for (Py_ssize_t vertex = 0; vertex < vertices && valid; ++vertex) {
         const auto row = vertex * features;
-        const auto start = split[vertex];
-        const auto end = split[vertex + 1];
+        const auto start = read_int32_index(split, vertex);
+        const auto end = read_int32_index(split, vertex + 1);
         if (start < 0 || end < start || end > edges || (!vertex && start != 0)
                 || (vertex + 1 == vertices && end != edges)) {
             valid = false;
             break;
         }
         for (auto edge = start; edge < end; ++edge) {
-            const auto index = column[edge];
+            const auto index = read_int32_index(column, edge);
             if (index < 0 || index >= vertices) {
                 valid = false;
                 break;
@@ -885,8 +897,7 @@ PyObject* mesh_stencil_python(PyObject*, PyObject* args) {
     };
     const bool f32 = matching('f', sizeof(float), alignof(float));
     const bool f64 = matching('d', sizeof(double), alignof(double));
-    if ((!f32 && !f64) || !offsets.has_type('i', sizeof(std::int32_t), alignof(std::int32_t))
-            || !neighbors.has_type('i', sizeof(std::int32_t), alignof(std::int32_t))) {
+    if ((!f32 && !f64) || !offsets.has_int32_indices() || !neighbors.has_int32_indices()) {
         PyErr_SetString(PyExc_TypeError, "mesh stencil needs common float32 or float64 values and int32 indices");
         return nullptr;
     }
