@@ -70,6 +70,22 @@ The pooled field error uses the independent reference and the loss is the final 
 | Index-one DAE | Compiled MLX jet AD | 1.639 | 0.896 | 0.842 | 2.67778e-5 | 0.5457% | 1,087.1 | 16.1 |
 | Index-one DAE | PINNx | 12.656 | 0.129 | 12.531 | 2.67778e-5 | 0.5457% | 2,216.2 | 128.8 |
 
+## Inverse precision audit
+
+This diagnostic used the installed 0.9.4.dev9 wheel to investigate the fixed-work inverse miss. NeXDE CUDA MLX and compiled MLX autodiff used full float32 on the same NVIDIA GPU. A float64 JAX forward-mode implementation ran on the workstation CPU with the same input samples, observed labels, initial weights, width, and 1,500-update Adam schedule. All three arms held the fitting objective fixed. Interleaved runs recorded gradients and field checks at eight checkpoints from initialization through update 1,500. The timing replay above provides the performance evidence. [Diagnostic source](inverse_gradient_audit.py) · [Raw state checks](inverse-gradients.jsonl)
+
+At the same initialization, both CUDA gradients were within `1.21e-7` relative L2 error of the float64 gradient across all five trials. On seed 80329 the maximum difference between the two CUDA parameter states was `7.45e-8` at update 100 and `3.13e-3` at update 1,500. The float64 trajectory had lower coefficient error on the two development diffusion seeds and higher error on the frozen miss. On the final CUDA weights for seed 80329, minimizing the training objective in the diffusivity alone would move its signed error from −34.87 to −49.79 ppm. These observations favor evaluating changes to joint optimization over a precision-only fix for this case.
+
+| Case | Seed | NeXDE CUDA MLX | Compiled MLX autodiff | CPU-XLA float64 |
+|---|---:|---:|---:|---:|
+| Inverse diffusion | 96907 | +340.34 ppm | +360.97 ppm | +260.19 ppm |
+| Inverse diffusion | 96931 | +783.44 ppm | +821.71 ppm | +697.53 ppm |
+| Inverse field | 96907 | −883.34 ppm | −883.34 ppm | −882.29 ppm |
+| Inverse field | 96931 | −2,013.50 ppm | −2,013.50 ppm | −2,017.12 ppm |
+| Inverse diffusion | 80329 | −34.87 ppm | −12.46 ppm | −137.84 ppm |
+
+Signed relative coefficient errors compare the last fixed-budget iterate to the known physical value. The same-state CUDA gradient checks use the change in the first Adam moment from zero. Conditional optima use the float64 gradient and curvature in the coefficient direction with the network fixed. The raw record also includes the common loss and held-out field error.
+
 ## Reproduce
 
 Use an installed 0.9.4.dev8 wheel and the versions in the raw metadata. The comparison ran with JAX/JAXLIB 0.10.2, MLX 0.32.5 and PINNx 0.0.4. Select an idle NVIDIA device. [Source and record checksums](SHA256SUMS)
@@ -89,4 +105,15 @@ NEXDE_HLO_FILE=/tmp/nexde-poisson.hlo python "$probe/profile_compile.py" \
   --worker --device cuda --case poisson1d --seed 80311 --method nexde-cuda-xla \
   --dev-steps 100 --gradient /tmp/nexde-poisson.npy \
   --started "$(python -c 'from time import perf_counter; print(perf_counter())')"
+```
+
+To repeat the inverse audit, install the 0.9.4.dev9 wheel with the dependency versions recorded in `inverse-gradients.jsonl`. Use the same CUDA environment and run the development seeds and frozen diagnostic separately.
+
+```sh
+for case in inverse-diffusion inverse-field; do
+  for seed in 96907 96931; do
+    python "$probe/inverse_gradient_audit.py" --wheel /path/to/nexde.whl --case "$case" --seed "$seed"
+  done
+done
+python "$probe/inverse_gradient_audit.py" --wheel /path/to/nexde.whl --case inverse-diffusion --seed 80329
 ```
