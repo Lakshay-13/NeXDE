@@ -142,15 +142,15 @@ Median fresh time was lower against each library on both cases. On the 4,096-poi
 
 ### Representative cross-device benchmarks
 
-The installed 0.9.4.dev10 preview ran 13 ODE and PDE workloads per device with three paired seeds. The staged policy used readout refinement on two inverse problems. Each clock uses the fastest eligible compiled control. All 39 primary pairs per device qualified. Bold values cleared the 15% suite gate.
+The installed 0.9.4.dev12 preview ran 13 ODE, PDE, and DAE workloads per device with three paired seeds. The staged policy used readout refinement on two inverse problems. Each clock uses the fastest eligible external control. All 39 primary pairs per device qualified. Bold values cleared the 15% suite gate.
 
 | Device | Fresh time change | Warm fit change | Time to common target change |
 |---|---:|---:|---:|
-| Apple CPU | **−36.5%** | **−17.9%** | **−74.8%** |
-| Apple Metal | **−28.5%** | **−39.7%** | −14.2% |
-| NVIDIA CUDA | **−30.6%** | +146.8% | −12.6% |
+| Apple CPU | **−37.1%** | **−17.5%** | **−75.5%** |
+| Apple Metal | **−34.6%** | **−39.6%** | **−22.1%** |
+| NVIDIA CUDA | **−30.4%** | +150.1% | −13.1% |
 
-On the strict CUDA inverse-diffusion seed, readout refinement lowered coefficient error from 34.87 ppm to 1.07 ppm. PINNx led the CUDA warm clock in all 39 comparisons. The full report includes the original 1,500-step Adam comparison, each case's timings and losses, peak memory, and missed gates. [Current representative replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev10.md) · [Previous replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev35.md)
+On the strict CUDA inverse-diffusion seed, readout refinement lowered coefficient error from 34.87 ppm to 1.07 ppm. PINNx led the CUDA warm clock in all 39 comparisons. The full report includes the original 1,500-step Adam comparison, each case's timings and losses, peak memory, and missed gates. [Current representative replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev12.md) · [Previous replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev10.md)
 
 In the 0.9.4.dev6 replay of a 4,096-point coupled PDE with sine and GELU layers, NeXDE took 39.5% less paired fresh time than compiled JAX on Apple CPU, 39.8% less on Linux CPU, and 39.7% less than compiled MLX on NVIDIA CUDA. On Metal the fresh advantage over compiled MLX was 10.3%, below the 15% target. Each comparison matched the held-out accuracy across three seeds. [DeepXDE and compiled controls, with loss, error, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/activations/README.md)
 

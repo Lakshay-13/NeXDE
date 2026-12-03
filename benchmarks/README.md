@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The 0.9.4.dev12 representative replay completed 501 fresh processes. The staged schedule cleared the 15% fresh-time gate on Apple CPU, Apple Metal, and NVIDIA CUDA, and the warm and time-to-target gates on Apple CPU and Metal. CUDA reached the common target 13.1% sooner and PINNx led the warm comparisons. [All workloads, timings, losses, and memory](representative-dev12.md)
+
 The 0.9.4.dev12 preview reuses affine readout Jacobians. Installed wheel comparisons include five matched workloads on Apple CPU, Linux CPU, Metal, and CUDA. Each pair reports final loss, independent field and coefficient checks, and fresh and warm timings. [Paired readout results](experimental/joint-readout/affine-cache.md)
 
 The 0.9.4.dev11 preview fits weak, integral, and fractional problems through the readout optimizer. The Caputo replay records both the eight-update fit and the direct two-update follow-up. It includes matched CPU, Metal, and NVIDIA records and the CUDA time-to-target miss. [Caputo timing, loss, and installed verification](experimental/joint-readout/caputo.md)
@@ -36,7 +38,7 @@ Each comparison fixes workloads, devices, precision, seeds, accuracy gates, and 
 
 The direct 0.9.4.dev8 replay on Apple M3 Max compares DeepXDE 1.15.1, NeuroDiffEq 0.7.0, PINA 0.3.2.post2611, TorchPhysics 1.1.2, NVIDIA PhysicsNeMo 2.3.0, PINNx 0.0.4, and NeuralPDE.jl 7.5.0 on both Poisson and heat. All 42 pairs passed the frozen accuracy gates. [README timings and losses](../README.md#published-library-benchmarks) · [Full measurements](published-cpu-dev8.md) · [Historical 0.8.0 comparison](published-cpu.md) · [Frozen protocol](nexde-protocol.md#frozen-direct-comparison)
 
-The 0.9.4.dev10 representative suite ran 501 fresh processes. The staged policy cleared the 15% fresh-time gate on Apple CPU, Apple Metal, and NVIDIA CUDA. CPU cleared the time-to-target gate. Metal and CUDA missed that gate, and PINNx led the CUDA warm clock. The original CUDA Adam accuracy miss remains visible against compiled MLX AD. [Latest representative replay](representative-dev10.md) · [Previous replay](representative-dev35.md)
+The 0.9.4.dev10 representative suite ran 501 fresh processes. The staged policy cleared the 15% fresh-time gate on Apple CPU, Apple Metal, and NVIDIA CUDA. CPU cleared the time-to-target gate. Metal and CUDA missed that gate, and PINNx led the CUDA warm clock. The original CUDA Adam accuracy miss remains visible against compiled MLX AD. [Dev10 representative replay](representative-dev10.md) · [Previous replay](representative-dev35.md)
 
 The installed 0.9.3.dev27 replay rechecked DeepXDE and NeuroDiffEq on both CPU workloads. All 12 pairs qualified. The same release reran the strict CUDA inverse case and reproduced the fixed-budget coefficient miss against compiled MLX AD. [New timings, losses, and raw results](published-cpu-dev27.md)
 
