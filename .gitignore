@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+.venv/
+build/
+dist/
+*.whl
+*.npz
+.DS_Store
+
+# Local release verification and research records.
+/benchmarks/results/
+/benchmarks/local/
+/benchmarks/RESULTS.md
+/benchmarks/DEVELOPMENT_RESULTS_093.md
+/legacy/
+*.local.md

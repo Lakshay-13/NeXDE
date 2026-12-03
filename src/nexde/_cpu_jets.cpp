@@ -1,0 +1,808 @@
+#define PY_SSIZE_T_CLEAN
+#include <Python.h>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <new>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+#if defined(__APPLE__) && defined(__aarch64__)
+#include <Accelerate/Accelerate.h>
+#include <limits>
+#endif
+
+namespace {
+
+struct Buffer {
+    Py_buffer view{};
+
+    ~Buffer() {
+        if (view.obj) PyBuffer_Release(&view);
+    }
+
+    bool get(PyObject* object, bool writable = false) {
+        const int flags = PyBUF_C_CONTIGUOUS | PyBUF_FORMAT | (writable ? PyBUF_WRITABLE : 0);
+        return PyObject_GetBuffer(object, &view, flags) == 0;
+    }
+
+    bool has_type(char format, std::size_t itemsize, std::size_t alignment) const {
+        return view.format[0] == format && view.format[1] == '\0'
+            && view.itemsize == static_cast<Py_ssize_t>(itemsize)
+            && reinterpret_cast<std::uintptr_t>(view.buf) % alignment == 0;
+    }
+
+    bool has_shape(const Buffer& other) const {
+        if (view.ndim != other.view.ndim) return false;
+        for (int i = 0; i < view.ndim; ++i) {
+            if (view.shape[i] != other.view.shape[i]) return false;
+        }
+        return true;
+    }
+
+    bool overlaps(const Buffer& other) const {
+        const auto left = reinterpret_cast<std::uintptr_t>(view.buf);
+        const auto right = reinterpret_cast<std::uintptr_t>(other.view.buf);
+        return left <= right ? right - left < static_cast<std::size_t>(view.len)
+                             : left - right < static_cast<std::size_t>(other.view.len);
+    }
+
+    template <class T>
+    T* data() const {
+        return static_cast<T*>(view.buf);
+    }
+};
+
+using Pairs = std::vector<std::pair<int, int>>;
+
+bool read_pairs(PyObject* object, int first_count, Pairs& pairs) {
+    if (first_count < 1 || !PyTuple_Check(object)) return false;
+    const auto count = PyTuple_GET_SIZE(object);
+    if (static_cast<std::size_t>(count) > pairs.max_size()) return false;
+    pairs.reserve(static_cast<std::size_t>(count));
+    for (Py_ssize_t k = 0; k < count; ++k) {
+        PyObject* pair = PyTuple_GET_ITEM(object, k);
+        if (!PyTuple_Check(pair) || PyTuple_GET_SIZE(pair) != 2) return false;
+        const long a = PyLong_AsLong(PyTuple_GET_ITEM(pair, 0));
+        const long b = PyLong_AsLong(PyTuple_GET_ITEM(pair, 1));
+        if (PyErr_Occurred() || a < 1 || a > first_count || b < 1 || b > first_count) return false;
+        pairs.emplace_back(static_cast<int>(a), static_cast<int>(b));
+    }
+    return true;
+}
+
+// Process one contiguous derivative plane at a time so the compiler can
+// vectorize across collocation points and hidden features.
+template <class T>
+void push(const T* __restrict linear, const T* __restrict value, T* __restrict first,
+          T* __restrict out, std::size_t size, std::size_t lo, std::size_t hi,
+          int first_count, const Pairs& pairs) {
+    for (std::size_t i = lo; i < hi; ++i) {
+        first[i] = T(1) - value[i] * value[i];
+        out[i] = value[i];
+    }
+    for (std::size_t k = 1; k <= static_cast<std::size_t>(first_count); ++k) {
+        T* __restrict slot = out + k * size;
+        const T* __restrict source = linear + k * size;
+        for (std::size_t i = lo; i < hi; ++i) slot[i] = first[i] * source[i];
+    }
+    std::size_t index = static_cast<std::size_t>(first_count) + 1;
+    for (const auto& [a, b] : pairs) {
+        T* __restrict slot = out + index * size;
+        const T* __restrict source = linear + index * size;
+        const T* __restrict left = linear + a * size;
+        const T* __restrict right = linear + b * size;
+        for (std::size_t i = lo; i < hi; ++i) {
+            const T second = T(-2) * value[i] * first[i];
+            slot[i] = first[i] * source[i] + second * left[i] * right[i];
+        }
+        ++index;
+    }
+}
+
+template <class T>
+void pull(const T* __restrict linear, const T* __restrict value, const T* __restrict first,
+          const T* __restrict adjoint, T* __restrict out, std::size_t size, std::size_t lo, std::size_t hi,
+          int first_count, const Pairs& pairs) {
+    for (std::size_t i = lo; i < hi; ++i) out[i] = first[i] * adjoint[i];
+    for (std::size_t k = 1; k <= static_cast<std::size_t>(first_count); ++k) {
+        T* __restrict slot = out + k * size;
+        const T* __restrict source = linear + k * size;
+        const T* __restrict bar = adjoint + k * size;
+        for (std::size_t i = lo; i < hi; ++i) {
+            const T second = T(-2) * value[i] * first[i];
+            out[i] += second * source[i] * bar[i];
+            slot[i] = first[i] * bar[i];
+        }
+    }
+    std::size_t index = static_cast<std::size_t>(first_count) + 1;
+    for (const auto& [a, b] : pairs) {
+        T* __restrict slot = out + index * size;
+        const T* __restrict source = linear + index * size;
+        const T* __restrict bar = adjoint + index * size;
+        const T* __restrict left = linear + a * size;
+        const T* __restrict right = linear + b * size;
+        for (std::size_t i = lo; i < hi; ++i) {
+            const T second = T(-2) * value[i] * first[i];
+            const T third = (T(6) * value[i] * value[i] - T(2)) * first[i];
+            out[i] += bar[i] * (second * source[i] + third * left[i] * right[i]);
+            slot[i] = first[i] * bar[i];
+        }
+        T* left_out = out + a * size;
+        T* right_out = out + b * size;
+        if (a == b) {
+            for (std::size_t i = lo; i < hi; ++i) {
+                const T contribution = T(-2) * value[i] * first[i] * left[i] * bar[i];
+                left_out[i] += contribution;
+                left_out[i] += contribution;
+            }
+        } else {
+            for (std::size_t i = lo; i < hi; ++i) {
+                const T second = T(-2) * value[i] * first[i];
+                left_out[i] += second * right[i] * bar[i];
+                right_out[i] += second * left[i] * bar[i];
+            }
+        }
+        ++index;
+    }
+}
+
+// Fixed stencils let the compiler vectorize the whole pullback across lanes.
+// Keeping that lane's adjoints in registers avoids rereading derivative planes.
+template <class T, int first_count, int... pair_slots>
+void push_fixed(const T* __restrict linear, const T* __restrict value, T* __restrict first,
+                T* __restrict out, std::size_t size) {
+    constexpr std::array<int, sizeof...(pair_slots)> slots{pair_slots...};
+    for (std::size_t i = 0; i < size; ++i) {
+        const T h = value[i];
+        const T d1 = T(1) - h*h;
+        const T d2 = T(-2)*h*d1;
+        first[i] = d1;
+        out[i] = h;
+        for (int k = 1; k <= first_count; ++k) {
+            out[k*size+i] = d1*linear[k*size+i];
+        }
+        for (std::size_t k = 0; k < slots.size()/2; ++k) {
+            const auto index = (first_count+1+k)*size+i;
+            out[index] = d1*linear[index] + d2*linear[slots[2*k]*size+i]*linear[slots[2*k+1]*size+i];
+        }
+    }
+}
+
+template <class T, int first_count, int... pair_slots>
+void pull_fixed(const T* __restrict linear, const T* __restrict value, const T* __restrict first,
+                const T* __restrict adjoint, T* __restrict out, std::size_t size) {
+    constexpr std::array<int, sizeof...(pair_slots)> slots{pair_slots...};
+    for (std::size_t i = 0; i < size; ++i) {
+        const T h = value[i];
+        const T d1 = first[i];
+        const T d2 = T(-2)*h*d1;
+        const T d3 = (T(6)*h*h - T(2))*d1;
+        T bar0 = d1*adjoint[i];
+        std::array<T, first_count> first_bar;
+        for (int k = 1; k <= first_count; ++k) {
+            const auto index = k*size+i;
+            bar0 += d2*linear[index]*adjoint[index];
+            first_bar[k-1] = d1*adjoint[index];
+        }
+        for (std::size_t k = 0; k < slots.size()/2; ++k) {
+            const auto index = (first_count+1+k)*size+i;
+            const auto a = slots[2*k];
+            const auto b = slots[2*k+1];
+            const T left = linear[a*size+i];
+            const T right = linear[b*size+i];
+            const T bar = adjoint[index];
+            bar0 += bar*(d2*linear[index] + d3*left*right);
+            first_bar[a-1] += d2*right*bar;
+            first_bar[b-1] += d2*left*bar;
+            out[index] = d1*bar;
+        }
+        out[i] = bar0;
+        for (int k = 1; k <= first_count; ++k) out[k*size+i] = first_bar[k-1];
+    }
+}
+
+template <class T>
+void apply_stencil(const T* linear, const T* value, T* first, const T* adjoint,
+                   T* out, std::size_t size, int first_count, const Pairs& pairs, bool reverse) {
+    const auto fixed = [=](auto stencil) {
+        const auto execute = [=](auto first_size, auto... slots) {
+            constexpr int count = decltype(first_size)::value;
+            if (reverse) pull_fixed<T, count, decltype(slots)::value...>(linear, value, first, adjoint, out, size);
+            else push_fixed<T, count, decltype(slots)::value...>(linear, value, first, out, size);
+        };
+        std::apply(execute, stencil);
+    };
+    using One = std::integral_constant<int, 1>;
+    using Two = std::integral_constant<int, 2>;
+    // Wider stencils and large planes benefit from contiguous, cache-sized tiles.
+    const bool short_planes = size <= 32768;
+    if (short_planes && first_count == 1 && pairs.empty()) {
+        fixed(std::tuple{One{}});
+    } else if (short_planes && first_count == 1 && pairs.size() == 1) {
+        fixed(std::tuple{One{}, One{}, One{}});
+    } else if (short_planes && first_count == 2 && pairs.empty()) {
+        fixed(std::tuple{Two{}});
+    } else if (short_planes && first_count == 2 && pairs.size() == 1 && pairs[0] == std::pair{1, 1}) {
+        fixed(std::tuple{Two{}, One{}, One{}});
+    } else if (short_planes && first_count == 2 && pairs.size() == 1 && pairs[0] == std::pair{1, 2}) {
+        fixed(std::tuple{Two{}, One{}, Two{}});
+    } else if (short_planes && first_count == 2 && pairs.size() == 1 && pairs[0] == std::pair{2, 2}) {
+        fixed(std::tuple{Two{}, Two{}, Two{}});
+    } else {
+        constexpr std::size_t tile_lanes = 512;
+        const auto tile = size > 16384 ? tile_lanes : size;
+        for (std::size_t lo = 0; lo < size; lo += tile) {
+            const auto hi = lo+tile < size ? lo+tile : size;
+            if (reverse) pull(linear, value, first, adjoint, out, size, lo, hi, first_count, pairs);
+            else push(linear, value, first, out, size, lo, hi, first_count, pairs);
+        }
+    }
+}
+
+template <class T>
+bool run(char format, const Buffer& linear, const Buffer& value, const Buffer& first,
+         const Buffer& adjoint, const Buffer& out, int first_count, const Pairs& pairs,
+         bool reverse) {
+    const auto compatible = [format](const Buffer& buffer) {
+        return buffer.has_type(format, sizeof(T), alignof(T));
+    };
+    if (!compatible(linear) || !compatible(value) || !compatible(first)
+            || !compatible(out) || (reverse && !compatible(adjoint))) return false;
+    const auto size = static_cast<std::size_t>(value.view.len) / sizeof(T);
+    Py_BEGIN_ALLOW_THREADS
+    apply_stencil(linear.data<T>(), value.data<T>(), first.data<T>(), adjoint.data<T>(),
+                  out.data<T>(), size, first_count, pairs, reverse);
+    Py_END_ALLOW_THREADS
+    return true;
+}
+
+PyObject* apply(PyObject* args, bool reverse) {
+    PyObject *linear_obj, *value_obj, *first_obj, *adjoint_obj, *out_obj, *pairs_obj;
+    int first_count;
+    if (reverse) {
+        if (!PyArg_ParseTuple(args, "OOOOOiO", &linear_obj, &value_obj, &first_obj, &adjoint_obj,
+                              &out_obj, &first_count, &pairs_obj)) return nullptr;
+    } else if (!PyArg_ParseTuple(args, "OOOOiO", &linear_obj, &value_obj, &first_obj,
+                                 &out_obj, &first_count, &pairs_obj)) {
+        return nullptr;
+    }
+
+    Pairs pairs;
+    try {
+        if (!read_pairs(pairs_obj, first_count, pairs)) {
+            if (!PyErr_Occurred()) PyErr_SetString(PyExc_ValueError, "invalid coordinate derivative plan");
+            return nullptr;
+        }
+    } catch (const std::bad_alloc&) {
+        return PyErr_NoMemory();
+    }
+
+    Buffer linear, value, first, adjoint, out;
+    if (!linear.get(linear_obj) || !value.get(value_obj) || !first.get(first_obj, !reverse)
+            || (reverse && !adjoint.get(adjoint_obj)) || !out.get(out_obj, true)) return nullptr;
+    const auto slots = 1 + static_cast<std::size_t>(first_count) + pairs.size();
+    if (linear.view.ndim != 3 || linear.view.shape[0] != static_cast<Py_ssize_t>(slots)
+            || value.view.ndim != 2 || value.view.shape[0] != linear.view.shape[1]
+            || value.view.shape[1] != linear.view.shape[2] || value.view.len == 0
+            || !first.has_shape(value) || !out.has_shape(linear)
+            || (reverse && !adjoint.has_shape(linear))) {
+        PyErr_SetString(PyExc_ValueError, "CPU jet buffers do not match the coordinate derivative plan");
+        return nullptr;
+    }
+    if (out.overlaps(linear) || out.overlaps(value) || out.overlaps(first)
+            || (reverse ? out.overlaps(adjoint) : first.overlaps(linear) || first.overlaps(value))) {
+        PyErr_SetString(PyExc_ValueError, "CPU jet output buffers must be disjoint from the other buffers");
+        return nullptr;
+    }
+    if (!run<float>('f', linear, value, first, adjoint, out, first_count, pairs, reverse)
+            && !run<double>('d', linear, value, first, adjoint, out, first_count, pairs, reverse)) {
+        PyErr_SetString(PyExc_TypeError, "CPU jet buffers must have the same native, aligned float32 or float64 type");
+        return nullptr;
+    }
+    Py_RETURN_NONE;
+}
+
+PyObject* push_python(PyObject*, PyObject* args) { return apply(args, false); }
+PyObject* pull_python(PyObject*, PyObject* args) { return apply(args, true); }
+
+// Univariate third and fourth spatial derivatives of tanh(z). The reverse
+// pass transposes the input jet Jacobian, including the derivative in z0.
+template <class T, int Order, bool Reverse>
+void univariate(const T* __restrict linear, const T* __restrict value,
+                const T* __restrict adjoint, T* __restrict out, std::size_t size) {
+    for (std::size_t i = 0; i < size; ++i) {
+        const T h = value[i];
+        const T h2 = h*h;
+        const T d1 = T(1) - h2;
+        const T d2 = T(-2)*h*d1;
+        const T d3 = (T(6)*h2 - T(2))*d1;
+        const T z1 = linear[size+i];
+        const T z2 = linear[2*size+i];
+        const T z3 = linear[3*size+i];
+        const T z11 = z1*z1;
+        const T d4 = (T(16) - T(24)*h2)*h*d1;
+        if constexpr (!Reverse) {
+            out[i] = h;
+            out[size+i] = d1*z1;
+            out[2*size+i] = d1*z2 + d2*z11;
+            out[3*size+i] = d1*z3 + T(3)*d2*z1*z2 + d3*z11*z1;
+            if constexpr (Order == 4) {
+                const T z4 = linear[4*size+i];
+                out[4*size+i] = d1*z4 + d2*(T(4)*z1*z3+T(3)*z2*z2) + T(6)*d3*z11*z2 + d4*z11*z11;
+            }
+        } else {
+            const T q1 = adjoint[size+i];
+            const T q2 = adjoint[2*size+i];
+            const T q3 = adjoint[3*size+i];
+            T bar0 = d1*adjoint[i] + d2*z1*q1 + (d2*z2+d3*z11)*q2
+                + (d2*z3+T(3)*d3*z1*z2+d4*z11*z1)*q3;
+            T bar1 = d1*q1 + T(2)*d2*z1*q2 + T(3)*(d2*z2+d3*z11)*q3;
+            T bar2 = d1*q2 + T(3)*d2*z1*q3;
+            T bar3 = d1*q3;
+            if constexpr (Order == 4) {
+                const T z4 = linear[4*size+i];
+                const T q4 = adjoint[4*size+i];
+                const T d5 = (T(16)+T(120)*h2*(h2-T(1)))*d1;
+                bar0 += (d2*z4+d3*(T(4)*z1*z3+T(3)*z2*z2)+T(6)*d4*z11*z2+d5*z11*z11)*q4;
+                bar1 += (T(4)*d2*z3+T(12)*d3*z1*z2+T(4)*d4*z11*z1)*q4;
+                bar2 += T(6)*(d2*z2+d3*z11)*q4;
+                bar3 += T(4)*d2*z1*q4;
+                out[4*size+i] = d1*q4;
+            }
+            out[i] = bar0;
+            out[size+i] = bar1;
+            out[2*size+i] = bar2;
+            out[3*size+i] = bar3;
+        }
+    }
+}
+
+template <class T, bool Reverse>
+bool run_univariate(char format, const Buffer& linear, const Buffer& value,
+                    const Buffer& adjoint, const Buffer& out) {
+    const auto compatible = [format](const Buffer& buffer) {
+        return buffer.has_type(format, sizeof(T), alignof(T));
+    };
+    if (!compatible(linear) || !compatible(value) || !compatible(out) || (Reverse && !compatible(adjoint))) {
+        return false;
+    }
+    const auto size = static_cast<std::size_t>(value.view.len) / sizeof(T);
+    Py_BEGIN_ALLOW_THREADS
+    if (linear.view.shape[0] == 4) {
+        univariate<T, 3, Reverse>(linear.data<T>(), value.data<T>(), adjoint.data<T>(), out.data<T>(), size);
+    } else {
+        univariate<T, 4, Reverse>(linear.data<T>(), value.data<T>(), adjoint.data<T>(), out.data<T>(), size);
+    }
+    Py_END_ALLOW_THREADS
+    return true;
+}
+
+template <bool Reverse>
+PyObject* univariate_python(PyObject*, PyObject* args) {
+    PyObject *linear_obj, *value_obj, *adjoint_obj, *out_obj;
+    if constexpr (Reverse) {
+        if (!PyArg_ParseTuple(args, "OOOO", &linear_obj, &value_obj, &adjoint_obj, &out_obj)) return nullptr;
+    } else {
+        if (!PyArg_ParseTuple(args, "OOO", &linear_obj, &value_obj, &out_obj)) return nullptr;
+    }
+    Buffer linear, value, adjoint, out;
+    if (!linear.get(linear_obj) || !value.get(value_obj) || (Reverse && !adjoint.get(adjoint_obj))
+            || !out.get(out_obj, true)) return nullptr;
+    if (linear.view.ndim != 3 || (linear.view.shape[0] != 4 && linear.view.shape[0] != 5)
+            || value.view.ndim != 2 || value.view.shape[0] != linear.view.shape[1]
+            || value.view.shape[1] != linear.view.shape[2] || value.view.len == 0
+            || !out.has_shape(linear) || (Reverse && !adjoint.has_shape(linear))) {
+        PyErr_SetString(PyExc_ValueError, "CPU univariate jets need matching third- or fourth-order buffers");
+        return nullptr;
+    }
+    if (out.overlaps(linear) || out.overlaps(value) || (Reverse && out.overlaps(adjoint))) {
+        PyErr_SetString(PyExc_ValueError, "CPU univariate jet output must be disjoint from all inputs");
+        return nullptr;
+    }
+    if (!run_univariate<float, Reverse>('f', linear, value, adjoint, out)
+            && !run_univariate<double, Reverse>('d', linear, value, adjoint, out)) {
+        PyErr_SetString(PyExc_TypeError, "CPU jet buffers must have the same native, aligned float32 or float64 type");
+        return nullptr;
+    }
+    Py_RETURN_NONE;
+}
+
+// The first affine map of the physical coordinates has constant first derivatives
+// and zero higher derivatives. Carry only the weight rows for the first derivatives.
+template <class T, int first_count, int... pair_slots>
+void push_coordinates(T* __restrict field, const T* __restrict slopes,
+                      std::size_t lanes, std::size_t width) {
+    constexpr std::array<int, sizeof...(pair_slots)> slots{pair_slots...};
+    for (std::size_t row = 0; row < lanes; row += width) {
+        for (std::size_t col = 0; col < width; ++col) {
+            const auto i = row + col;
+            const T value = field[i];
+            const T first = T(1) - value * value;
+            const T second = T(-2) * value * first;
+            for (int k = 0; k < first_count; ++k) {
+                field[(k+1)*lanes+i] = first * slopes[k*width+col];
+            }
+            for (std::size_t k = 0; k < slots.size()/2; ++k) {
+                const T left = slopes[slots[2*k]*width+col];
+                const T right = slopes[slots[2*k+1]*width+col];
+                field[(first_count+1+k)*lanes+i] = second * left * right;
+            }
+        }
+    }
+}
+
+template <class T, int first_count, int... pair_slots>
+void pull_coordinates(const T* __restrict value, const T* __restrict slopes,
+                      const T* __restrict adjoint, T* __restrict primal_bar, T* __restrict slope_bar,
+                      std::size_t lanes, std::size_t width) {
+    constexpr std::array<int, sizeof...(pair_slots)> slots{pair_slots...};
+    std::fill_n(slope_bar, first_count*width, T(0));
+    for (std::size_t row = 0; row < lanes; row += width) {
+        for (std::size_t col = 0; col < width; ++col) {
+            const auto i = row + col;
+            const T h = value[i];
+            const T first = T(1) - h*h;
+            const T second = T(-2)*h*first;
+            const T third = (T(6)*h*h - T(2))*first;
+            T base = first * adjoint[i];
+            std::array<T, first_count> bars;
+            for (int k = 0; k < first_count; ++k) {
+                const T bar = adjoint[(k+1)*lanes+i];
+                bars[k] = first * bar;
+                base += second * slopes[k*width+col] * bar;
+            }
+            for (std::size_t k = 0; k < slots.size()/2; ++k) {
+                const auto a = slots[2*k], b = slots[2*k+1];
+                const T left = slopes[a*width+col], right = slopes[b*width+col];
+                const T bar = adjoint[(first_count+1+k)*lanes+i];
+                base += bar * (third * left * right);
+                bars[a] += second * right * bar;
+                bars[b] += second * left * bar;
+            }
+            primal_bar[i] = base;
+            for (int k = 0; k < first_count; ++k) slope_bar[k*width+col] += bars[k];
+        }
+    }
+}
+
+// Canonical second-order slots for a pair of first derivative axes are xx, xy, yy.
+template <class Execute>
+void coordinate_stencil(int first_count, int mask, Execute execute) {
+    using Zero = std::integral_constant<int, 0>;
+    using One = std::integral_constant<int, 1>;
+    using Two = std::integral_constant<int, 2>;
+    if (first_count == 1) {
+        if (mask == 0) execute(One{});
+        else execute(One{}, Zero{}, Zero{});
+        return;
+    }
+    switch (mask) {
+        case 0: execute(Two{}); break;
+        case 1: execute(Two{}, Zero{}, Zero{}); break;
+        case 2: execute(Two{}, Zero{}, One{}); break;
+        case 3: execute(Two{}, Zero{}, Zero{}, Zero{}, One{}); break;
+        case 4: execute(Two{}, One{}, One{}); break;
+        case 5: execute(Two{}, Zero{}, Zero{}, One{}, One{}); break;
+        case 6: execute(Two{}, Zero{}, One{}, One{}, One{}); break;
+        case 7: execute(Two{}, Zero{}, Zero{}, Zero{}, One{}, One{}, One{}); break;
+    }
+}
+
+template <class T>
+bool run_coordinates(char format, const Buffer& slopes, const Buffer& field, const Buffer& adjoint,
+                     const Buffer& primal, const Buffer& slope_bar, int mask, bool reverse) {
+    const auto compatible = [format](const Buffer& buffer) {
+        return buffer.has_type(format, sizeof(T), alignof(T));
+    };
+    if (!compatible(slopes) || !compatible(field)
+            || (reverse && (!compatible(adjoint) || !compatible(primal) || !compatible(slope_bar)))) return false;
+    const auto width = static_cast<std::size_t>(field.view.shape[2]);
+    const auto lanes = static_cast<std::size_t>(field.view.shape[1]) * width;
+    const auto execute = [&](auto count, auto... slots) {
+        if (reverse) {
+            pull_coordinates<T, decltype(count)::value, decltype(slots)::value...>(
+                field.data<T>(), slopes.data<T>(), adjoint.data<T>(), primal.data<T>(), slope_bar.data<T>(),
+                lanes, width);
+        } else {
+            push_coordinates<T, decltype(count)::value, decltype(slots)::value...>(
+                field.data<T>(), slopes.data<T>(), lanes, width);
+        }
+    };
+    Py_BEGIN_ALLOW_THREADS
+    coordinate_stencil(static_cast<int>(slopes.view.shape[0]), mask, execute);
+    Py_END_ALLOW_THREADS
+    return true;
+}
+
+PyObject* apply_coordinates(PyObject* args, bool reverse) {
+    PyObject *slopes_obj, *field_obj, *pairs_obj, *adjoint_obj, *primal_obj, *slope_bar_obj;
+    if (reverse) {
+        if (!PyArg_ParseTuple(args, "OOOOOO", &slopes_obj, &field_obj, &adjoint_obj, &primal_obj,
+                              &slope_bar_obj, &pairs_obj)) return nullptr;
+    } else if (!PyArg_ParseTuple(args, "OOO", &slopes_obj, &field_obj, &pairs_obj)) {
+        return nullptr;
+    }
+    Buffer slopes, field, adjoint, primal, slope_bar;
+    if (!slopes.get(slopes_obj) || !field.get(field_obj, !reverse)
+            || (reverse && (!adjoint.get(adjoint_obj) || !primal.get(primal_obj, true)
+                            || !slope_bar.get(slope_bar_obj, true)))) return nullptr;
+
+    Pairs pairs;
+    try {
+        if (slopes.view.ndim != 2 || slopes.view.shape[0] < 1 || slopes.view.shape[0] > 2
+                || !read_pairs(pairs_obj, static_cast<int>(slopes.view.shape[0]), pairs)) {
+            if (!PyErr_Occurred()) PyErr_SetString(PyExc_ValueError, "invalid affine coordinate derivative plan");
+            return nullptr;
+        }
+    } catch (const std::bad_alloc&) {
+        return PyErr_NoMemory();
+    }
+    int mask = 0;
+    for (const auto& [a, b] : pairs) {
+        const int bit = a == b ? 1 << (2*(a-1)) : 2;
+        if (a > b || bit <= mask) {
+            PyErr_SetString(PyExc_ValueError, "coordinate derivative pairs must be unique and ordered");
+            return nullptr;
+        }
+        mask |= bit;
+    }
+    const auto slots = 1 + slopes.view.shape[0] + static_cast<Py_ssize_t>(pairs.size());
+    if (field.view.ndim != 3 || field.view.shape[0] != slots || field.view.shape[1] == 0
+            || field.view.shape[2] == 0 || field.view.shape[2] != slopes.view.shape[1]
+            || (reverse && (!adjoint.has_shape(field) || primal.view.ndim != 2
+                            || primal.view.shape[0] != field.view.shape[1] || primal.view.shape[1] != field.view.shape[2]
+                            || !slope_bar.has_shape(slopes)))) {
+        PyErr_SetString(PyExc_ValueError, "CPU coordinate jet buffers do not match the derivative plan");
+        return nullptr;
+    }
+    if ((!reverse && field.overlaps(slopes))
+            || (reverse && (primal.overlaps(field) || primal.overlaps(slopes) || primal.overlaps(adjoint)
+                            || slope_bar.overlaps(field) || slope_bar.overlaps(slopes) || slope_bar.overlaps(adjoint)
+                            || primal.overlaps(slope_bar)))) {
+        PyErr_SetString(PyExc_ValueError, "CPU coordinate jet output buffers must be disjoint");
+        return nullptr;
+    }
+    if (!run_coordinates<float>('f', slopes, field, adjoint, primal, slope_bar, mask, reverse)
+            && !run_coordinates<double>('d', slopes, field, adjoint, primal, slope_bar, mask, reverse)) {
+        PyErr_SetString(PyExc_TypeError, "CPU coordinate jet buffers must have the same native, aligned float type");
+        return nullptr;
+    }
+    Py_RETURN_NONE;
+}
+
+PyObject* coordinate_push_python(PyObject*, PyObject* args) { return apply_coordinates(args, false); }
+PyObject* coordinate_pull_python(PyObject*, PyObject* args) { return apply_coordinates(args, true); }
+
+#if defined(__APPLE__) && defined(__aarch64__)
+template <class T>
+bool vector_tanh(void (*function)(T*, const T*, const int*), char format,
+                 const Buffer& input, const Buffer& output) {
+    if (!input.has_type(format, sizeof(T), alignof(T))
+            || !output.has_type(format, sizeof(T), alignof(T))) return false;
+    const T* source = input.data<T>();
+    T* target = output.data<T>();
+    auto remaining = static_cast<std::size_t>(input.view.len) / sizeof(T);
+    constexpr auto max_count = static_cast<std::size_t>(std::numeric_limits<int>::max());
+    Py_BEGIN_ALLOW_THREADS
+    while (remaining) {
+        const int count = static_cast<int>(std::min(remaining, max_count));
+        function(target, source, &count);
+        source += count;
+        target += count;
+        remaining -= count;
+    }
+    Py_END_ALLOW_THREADS
+    return true;
+}
+
+PyObject* tanh_python(PyObject*, PyObject* args) {
+    PyObject *input_obj, *output_obj;
+    if (!PyArg_ParseTuple(args, "OO", &input_obj, &output_obj)) return nullptr;
+    Buffer input, output;
+    if (!input.get(input_obj) || !output.get(output_obj, true)) return nullptr;
+    if (!output.has_shape(input)) {
+        PyErr_SetString(PyExc_ValueError, "CPU tanh buffers must have the same shape");
+        return nullptr;
+    }
+    if (output.overlaps(input)) {
+        PyErr_SetString(PyExc_ValueError, "CPU tanh buffers must be disjoint");
+        return nullptr;
+    }
+    if (!vector_tanh(vvtanhf, 'f', input, output) && !vector_tanh(vvtanh, 'd', input, output)) {
+        PyErr_SetString(PyExc_TypeError, "CPU tanh buffers must have the same native, aligned float32 or float64 type");
+        return nullptr;
+    }
+    Py_RETURN_NONE;
+}
+#endif
+
+template <class T>
+bool scatter_rows(const Buffer& input, const Buffer& groups, const Buffer& output) {
+    const auto rows = input.view.shape[0];
+    const auto destinations = output.view.shape[0];
+    const auto width = input.view.len / input.view.itemsize / rows;
+    const T* __restrict values = input.data<T>();
+    const auto* __restrict indices = groups.data<std::int32_t>();
+    T* __restrict result = output.data<T>();
+    bool valid = true;
+    Py_BEGIN_ALLOW_THREADS
+    std::fill(result, result + destinations * width, T(0));
+    for (Py_ssize_t row = 0; row < rows; ++row) {
+        const auto destination = indices[row];
+        if (destination < 0 || destination >= destinations) {
+            valid = false;
+            break;
+        }
+        auto* target = result + destination * width;
+        auto* source = values + row * width;
+        for (Py_ssize_t j = 0; j < width; ++j) target[j] += source[j];
+    }
+    Py_END_ALLOW_THREADS
+    return valid;
+}
+
+PyObject* scatter_rows_python(PyObject*, PyObject* args) {
+    PyObject *input_obj, *groups_obj, *output_obj;
+    if (!PyArg_ParseTuple(args, "OOO", &input_obj, &groups_obj, &output_obj)) return nullptr;
+    Buffer input, groups, output;
+    if (!input.get(input_obj) || !groups.get(groups_obj) || !output.get(output_obj, true)) return nullptr;
+    if (input.view.ndim < 1 || output.view.ndim != input.view.ndim || groups.view.ndim != 1 ||
+        input.view.len < 1 || input.view.shape[0] != groups.view.shape[0] || output.view.len < 1 ||
+        output.overlaps(input) || output.overlaps(groups)) {
+        PyErr_SetString(PyExc_ValueError, "scatter needs nonempty, disjoint row buffers and one index per input row");
+        return nullptr;
+    }
+    for (int d = 1; d < input.view.ndim; ++d) {
+        if (input.view.shape[d] != output.view.shape[d]) {
+            PyErr_SetString(PyExc_ValueError, "scatter input and output row shapes must agree");
+            return nullptr;
+        }
+    }
+    const bool f32 = input.has_type('f', sizeof(float), alignof(float))
+                  && output.has_type('f', sizeof(float), alignof(float));
+    const bool f64 = input.has_type('d', sizeof(double), alignof(double))
+                  && output.has_type('d', sizeof(double), alignof(double));
+    if (!(f32 || f64) || !groups.has_type('i', sizeof(std::int32_t), alignof(std::int32_t))) {
+        PyErr_SetString(PyExc_TypeError, "scatter needs float32 or float64 values and int32 indices");
+        return nullptr;
+    }
+    if (!(f32 ? scatter_rows<float>(input, groups, output) : scatter_rows<double>(input, groups, output))) {
+        PyErr_SetString(PyExc_ValueError, "scatter destination is outside the output rows");
+        return nullptr;
+    }
+    Py_RETURN_NONE;
+}
+
+template <bool Transpose, class T>
+bool edge_endpoints(const Buffer& vertices, const Buffer& edges, const Buffer& send, const Buffer& receive) {
+    const auto vertex_count = vertices.view.shape[0];
+    const auto edge_count = edges.view.shape[0];
+    const auto width = edges.view.shape[1];
+    auto* vertex_data = vertices.data<T>();
+    auto* edge_data = edges.data<T>();
+    const auto* first = send.data<std::int32_t>();
+    const auto* second = receive.data<std::int32_t>();
+    bool valid = true;
+    Py_BEGIN_ALLOW_THREADS
+    if constexpr (Transpose) std::fill(vertex_data, vertex_data + vertex_count*2*width, T(0));
+    for (Py_ssize_t edge = 0; edge < edge_count; ++edge) {
+        const auto src = static_cast<Py_ssize_t>(first[edge]);
+        const auto dst = static_cast<Py_ssize_t>(second[edge]);
+        if (src < 0 || src >= vertex_count || dst < 0 || dst >= vertex_count) {
+            valid = false;
+            break;
+        }
+        auto* left = vertex_data + src*2*width;
+        auto* right = vertex_data + (dst*2+1)*width;
+        auto* message = edge_data + edge*width;
+        for (Py_ssize_t i = 0; i < width; ++i) {
+            if constexpr (Transpose) {
+                left[i] += message[i];
+                right[i] += message[i];
+            } else {
+                message[i] = (message[i] + left[i]) + right[i];
+            }
+        }
+    }
+    Py_END_ALLOW_THREADS
+    return valid;
+}
+
+template <bool Transpose>
+PyObject* edge_endpoints_python(PyObject*, PyObject* args) {
+    PyObject *vertex_obj, *edge_obj, *send_obj, *receive_obj;
+    if (!PyArg_ParseTuple(args, "OOOO", &vertex_obj, &edge_obj, &send_obj, &receive_obj)) return nullptr;
+    Buffer vertices, edges, send, receive;
+    if (!vertices.get(vertex_obj, Transpose) || !edges.get(edge_obj, !Transpose) ||
+        !send.get(send_obj) || !receive.get(receive_obj)) return nullptr;
+    const Buffer& output = Transpose ? vertices : edges;
+    const Buffer& input = Transpose ? edges : vertices;
+    if (vertices.view.ndim != 2 || edges.view.ndim != 2 || send.view.ndim != 1 || receive.view.ndim != 1 ||
+        vertices.view.len < 1 || edges.view.len < 1 ||
+        vertices.view.shape[1] % 2 || vertices.view.shape[1]/2 != edges.view.shape[1] ||
+        edges.view.shape[0] != send.view.shape[0] || !send.has_shape(receive) ||
+        output.overlaps(input) || output.overlaps(send) || output.overlaps(receive)) {
+        PyErr_SetString(PyExc_ValueError, "edge endpoints need disjoint buffers of matching graph row shapes");
+        return nullptr;
+    }
+    const bool f32 = input.has_type('f', sizeof(float), alignof(float))
+                  && output.has_type('f', sizeof(float), alignof(float));
+    const bool f64 = input.has_type('d', sizeof(double), alignof(double))
+                  && output.has_type('d', sizeof(double), alignof(double));
+    if (!(f32 || f64) || !send.has_type('i', sizeof(std::int32_t), alignof(std::int32_t))
+                      || !receive.has_type('i', sizeof(std::int32_t), alignof(std::int32_t))) {
+        PyErr_SetString(PyExc_TypeError, "edge endpoints need float32 or float64 values and int32 indices");
+        return nullptr;
+    }
+    const bool valid = f32 ? edge_endpoints<Transpose, float>(vertices, edges, send, receive)
+                           : edge_endpoints<Transpose, double>(vertices, edges, send, receive);
+    if (!valid) {
+        PyErr_SetString(PyExc_ValueError, "edge endpoint is outside the vertex rows");
+        return nullptr;
+    }
+    Py_RETURN_NONE;
+}
+
+template <class T>
+void scale_tanh_gradient(const Buffer& activation, const Buffer& adjoint, const Buffer& output) {
+    const auto count = activation.view.len / sizeof(T);
+    const auto* __restrict value = activation.data<T>();
+    const auto* __restrict incoming = adjoint.data<T>();
+    auto* __restrict result = output.data<T>();
+    Py_BEGIN_ALLOW_THREADS
+    for (std::size_t i = 0; i < count; ++i) result[i] = incoming[i] * (T(1) - value[i]*value[i]);
+    Py_END_ALLOW_THREADS
+}
+
+PyObject* scale_tanh_gradient_python(PyObject*, PyObject* args) {
+    PyObject *activation_obj, *adjoint_obj, *output_obj;
+    if (!PyArg_ParseTuple(args, "OOO", &activation_obj, &adjoint_obj, &output_obj)) return nullptr;
+    Buffer activation, adjoint, output;
+    if (!activation.get(activation_obj) || !adjoint.get(adjoint_obj) || !output.get(output_obj, true)) return nullptr;
+    if (!output.has_shape(activation) || !output.has_shape(adjoint) ||
+        output.overlaps(activation) || output.overlaps(adjoint)) {
+        PyErr_SetString(PyExc_ValueError, "activation pullback needs matching row shapes and a disjoint result");
+        return nullptr;
+    }
+    const auto matches = [&](char kind, std::size_t bytes, std::size_t alignment) {
+        return activation.has_type(kind, bytes, alignment) && adjoint.has_type(kind, bytes, alignment)
+            && output.has_type(kind, bytes, alignment);
+    };
+    if (matches('f', sizeof(float), alignof(float))) {
+        scale_tanh_gradient<float>(activation, adjoint, output);
+    } else if (matches('d', sizeof(double), alignof(double))) {
+        scale_tanh_gradient<double>(activation, adjoint, output);
+    } else {
+        PyErr_SetString(PyExc_TypeError, "activation pullback uses a common float32 or float64 type");
+        return nullptr;
+    }
+    Py_RETURN_NONE;
+}
+
+PyMethodDef methods[] = {
+    {"push", push_python, METH_VARARGS, nullptr},
+    {"pull", pull_python, METH_VARARGS, nullptr},
+    {"coordinate_push", coordinate_push_python, METH_VARARGS, nullptr},
+    {"coordinate_pull", coordinate_pull_python, METH_VARARGS, nullptr},
+    {"univariate_push", univariate_python<false>, METH_VARARGS, nullptr},
+    {"univariate_pull", univariate_python<true>, METH_VARARGS, nullptr},
+    {"scatter_rows", scatter_rows_python, METH_VARARGS, nullptr},
+    {"add_edge_endpoints", edge_endpoints_python<false>, METH_VARARGS, nullptr},
+    {"sum_edge_endpoints", edge_endpoints_python<true>, METH_VARARGS, nullptr},
+    {"scale_tanh_gradient", scale_tanh_gradient_python, METH_VARARGS, nullptr},
+#if defined(__APPLE__) && defined(__aarch64__)
+    {"tanh", tanh_python, METH_VARARGS, nullptr},
+#endif
+    {nullptr, nullptr, 0, nullptr}
+};
+
+PyModuleDef module = {PyModuleDef_HEAD_INIT, "_cpu_jets", nullptr, -1, methods};
+
+}  // namespace
+
+PyMODINIT_FUNC PyInit__cpu_jets() { return PyModule_Create(&module); }

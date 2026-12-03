@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "coordinates": {"x": [-1, 1], "y": [-1, 1]},
+  "geometry": {"type": "ball", "center": [0, 0], "radius": 1},
+  "equations": ["(D(u,x,x) + D(u,y,y))/4 - 1"],
+  "hard_constraints": {"u": {"lift": 1, "factor": "1-x*x-y*y"}},
+  "conditions": [
+    {"name": "robin", "boundary": true, "residual": "N(u) + u - 3"},
+    {"name": "origin", "locations": [[0, 0]], "residual": "u"}
+  ],
+  "reference": ["x*x+y*y"],
+  "training": {"interior": 96, "hidden": [8, 8], "optimizer": "lbfgs",
+               "steps": 45, "accuracy_target": 0.002}
+}

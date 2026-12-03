@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "coordinates": {"t": [0, 0.6], "x": [-1, 1]},
+  "dgm": {"width": 12, "layers": 2},
+  "equations": "D(u,t) + u*D(u,x) - 0.05*D(u,x,x)",
+  "hard_constraints": {
+    "u": {"lift": "0.045*pi*sin(pi*x)/(1+0.45*cos(pi*x))", "factor": "t*(1-x*x)"}
+  },
+  "reference": "0.045*pi*exp(-0.05*pi*pi*t)*sin(pi*x)/(1+0.45*exp(-0.05*pi*pi*t)*cos(pi*x))",
+  "train_generator": "halton",
+  "validation_generator": "latin",
+  "training": {"optimizer": "lbfgs", "interior": 128, "validation": 151, "steps": 70, "accuracy_target": 0.015}
+}

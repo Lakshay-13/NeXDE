@@ -1,0 +1,5 @@
+{
+  "seeds": [79103, 79111, 79133],
+  "cases": ["poisson2d", "heat1d-large"],
+  "methods": ["pinnfit", "deepxde", "direct-torch"]
+}

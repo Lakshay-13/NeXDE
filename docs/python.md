@@ -1,0 +1,415 @@
+# Python API
+
+## Solve and evaluate
+
+`solve(problem, **overrides)` accepts a validated `Problem` or a dictionary conforming to the problem JSON Schema. It returns a `Solution` for one fit and a `RepeatResult` for multiple seeds. `validate_problem` checks the description and reports sample counts without selecting a device. `Solution.predict(points)` and `Solution(points)` take a nonempty two-dimensional array and return a NumPy array of shape `(points, fields)`. [Problem schema](../src/nexde/data/schema.json)
+
+```python
+from nexde import example, solve
+
+run = solve(example("poisson"), device="cpu", steps=1200, seed=7)
+print(run([[0.25], [0.50]]))
+print(run.model.derivatives([[0.4]], [(), (0,), (0, 0)]))
+print(run.report["validation"]["field_errors"])
+```
+
+`model.derivatives` returns a dictionary keyed by canonical coordinate-index tuples. Use `()` for the field, `(0,)` for its first derivative, and `(0, 1)` for a mixed partial. `D(expr,x,y)` in a problem or `expr.d(0,1)` in Python differentiates a pointwise expression built from fields, coordinates and elementary functions. Coordinate derivatives through custom operations and discrete row operators require an explicit formulation.
+
+`Solution.report` records field and coordinate names, the device and dtype, optimizer, training time, and final loss. `validation.interior_rms`, `region_rms`, and `condition_rms` report residuals on freshly sampled validation points. Deterministic point conditions reuse their supplied locations and appear in `fixed_conditions`. `observation_training_rms` reports errors at the fitted observation points. `relative_l2_error` divides the prediction error norm by the analytic field norm across held-out points. The relative metric is null when the reference norm is zero. Absolute RMS is available in that case.
+
+## Compose a solver from components
+
+Instantiate `Solver` with coordinate intervals, equations, conditions and generators, or call `solver_1d(bounds, equations, ...)`, `solver_2d(first_bounds, second_bounds, equations, axes=..., ...)`, or `solver_nd(coordinates, equations, ...)`. Each accepts the same conditions, observations, coefficients, regions, hard constraints, features, reference, and training options. Equations and conditions accept strings, expression objects, or a callable that builds expressions from a read-only mapping of coordinate, field, and coefficient names. A reference callable receives coordinates. Write systems by returning one residual per equation.
+
+```python
+from nexde import Condition, Grid, RandomSampler, Solver
+
+solver = Solver(
+    coordinates={"x": (0., 1.), "t": (0., 1.)},
+    equations=lambda s: s["u"].d(1) - 1,
+    conditions=[Condition.initial({"t": "low"}, lambda s: s["u"]-s["x"])],
+    train_generator=RandomSampler("latin"),
+    validation_generator=Grid((8, 8)),
+    reference=lambda s: s["x"]+s["t"],
+    training={"hidden": [], "validation": 64, "optimizer": "lbfgs"},
+)
+fits = solver.fit(25, repeats=4, workers=2, seed=19)
+print(fits.predict([[.25, .5]]))
+```
+
+Use `train_generator` and `validation_generator` on a solver, condition, or region. Pass `"uniform"`, `"latin"`, `"halton"`, or a mapping such as `{"type": "grid", "shape": [8, 8]}` in Python or JSON. Fixed-size grid and Gauss–Legendre generators supply their own counts when those counts are omitted. A condition or region can specify `validation_points` independently. For point clouds set `type="point_cloud"` and supply `points` plus optional `normals`, `weights`, and `replace`. Halton supports interiors and coordinate slices. Use a geometry's boundary generator or provide known points and normals for a whole boundary. `make_generator` builds reusable generator objects and `sample_points` exposes their draws and optional weights. [Runnable examples](../examples/public_solvers.py)
+
+Use `Condition.on_boundary(..., at={"x": "high"})` for a face or omit `at` for the whole boundary. Its residual can impose Dirichlet, Neumann or Robin data. `normal_derivative(u, dimensions)` supplies the outward derivative in Python expressions. Use `Condition.at_points` for fixed locations and `Condition.between` with `left` and `right` for periodic or interface constraints. `Region` groups a geometry and its equations, and `Observation` takes coordinates with known named-field values. The solver also accepts explicit `coefficients`, `hard_constraints`, input `features`, and an overall or per-condition `Loss`. [Runnable inverse example](../examples/composable_solver.py)
+
+The solver's generators draw points for global equations and held-out field metrics. Each `Region` and sampled `Condition` can declare its own `train_generator` and `validation_generator`. `RandomSampler` uses the geometry's random or Latin sampler. `Grid` takes one size per unfixed axis and its product must match the requested row count. `PointCloud` draws rows from an existing array with optional normals. A custom generator receives a `SampleRequest` with `count`, `geometry`, a seeded NumPy `rng`, `fixed` axis and value pairs, and a `boundary` flag. Return rows in coordinate order or a `SampleBatch` with outward unit normals. `request.draw()` uses the geometry's default sampler. Use separate held-out points or a separate generator for validation.
+
+The train generator also supplies candidates for adaptive collocation, which can request four times the normal interior batch. Keep the generator configuration and seeded behavior consistent when resuming. Each `Solver.fit()` starts a fresh fit by default. Pass `resume` to continue saved optimizer state. The returned `Solution` or `RepeatResult` supports prediction, reports, and saving.
+
+## Fit a family of solutions
+
+`bundle_solver(coordinates, parameters, equations, ...)` uses the same condition and generator options as `solver_nd`. It trains one field over parameter ranges. A parameter can represent an initial value, boundary data, a coefficient, or the amplitude of a forcing basis. Call `.bind(**parameters)` on the fitted solution, a single repeat, or the full repeat result to fix inputs. Repeat predictions have shape `(seeds, points, fields)`.
+
+Pass `parameters={"start": (0., .4), "initial": (.4, 1.4), "rate": (.5, 2.)}` alongside `coordinates={"t": (0., 1.)}`. The solver samples this product domain and appends the parameter names to the prediction columns. A condition can reference these names in its residual or exact lift. Geometry boundaries default to the physical axes, so a range endpoint for `rate` does not create a boundary condition. `coefficients` holds the separately fitted scalar model state.
+
+The packaged bundle uses elapsed time `t`, defines physical time as `t + start`, and enforces `u(0) = initial` exactly. A lift of `initial + slope*t` with factor `t**2` also imposes a parameterized initial derivative. Call `bundle.bind(start=.2, initial=1., rate=1.5)` to get a callable that takes only the remaining coordinates. You can pass a full table of coordinates and varying parameters directly to `bundle.predict` or a repeated result. [Bundle JSON](../src/nexde/data/bundle.json) · [Independent validation example](../examples/advanced_workflows.py)
+
+When inputs are samples of a forcing or boundary function, declare their values as bundle parameters and reconstruct the function in the residual. The sensor example fits one rod solution over a three-dimensional forcing family. It binds three previously unseen measured profiles and checks each against an independently integrated solution. [Sampled forcing example](../examples/sensor_bundle.py)
+
+## Fit a neural operator
+
+`operator_solver(coordinates, sensors, equations, ...)` fits a DeepONet with separate coordinate and sensor networks. Give `sensors` a name and range for each sampled value in column order. A condition or equation can refer to those names. `rank` is the number of trunk–branch products per output. Set `training.hidden` for the trunk, `branch_hidden` for the branches, and optionally group the sensor names with `branches`, one group per input function. Each group uses its own branch network. `features` can map physical coordinates before they enter the trunk. The model accepts equation, observation-only, and mixed training objectives, as well as exact output constraints.
+
+```python
+import numpy as np
+from nexde import operator_solver
+
+rod = operator_solver(
+    {"x": (0, 1)}, {"f0": (-1, 1), "f1": (-1, 1)},
+    "D(u,x,x) - ((1-x)*f0 + x*f1)",
+    hard_constraints={"u": {"factor": "x*(1-x)"}},
+    features=["x"], rank=3, branch_hidden=(),
+    training={"hidden": [], "optimizer": "lbfgs"},
+)
+fit = rod.fit(70)
+print(fit.model.predict_grid(np.linspace(0, 1, 5)[:, None], [[.2, .8], [-.4, .3]]))
+```
+
+`model.predict_grid` returns `(functions, coordinates, fields)`. For arbitrary pairs, pass flat rows with physical coordinates followed by sensor values to `fit.predict` or `model.derivatives`. Both sides support exact input derivatives, including mixed partials across coordinates and sensors. `fit.bind(f0=.2, f1=.8)` makes a callable for one profile. Use `fit.save` for training resume and `load_model(path, device=...)` for prediction. `fit` accepts `repeats`, `workers` and `seeds` as for other solvers.
+
+In JSON, put the sensor names under `parameters`. Set `"operator": {"rank": 3, "branch_hidden": []}` and optionally add `"branches": [["f0", "f1"], ["g0", "g1"]]` for multiple functions. Use `nexde example operator` for a complete problem or pass it to `fit_and_predict` through Python, the CLI or MCP. [Runnable analytic example](../examples/neural_operator.py) · [Packaged JSON](../src/nexde/data/operator.json)
+
+## Fit a physics-informed Fourier operator
+
+`fourier_operator_solver(coordinates, input_fields, equations, ...)` learns a mapping from complete sampled functions to a solution grid. Each layer combines pointwise mixing and learned Fourier modes across the full domain. Use equation strings, expressions or a callable receiving named symbols, as with `Solver`. Input fields can appear in equations and be differentiated with respect to physical coordinates.
+
+Use `activation="identity"` for a linear Fourier operator, or pass one `"tanh"` or `"identity"` activation name per block. The default uses tanh in all blocks.
+
+```python
+import numpy as np
+from nexde import FourierData, fourier_operator_solver
+
+solver = fourier_operator_solver(
+    {"x": (0, 2*np.pi)}, ("f",), "-D(u,x,x) - f",
+    periodic=True, modes=1, width=4, layers=1, positional_encoding=False, activation="identity",
+    training={"lr": .01, "seed": 312},
+)
+x = 2*np.pi * np.arange(8) / 8
+source = {"f": np.stack((np.sin(x), .6*np.cos(x)))}
+query = {"f": -.8*np.sin(x[None, :] + .2)}
+fit = solver.fit(source, 100, validation=FourierData(query, {"u": query["f"]}))
+print(fit.predict(query).shape)
+```
+
+Named input arrays have shape `(samples, *grid_shape)`. Packed arrays have shape `(samples, *grid_shape, input_fields)`. The coordinate mapping orders the grid axes. Periodic axes use `[low, high)` and spectral derivatives. Other axes include both ends and use finite-difference derivatives, with one-sided stencils at the ends. The solver supports mixed derivatives, named physical coefficients, exact output lifts and factors, and soft conditions on on-grid slices or the exterior faces. Use `N(u)` on a specific nonperiodic face when a residual needs the outward derivative. A grid length must be at least two and large enough to represent both signs of each retained mode, `2 * modes + 1`.
+
+Pass known grid outputs as `observations={"u": values}` and optional masks or importance weights as `observation_weights={"u": weights}`. Supply finite values throughout the array and use zero weights at unobserved positions. `interior_weights` weights pointwise PDE residuals on the full grid. Use `FourierData` to carry input fields, observed outputs and weights together. The optimizer accepts `adam` or `lbfgs`. `fit` also accepts `device`, `dtype`, `compile`, `repeats`, `workers`, `seeds` and `executor`.
+
+`fit.predict(inputs)` returns `(samples, *grid_shape, fields)`. Repeats add a leading seed axis. Prediction can change grid resolution and sample count on the same physical intervals. `fit.model.derivatives(inputs, [(0,), (0, 1)])` gives shaped grid partials keyed by axis tuples. Use `fit.save(path)` and `solver.fit(original_data, resume=path)` to continue training. Use `load_model(path, device=...)` or `nexde predict` for prediction from a saved model. For lower-level objectives, use `FourierOperator.training_points(inputs)` and build the usual `Term` objects on those complete grids.
+
+The CLI and MCP tool accept the same named or packed inputs. `nexde fit-grid-predict-schema` gives the request specification. The response includes the field order, predictions, loss, and optional held-out validation. [Runnable Darcy example](../examples/fourier_operator.py) · [Runnable JSON request](../examples/fourier_request.json)
+
+## Fit a physics-informed mesh operator
+
+`mesh_operator_solver(coordinates, input_fields, equations, ...)` learns nodal fields across triangle and tetrahedron meshes. Its graph uses both directions of every simplex edge. Each layer updates directed edge states from their endpoints and updates the nodes from averaged incoming messages. The model transfers between meshes with different sizes and connectivities.
+
+```python
+from nexde import MeshData, SimplexMesh, mesh_operator_solver
+
+triangle = SimplexMesh([[0, 0], [1, 0], [0, 1]], [[0, 1, 2]])
+solver = mesh_operator_solver(("x", "y"), ("source",), "u - source", width=4, layers=1)
+train = MeshData(triangle, inputs={"source": [0.2, 0.5, -0.1]},
+                 observations={"u": [0.2, 0.5, -0.1]})
+fit = solver.fit(train, 80, optimizer="lbfgs")
+values = fit.predict(train)
+```
+
+`MeshData.inputs` accepts one array per named input field or an array of shape `(vertices, input_fields)`. `fit.predict(data)` returns `(vertices, output_fields)` for one mesh and a tuple of arrays for a batch. Input arrays follow the mesh vertex order. A batch groups each mesh as its own graph. Repeats add a leading seed axis to each mesh array. Trainable physical coefficients, exact output lifts and factors, Adam, L-BFGS, `repeats` and `workers` use the same APIs as other solvers. Resume supplies the original training data and mesh order.
+
+Derivatives requested by `D` come from weighted local polynomial reconstructions of nodal values. A reconstruction is exact on polynomials through its stencil degree where the sampled neighborhood spans that basis. The degree defaults to the highest derivative requested and can be configured with `stencil_degree`. The solver expands neighborhoods up to `stencil_rings` connected edge rings to find a well-conditioned stencil. Use `fit.model.derivatives(data, [(0, 1)])` to evaluate a mixed nodal partial. These derivatives act on the constrained output sampled at vertices.
+
+`MeshCondition("u - g", boundary="outer")` selects vertices incident to a named group of exterior facets. Use `boundary="boundary"` for all exterior facets. A `MeshData.boundary_tags` entry contains indices into `SimplexMesh.boundary_facets`. Conditions using `N(u)` use an area-weighted unit normal over the selected facets. Physics and observations use lumped nodal volumes and give each participating mesh equal total weight. `physics_weights` and `observation_weights` can multiply those volumes or set a vertex's weight to zero. Analytic hard constraints are applied before the discrete derivatives.
+
+The CLI and local MCP accept the same arrays and facet tags. Use `nexde fit-mesh-predict-schema` to generate the request schema and `fit_mesh_and_predict` to call it from Python or MCP. `nexde predict` accepts the same mesh object or list of mesh objects with a saved checkpoint. [Analytic diffusion operator](../examples/mesh_operator.py) · [Python and CLI schema example](../examples/mesh_request.json)
+
+## Fit a stacked multi-fidelity model
+
+`multifidelity_solver` uses independent measurements at each level. Higher levels receive the input features and the preceding level's constrained predictions. The network learns an affine readout and a gated nonlinear correction at each stage. Set `residual=True` to learn corrections around the preceding prediction. Each level can contain multiple fields and refer to any level in an equation, condition, observation, or analytic reference. Training and validation generators follow the same interface as `solver_nd`.
+
+```python
+from nexde import Condition, Observation, multifidelity_solver
+
+model = multifidelity_solver(
+    {"x": (0, 1)}, "D(fine,x) - 1.2",
+    levels=(("coarse",), ("fine",)), low_hidden=(), correction_hidden=((),),
+    conditions=[Condition.initial({"x": "low"}, "fine - 0.2", points=1)],
+    observations=[Observation(points=[[.25], [.75]], values={"coarse": [.1875, .5625]})],
+    hard_constraints={"coarse": {"factor": "x"}},
+    reference=("0.75*x", "0.2 + 1.2*x"),
+    training={"optimizer": "lbfgs"},
+)
+fit = model.fit(70)
+print(fit([[.4], [.6]]))  # columns are coarse, fine
+```
+
+Supply level names from coarsest to finest, with the same number of distinct fields in each group. Set `low_hidden` for the base network and one width sequence per higher level in `correction_hidden`. An empty width sequence selects an affine branch. In JSON, use a `multifidelity` object with `levels`, optional `correction_hidden`, `residual`, and `trainable`, plus `training.hidden` for the base network.
+
+For two-stage training, fit coarse data with `trainable=(True, False)`, then use `fit(warm_start=coarse_fit)` with `trainable=(False, True)` and the fine objective. A resume restores weights and optimizer state and requires the same architecture and trainable flags. Posterior sampling conditions on weights from frozen stages. Use `MultiFidelity` with `Term` and `Trainer` when supplying explicit residual clouds. Use `nexde example multifidelity` to generate a JSON problem for the CLI or MCP fit-and-predict tool. [Python example](../examples/multifidelity.py) · [Packaged JSON](../src/nexde/data/multifidelity.json)
+
+## Fit a Deep Galerkin network
+
+`dgm_solver` selects a tanh coordinate embedding, `layers` gated blocks of the given `width`, and a linear readout for each field. Each block takes the input coordinates or feature map and the preceding hidden state. Native coordinate derivatives pass through both the gates and their products, including mixed and higher derivatives.
+
+```python
+from nexde import dgm_solver
+
+solver = dgm_solver(
+    {"t": (0, .6), "x": (-1, 1)}, "D(u,t) + u*D(u,x) - 0.05*D(u,x,x)",
+    width=12, layers=2, train_generator="halton",
+    hard_constraints={"u": {"lift": "0.045*pi*sin(pi*x)/(1+0.45*cos(pi*x))", "factor": "t*(1-x*x)"}},
+    training={"optimizer": "lbfgs", "interior": 128},
+)
+fit = solver.fit(70)
+print(fit([[.2, .4], [.4, -.3]]))
+```
+
+Use `DeepGalerkin` with `Term` and `Trainer` for explicit collocation arrays. In JSON, set `"dgm": {"width": 12, "layers": 2}`. Use `nexde example dgm` to generate the full problem with validation. The model works with saved optimizer state, warm starts, seeded repeats and posterior sampling. [Python example and independent solution](../examples/deep_galerkin.py) · [Packaged JSON](../src/nexde/data/dgm.json)
+
+## Spherical coordinates
+
+In Python, `spherical_to_cartesian(r, theta, phi)` returns analytic coordinate expressions suitable for `features`. Use `spherical_laplacian(u, radial=0, polar=1, azimuth=2)` for a scalar field, or `spherical_laplacian(u,r,theta,phi)` in a JSON residual. `theta` is colatitude and `phi` is longitude in radians. Sample the spherical chart away from the origin and poles. For fields that cross a chart singularity, a Cartesian coordinate formulation or overlapping charts avoids divisions by zero. `N(u)` gives the signed radial derivative on a radial face. On angular faces, include the metric factor explicitly using `D(u,theta)/r` or `D(u,phi)/(r*sin(theta))` and the outward sign. The shell example uses Cartesian input features for azimuthal periodicity and separate radial value and flux conditions. [Spherical shell example](../src/nexde/data/spherical.json)
+
+## Weight residuals with quadrature
+
+Use `GaussLegendre((8, 6))` on a box or an explicit coordinate slice to train on a tensor-product quadrature of the pointwise loss. Its orders cover the unfixed axes and their product matches the sample count. `SampleBatch(points, weights=...)` allows a custom generator to supply its own nonnegative weights. The training objective normalizes each term's row weights to unit sum, then multiplies by the term's overall `weight`. Weighted validation uses the same convention. A low-level `Term` takes `sample_weights` with one weight per residual row. This works with the built-in pointwise losses. A custom scalar `Loss` can define its own weighting within its gradient function. Adaptive point replacement retains quadrature nodes and weights. [Quadrature and coupled-equation examples](../examples/advanced_workflows.py)
+
+For a spatially varying coefficient, declare an output field and constrain it with the governing equations and observations. The inverse-field example recovers a conductivity function and its scalar slope from field measurements. A semi-explicit index-one DAE travels through the same coupled system API using algebraic and differential residuals with consistent initial conditions. A complex field can use real and imaginary channels and the corresponding pair of residuals. [Inverse field JSON](../src/nexde/data/inverse-field.json) · [DAE and complex ODE examples](../examples/advanced_workflows.py)
+
+## Refine quadrature during training
+
+Pass `adaptive_every` and `adaptive_quadrature` to `solve` or `Solver.fit`, or set them under `training` in a JSON problem. The training generator supplies the initial points. At each refresh, two tensor Gauss–Legendre rules estimate each equation's mean squared residual over its box region. The solver bisects cells with the highest estimated error and replaces the equation points with the accepted high-order nodes and weights.
+
+```python
+from nexde import AdaptiveQuadrature, example, solve
+
+fit = solve(example("cubature"), adaptive_every=10,
+            adaptive_quadrature=AdaptiveQuadrature(order=3, atol=1e-8, rtol=0.001, max_points=1400))
+print(fit.report["adaptation"]["quadrature"]["last_refresh"])
+```
+
+Use pointwise equations with scalar constants and the MSE equation loss in box interiors or equation regions. Conditions and observations keep their own losses and samples. The refinement starts with up to four cells within the point budget. Set `min_cells` to a positive integer to set the initial coverage explicitly. A very narrow residual between all initial nodes may still be underestimated. The refinement criterion is `estimated_error <= atol + rtol * abs(estimate)` for each region equation, and `max_points` caps the high-order nodes per region. The report gives the estimate, tolerance, node count, and whether the estimate reached its tolerance before the cap. Checkpoint resume preserves the selected nodes, weights, last refinement report, and optimizer state. To resume an adaptive quadrature checkpoint from 0.9.3.dev9, specify `min_cells=1` to restore the same partition policy. Run `nexde demo cubature` to use the same feature through JSON and the CLI. [Runnable example](../examples/adaptive_quadrature.py) · [NeuralPDE training strategies](https://docs.sciml.ai/NeuralPDE/stable/manual/training_strategies/)
+
+## Reuse weights on a related problem
+
+Pass a fitted `Solution`, `MLP`, `DeepONet`, `MultiFidelity`, `DeepGalerkin`, or checkpoint path to `solve(..., warm_start=...)` or `Solver.fit(..., warm_start=...)`. The new fit copies the network weights and takes its equations, conditions, trainable coefficient values, sampled points, and optimizer from the new problem. Use the same network widths and field order. DeepONet also requires the same trunk, branch, sensor, output, and rank layout. Multi-fidelity warm starts permit new stage trainability flags with the same parameter layout. Each repeat starts from the supplied weights with its own seed and fresh optimizer.
+
+```python
+pretrained = source_solver.fit(600)
+transferred = target_solver.fit(100, warm_start=pretrained)
+```
+
+```sh
+nexde solve target.json --warm-start source.npz --steps 100
+```
+
+Use `resume` to advance an existing optimizer and preserve its sampled objective. Use `warm_start` when the objective changes. [Independent ODE example](../examples/transfer_learning.py)
+
+## Domains and conditions
+
+Declare coordinate intervals in `coordinates`. Set `geometry` for a box, ball, ellipsoid, polygon, simplex mesh, moving region, or a constructive union, intersection, or difference. `axes` selects the geometry's coordinates. Unselected intervals form a Cartesian product, such as a disk crossed with time. For Python sampling, use `Box`, `Ellipsoid`, `Polygon`, `SimplexMesh`, `MovingGeometry`, `CSG`, `Extrusion`, or supply a `Geometry` subclass with membership and boundary methods.
+
+`SimplexMesh(vertices, cells)` uses a conforming, nonoverlapping triangle mesh in 2D or tetrahedral mesh in 3D. Use zero-based vertex indices. It samples cells by volume and exterior facets by surface measure. Interior facets are excluded from ordinary boundary sampling. JSON accepts the same arrays under a geometry with `"type": "mesh"`. [Mesh example](../src/nexde/data/mesh.json)
+
+`MovingGeometry(reference, bounds, time_axis=..., transform=...)` applies an affine map at each time. The callback receives a vector of times and returns matrices and offsets with one leading row per time, or constant arrays broadcast across the vector. In JSON, set `"type": "moving"`, a declared `time` coordinate, the `reference` geometry, and optional `matrix` and `offset` entries given as numbers or expressions in time. They default to the identity and zero translation. Supply coordinate bounds that enclose the motion throughout the time interval. Sampling draws times independently and transforms reference samples at each time. Lateral boundary normals are outward spatial unit vectors with zero time component. Use `at` for initial or final slices. [Moving-domain example](../src/nexde/data/moving.json)
+
+Each condition chooses one point selection.
+
+| Selection | Example |
+|---|---|
+| `at` | `{"at":{"t":"low"},"residual":"u - sin(pi*x)"}` |
+| `boundary` | `{"boundary":true,"residual":"N(u) + u - 3"}` |
+| `locations` | `{"locations":[[0,0]],"residual":"u"}` |
+| `paired` | `{"paired":{"from":{"x":"low"},"to":{"x":"high"}},"residual":"left(u)-right(u)"}` |
+
+`N(u)` represents the outward normal derivative on a sampled boundary or a single box face. At explicit locations, supply outward unit vectors under `normals`. Write a Neumann condition as `N(u)-flux` and a Robin condition as `N(u)+a*u-b`. Use `regions` for different equations in subdomains and impose field and flux jumps on their shared interface. [Disk example](../src/nexde/data/disk.json) · [Interface example](../src/nexde/data/interface.json)
+
+`hard_constraints` maps field names to analytic `lift` and `factor` expressions. The output is `lift + factor * raw_field`, and the solver differentiates the full expression. Use a factor that vanishes with the needed multiplicity on the constrained surface. `features` replaces the raw inputs with analytic coordinate expressions, for example `["cos(2*pi*x)", "sin(2*pi*x)"]` imposes period-one behavior on each output. Python exposes `HardConstraint` and `FeatureMap` for the same transformations. [Clamped beam example](../src/nexde/data/beam.json) · [Hard periodic example](../src/nexde/data/hard-periodic.json)
+
+## Repeat a fit
+
+Pass the repeat settings directly to the Python solver.
+
+```python
+from nexde import example, solve
+
+fits = solve(example("inverse"), steps=800, repeats=4, workers=2, seeds=[19, 27, 41, 53])
+print(fits.predict([[.25], [.5]]).shape)  # (4, 2, 1)
+print(fits.report["validation"])
+```
+
+Alternatively, `seed=19` keeps 19 for the first fit and derives the other seeds deterministically. Results stay in seed order. One seed returns a `Solution`. Multiple seeds return a `RepeatResult`. [Runnable repeat example](../examples/repeat_experiments.py)
+
+`fits[i]` exposes the individual run and its model, report and history. `fits.predict(points)` returns an array of shape `(repeats, points, fields)`. The aggregate report gives the mean, population standard deviation and range of field errors and inferred coefficients. Accuracy passes when every run meets its requested target.
+
+| Executor | Operation |
+|---|---|
+| `auto` | One worker for GPU routes and up to four workers for CPU routes. Windows selects Ray when it is installed and multiple workers are requested. |
+| `serial` | Fit each seed in the calling process. |
+| `process` | Use local multiprocessing with spawn on Linux, macOS and Windows. This works from scripts, CLI tools and notebooks. |
+| `ray` | Install the Ray extra with `python -m pip install '.[ray]'` from the source directory, then select a local Ray scheduler. |
+
+Specify the desired maximum with `workers`. Explicit GPU workers use the selected accelerator concurrently. Each worker has its own model, runtime and optimizer state. [Python multiprocessing](https://docs.python.org/3.11/library/multiprocessing.html) · [Ray accelerator scheduling](https://docs.ray.io/en/latest/ray-core/scheduling/accelerators.html)
+
+`fits.save("repeats")` creates a new directory containing a report and a checkpoint named `seed-<seed>.npz` for each run. Resume the batch with `solve(spec, seeds=fits.seeds, steps=200, resume="repeats")`. Use a single seed checkpoint to resume or predict one fitted model. The CLI accepts the same flags and uses a checkpoint directory for multiple seeds.
+
+## Inverse fitting and optimization
+
+`coefficients` maps names to initial scalar values. Refer to a name in any training residual. Use `observations` with one point array and a named value column for each observed field. A problem can use relative loss weights to balance experimental and physical residuals. Access the fitted values through `solution.model.coefficients`. In Python expressions, use `coefficient("name")`.
+
+`solve` uses full-batch Adam with learning rate 0.003 by default. Set `optimizer="lbfgs"` to use limited-memory BFGS with a backtracking line search. Its default initial line-search step is 1 and its memory length is 10. `lr`, `history_size`, `steps` and `record_every` are configurable. At the lower level, create a new `Trainer` on the fitted `MLP` to switch optimizers. Change `trainer.lr` between stages to implement a schedule.
+
+Choose `sampling="latin"` for Latin hypercube collocation or supply points directly. Set `adaptive_every` to refresh regional and interior collocation after that many optimizer updates. Half of each refresh comes from high-residual points and half from an independent sample. Set `adaptive_sampling=False` when adapting loss weights on a fixed collocation set. On a compiled route, fixed-collocation weight changes reuse the training graph. Adam carries its moments across objective changes. L-BFGS resets its curvature history when the objective changes.
+
+- `adaptive_weights="residual"` scales term weights using the relative RMS of their residuals. `True` selects the same policy.
+- `adaptive_weights="gradient"` balances condition and observation weights against the maximum absolute equation gradients, measured with respect to the model weights and biases.
+- `adaptive_weights="minimax"` takes a mirror-ascent step toward terms with higher loss. It retains the total initial weight and assigns at least 0.1% of each term's initial weight to that term. `adaptive_rate` controls the update rate and defaults to 0.2.
+
+For example, call `solver.fit(adaptive_every=35, adaptive_weights="gradient", adaptive_sampling=False)`. The CLI accepts `--adaptive-every 35 --adaptive-weights gradient --no-adaptive-sampling`. Inspect the resulting weights in `report["adaptation"]["final_weights"]`. [Runnable example](../examples/gradient_weighting.py) · [NeuralPDE adaptive loss methods](https://docs.sciml.ai/NeuralPDE/stable/manual/adaptive_losses/)
+
+```python
+from nexde import MLP, example, solve
+
+spec = example("inverse")
+first = solve(spec, steps=200)
+first.save("fit.npz")
+final = solve(spec, steps=150, resume="fit.npz")
+restored = MLP.load("fit.npz", device="cpu")
+```
+
+`Solution.save` and `Trainer.save` include optimizer state. Resume with the same problem and sampling settings. Specify the number of additional updates in `steps`. Python users can call `Trainer.load(path, terms)` with their original terms. `MLP.save` writes a weight-only model for prediction. Checkpoints use pickle-free NumPy archives, preserve existing files, and can be loaded on another supported device or dtype. Predict from old `pinnrun` weight checkpoints through `MLP.load`.
+
+## Sample a Bayesian posterior
+
+`sample_posterior` takes a fitted `Solution` or a `Trainer` and uses Hamiltonian Monte Carlo with the same residual gradients and device as the fit. Provide Gaussian noise standard deviations by term name. The sampler weights each mean-square residual by its row count divided by the variance. If you omit `noise`, the current MSE term weights define the likelihood directly. Each equation in a named term shares its noise scale. Quadrature and sample weights act as relative precisions.
+
+```python
+from nexde import example, sample_posterior, solve
+
+fit = solve(example("inverse"))
+posterior = sample_posterior(
+    fit, noise={"residual": 0.4, "origin": 0.2, "calibration": 0.1},
+    coefficient_priors={"rate": (0.0, 2.0)},
+    method="nuts", max_tree_depth=7, chains=2, warmup=100, draws=250,
+    step_size=0.008, seed=17,
+)
+print(posterior.coefficient_samples["rate"].mean())
+print(posterior.predict([[0.25], [0.50]]).shape)
+```
+
+The prediction shape is `(chains, draws, points, fields)`. Each parameter block also has a leading chain and draw axis. Priors are independent normal distributions specified as `(mean, standard_deviation)`, with standard normal defaults. These arrays represent latent field uncertainty. Add the observation-noise model to obtain predictive draws for future noisy measurements. [Analytic posterior example](../examples/bayesian_inverse.py)
+
+`method="nuts"` grows a slice-based Hamiltonian trajectory until it turns back, diverges, or reaches `max_tree_depth` (default 8). It uses an identity mass matrix. The posterior exposes read-only `trajectory_steps`, `divergences`, and `depth_limit_hits` arrays in chain and draw order. The default `method="hmc"` uses a fixed `leapfrog_steps` and a Metropolis acceptance check. Both methods jitter the nominal step size per draw. The reported chain acceptance rate is the fraction of draws that moved. [Hoffman and Gelman](https://jmlr.org/papers/v15/hoffman14a.html)
+
+Set `target_acceptance` to adapt the step size with dual averaging during positive warmup. NUTS defaults to 0.8 during warmup. Use `warmup=0` to retain a fixed step size. Read the final step sizes from `posterior.step_sizes`.
+
+Run `nexde sample-predict-schema` for the shared JSON request. `nexde sample-predict examples/bayesian_nuts.json`, `sample_and_predict(**request)`, and the MCP tool `sample_and_predict` fit one model and report posterior means, standard deviations, and the 5th, 50th and 95th percentiles. The request uses named points and optional `bind` and puts the Hamiltonian settings under `sampling`. The NUTS summary includes each chain's mean trajectory length and its counts of divergences and depth-limit hits. [NUTS request](../examples/bayesian_nuts.json) · [Fixed-length HMC request](../examples/bayesian_inverse.json)
+
+## Fit stochastic ODEs
+
+Use `sde_solver` for a path bundle over time and independent Gaussian Wiener coefficients. Pass a diffusion matrix with one row per field and one column per Wiener driver. With one field and driver, pass a scalar expression. Drift and diffusion can be strings or Python expressions built from the named states, time and physical coefficients.
+
+```python
+import numpy as np
+from nexde import sde_solver
+
+solver = sde_solver(
+    (0, 1), "0.18*u", "0.15*u", initial=1, modes=1,
+    training={"optimizer": "lbfgs", "hidden": [16, 16], "steps": 260},
+)
+fit = solver.fit()
+times = np.linspace(0, 1, 21)
+noise = solver.sample_noise(100, seed=42)
+paths = solver.predict_paths(fit, times, noise)
+mean, variance = solver.moments(fit, times, noise)
+```
+
+The solver uses a finite Karhunen–Loève expansion for each Wiener driver. The columns in `noise_order` are ordered by driver and then by mode. The default Itô form applies half of the state Jacobian contraction for each diffusion column to the drift. Use `calculus="stratonovich"` for a Stratonovich specification. With a custom diffusion operation, supply its Itô-to-Stratonovich correction as `ito_correction`. The training domain for each Wiener coefficient is `[-noise_limit, noise_limit]`. Compare mode counts and, when evaluating the tails, the training bounds to assess the effects of both approximations. [Smooth-driver convergence](https://doi.org/10.1214/aoms/1177699916) · [Stochastic physics-informed ODEs](https://arxiv.org/abs/2109.01621)
+
+Paths have shape `(paths, times, fields)` with a leading repeat axis when using `repeats`. Use `brownian_paths` to inspect the driver values and `parameters={...}` on prediction to bind other physical family coordinates. For an inverse fit with path-labeled observations, use `Observation` with the same time and noise inputs and declare trainable values in `coefficients`. Exact initial conditions, checkpoint resume, sample generators and worker settings use the ordinary solver interface. [Coupled stochastic example](../examples/stochastic_process.py)
+
+For JSON or the MCP connector, use an `sde` block with `drift`, `diffusion` and `initial` and one physical time coordinate. Run `nexde example stochastic` for the full request. The validation report gives the additional noise input names and their order. [Packaged JSON](../src/nexde/data/stochastic.json)
+
+## Fit an SDE from observed moments
+
+Pass `moments=[...]` to `sde_solver`, or put the same list under `sde.moments` in a JSON problem. Each entry gives `times` and a `mean` or `variance` vector with one value per time. It can supply both. Use `field` for systems and `parameters` to fix physical family inputs for the observed ensemble. Individual path labels are unnecessary.
+
+```python
+solver = sde_solver(
+    (0, 1), "mu", "exp(log_sigma)", initial=1, modes=1,
+    coefficients={"mu": 0.1, "log_sigma": -2.12},
+    moments=[{"times": [0.25, 0.75], "mean": [1.0675, 1.2025],
+              "variance": [0.0038463, 0.0224161], "variance_weight": 200}],
+)
+fit = solver.fit()
+mean, variance = solver.moments(fit, [0.4, 0.6], quadrature_order=7)
+```
+
+The training rule uses five standard-normal Gauss–Hermite nodes per Wiener mode by default. `quadrature_order` sets the order. The automatic product supports up to 4,096 nodes. Use `noise_rule={"points": [...], "weights": [...]}` for an explicit rule, including high-dimensional ensembles. Weights are normalized and each point follows `noise_order`. Training nodes must lie within `noise_limit`. Separate `mean_weight` and `variance_weight` values scale their mean-square losses. The variance is computed around the predicted mean. The fit reports each measurement's scaled residual RMS in `validation.condition_rms`. [Gauss–Hermite rule](https://numpy.org/doc/stable/reference/generated/numpy.polynomial.hermite_e.hermegauss.html)
+
+`solver.moments(fit, times)` predicts moments with the Gaussian quadrature rule. Use explicit `noise` and optional `weights` for a different population rule. The return values have shape `(times, fields)`, with a leading seed axis for repeated fits. Run `nexde demo stochastic-moments` to check an inverse example with an independent analytic reference. The same JSON problem works with the `fit_and_predict` tool. [Python example](../examples/stochastic_moments.py) · [Packaged JSON](../src/nexde/data/stochastic-moments.json)
+
+## Fit a probability density
+
+Use `fokker_planck_solver` to derive a conservation equation from the drift and diffusion matrix of an Itô or Stratonovich process. The diffusion matrix has one row per spatial coordinate in declaration order and one column per Wiener driver. A scalar represents one spatial coordinate and one driver. Its entries are noise amplitudes. The solver forms their covariance and automatically computes its spatial derivatives.
+
+```python
+from math import sqrt
+from nexde import fokker_planck_solver
+
+density = fokker_planck_solver(
+    {"x": (-1, 1), "t": (0, 1)},
+    drift=0,
+    diffusion=sqrt(2 * 0.12),
+    initial="(1+0.35*cos(pi*x))/2",
+)
+fit = density.fit()
+print(fit.predict([[0.25, 0.5]]))
+```
+
+The initial density is exact at the lower time bound. Supply a density expression over space and any sampled physical parameters. Set `time` to choose a time coordinate other than `t`. Reflecting flux is the default on rectangular domains and stationary spatial geometries such as disks and polygons. Supply a spatial geometry just as for other PDEs. Set `reflecting=False` and supply your own conditions for other boundaries. Prediction returns the density field itself. Trainable coefficients and point observations use the usual solver inputs.
+
+Put the dynamics under `fokker_planck` in JSON, then use the same CLI and MCP tools as other problems. The example verifies the density against an analytic solution, total mass with separate Gauss nodes, and boundary flux on held-out points. For exact positivity, use the separate log-density formulation and exponentiate the output. It demonstrates adding an explicit mass condition with `quadrature`. [Python density builder example](../examples/density_from_dynamics.py) · [Packaged JSON](../src/nexde/data/fokker-planck.json) · [Log-density example](../examples/fokker_planck.py) · [NeuralPDE SDE solvers](https://docs.sciml.ai/NeuralPDE/dev/manual/pinns/#SDE-Solvers)
+
+## Supply terms and losses
+
+```python
+import numpy as np
+from nexde import MLP, Term, Trainer, coordinate, field, sin
+
+x, u = coordinate(0), field()
+points = np.linspace(.01, .99, 128)[:, None]
+model = MLP((1, 32, 32, 1), device="cpu", seed=7)
+trainer = Trainer(model, [
+    Term(points, u.d(0, 0) + np.pi**2*sin(np.pi*x)),
+    Term([[0.], [1.]], u, weight=10, name="boundary"),
+], lr=.003)
+trainer.fit(1500)
+print(model.predict([[.25], [.5]]))
+```
+
+`Term` accepts one expression or a sequence. A fixed forcing array supplies one scalar per point. Use `loss="mae"`, `"huber"`, or `"logcosh"` to change the default mean squared error. Use `Loss(name, value_and_gradient)` for a custom scalar loss and derivative with respect to the residual vector. `operation(name, evaluate, partial, *arguments)` adds an elementwise operation with explicit argument partials. Its callbacks receive the selected array runtime. Use stable names that identify custom function settings when resuming a checkpoint.
+
+`Trainer.step()` returns the pre-update loss and `Trainer.fit(n)` returns recorded iteration/loss pairs. `loss_and_gradient()` returns host gradients in weight and bias order, with an additional coefficient vector when applicable. `residual_values(model, points, expression)` evaluates the supplied residuals. Use `paired=True` with two equal-sized clouds stacked by side, and `normals=` with one unit vector per row when needed.
+
+## Weak, integral, and fractional forms
+
+`linear(expression, weights)` applies fixed quadrature or test-function weights. `quadrature(expression, weights)` evaluates one quadrature row per contiguous input block. `volterra` builds a left-sided Gauss–Legendre grid and accepts an optional kernel. `caputo` integrates the appropriate integer derivative for a fixed noninteger order between zero and two. `fractional_laplacian` uses a shifted Grünwald stencil for order between one and two, with zero exterior values in one to three spatial dimensions. Its order can be a trainable scalar expression such as `1 + 1/(1+exp(-coefficient("raw_order")))`. The inverse disk example fits the order and field together and evaluates the result on independent points. Refine the stencil and angular rule to check discretization separately from fitting error. [Runnable examples](../examples/nonlocal_equations.py) · [Analytic fractional disk reference](https://arxiv.org/abs/1103.3387)
+
+Set `reduction="centered"` to reduce cancellation in the signed stencil. It accumulates each shifted field minus the local field and accounts for the remaining stencil mass separately. The default `"direct"` reduction preserves the objective format used by earlier checkpoints. Resume a saved fractional fit with the same reduction and stencil settings used to create it. [Fractional timing and accuracy protocol](../benchmarks/PROTOCOL.md#centered-fractional-comparison)
+
+For a trainable-order stencil acting directly on the field or a field derivative of an affine model, nexde can contract the fixed features and hard constraints during setup. It builds those moments in float64 and fits the parameters in the requested dtype on the selected device. Hidden-layer models and nonlinear expressions inside the stencil use the general residual path. [Installed-wheel results](../benchmarks/fractional.md)
+
+For a time-dependent equation, use `spatial_axes` to select the columns shifted by the stencil. For points ordered as `(t, x)`, use `spatial_axes=(1,)` and combine `grid.integral(u)` with `grid.local(u.d(0))`. Each shifted point retains its original time. [Time-dependent fractional equation](../examples/fractional_time.py)
+
+## Call nexde from a Python tool
+
+`problem_schema()` returns the CLI schema as a fresh dictionary. `examples/tool.py` accepts a problem and prediction points and gives a JSON-serializable result. [Runnable Python tool](../examples/tool.py) · [CLI contract](../llms.txt)

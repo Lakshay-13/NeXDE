@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "seeds": [73237, 73243, 73259],
+  "steps": 1500,
+  "batch_updates": 50,
+  "learning_rates": [[0, 0.003], [1000, 0.00075], [1300, 0.0002]],
+  "paired_relative_error_multiplier": 1.1,
+  "paired_relative_error_floor": 0.00001,
+  "maximum_total_ratio": 0.85,
+  "cases": [
+    {"name": "poisson1d", "template": "poisson1d", "points": 1024, "field_error": 0.02},
+    {"name": "poisson2d", "template": "poisson2d", "points": 1024, "field_error": 0.05},
+    {"name": "heat1d", "template": "heat1d", "points": 1024, "field_error": 0.04},
+    {"name": "burgers1d", "template": "burgers1d", "points": 1024, "field_error": 0.05},
+    {"name": "poisson2d-large", "template": "poisson2d", "points": 4096, "field_error": 0.05},
+    {"name": "heat1d-large", "template": "heat1d", "points": 4096, "field_error": 0.04},
+    {"name": "inverse-diffusion", "template": "inverse", "points": 1024, "field_error": 0.03, "coefficient_error": 0.05},
+    {"name": "damped-oscillator", "template": "system", "points": 1024, "field_error": 0.02},
+    {"name": "clamped-beam", "template": "beam", "points": 1024, "field_error": 0.02},
+    {"name": "caputo", "template": "caputo", "points": 256, "field_error": 0.02}
+  ],
+  "platforms": {
+    "cpu": {
+      "dtype": "float64",
+      "candidate": "pinnfit",
+      "diagnostics": ["pinnfit-xla"],
+      "comparators": ["jax-jvp", "jax-jet-ad", "deepxde", "neurodiffeq"]
+    },
+    "metal": {
+      "dtype": "float32",
+      "candidate": "pinnfit",
+      "diagnostics": [],
+      "comparators": ["mlx-ad", "mlx-jet-ad", "mlx-ad-eager", "deepxde", "neurodiffeq"],
+      "method_exclusions": {"clamped-beam": ["mlx-ad"]},
+      "method_only_cases": {"mlx-ad-eager": ["clamped-beam"]}
+    },
+    "cuda": {
+      "dtype": "float32",
+      "candidate": "pinnfit",
+      "diagnostics": ["pinnfit-torch-compiled"],
+      "comparators": ["mlx-ad", "mlx-jet-ad", "deepxde", "neurodiffeq"]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "coordinates": {"x": [0, 1]},
+  "fields": ["u"],
+  "equations": ["D(u,x,x,x,x)/24 - 1"],
+  "hard_constraints": {"u": {"factor": "x**2*(1-x)**2"}},
+  "reference": ["x**2*(1-x)**2"],
+  "training": {
+    "interior": 64, "hidden": [8, 8], "steps": 45, "optimizer": "lbfgs", "accuracy_target": 0.002
+  }
+}

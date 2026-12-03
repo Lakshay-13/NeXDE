@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "coordinates": {"x": [0, 1]},
+  "fields": ["u"],
+  "coefficients": {"rate": 0.3},
+  "equations": ["D(u,x) - rate"],
+  "conditions": [
+    {"name": "origin", "at": {"x": "low"}, "residual": "u"}
+  ],
+  "observations": [
+    {"name": "calibration", "points": [[0.15], [0.35], [0.7], [0.85]],
+     "values": {"u": [0.3, 0.7, 1.4, 1.7]}}
+  ],
+  "reference": ["2*x"],
+  "training": {"hidden": [], "lr": 0.03, "steps": 350, "accuracy_target": 0.001}
+}

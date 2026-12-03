@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "coordinates": {"x": [0, 1]},
+  "fields": ["u_a", "u_b"],
+  "regions": [
+    {"name": "material_a", "geometry": {"type": "box", "bounds": [[0, 0.5]]},
+     "equations": ["D(u_a,x,x)"]},
+    {"name": "material_b", "geometry": {"type": "box", "bounds": [[0.5, 1]]},
+     "equations": ["D(u_b,x,x)"]}
+  ],
+  "conditions": [
+    {"name": "left", "at": {"x": "low"}, "residual": "u_a"},
+    {"name": "right", "at": {"x": "high"}, "residual": "u_b - 1"},
+    {"name": "interface", "at": {"x": 0.5},
+     "residual": ["u_a - u_b", "D(u_a,x) - 3*D(u_b,x)"]}
+  ],
+  "reference": ["1.5*x", "0.5*x+0.5"],
+  "training": {"hidden": [], "interior": 64, "optimizer": "lbfgs", "steps": 55, "accuracy_target": 0.001}
+}

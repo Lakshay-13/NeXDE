@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexde"
+dynamic = ["version"]
+description = "NeXDE physics-informed neural solvers for differential equations"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["numpy>=1.26", "cloudpickle>=3.1"]
+
+[project.urls]
+Homepage = "https://github.com/Lakshay-13/NeXDE"
+Source = "https://github.com/Lakshay-13/NeXDE"
+Issues = "https://github.com/Lakshay-13/NeXDE/issues"
+
+[project.scripts]
+nexde = "nexde.cli:main"
+nexde-mcp = "nexde.mcp_server:main"
+
+[project.optional-dependencies]
+metal = ["mlx>=0.27; sys_platform == 'darwin' and platform_machine == 'arm64'"]
+cuda12 = ["mlx[cuda12]>=0.32.5; sys_platform == 'linux'"]
+cuda13 = ["mlx[cuda13]>=0.32.5; sys_platform == 'linux'"]
+torch = ["torch>=2.4"]
+xla = ["jax>=0.4.38"]
+xla-cuda12 = ["jax[cuda12]>=0.4.38; sys_platform == 'linux'"]
+ray = ["ray>=2.43"]
+mcp = ["mcp>=1.26,<2"]
+test = ["pytest>=8", "jsonschema>=4.23"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+nexde = ["data/*.json", "data/cuda_jets/*.ptx", "py.typed"]
+
+[tool.setuptools.dynamic]
+version = {attr = "nexde._version.__version__"}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

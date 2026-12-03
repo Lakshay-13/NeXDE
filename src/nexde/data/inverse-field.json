@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "coordinates": {"x": [0, 1]},
+  "fields": ["u", "conductivity"],
+  "coefficients": {"slope": 0.4},
+  "equations": ["D(u,x) - conductivity", "D(conductivity,x) - slope"],
+  "hard_constraints": {"u": {"factor": "x"}},
+  "observations": [
+    {"name": "field_measurements", "points": [[0.2], [0.4], [0.6], [0.8]],
+     "values": {"u": [0.24, 0.56, 0.96, 1.44]}}
+  ],
+  "reference": ["x+x**2", "1+2*x"],
+  "training": {"hidden": [], "optimizer": "lbfgs", "interior": 64, "validation": 73,
+               "steps": 65, "accuracy_target": 0.00003}
+}

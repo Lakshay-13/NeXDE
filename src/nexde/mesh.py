@@ -1,0 +1,253 @@
+"""Volume and exterior-surface sampling on conforming simplex meshes."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+import math
+
+import numpy as np
+from numpy.typing import ArrayLike
+
+from .geometry import Geometry, Sampling, _box_draw
+
+
+@dataclass(frozen=True)
+class _CellBounds:
+    lower: np.ndarray
+    upper: np.ndarray
+    cells: np.ndarray | None
+    children: tuple["_CellBounds", ...] = ()
+
+
+def _tree(indices, lower, upper, centers):
+    lo, hi = lower[indices].min(axis=0), upper[indices].max(axis=0)
+    if len(indices) <= 8:
+        return _CellBounds(lo, hi, indices)
+    axis = np.argmax(np.ptp(centers[indices], axis=0))
+    order = indices[np.argsort(centers[indices, axis], kind="stable")]
+    middle = len(order) // 2
+    children = tuple(_tree(side, lower, upper, centers) for side in (order[:middle], order[middle:]))
+    return _CellBounds(lo, hi, None, children)
+
+
+def _mixture(corners, cdf, count, rng, method):
+    dimensions = corners.shape[1] - 1
+    uniforms = _box_draw(np.broadcast_to([0., 1.], (dimensions + 1, 2)), count, rng, method)
+    cells = np.searchsorted(cdf, cdf[-1] * uniforms[:, 0], side="right")
+    stops = np.sort(uniforms[:, 1:], axis=1)
+    weights = np.diff(stops, axis=1, prepend=0., append=1.)
+    return np.einsum("ni,nik->nk", weights, corners[cells]), cells
+
+
+class SimplexMesh(Geometry):
+    """A conforming region defined by triangles in 2D or tetrahedra in 3D.
+
+    Exterior facets follow the lexicographic order of their sorted vertex IDs.
+    Boundary normals and measures use the same rows. Cell volumes follow cells.
+    """
+
+    def __init__(self, vertices, cells):
+        points, cells = np.array(vertices, dtype=float, copy=True), np.array(cells, copy=True)
+        if points.ndim != 2 or points.shape[1] not in (2, 3) or not np.isfinite(points).all():
+            raise ValueError("mesh vertices need two or three finite coordinate columns")
+        dimensions = points.shape[1]
+        if (cells.ndim != 2 or cells.shape[1] != dimensions + 1 or not len(cells)
+                or cells.dtype.kind not in "iu" or np.any(cells < 0) or np.any(cells >= len(points))):
+            raise ValueError("mesh cells need three triangle or four tetrahedron vertex indices in range")
+        if len(np.unique(points, axis=0)) != len(points):
+            raise ValueError("mesh vertex positions must be distinct")
+        self.vertices, self.cells = points, cells
+        self.vertices.flags.writeable = self.cells.flags.writeable = False
+        self._corners = points[cells]
+        self._origins = self._corners[:, 0]
+        edges = (self._corners[:, 1:] - self._origins[:, None]).swapaxes(1, 2)
+        determinant = np.abs(np.linalg.det(edges))
+        if not np.isfinite(determinant).all() or np.any(determinant == 0):
+            raise ValueError("mesh cells must have finite nonzero volume")
+        try:
+            self._inverse = np.linalg.inv(edges)
+        except np.linalg.LinAlgError as error:
+            raise ValueError("mesh cells must have finite nonzero volume") from error
+        if not np.isfinite(self._inverse).all():
+            raise ValueError("mesh cell coordinates are too ill-conditioned to sample")
+        volumes = determinant / math.factorial(dimensions)
+
+        # The gradient of each barycentric coordinate points into its opposite vertex.
+        gradients = np.concatenate((-self._inverse.sum(axis=1, keepdims=True), self._inverse), axis=1)
+        gradients = gradients.reshape(-1, dimensions)
+        gradient_lengths = np.linalg.norm(gradients, axis=1)
+        if not np.isfinite(gradient_lengths).all() or np.any(gradient_lengths <= 0):
+            raise ValueError("mesh facet normals must have finite nonzero length")
+        normals = -gradients / gradient_lengths[:, None]
+        local_faces = [np.delete(np.arange(dimensions + 1), i) for i in range(dimensions + 1)]
+        faces = cells[:, local_faces].reshape(-1, dimensions)
+        _, first, groups, counts = np.unique(np.sort(faces, axis=1), axis=0, return_index=True,
+                                              return_inverse=True, return_counts=True)
+        if np.any(counts > 2):
+            raise ValueError("each mesh facet may belong to at most two cells")
+        shared = np.flatnonzero(counts[groups] == 2)
+        pairs = shared[np.argsort(groups[shared], kind="stable")].reshape(-1, 2)
+        if np.any(np.sum(normals[pairs[:, 0]] * normals[pairs[:, 1]], axis=1) >= 0):
+            raise ValueError("cells sharing a mesh facet must lie on opposite sides")
+        exterior = first[counts == 1]
+        self._facets = points[faces[exterior]]
+        self._normals = normals[exterior]
+        areas = dimensions * volumes[exterior // (dimensions + 1)] * gradient_lengths[exterior]
+        if (not len(exterior) or np.any(areas <= 0) or np.any(volumes <= 0)
+                or not np.isfinite(areas).all()):
+            raise ValueError("mesh needs positive volumes and a finite exterior")
+        self._volume_cdf = np.cumsum(volumes / volumes.max())
+        self._area_cdf = np.cumsum(areas / areas.max())
+        self.boundary_facets = faces[exterior]
+        self.boundary_normals = self._normals
+        self.boundary_areas = areas
+        self.cell_volumes = volumes
+        for array in (self.boundary_facets, self.boundary_normals, self.boundary_areas, self.cell_volumes):
+            array.flags.writeable = False
+
+        low, high = self._corners.min(axis=1), self._corners.max(axis=1)
+        self.bounds = np.stack((low.min(axis=0), high.max(axis=0)), axis=1)
+        self._tree = _tree(np.arange(len(cells)), low, high, self._corners.mean(axis=1))
+        self._tolerance = 64 * np.finfo(float).eps
+        self._length_tolerance = self._tolerance * np.max(np.abs(self.bounds), axis=1)
+
+    def contains(self, points: np.ndarray) -> np.ndarray:
+        cloud = np.asarray(points)
+        if cloud.ndim != 2 or cloud.shape[1] != len(self.bounds):
+            raise ValueError("mesh points need one column per spatial axis")
+        inside = np.zeros(len(cloud), dtype=bool)
+
+        def check(node, rows):
+            cloud_rows = cloud[rows]
+            in_box = np.all((cloud_rows >= node.lower - self._length_tolerance)
+                            & (cloud_rows <= node.upper + self._length_tolerance), axis=1)
+            rows = rows[in_box & ~inside[rows]]
+            if not len(rows):
+                return
+            if node.cells is None:
+                for child in node.children:
+                    check(child, rows)
+                return
+            delta = cloud[rows, None, :] - self._origins[node.cells]
+            scaled = np.einsum("cij,ncj->nci", self._inverse[node.cells], delta)
+            positive = (scaled >= -self._tolerance).all(axis=2)
+            admissible = positive & (scaled.sum(axis=2) <= 1 + self._tolerance)
+            inside[rows] = admissible.any(axis=1)
+
+        check(self._tree, np.arange(len(cloud)))
+        return inside
+
+    def sample(self, count: int, rng: np.random.Generator, *, fixed=(), method: Sampling = "random"):
+        if fixed:
+            return super().sample(count, rng, fixed=fixed, method=method)
+        return _mixture(self._corners, self._volume_cdf, count, rng, method)[0]
+
+    def boundary(self, count: int, rng: np.random.Generator):
+        points, facets = _mixture(self._facets, self._area_cdf, count, rng, "random")
+        return points, self._normals[facets]
+
+
+@dataclass(frozen=True)
+class MeshData:
+    """One simplex mesh with per-vertex data and optional named exterior facets."""
+
+    mesh: SimplexMesh
+    inputs: Mapping[str, ArrayLike] | ArrayLike | None = None
+    observations: Mapping[str, ArrayLike] | None = None
+    observation_weights: Mapping[str, ArrayLike] | None = None
+    physics_weights: ArrayLike | None = None
+    boundary_tags: Mapping[str, ArrayLike] | None = None
+
+
+def _real_array(values, label):
+    try:
+        result = np.asarray(values)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{label} needs a rectangular numeric array") from error
+    if result.dtype.kind not in "biuf" or not np.isfinite(result).all():
+        raise ValueError(f"{label} needs finite real numbers")
+    return result
+
+
+def _mesh_edges(mesh):
+    """Store each oriented topological edge once, ordered by its receiver."""
+    source, receiver = np.where(~np.eye(mesh.cells.shape[1], dtype=bool))
+    edges = np.unique(np.stack((mesh.cells[:, receiver], mesh.cells[:, source]), axis=-1).reshape(-1, 2), axis=0)
+    # SimplexMesh already checks every index against the vertex count.
+    receivers = edges[:, 0].astype(np.intp, copy=False)
+    degree = np.bincount(receivers, minlength=len(mesh.vertices))
+    if np.any(degree == 0):
+        raise ValueError("each mesh operator vertex must be incident to at least one cell")
+    return edges, degree
+
+
+@dataclass(frozen=True, eq=False)
+class _MeshBatch:
+    data: tuple[MeshData, ...]
+    input_fields: tuple[str, ...]
+    points: np.ndarray
+    offsets: tuple[int, ...]
+    edges: np.ndarray
+    degree: np.ndarray
+    boundary: np.ndarray
+    masses: tuple[np.ndarray, ...]
+
+    def __len__(self):
+        return len(self.points)
+
+    def split(self, values):
+        return tuple(values[a:b] for a, b in zip(self.offsets, self.offsets[1:]))
+
+    def topology_arrays(self):
+        """Describe the graph in the training objective signature."""
+        return (self.points, self.edges, np.asarray(self.offsets, dtype=np.int64),
+                *(item.mesh.cells for item in self.data))
+
+
+def _pack_mesh_data(data, axes, fields):
+    rows = (data,) if isinstance(data, MeshData) else data
+    if not isinstance(rows, (list, tuple)) or not rows or any(not isinstance(row, MeshData) for row in rows):
+        raise ValueError("mesh input must be a MeshData or a nonempty list or tuple of MeshData")
+    points, edges, degrees, boundaries, masses = [], [], [], [], []
+    offsets = [0]
+    topology = {}
+    for sample, row in enumerate(rows):
+        if not isinstance(row.mesh, SimplexMesh) or row.mesh.vertices.shape[1] != len(axes):
+            raise ValueError(f"mesh {sample} needs a SimplexMesh with {len(axes)} coordinate columns")
+        mesh = row.mesh
+        count = len(mesh.vertices)
+        raw = row.inputs
+        if isinstance(raw, Mapping):
+            if raw.keys() != set(fields):
+                raise ValueError(f"mesh {sample} inputs must contain exactly {fields}")
+            columns = [_real_array(raw[name], f"mesh {sample} input {name!r}") for name in fields]
+            if any(column.shape != (count,) for column in columns):
+                raise ValueError(f"each input on mesh {sample} needs {count} nodal values")
+            inputs = np.column_stack(columns) if columns else np.empty((count, 0))
+        elif raw is None and not fields:
+            inputs = np.empty((count, 0))
+        else:
+            inputs = _real_array(raw, f"mesh {sample} inputs")
+            if inputs.shape != (count, len(fields)):
+                raise ValueError(f"mesh {sample} inputs must have shape {(count, len(fields))}")
+        if id(mesh) not in topology:
+            local_edges, degree = _mesh_edges(mesh)
+            boundary = np.zeros(count, dtype=bool)
+            boundary[mesh.boundary_facets.reshape(-1)] = True
+            mass = np.zeros(count, dtype=float)
+            fraction = mesh.cell_volumes / mesh.cell_volumes.max() / mesh.cells.shape[1]
+            np.add.at(mass, mesh.cells, fraction[:, None])
+            mass /= mass.sum()
+            mass.flags.writeable = False
+            topology[id(mesh)] = local_edges, degree, boundary, mass
+        local_edges, degree, boundary, mass = topology[id(mesh)]
+        points.append(np.column_stack((mesh.vertices, inputs)))
+        edges.append(local_edges + offsets[-1])
+        degrees.append(degree)
+        boundaries.append(boundary)
+        masses.append(mass)
+        offsets.append(offsets[-1] + count)
+    arrays = tuple(np.concatenate(seq) for seq in (points, edges, degrees, boundaries))
+    for array in arrays:
+        array.flags.writeable = False
+    points, edges, degree, boundary = arrays
+    return _MeshBatch(tuple(rows), fields, points, tuple(offsets), edges, degree, boundary, tuple(masses))

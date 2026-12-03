@@ -1,0 +1,31 @@
+# NeXDE benchmarks
+
+Each comparison fixes workloads, devices, precision, seeds, accuracy gates, and timing rules before scoring. Fresh time includes process startup, preparation, compilation, fitting, and final validation. Warm fitting excludes those setup costs. Time to target charges the work through the first passing check on a held-out field. Final common loss measures the same weighted residual objective. The independent field and coefficient errors qualify the comparison.
+
+## Newer workflows and compiled controls
+
+- **Unstructured mesh, 0.9.3.dev22.** Two screened-diffusion graph sizes, three paired seeds, released PINA and PhysicsNeMo, and compiled JAX and MLX. The full table includes fixed-budget time, time to target, final objective, independent field error, and memory on four device configurations. The larger Apple CPU case took 14.1% less paired fresh time than compiled JAX. Metal and CUDA remained slower than compiled MLX, and the larger Linux CPU case was slower than its best eligible controls. [Scores and raw runs](graph/SCORES.md) · [Frozen protocol](graph/PROTOCOL.md) · [Replay against 0.9.3.dev21](graph/RELEASE_COMPARISON.md)
+- **Representative PINN suite.** ODEs, large Poisson and heat problems, the fourth-order beam, coupled and inverse fits, bundles, spherical coordinates, a DAE, and Caputo fractional derivatives. Results list the fastest eligible reference per case, along with missed targets. [Representative 0.9.1 suite](representative.md) · [Fractional and high-order 0.9.2 suite](fractional.md) · [0.9.3 development replays](development.md)
+- **Neural operators.** The forced-rod operator uses held-out functions and compares with DeepXDE and compiled implementations. Separate replays use periodic Poisson and Darcy with Fourier operators and released PINA and PhysicsNeMo. [Forced-rod results](operator.md) · [Fourier operator results](development.md#installed-dev18-physics-informed-fourier-operators)
+- **DeepXDE ablation.** A matched direct-PyTorch control measures the effect of the derivative interface in isolation while keeping the network, points, and optimizer. [Numerical results and source data](deepxde-ablation.md#why-the-deepxde-result-is-larger)
+
+## Published-library comparison
+
+The direct 0.8.0 comparison used an Apple M3 Max CPU and three seeds on each Poisson and heat problem. It paired the installed NeXDE wheel with released DeepXDE 1.15.1, NeuroDiffEq 0.7.0, PINA 0.3.2.post2611, TorchPhysics 1.1.2, NVIDIA PhysicsNeMo 2.3.0, PINNx 0.0.4, and NeuralPDE.jl 7.5.0. All 42 direct pairs met the frozen accuracy checks. The full report includes per-run measurements and the slower warm TorchPhysics case. [README time and loss table](../README.md#compare-libraries) · [Versions and data](published-cpu.md#published-library-measurements) · [Frozen reproduction protocol](nexde-protocol.md)
+
+## Installed device checks
+
+The 0.9.3.dev22 checks used Python 3.13 on Apple M3 Max and Python 3.12 on an Intel Xeon w7-2475X workstation with an NVIDIA RTX PRO 5000 Blackwell. They verified the CPU and CPU-XLA paths in both float32 and float64, eager and compiled Metal in float32, and PyTorch MPS in float32. On Linux, the installed checks also verified PyTorch CUDA eager float32/float64 and compiled float32, CUDA MLX eager and compiled float32, and CUDA-XLA float32/float64. GPU smoke tests require the explicit device and dtype. The CLI and legacy checkpoint checks used a clean wheel installation. [Device checks](graph/verify_mesh.sh) · [Open feature boundaries](../docs/feature-matrix.md#boundaries-of-the-comparison)
+
+Two independent workers matched serial predictions for identical seeds on Linux CPU, Apple Metal, and CUDA MLX. Linux Ray also passed the independent two-worker check. Direct Windows execution remains open. [Repeat verifier](graph/verify_mesh_repeats.py)
+
+## Reproduce a mesh comparison
+
+Install a wheel on the route being compared along with the compiler and reference libraries for that route. The driver verifies the installed package against the supplied wheel. It starts each trial in a fresh process and fails explicitly if a selected accelerator route falls back or the wheel differs. The [frozen graph inputs](graph/frozen-inputs.tar.gz) include the exact original protocol and source hashes.
+
+```sh
+python benchmarks/graph/compare_graph.py --help
+python benchmarks/graph/summarize_graph.py benchmarks/graph
+```
+
+The public measurement records include numerical outcomes, environment versions, and wheel hashes. Local machine identifiers and process diagnostics were removed for publication. [Frozen driver and selection criteria](graph/PROTOCOL.md)

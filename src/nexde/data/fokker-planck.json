@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "coordinates": {"x": [-1, 1], "t": [0, 1]},
+  "fields": ["p"],
+  "fokker_planck": {
+    "drift": 0,
+    "diffusion": "0.24**0.5",
+    "initial": "(1+0.35*cos(pi*x))/2",
+    "boundary_points": 24
+  },
+  "features": ["cos(pi*x)", "t*cos(pi*x)", "t**2*cos(pi*x)", "t**3*cos(pi*x)"],
+  "reference": "(1+0.35*exp(-0.12*pi**2*t)*cos(pi*x))/2",
+  "train_generator": "halton",
+  "training": {
+    "optimizer": "lbfgs",
+    "hidden": [],
+    "steps": 100,
+    "interior": 192,
+    "seed": 19,
+    "accuracy_target": 0.001
+  }
+}

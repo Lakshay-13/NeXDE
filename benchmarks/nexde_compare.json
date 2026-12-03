@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "seeds": [80311, 80317, 80329],
+  "steps": 1500,
+  "batch_updates": 50,
+  "validation_every": 100,
+  "learning_rates": [[0, 0.003], [1000, 0.00075], [1300, 0.0002]],
+  "paired_relative_error_multiplier": 1.1,
+  "paired_relative_error_floor": 0.00001,
+  "maximum_total_ratio": 0.85,
+  "published_cases": ["poisson2d", "heat1d-large"],
+  "published_controls": {
+    "deepxde": ["deepxde", "1.15.1"],
+    "neurodiffeq": ["neurodiffeq", "0.7.0"],
+    "pina": ["pina-mathlab", "0.3.2.post2611"],
+    "torchphysics": ["torchphysics", "1.1.2"],
+    "physicsnemo": ["nvidia-physicsnemo", "2.3.0"],
+    "pinnx": ["pinnx", "0.0.4"]
+  }
+}

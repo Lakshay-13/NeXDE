@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "coordinates": {
+    "x": [
+      0,
+      1
+    ]
+  },
+  "equations": [
+    "D(u,x,x) + pi**2 * sin(pi*x)"
+  ],
+  "conditions": [
+    {
+      "name": "left",
+      "at": {
+        "x": "low"
+      },
+      "residual": "u"
+    },
+    {
+      "name": "right",
+      "at": {
+        "x": "high"
+      },
+      "residual": "u"
+    }
+  ],
+  "reference": [
+    "sin(pi*x)"
+  ],
+  "training": {
+    "accuracy_target": 0.02,
+    "steps": 1500,
+    "hidden": [
+      24,
+      24
+    ]
+  }
+}

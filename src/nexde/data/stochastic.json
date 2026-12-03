@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "coordinates": {"t": [0, 1]},
+  "sde": {"drift": "0.18*u", "diffusion": "0.15*u", "initial": 1, "modes": 1, "noise_limit": 2.5},
+  "reference": "exp(0.16875*t + 0.30*2**0.5/pi*w0_0*sin(pi*t/2))",
+  "train_generator": "halton",
+  "validation_generator": "halton",
+  "training": {"optimizer": "lbfgs", "hidden": [16, 16], "steps": 260, "interior": 192, "validation": 225, "accuracy_target": 0.005, "seed": 11}
+}

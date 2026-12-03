@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "coordinates": {"x": [0, 1]},
+  "multifidelity": {"levels": [["coarse"], ["fine"]], "correction_hidden": [[]]},
+  "equations": "D(fine, x) - 1.2",
+  "conditions": [{"name": "fine_at_zero", "at": {"x": "low"}, "residual": "fine - 0.2", "points": 1}],
+  "observations": [
+    {"name": "coarse_grid", "points": [[0.1], [0.25], [0.5], [0.75], [0.9]],
+     "values": {"coarse": [0.075, 0.1875, 0.375, 0.5625, 0.675]}},
+    {"name": "fine_grid", "points": [[0.2], [0.6], [0.8]], "values": {"fine": [0.44, 0.92, 1.16]}}
+  ],
+  "hard_constraints": {"coarse": {"factor": "x"}},
+  "reference": ["0.75*x", "0.2+1.2*x"],
+  "training": {"hidden": [], "optimizer": "lbfgs", "interior": 48, "validation": 73,
+               "steps": 70, "accuracy_target": 0.0001}
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "coordinates": {"x": [0, 1]},
+  "equations": ["D(u,x,x)/(4*pi**2) + cos(2*pi*x)"],
+  "conditions": [
+    {"name": "periodic", "paired": {"from": {"x": "low"}, "to": {"x": "high"}},
+     "residual": ["left(u) - right(u)", "(left(D(u,x)) - right(D(u,x)))/(2*pi)"]},
+    {"name": "origin", "locations": [[0]], "residual": "u - 1"}
+  ],
+  "reference": ["cos(2*pi*x)"],
+  "training": {"interior": 96, "hidden": [12, 12], "optimizer": "lbfgs",
+               "steps": 450, "accuracy_target": 0.025}
+}

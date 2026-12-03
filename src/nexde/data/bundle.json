@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "coordinates": {"t": [0, 1]},
+  "parameters": {"start": [0, 0.4], "initial": [0.4, 1.4], "rate": [0.5, 2]},
+  "equations": ["D(u,t) - rate*(1 + t + start)"],
+  "hard_constraints": {"u": {"lift": "initial", "factor": "t"}},
+  "features": ["rate", "rate*start", "rate*t"],
+  "reference": ["initial + rate*((1 + start)*t + 0.5*t**2)"],
+  "training": {"hidden": [], "optimizer": "lbfgs", "interior": 96, "validation": 63,
+               "steps": 35, "accuracy_target": 0.00002}
+}

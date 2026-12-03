@@ -1,0 +1,551 @@
+import json
+from itertools import combinations_with_replacement
+import math
+import re
+import subprocess
+import sys
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from nexde import (MLP, Problem, Term, Trainer, coordinate, device_info, example,
+                     field, log, problem_schema, residual_values, solve)
+from nexde import jets
+
+
+def test_lbfgs_retries_failed_quasi_newton_direction(monkeypatch):
+    from nexde._lbfgs import LBFGS
+    from nexde.backend import Backend
+
+    def objective(state):
+        x, = state
+        return 0.5 * (x[0]**2 + 1000 * x[1]**2), (x * np.array([1., 1000.]),)
+
+    initial = (np.array([1., 0.]),)
+    optimizer = LBFGS(Backend("cpu"), objective, initial, 4)
+    optimizer.history = [(np.array([0., 1.]), np.array([0., 1.]), 1.)]
+    monkeypatch.setattr(optimizer, "_direction", lambda _: np.array([-1., 1e16]))
+    fitted, old_loss = optimizer.step(initial, 1.)
+    assert old_loss == .5
+    np.testing.assert_array_equal(fitted[0], [0., 0.])
+    assert len(optimizer.history) == 1
+    np.testing.assert_array_equal(optimizer.history[0][0], [-1., 0.])
+
+
+def _linear_lbfgs(*, residual=None, loss="mse"):
+    points = np.linspace(-1., 1., 9)[:, None]
+    model = MLP((1, 1), parameters=(np.array([[.8]]), np.array([.25])))
+    residual = field() - .3*coordinate(0) + .2 if residual is None else residual
+    return Trainer(model, [Term(points, residual, loss=loss)], optimizer="lbfgs", lr=.3)
+
+
+def test_lbfgs_fit_reuses_accepted_evaluations(monkeypatch):
+    fitted, stepped = _linear_lbfgs(), _linear_lbfgs()
+    calls = []
+    evaluate = fitted._lbfgs.evaluate
+
+    def counted(state):
+        calls.append(state)
+        return evaluate(state)
+
+    monkeypatch.setattr(fitted._lbfgs, "evaluate", counted)
+    history = fitted.fit(6, record_every=2)
+    expected = [stepped.step() for _ in range(6)]
+    assert history == list(zip((2, 4, 6), expected[1::2]))
+    assert len(calls) == 7
+    for actual, desired in zip(fitted.model.host_parameters(), stepped.model.host_parameters()):
+        np.testing.assert_array_equal(actual, desired)
+    fitted.model.parameters[1][:] += .4
+    current = fitted.loss()
+    calls.clear()
+    assert fitted.fit(1) == [(7, current)]
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("callback", ["loss", "residual"])
+def test_lbfgs_retains_custom_evaluation_schedule(callback):
+    from nexde import Loss, operation
+
+    calls = []
+
+    def residual_call(xp, value):
+        calls.append(1)
+        return value
+
+    def custom_loss(residual, xp):
+        calls.append(1)
+        return xp.mean(residual*residual), 2*residual/residual.shape[0]
+
+    residual = field() - .3*coordinate(0) + .2
+    if callback == "residual":
+        residual = operation("count", residual_call, lambda xp, index, args, value: xp.ones_like(value), residual)
+    loss = Loss("count", custom_loss) if callback == "loss" else "mse"
+    fitted, stepped = (_linear_lbfgs(residual=residual, loss=loss) for _ in range(2))
+    fitted.fit(4)
+    fit_calls = len(calls)
+    calls.clear()
+    for _ in range(4):
+        stepped.step()
+    assert len(calls) == fit_calls == 8
+
+
+def test_lbfgs_fit_preserves_committed_steps_on_error(monkeypatch):
+    fitted, stepped = _linear_lbfgs(), _linear_lbfgs()
+    stepped.step()
+    evaluate = fitted._lbfgs.evaluate
+    count = 0
+
+    def fails_on_second_step(state):
+        nonlocal count
+        count += 1
+        if count == 3:
+            raise FloatingPointError("test evaluation interrupted")
+        return evaluate(state)
+
+    monkeypatch.setattr(fitted._lbfgs, "evaluate", fails_on_second_step)
+    with pytest.raises(FloatingPointError, match="test evaluation interrupted"):
+        fitted.fit(3)
+    assert fitted.iteration == 1
+    for actual, desired in zip(fitted.model.host_parameters(), stepped.model.host_parameters()):
+        np.testing.assert_array_equal(actual, desired)
+
+
+def test_single_tanh_jets_match_closed_form():
+    w = np.array([[.6], [-.8]])
+    b = np.array([.1])
+    model = MLP((2, 1, 1), parameters=(w, b, [[1.3]], [-.2]))
+    points = np.array([[.2, .3], [-.5, .7], [.8, -.4]])
+    h = np.tanh(points @ w + b)
+    sec = 1 - h*h
+    got = model.derivatives(points, ((), (0,), (1,), (1, 0), (0, 0)))
+    expected = {(): 1.3*h-.2, (0,): 1.3*w[0]*sec, (1,): 1.3*w[1]*sec,
+                (0, 1): -2.6*h*sec*w[0]*w[1], (0, 0): -2.6*h*sec*w[0]**2}
+    for axes, value in expected.items():
+        np.testing.assert_allclose(got[axes], value, atol=3e-16, rtol=3e-15)
+
+
+def test_full_parameter_pullback_for_coupled_equations():
+    torch = pytest.importorskip("torch")
+    rng = np.random.default_rng(24)
+    points = rng.normal(size=(17, 2))
+    model = MLP((2, 6, 5, 2), seed=754)
+    u, v = field(0), field(1)
+    term = Term(points, (u.d(0, 1) + u*u.d(0) + (v + 2)**2, v.d(1, 1) + u/(v*v+2)), 2.)
+    loss, gradients = Trainer(model, [term]).loss_and_gradient()
+
+    p = [torch.tensor(x, device="cpu", dtype=torch.float64, requires_grad=True) for x in model.host_parameters()]
+    x = torch.tensor(points, device="cpu", dtype=torch.float64, requires_grad=True)
+    activ = x
+    for i in range(0, len(p), 2):
+        activ = activ @ p[i] + p[i+1]
+        if i+2 < len(p):
+            activ = activ.tanh()
+    tu, tv = activ.unbind(dim=-1)
+    def grad(v):
+        return torch.autograd.grad(v.sum(), x, create_graph=True)[0]
+    ux = grad(tu)[:, 0]
+    vy = grad(tv)[:, 1]
+    r1 = grad(ux)[:, 1] + tu*ux + (tv+2)**2
+    r2 = grad(vy)[:, 1] + tu/(tv*tv+2)
+    expected_loss = 2*(r1.square().mean() + r2.square().mean())
+    expected_grad = torch.autograd.grad(expected_loss, p)
+    np.testing.assert_allclose(loss, expected_loss.item(), atol=2e-13, rtol=3e-14)
+    for actual, expected in zip(gradients, expected_grad):
+        np.testing.assert_allclose(actual, expected.detach().numpy(), atol=2e-13, rtol=3e-13)
+
+
+@pytest.mark.parametrize("dtype", ["float32", "float64"])
+def test_native_cpu_matches_numpy_training(monkeypatch, dtype):
+    native_module = pytest.importorskip("nexde._cpu_jets")
+    monkeypatch.setattr(jets, "_CPU_TANH", None)
+    assert device_info("cpu", dtype=dtype)["native_derivatives"] == "cpu"
+    points = np.random.default_rng(785).uniform(-1, 1, size=(19, 3))
+    u, v = field(0), field(1)
+    terms = [
+        Term(points, (u.d(0, 2) + u.d(0, 0) * v, v.d(1, 1) + u.d(2)), 2.),
+        Term(points[:7], v.d(1), 3.),
+        Term(points[7:14], u + v),
+    ]
+
+    def train(module):
+        monkeypatch.setattr(jets, "_cpu_jets", module)
+        trainer = Trainer(MLP((3, 9, 7, 2), dtype=dtype, seed=51), terms)
+        loss, gradients = trainer.loss_and_gradient()
+        history = trainer.fit(9, record_every=4)
+        derivatives = trainer.model.derivatives(points, ((), (2, 0), (2,), (1, 1)))
+        return (loss, *gradients, history, *trainer.model.host_parameters(),
+                *trainer.m, *trainer.v, *derivatives.values())
+
+    for actual, expected in zip(train(native_module), train(None)):
+        np.testing.assert_array_equal(actual, expected)
+    assert device_info("cpu", dtype=dtype)["native_derivatives"] is None
+
+
+def test_native_cpu_rejects_unsafe_buffers_and_plans():
+    native_module = pytest.importorskip("nexde._cpu_jets")
+    stack = np.empty((3, 2, 4))
+    layer, first, output = np.ones((2, 4)), np.empty((2, 4)), np.empty_like(stack)
+    with pytest.raises(ValueError, match="coordinate derivative plan"):
+        native_module.push(stack, layer, first, output, 1, ((1, 2),))
+    with pytest.raises(ValueError, match="disjoint"):
+        native_module.push(stack, layer, first, stack, 1, ((1, 1),))
+    with pytest.raises(TypeError, match="float32 or float64"):
+        native_module.pull(stack, layer, first, stack.astype("float32"), output, 1, ((1, 1),))
+    with pytest.raises(ValueError, match="match the coordinate derivative plan"):
+        native_module.pull(stack, layer, first, stack[:2], output, 1, ((1, 1),))
+
+
+@pytest.mark.parametrize("dtype", ["float32", "float64"])
+@pytest.mark.parametrize("derivatives", [((2,), (2, 2)), ((0, 0), (0, 2), (2, 2))])
+def test_large_coordinate_layer_matches_explicit_jet_and_pullback(dtype, derivatives):
+    if jets._CPU_COORDINATE_PUSH is None:
+        pytest.skip("native affine coordinate stencil unavailable")
+    rng = np.random.default_rng(912)
+    points = rng.uniform(-1, 1, size=(2053, 3)).astype(dtype)
+    plan = jets.JetPlan.from_derivatives(derivatives, points.shape[1])
+    parameters = MLP((3, 32, 11, 2), seed=123, dtype=dtype).host_parameters()
+    output, tape = jets.forward(parameters, points, plan, np)
+    assert isinstance(tape[0][2], jets._CoordinateActivation)
+    expected, reference = jets.forward(parameters, jets.initial_jet(points, plan, np), plan, np)
+    tolerance = 15 * np.finfo(dtype).eps
+    np.testing.assert_allclose(output, expected, atol=tolerance, rtol=tolerance)
+    used = tuple(plan.keys.index(axes) for axes in derivatives)
+    source = np.zeros_like(output)
+    for k in used:
+        source[k] = rng.normal(size=source[k].shape) / len(points)
+    found = jets.pullback(source, tape, plan, np, output_slots=used)
+    target = jets.pullback(source, reference, plan, np)
+    for value, expected in zip(found, target):
+        np.testing.assert_allclose(value, expected, atol=tolerance, rtol=tolerance)
+
+
+def test_native_coordinate_stencil_rejects_alias_and_unordered_pairs():
+    cpu = pytest.importorskip("nexde._cpu_jets")
+    slopes = np.ones((2, 4))
+    field_jet = np.ones((5, 2, 4))
+    with pytest.raises(ValueError, match="unique and ordered"):
+        cpu.coordinate_push(slopes, field_jet, ((2, 2), (1, 1)))
+    with pytest.raises(ValueError, match="disjoint"):
+        cpu.coordinate_pull(slopes, field_jet, field_jet.copy(), field_jet[0], slopes.copy(), ((1, 1), (2, 2)))
+
+
+@pytest.mark.parametrize("device", ("cpu-xla", "cuda-xla"))
+def test_xla_value_prediction_reuses_shapes_and_reads_current_parameters(device):
+    if not device_info(device)["available"]:
+        pytest.skip(f"{device} unavailable")
+    first = MLP((2, 9, 2), device=device, seed=1248)
+    second = MLP((2, 9, 2), device=device, seed=1249)
+    sites = np.random.default_rng(612).uniform(size=(37, 2))
+
+    def verify(model, points):
+        a, b, final, shift = model.host_parameters()
+        expected = np.tanh(points.astype(a.dtype) @ a + b) @ final + shift
+        values = model.predict(points)
+        assert values.dtype == a.dtype
+        tolerance = 8*np.finfo(values.dtype).eps
+        np.testing.assert_allclose(values, expected, atol=tolerance, rtol=tolerance)
+        np.testing.assert_array_equal(model.derivatives(points, ((),))[()], values)
+        return values
+
+    before = verify(first, sites)
+    verify(second, sites[::-1])
+    verify(first, sites[:12])
+    trainer = Trainer(first, [Term(sites, (field(), field(1)-1))])
+    trainer.fit(3)
+    assert np.linalg.norm(verify(first, sites)-before) > 0.001
+
+
+def test_xla_diagnostics_rebind_replaced_term_arrays():
+    if not device_info("cpu-xla")["available"]:
+        pytest.skip("CPU XLA unavailable")
+    rng = np.random.default_rng(839)
+    points = rng.uniform(.02, .98, size=(18, 1))
+    x, u = coordinate(0), field()
+    initial = Term(points, u.d(0, 0) - x*x)
+    current = Term(points, u.d(0, 0) - 4*x*x + rng.normal(size=len(points)))
+    cpu = MLP((1, 6, 5, 1), seed=19)
+    xla = MLP(cpu.widths, parameters=cpu.host_parameters(), device="cpu-xla")
+    trainer = Trainer(xla, [initial])
+    old, _ = trainer.loss_and_gradient()
+    trainer.replace_terms([current])
+    found = trainer.loss_and_gradient()
+    expected = Trainer(cpu, [current]).loss_and_gradient()
+    assert abs(found[0] - old) > .01
+    np.testing.assert_allclose(found[0], expected[0], rtol=1e-12)
+    for value, reference in zip(found[1], expected[1]):
+        np.testing.assert_allclose(value, reference, atol=1e-13, rtol=1e-12)
+
+
+@pytest.mark.parametrize("dtype", ["float32", "float64"])
+def test_native_cpu_tanh_matches_numpy_across_scales(dtype):
+    kernel = jets._CPU_TANH
+    if kernel is None:
+        pytest.skip("Apple vector tanh unavailable")
+    rng = np.random.default_rng(511)
+    machine = np.finfo(dtype)
+    values = np.concatenate((rng.uniform(-20, 20, 1024),
+                             rng.normal(scale=machine.eps, size=256),
+                             [-np.inf, -machine.smallest_subnormal, -0.0, 0.0,
+                              machine.smallest_subnormal, np.inf, np.nan])).astype(dtype)
+    result = np.empty_like(values)
+    kernel(values, result)
+    np.testing.assert_allclose(result, np.tanh(values), rtol=2 * machine.eps, atol=0)
+    np.testing.assert_array_equal(np.signbit(result[-7:-1]), np.signbit(values[-7:-1]))
+
+
+def test_native_cpu_tanh_rejects_incompatible_buffers():
+    kernel = jets._CPU_TANH
+    if kernel is None:
+        pytest.skip("Apple vector tanh unavailable")
+    array = np.arange(12, dtype=np.float64)
+    with pytest.raises(ValueError, match="disjoint"):
+        kernel(array[1:], array[:-1])
+    with pytest.raises(ValueError, match="shape"):
+        kernel(array, np.empty((3, 4)))
+    with pytest.raises(TypeError, match="float32 or float64"):
+        kernel(array, np.empty(12, dtype=np.float32))
+    with pytest.raises(ValueError, match="contiguous"):
+        kernel(array[::2], np.empty(6))
+
+
+@pytest.mark.parametrize(("device", "compiled"), [
+    ("cpu-xla", None), ("metal", None), ("mps", None), ("cuda", False),
+    ("cuda", True), ("cuda-mlx:0", True),
+])
+def test_live_device_gradient_and_steps_match_cpu(device, compiled):
+    try:
+        model = MLP((2, 8, 7, 1), seed=89, device=device, dtype="float32")
+    except RuntimeError as error:
+        if "cannot access" in str(error) or "Install" in str(error):
+            pytest.skip(str(error))
+        raise
+    info = device_info(device, dtype="float32")
+    assert info["available"] and info["runtime"] == model.backend.kind
+    assert info["native_derivatives"] == model.backend.gpu_kernel
+    cpu = MLP((2, 8, 7, 1), seed=89, dtype="float32")
+    points = np.random.default_rng(94).random((32, 2))
+    u = field()
+    terms = [Term(points, u.d(0, 0) + u.d(0, 1) + u*u.d(1) + coordinate(0)),
+             Term(points[:5], u - coordinate(1), 3)]
+    accelerator, reference = Trainer(model, terms, compile=compiled), Trainer(cpu, terms)
+    l_gpu, g_gpu = accelerator.loss_and_gradient()
+    l_cpu, g_cpu = reference.loss_and_gradient()
+    np.testing.assert_allclose(l_gpu, l_cpu, rtol=4e-6)
+    for a, b in zip(g_gpu, g_cpu):
+        np.testing.assert_allclose(a, b, atol=2e-6, rtol=2e-5)
+    accelerator.fit(8)
+    reference.fit(8)
+    np.testing.assert_allclose(model.predict(points), cpu.predict(points), atol=4e-6, rtol=3e-5)
+
+
+def test_metal_fit_preserves_steps_reports_and_adam_state():
+    mx = pytest.importorskip("mlx.core")
+    if not mx.metal.is_available():
+        pytest.skip("no live Apple Metal device")
+    points = np.linspace(0.05, 0.95, 32)[:, None]
+    u = field()
+    terms = [Term(points, u.d(0, 0) + u * u - coordinate(0))]
+    grouped = Trainer(MLP((1, 8, 7, 1), seed=89, device="metal"), terms)
+    single = Trainer(MLP((1, 8, 7, 1), seed=89, device="metal"), terms)
+
+    for steps, every in ((25, 10), (13, 6), (3, 100)):
+        grouped_history = grouped.fit(steps, record_every=every)
+        single_history = []
+        for update in range(1, steps + 1):
+            report = update % every == 0 or update == steps
+            loss = single.step(report=report)
+            if report:
+                single_history.append((single.iteration, loss))
+        assert grouped.iteration == single.iteration
+        np.testing.assert_array_equal(grouped_history, single_history)
+        for actual, expected in zip(grouped.model.host_parameters(), single.model.host_parameters()):
+            np.testing.assert_array_equal(actual, expected)
+        for actual, expected in zip((*grouped.m, *grouped.v), (*single.m, *single.v)):
+            np.testing.assert_array_equal(np.asarray(actual), np.asarray(expected))
+
+
+def test_metal_fit_reports_nonfinite_loss_at_requested_iteration():
+    mx = pytest.importorskip("mlx.core")
+    if not mx.metal.is_available():
+        pytest.skip("no live Apple Metal device")
+    model = MLP((1, 4, 1), seed=12, device="metal")
+    term = Term([[0.25], [0.5]], log(field() - 10))
+    trainer = Trainer(model, [term])
+    with pytest.raises(FloatingPointError, match="nonfinite loss at iteration 6"):
+        trainer.fit(9, record_every=6)
+    assert trainer.iteration == 5
+
+
+@pytest.mark.parametrize("device", ["metal", "cuda-mlx"])
+def test_gpu_kernel_fusion_matches_eager_for_distinct_stencils(device):
+    mx = pytest.importorskip("mlx.core")
+    if device == "metal" and not mx.metal.is_available():
+        pytest.skip("no live Apple Metal device")
+    if device == "cuda-mlx" and (not hasattr(mx, "cuda") or not mx.cuda.is_available()):
+        pytest.skip("no live NVIDIA CUDA device through MLX")
+    x = np.random.default_rng(701).uniform(-1, 1, size=(19, 3))
+    u, v = field(0), field(1)
+    terms = [
+        Term(x, u.d(0, 2) + v*v.d(0), 2.),
+        Term(x, v.d(0, 0) + u.d(2)*v, 3.),
+        Term(x[:7], v.d(0) + u.d(2), 1.5),
+        Term(x[:3], u + v),
+    ]
+    model = MLP((3, 7, 5, 2), seed=914, device=device)
+    fused = Trainer(model, terms)
+    eager = Trainer(model, terms, compile=False)
+    assert [g.accelerator is not None for g in fused.groups] == [True, True, True, False]
+    assert all(g.accelerator is None for g in eager.groups)
+    assert fused.groups[0].accelerator is not fused.groups[1].accelerator
+    loss, grad = fused.loss_and_gradient()
+    expected, reference_grad = eager.loss_and_gradient()
+    np.testing.assert_allclose(loss, expected, rtol=5e-6)
+    np.testing.assert_allclose(fused.loss(), loss, rtol=5e-6)
+    for a, b in zip(grad, reference_grad):
+        np.testing.assert_allclose(a, b, atol=2e-6, rtol=2e-5)
+
+
+def test_compiled_metal_uses_general_graph_for_wide_stencil():
+    mx = pytest.importorskip("mlx.core")
+    if not mx.metal.is_available():
+        pytest.skip("no live Apple Metal device")
+    u = field()
+    points = np.random.default_rng(702).uniform(-1, 1, size=(5, 5))
+    residual = sum(u.d(i, j) for i, j in combinations_with_replacement(range(5), 2))
+    model = MLP((5, 3, 1), seed=17, device="metal")
+    trainer = Trainer(model, [Term(points, residual)])
+    assert trainer.groups[0].accelerator is None
+    assert np.isfinite(trainer.fit(2)[0][1])
+
+
+def test_grouping_preserves_individual_weights_and_point_counts():
+    rng = np.random.default_rng(76)
+    points = rng.uniform(-1, 1, size=(23, 1))
+    model = MLP((1, 4, 6, 1), seed=95)
+    u = field()
+    terms = [Term(points[:4], u - .5, weight=3), Term(points[4:], 2*u, weight=7)]
+    grouped = Trainer(model, terms)
+    total, grad = grouped.loss_and_gradient()
+    first, b1 = Trainer(model, terms[:1]).loss_and_gradient()
+    second, b2 = Trainer(model, terms[1:]).loss_and_gradient()
+    np.testing.assert_allclose([total, grouped.loss()], [first+second,first+second], rtol=5e-14)
+    for got, a, b in zip(grad,b1,b2):
+        np.testing.assert_allclose(got, a+b, atol=1e-13, rtol=1e-13)
+
+
+def test_problem_validation_rejects_general_python_and_invalid_shapes():
+    base = example()
+    for unsafe in ("__import__('os')", "(1).__class__", "D(u, q)", "42"):
+        with pytest.raises(ValueError):
+            Problem.from_dict({**base, "equations": [unsafe]})
+    with pytest.raises(ValueError, match="lower < upper"):
+        Problem.from_dict({**base, "coordinates": {"x": [1, 0]}})
+    with pytest.raises(ValueError, match="Metal requires float32"):
+        solve(base, device="metal", dtype="float64")
+    with pytest.raises(ValueError, match="unsupported input derivative"):
+        MLP((1, 4, 1)).derivatives([[0.]], [(0, 1, 0)])
+
+
+def test_cuda_mlx_settings_validate_without_a_device(monkeypatch):
+    data = example()
+    data["training"]["device"] = "CUDA-MLX:2"
+    assert Problem.from_dict(data).training["device"] == "cuda-mlx:2"
+    for invalid in ("cuda-mlx:-1", "cuda-mlx:", "cuda-mlx:0:1", "cuda-mlx:²"):
+        data["training"]["device"] = invalid
+        with pytest.raises(ValueError, match="device must be"):
+            Problem.from_dict(data)
+    with pytest.raises(ValueError, match="cuda-mlx requires float32"):
+        solve(example(), device="cuda-mlx", dtype="float64")
+    monkeypatch.setitem(sys.modules, "mlx.core", None)
+    with pytest.raises(RuntimeError, match=r"Install nexde\[cuda12\]"):
+        MLP((1, 4, 1), device="cuda-mlx")
+    info = device_info("CUDA-MLX:02")
+    assert info["device"] == "cuda-mlx:2"
+    assert info["supported_dtypes"] == ("float32",)
+    assert not info["available"] and "Install nexde[cuda12]" in info["message"]
+
+
+def test_device_info_checks_settings_and_reports_missing_cuda_ordinal(monkeypatch):
+    monkeypatch.setattr(jets, "_cpu_jets", None)
+    assert device_info("CPU") == {
+        "device": "cpu", "dtype": "float64", "supported_dtypes": ("float32", "float64"),
+        "available": True, "runtime": "numpy", "native_derivatives": None, "message": None,
+    }
+    assert device_info(dtype="float32")["dtype"] == "float32"
+    with pytest.raises(ValueError, match="device must be"):
+        device_info("cuda:-1")
+    with pytest.raises(ValueError, match="dtype must be"):
+        device_info(dtype="")
+    with pytest.raises(ValueError, match="Metal requires float32"):
+        device_info("metal", dtype="float64")
+    cuda = SimpleNamespace(is_available=lambda: True, device_count=lambda: 1)
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(cuda=cuda, float64=object()))
+    assert device_info("CUDA:00", dtype="float64")["available"]
+    info = device_info("CUDA:01", dtype="float64")
+    assert info["device"] == "cuda:1" and info["dtype"] == "float64"
+    assert not info["available"] and info["message"] == "CUDA device 1 does not exist"
+
+
+def test_poisson_python_and_checkpoint(tmp_path):
+    result = solve(example(), steps=900)
+    assert result.report["coordinate_order"] == ("x",)
+    assert result.report["fields"] == ("u",)
+    x = np.linspace(0., 1., 151)[:, None]
+    exact = np.sin(math.pi*x)
+    assert np.linalg.norm(result(x)-exact) / np.linalg.norm(exact) < .02
+    assert result.report["validation"]["target_met"]
+    rho = residual_values(result.model, x, field().d(0, 0))
+    assert rho[0].shape == (len(x),)
+    destination = tmp_path / "model.npz"
+    result.model.save(destination)
+    np.testing.assert_array_equal(MLP.load(destination).predict(x), result(x))
+    with pytest.raises(FileExistsError):
+        result.model.save(destination)
+
+
+@pytest.mark.parametrize("dtype", ["float32", "float64"])
+def test_large_cpu_tiles_match_the_array_derivative_path(monkeypatch, dtype):
+    if not jets.cpu_acceleration_available():
+        pytest.skip("optional CPU extension unavailable")
+    rng = np.random.default_rng(521)
+    points = rng.uniform(size=(1057, 2))
+    u = field()
+    model = MLP((2, 32, 16, 1), dtype=dtype, seed=229)
+    terms = [Term(points, u.d(0, 0) + u.d(1, 1) + u.d(0, 1))]
+    native_loss, native_gradient = Trainer(model, terms).loss_and_gradient()
+    monkeypatch.setattr(jets, "_cpu_jets", None)
+    loss, gradient = Trainer(model, terms).loss_and_gradient()
+    assert loss == native_loss
+    for actual, expected in zip(gradient, native_gradient):
+        np.testing.assert_array_equal(actual, expected)
+
+
+def test_cli_json_and_exit_codes(tmp_path):
+    cli = [sys.executable, "-m", "nexde.cli"]
+    def run(args, text=None):
+        out = subprocess.run(cli+args, text=True, input=text, capture_output=True, timeout=30)
+        return out.returncode, json.loads(out.stdout)
+    status, schema = run(["schema"])
+    assert status == 0 and schema["properties"]["version"]["const"] == 1
+    assert schema == problem_schema()
+    schema_copy = problem_schema()
+    schema_copy["properties"].clear()
+    assert problem_schema() == schema
+    pattern = schema["properties"]["training"]["properties"]["device"]["pattern"]
+    assert re.fullmatch(pattern, "cuda-mlx:1")
+    status, info = run(["device-info", "--dtype", "float32"])
+    assert status == 0 and info["available"] and info["runtime"] == "numpy"
+    assert info["dtype"] == "float32" and info["supported_dtypes"] == ["float32", "float64"]
+    status, info = run(["device-info", "--device", "metal", "--dtype", "float64"])
+    assert status == 2 and info["status"] == "error"
+    status, report = run(["validate", "-"], json.dumps(example("heat")))
+    assert status == 0 and report["coordinate_order"] == ["x", "t"]
+    status, report = run(["validate", "-"], '{"equations":[1]}')
+    assert status == 2 and report["status"] == "error"
+    path = tmp_path / "sample.npz"
+    status, report = run(["demo", "poisson", "--steps", "2", "--checkpoint", str(path)])
+    assert status == 3 and report["validation"]["target_met"] is False and path.is_file()
+    assert report["coordinate_order"] == ["x"] and report["fields"] == ["u"]
+    status, report = run(["predict", str(path), "-"], "[[0.1],[0.2]]")
+    assert status == 0 and len(report["values"]) == 2

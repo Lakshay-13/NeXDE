@@ -1,0 +1,12 @@
+{
+  "nexde": "0.8.0",
+  "metadata_summary": "nexde neural differential equation solvers",
+  "verified_wheel_sha256": "81da046018be68a273c56e3f43cd76a759bffe7d9237166dfd303131975dc970",
+  "weight_source": "pinnrun 0.1.6",
+  "weight_prediction_rows": 33,
+  "weight_max_delta": 0.0,
+  "optimizer_source": "pinnfit 0.6.0",
+  "optimizer_iterations": 24,
+  "resumed_prediction_rows": 29,
+  "resumed_max_delta": 0.0
+}

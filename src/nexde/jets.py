@@ -1,0 +1,366 @@
+"""Exact input derivatives and their parameter pullback through dense tanh layers."""
+
+from collections import Counter
+from dataclasses import dataclass
+from itertools import product
+from math import comb, prod
+from numbers import Integral
+
+import numpy as np
+
+try:
+    from . import _cpu_jets
+except ImportError:
+    _cpu_jets = None
+
+
+_CPU_DTYPES = (np.dtype("float32"), np.dtype("float64"))
+_CPU_TANH = getattr(_cpu_jets, "tanh", None)
+_CPU_COORDINATE_PUSH = getattr(_cpu_jets, "coordinate_push", None)
+_CPU_COORDINATE_PULL = getattr(_cpu_jets, "coordinate_pull", None)
+_CPU_UNIVARIATE_PUSH = getattr(_cpu_jets, "univariate_push", None)
+_CPU_UNIVARIATE_PULL = getattr(_cpu_jets, "univariate_pull", None)
+
+
+def cpu_acceleration_available():
+    return _cpu_jets is not None
+
+
+def _cpu_compatible(stack):
+    return (stack.flags.c_contiguous and stack.flags.aligned and stack.dtype in _CPU_DTYPES)
+
+
+def derivative_products(axes):
+    """Yield the two sub-partials and multiplicity in the Leibniz rule."""
+    counts = tuple(sorted(Counter(axes).items()))
+    for orders in product(*(range(count + 1) for _, count in counts)):
+        left = tuple(axis for (axis, _), order in zip(counts, orders) for _ in range(order))
+        right = tuple(axis for (axis, count), order in zip(counts, orders) for _ in range(count - order))
+        yield left, right, prod(comb(count, order) for (_, count), order in zip(counts, orders))
+
+
+@dataclass(frozen=True)
+class JetPlan:
+    keys: tuple
+    first_count: int
+    pairs: tuple
+    products: tuple = ()
+    chain: tuple = ()
+    last_slope: int = 0
+
+    @property
+    def univariate_order(self):
+        if self.first_count == 1 and len(self.keys) in (4, 5):
+            return len(self.keys) - 1
+        return 0
+
+    @classmethod
+    def from_derivatives(cls, derivatives, dimensions):
+        keys = {()}
+        for derivative in derivatives:
+            axes = tuple(derivative)
+            if any(not isinstance(i, Integral) or not 0 <= i < dimensions for i in axes):
+                raise ValueError(f"unsupported input derivative {axes} for dimension {dimensions}")
+            axes = tuple(sorted(axes))
+            if len(axes) <= 2:
+                keys.add(axes)
+                keys.update((i,) for i in axes)
+            else:
+                keys.update(left for left, _, _ in derivative_products(axes))
+        ordered = tuple(sorted(keys, key=lambda a: (len(a), a)))
+        slots = {key: i for i, key in enumerate(ordered)}
+        first_count = sum(len(a) == 1 for a in ordered)
+        pairs = tuple((slots[(a[0],)], slots[(a[1],)]) for a in ordered if len(a) == 2)
+        if len(ordered[-1]) <= 2:
+            return cls(ordered, first_count, pairs)
+        # For h = tanh(z), differentiate (1 - h²) times the first partial of z.
+        chain = tuple(tuple((slots[a], slots[b + axes[-1:]], coefficient)
+                            for a, b, coefficient in derivative_products(axes[:-1]))
+                      for axes in ordered[1:])
+        last_slope = max(a for rule in chain for a, _, _ in rule)
+        products = tuple(tuple((slots[a], slots[b], coefficient)
+                               for a, b, coefficient in derivative_products(axes))
+                         for axes in ordered[:last_slope + 1])
+        return cls(ordered, first_count, pairs, products, chain, last_slope)
+
+
+def _affine_product(stack, weight):
+    shape = stack.shape
+    return (stack.reshape(-1, shape[-1]) @ weight).reshape(shape[0], shape[1], -1)
+
+
+def affine(stack, weight, bias, xp):
+    result = _affine_product(stack, weight)
+    if xp is np and bias.dtype == result.dtype:
+        result[0] += bias
+        return result
+    if stack.shape[0] == 1:
+        return result + bias
+    return xp.concatenate(((result[0] + bias)[None, ...], result[1:]), axis=0)
+
+
+def _coordinate_affine(points, weight, bias, plan, xp):
+    value = points @ weight
+    if bias is not None:
+        value = value + bias
+    if len(plan.keys) == 1:
+        return value[None, ...]
+    slopes = [xp.broadcast_to(weight[axes[0]], value.shape) for axes in plan.keys[1:plan.first_count+1]]
+    if len(plan.keys) > plan.first_count+1:
+        zero = xp.zeros_like(value)
+        slopes.extend([zero] * (len(plan.keys)-plan.first_count-1))
+    return xp.stack([value, *slopes], axis=0)
+
+
+def _coordinate_weight_gradient(points, adjoint, plan, xp):
+    gradient = points.T @ adjoint[0]
+    if not plan.first_count:
+        return gradient
+    slopes = xp.sum(adjoint[1:plan.first_count+1], axis=1)
+    by_axis = {axes[0]: index for index, axes in enumerate(plan.keys[1:plan.first_count+1])}
+    return xp.stack([row + slopes[by_axis[i]] if i in by_axis else row
+                     for i, row in enumerate(gradient)])
+
+
+@dataclass(frozen=True)
+class _CoordinateActivation:
+    field: np.ndarray
+    slopes: np.ndarray
+
+
+@dataclass(frozen=True)
+class _GPUCoordinateActivation:
+    field: object
+    kernel: object
+
+
+def _coordinate_hidden(points, weight, bias, plan):
+    preactivation = points @ weight
+    preactivation += bias
+    field = np.empty((len(plan.keys), *preactivation.shape), dtype=preactivation.dtype)
+    if _CPU_TANH is None:
+        np.tanh(preactivation, out=field[0])
+    else:
+        _CPU_TANH(preactivation, field[0])
+    slopes = weight[[axes[0] for axes in plan.keys[1:plan.first_count+1]]]
+    _CPU_COORDINATE_PUSH(slopes, field, plan.pairs)
+    return field, _CoordinateActivation(field, slopes)
+
+
+def _coordinate_hidden_gradient(points, activation, adjoint, plan):
+    primal = np.empty_like(activation.field[0])
+    slopes = np.empty_like(activation.slopes)
+    _CPU_COORDINATE_PULL(activation.slopes, activation.field, adjoint, primal, slopes, plan.pairs)
+    gradient = points.T @ primal
+    for (axis,), contribution in zip(plan.keys[1:plan.first_count+1], slopes):
+        gradient[axis] += contribution
+    return gradient, np.sum(primal, axis=0)
+
+
+def hidden(stack, plan, xp):
+    preactivation = stack[0]
+    if (xp is np and _CPU_TANH is not None and preactivation.size >= 256
+            and _cpu_compatible(preactivation)):
+        value = np.empty_like(preactivation)
+        _CPU_TANH(preactivation, value)
+    else:
+        value = xp.tanh(preactivation)
+    if plan.chain:
+        if xp is np and _CPU_UNIVARIATE_PUSH is not None and plan.univariate_order and _cpu_compatible(stack):
+            fields = np.empty_like(stack)
+            _CPU_UNIVARIATE_PUSH(stack, value, fields)
+            return fields, value
+        return _higher_hidden(stack, value, plan, xp)
+    if xp is np and _cpu_jets is not None and len(plan.keys) > 1 and _cpu_compatible(stack):
+        first = np.empty_like(value)
+        fields = np.empty_like(stack)
+        _cpu_jets.push(stack, value, first, fields, plan.first_count, plan.pairs)
+        return fields, (value, first)
+    first = 1 - value * value
+    if len(plan.keys) == 1:
+        return value[None, ...], (value, first)
+    fields = [value, *(first * stack[i] for i in range(1, plan.first_count + 1))]
+    second = -2 * value * first
+    start = plan.first_count + 1
+    fields.extend(first * stack[k] + second * stack[i] * stack[j]
+                  for k, (i, j) in enumerate(plan.pairs, start))
+    return xp.stack(fields, axis=0), (value, first)
+
+
+def hidden_pullback(stack, activation, adjoint, plan, xp):
+    if plan.chain:
+        if isinstance(activation, np.ndarray):
+            if _cpu_compatible(adjoint) and adjoint.dtype == stack.dtype:
+                result = np.empty_like(stack)
+                _CPU_UNIVARIATE_PULL(stack, activation, adjoint, result)
+                return result
+            _, activation = _higher_hidden(stack, activation, plan, xp)
+        return _higher_pullback(stack, activation, adjoint, plan, xp)
+    value, first = activation
+    if (xp is np and _cpu_jets is not None and len(plan.keys) > 1
+            and all(_cpu_compatible(array) and array.dtype == stack.dtype
+                    for array in (stack, value, first, adjoint))):
+        result = np.empty_like(stack)
+        _cpu_jets.pull(stack, value, first, adjoint, result, plan.first_count, plan.pairs)
+        return result
+    base = first * adjoint[0]
+    if len(plan.keys) == 1:
+        return base[None, ...]
+    second = -2 * value * first
+    third = (6 * value * value - 2) * first
+    first_adjoint = [first * adjoint[i] for i in range(1, plan.first_count + 1)]
+    for i in range(1, plan.first_count + 1):
+        base = base + second * stack[i] * adjoint[i]
+    second_adjoint = []
+    start = plan.first_count + 1
+    for k, (i, j) in enumerate(plan.pairs, start):
+        bar = adjoint[k]
+        base = base + bar * (second * stack[k] + third * stack[i] * stack[j])
+        first_adjoint[i - 1] = first_adjoint[i - 1] + second * stack[j] * bar
+        first_adjoint[j - 1] = first_adjoint[j - 1] + second * stack[i] * bar
+        second_adjoint.append(first * bar)
+    return xp.stack([base, *first_adjoint, *second_adjoint], axis=0)
+
+
+def _higher_hidden(stack, value, plan, xp):
+    fields, slopes = [value], [1 - value * value]
+    for slot, rule in enumerate(plan.chain, 1):
+        fields.append(sum(coefficient * slopes[a] * stack[b] for a, b, coefficient in rule))
+        if slot <= plan.last_slope:
+            slopes.append(-sum(coefficient * fields[a] * fields[b]
+                               for a, b, coefficient in plan.products[slot]))
+    return xp.stack(fields, axis=0), (fields, slopes)
+
+
+def _higher_pullback(stack, activation, adjoint, plan, xp):
+    fields, slopes = activation
+    zero = xp.zeros_like(stack[0])
+    field_bar = [adjoint[k] for k in range(len(fields))]
+    slope_bar = [zero] * len(slopes)
+    stack_bar = [zero] * len(fields)
+    for k in range(len(fields) - 1, 0, -1):
+        if k <= plan.last_slope:
+            for a, b, coefficient in plan.products[k]:
+                direction = -coefficient * slope_bar[k]
+                field_bar[a] = field_bar[a] + direction * fields[b]
+                field_bar[b] = field_bar[b] + direction * fields[a]
+        for a, b, coefficient in plan.chain[k - 1]:
+            direction = coefficient * field_bar[k]
+            slope_bar[a] = slope_bar[a] + direction * stack[b]
+            stack_bar[b] = stack_bar[b] + direction * slopes[a]
+    stack_bar[0] = slopes[0] * (field_bar[0] - 2 * fields[0] * slope_bar[0])
+    return xp.stack(stack_bar, axis=0)
+
+
+def initial_jet(points, plan, xp):
+    initial = [points]
+    for axes in plan.keys[1:]:
+        if len(axes) == 1:
+            # Only the coordinate basis enters the first differential.
+            i = axes[0]
+            line = xp.zeros_like(points)
+            one = xp.ones_like(points[:, i:i + 1])
+            line = xp.concatenate((line[:, :i], one, line[:, i + 1:]), axis=1)
+        else:
+            line = xp.zeros_like(points)
+        initial.append(line)
+    return xp.stack(initial, axis=0)
+
+
+def _sparse_readout(stack, weight, bias, slots, xp):
+    if xp is np:
+        result = np.zeros((*stack.shape[:2], weight.shape[1]), dtype=np.result_type(stack, weight, bias))
+        for slot in slots:
+            np.matmul(stack[slot], weight, out=result[slot])
+        if 0 in slots:
+            result[0] += bias
+        return result
+    projected = {slot: stack[slot] @ weight for slot in slots}
+    if 0 in projected:
+        projected[0] = projected[0] + bias
+    zero = xp.zeros((stack.shape[1], weight.shape[1]), dtype=stack.dtype)
+    return xp.stack([projected.get(slot, zero) for slot in range(stack.shape[0])])
+
+
+def forward(parameters, stack, plan, xp, *, retain=True, accelerator=None, output_slots=None):
+    tape = []
+    for i in range(0, len(parameters), 2):
+        weight, bias = parameters[i:i + 2]
+        layer_input = stack
+        last = i + 2 == len(parameters)
+        fused = accelerator is not None and not last
+        if (fused and accelerator.coordinate is not None and stack.ndim == 2
+                and stack.shape[0] * weight.shape[1] >= 65536):
+            axes = tuple(i for (i,) in plan.keys[1:plan.first_count+1])
+            coordinate = accelerator.coordinate(axes)
+            stack = coordinate.forward(stack @ weight, weight, bias)
+            linear, activation = None, _GPUCoordinateActivation(stack, coordinate)
+        elif (xp is np and _cpu_jets is not None and _CPU_COORDINATE_PUSH is not None
+                and not last and stack.ndim == 2 and not plan.chain and 1 <= plan.first_count <= 2
+                and stack.shape[0] * weight.shape[1] >= 65536 and _cpu_compatible(stack)):
+            linear = None
+            stack, activation = _coordinate_hidden(stack, weight, bias, plan)
+        else:
+            if last and stack.ndim == 3 and output_slots is not None:
+                linear = _sparse_readout(stack, weight, bias, output_slots, xp)
+            elif stack.ndim == 2:
+                linear = _coordinate_affine(stack, weight, None if fused else bias, plan, xp)
+            else:
+                linear = _affine_product(stack, weight) if fused else affine(stack, weight, bias, xp)
+            if last:
+                stack, activation = linear, None
+            elif fused:
+                stack = activation = accelerator.forward(linear, bias)
+            else:
+                stack, activation = hidden(linear, plan, xp)
+        if retain:
+            tape.append((layer_input, linear, activation, weight))
+    return stack, tape
+
+
+def pullback(start, tape, plan, xp, *, accelerator=None, output_slots=None, input_adjoint=False):
+    if input_adjoint and (tape[0][0].ndim != 3 or output_slots is not None):
+        raise ValueError("input adjoints require dense input and output derivative stacks")
+    gradients = []
+    adjoint = start
+    for i in range(len(tape) - 1, -1, -1):
+        layer_input, linear, activation, weight = tape[i]
+        if isinstance(activation, _CoordinateActivation):
+            if _cpu_compatible(adjoint) and adjoint.dtype == weight.dtype:
+                gradient, bias = _coordinate_hidden_gradient(layer_input, activation, adjoint, plan)
+                gradients.extend((bias, gradient))
+                continue
+            value = activation.field[0]
+            linear = _coordinate_affine(layer_input, weight, None, plan, xp)
+            activation = (value, 1 - value * value)
+        if isinstance(activation, _GPUCoordinateActivation):
+            adjoint = activation.kernel.pullback(weight, activation.field, adjoint)
+        elif activation is not None:
+            adjoint = (hidden_pullback(linear, activation, adjoint, plan, xp) if accelerator is None
+                       else accelerator.pullback(linear, activation, adjoint))
+        if i > 0 and i == len(tape)-1 and output_slots is not None:
+            # An unused readout derivative has zero cotangent. Its matrix
+            # products are unnecessary even when hidden layers need that derivative.
+            bias_gradient = xp.sum(adjoint[0], axis=0)
+            weight_gradient = sum(layer_input[k].T @ adjoint[k] for k in output_slots)
+            gradients.extend((bias_gradient, weight_gradient))
+            if xp is np:
+                propagated = np.zeros_like(layer_input, dtype=np.result_type(adjoint, weight))
+                product = np.multiply if weight.shape[1] == 1 else np.matmul
+                for k in output_slots:
+                    product(adjoint[k], weight.T, out=propagated[k])
+                adjoint = propagated
+            else:
+                active = set(output_slots)
+                zero = xp.zeros_like(layer_input[0])
+                adjoint = xp.stack([adjoint[k] @ weight.T if k in active else zero for k in range(len(plan.keys))])
+            continue
+        flat = adjoint.reshape(-1, adjoint.shape[-1])
+        bias_gradient = xp.sum(adjoint[0], axis=0)
+        weight_gradient = (_coordinate_weight_gradient(layer_input, adjoint, plan, xp)
+                           if layer_input.ndim == 2 else layer_input.reshape(-1, weight.shape[0]).T @ flat)
+        gradients.extend((bias_gradient, weight_gradient))
+        if i or input_adjoint:
+            adjoint = (flat @ weight.T).reshape(layer_input.shape)
+    gradients = tuple(reversed(gradients))
+    return (gradients, adjoint) if input_adjoint else gradients

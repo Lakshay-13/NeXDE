@@ -1,0 +1,545 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "nexde problem, version 1",
+  "type": "object",
+  "required": ["coordinates"],
+  "anyOf": [
+    {"required": ["sde"]},
+    {"required": ["fokker_planck"]},
+    {"required": ["equations"]},
+    {"required": ["regions"], "properties": {"regions": {"minItems": 1}}},
+    {"required": ["observations"], "properties": {"observations": {"minItems": 1}}}
+  ],
+  "allOf": [
+    {
+      "if": {"required": ["operator"], "not": {"required": ["sde"]}},
+      "then": {"required": ["parameters"], "properties": {"parameters": {"minProperties": 1}}}
+    },
+    {
+      "if": {"required": ["multifidelity"]},
+      "then": {"not": {"anyOf": [{"required": ["operator"]}, {"required": ["sde"]}, {"required": ["fokker_planck"]}]}}
+    },
+    {
+      "if": {"required": ["dgm"]},
+      "then": {"not": {"anyOf": [{"required": ["operator"]}, {"required": ["multifidelity"]}]}}
+    },
+    {
+      "if": {"required": ["sde"]},
+      "then": {
+        "properties": {"coordinates": {"maxProperties": 1}},
+        "not": {"anyOf": [{"required": ["equations"]}, {"required": ["hard_constraints"]}]}
+      }
+    },
+    {
+      "if": {"required": ["fokker_planck"]},
+      "then": {
+        "properties": {"coordinates": {"minProperties": 2}, "fields": {"maxItems": 1, "default": ["p"]}},
+        "not": {"anyOf": [{"required": ["sde"]}, {"required": ["equations"]}, {"required": ["hard_constraints"]}]}
+      }
+    }
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "default": 1
+    },
+    "coordinates": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+          "type": "number"
+        }
+      },
+      "description": "Axis names in prediction-column order, with increasing [lower, upper] bounds."
+    },
+    "fields": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      },
+      "default": [
+        "u"
+      ]
+    },
+    "parameters": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+      "additionalProperties": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}},
+      "description": "Sampled family input intervals. The prediction columns follow the physical coordinates."
+    },
+    "operator": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Use coordinate trunk and sensor branch networks. Parameter names identify sensor values.",
+      "properties": {
+        "rank": {"type": "integer", "minimum": 1, "default": 16},
+        "branch_hidden": {"type": "array", "items": {"type": "integer", "minimum": 1}, "default": [32, 32]},
+        "branches": {
+          "type": "array", "minItems": 1,
+          "items": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+          "description": "Partition every sensor parameter into independent input groups. The default is one branch."
+        }
+      }
+    },
+    "multifidelity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["levels"],
+      "description": "Learn corrections from preceding predictions. List field groups from lowest to highest fidelity.",
+      "properties": {
+        "levels": {
+          "type": "array", "minItems": 2,
+          "items": {"type": "array", "minItems": 1, "uniqueItems": true,
+                    "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}},
+          "description": "Each group has the same number of fields. Names are distinct across groups."
+        },
+        "correction_hidden": {
+          "type": "array", "minItems": 1,
+          "items": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+          "description": "One width array per higher fidelity. Each defaults to [24, 24]."
+        },
+        "residual": {"type": "boolean", "default": false,
+                     "description": "Add each learned correction to the previous fidelity's prediction."},
+        "trainable": {"type": "array", "minItems": 2, "items": {"type": "boolean"},
+                      "description": "One flag per group in levels. All stages train by default."}
+      }
+    },
+    "dgm": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Use the Deep Galerkin architecture with tanh gates and a linear output.",
+      "properties": {
+        "width": {"type": "integer", "minimum": 1, "default": 32},
+        "layers": {"type": "integer", "minimum": 1, "default": 3}
+      }
+    },
+    "equations": {
+      "$ref": "#/$defs/expressions"
+    },
+    "sde": {
+      "type": "object",
+      "required": ["drift", "diffusion", "initial"],
+      "additionalProperties": false,
+      "description": "An SDE over one time coordinate, with exact initial values and added finite Wiener parameters.",
+      "properties": {
+        "drift": {"$ref": "#/$defs/stochastic_components"},
+        "initial": {"$ref": "#/$defs/stochastic_components"},
+        "diffusion": {"$ref": "#/$defs/stochastic_diffusion",
+                      "description": "Diffusion matrix with one row per field and one column per Wiener driver."},
+        "modes": {"type": "integer", "minimum": 1, "default": 4},
+        "calculus": {"enum": ["ito", "stratonovich"], "default": "ito"},
+        "noise_limit": {"type": "number", "exclusiveMinimum": 0, "default": 4},
+        "moments": {
+          "type": "array", "items": {"$ref": "#/$defs/stochastic_moments"},
+          "description": "Ensemble mean or variance observations at known times, without individual path labels."
+        },
+        "ito_correction": {"$ref": "#/$defs/stochastic_components",
+                           "description": "Optional half of the diffusion Jacobian applied to each driver column, summed over drivers."}
+      },
+      "if": {"properties": {"calculus": {"const": "stratonovich"}}, "required": ["calculus"]},
+      "then": {"not": {"required": ["ito_correction"]}}
+    },
+    "fokker_planck": {
+      "type": "object",
+      "required": ["drift", "diffusion", "initial"],
+      "additionalProperties": false,
+      "description": "Derive a probability density equation and exact initial shape from stochastic dynamics.",
+      "properties": {
+        "drift": {"$ref": "#/$defs/stochastic_components"},
+        "diffusion": {"$ref": "#/$defs/stochastic_diffusion",
+                      "description": "Diffusion matrix with one row per spatial coordinate and one column per Wiener driver."},
+        "initial": {"$ref": "#/$defs/stochastic_value", "description": "Exact initial density over spatial coordinates and sampled parameters."},
+        "time": {"type": "string", "minLength": 1, "default": "t"},
+        "calculus": {"enum": ["ito", "stratonovich"], "default": "ito"},
+        "reflecting": {"type": "boolean", "default": true},
+        "boundary_points": {"type": "integer", "minimum": 1},
+        "boundary_weight": {"type": "number", "exclusiveMinimum": 0, "default": 10}
+      },
+      "if": {"properties": {"reflecting": {"const": false}}, "required": ["reflecting"]},
+      "then": {"not": {"anyOf": [{"required": ["boundary_points"]}, {"required": ["boundary_weight"]}]}}
+    },
+    "coefficients": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+      "additionalProperties": {"type": "number"},
+      "description": "Names and initial values of trainable scalars used in residual expressions."
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["points", "values"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "points": {
+            "type": "array", "minItems": 1,
+            "items": {"type": "array", "minItems": 1, "items": {"type": "number"}}
+          },
+          "values": {
+            "type": "object", "minProperties": 1,
+            "additionalProperties": {"type": "array", "minItems": 1, "items": {"type": "number"}}
+          },
+          "weight": {"type": "number", "exclusiveMinimum": 0, "default": 10},
+          "loss": {"$ref": "#/$defs/loss"}
+        }
+      }
+    },
+    "hard_constraints": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["factor"],
+        "additionalProperties": false,
+        "properties": {
+          "lift": {"type": ["number", "string"], "default": 0},
+          "factor": {"type": ["number", "string"]}
+        }
+      },
+      "description": "By field name, replace the raw output with lift + factor times the raw output."
+    },
+    "geometry": {"$ref": "#/$defs/geometry"},
+    "train_generator": {"$ref": "#/$defs/generator"},
+    "validation_generator": {"$ref": "#/$defs/generator"},
+    "features": {"$ref": "#/$defs/expressions",
+                 "description": "Analytic network inputs. Operator features refer to physical trunk coordinates."},
+    "regions": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["geometry", "equations"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "geometry": {"$ref": "#/$defs/geometry"},
+          "equations": {"$ref": "#/$defs/expressions"},
+          "points": {"type": "integer", "minimum": 1},
+          "validation_points": {"type": "integer", "minimum": 1},
+          "train_generator": {"$ref": "#/$defs/generator"},
+          "validation_generator": {"$ref": "#/$defs/generator"},
+          "weight": {"type": "number", "exclusiveMinimum": 0, "default": 1}
+        }
+      }
+    },
+    "conditions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["residual"],
+        "oneOf": [
+          {"required": ["at"]}, {"required": ["boundary"]},
+          {"required": ["locations"]}, {"required": ["paired"]}
+        ],
+        "allOf": [
+          {"if": {"required": ["normals"]}, "then": {"required": ["locations"]}},
+          {"if": {"required": ["locations"]}, "then": {"not": {"anyOf": [
+            {"required": ["points"]}, {"required": ["validation_points"]},
+            {"required": ["train_generator"]}, {"required": ["validation_generator"]}
+          ]}}}
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "at": {"$ref": "#/$defs/slice"},
+          "boundary": {"const": true},
+          "locations": {"$ref": "#/$defs/cloud"},
+          "normals": {"$ref": "#/$defs/cloud"},
+          "paired": {
+            "type": "object",
+            "required": ["from", "to"],
+            "additionalProperties": false,
+            "properties": {
+              "from": {"$ref": "#/$defs/slice"},
+              "to": {"$ref": "#/$defs/slice"}
+            }
+          },
+          "residual": {
+            "$ref": "#/$defs/expressions"
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 32
+          },
+          "validation_points": {"type": "integer", "minimum": 1},
+          "train_generator": {"$ref": "#/$defs/generator"},
+          "validation_generator": {"$ref": "#/$defs/generator"},
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "default": 10
+          },
+          "loss": {"$ref": "#/$defs/loss"}
+        }
+      }
+    },
+    "reference": {
+      "$ref": "#/$defs/expressions",
+      "description": "One analytic reference per field, used only for held-out validation."
+    },
+    "training": {
+      "type": "object",
+      "additionalProperties": false,
+      "if": {"required": ["adaptive_quadrature"], "properties": {"adaptive_quadrature": {"type": "object"}}},
+      "then": {"required": ["adaptive_every"], "properties": {
+        "adaptive_every": {"type": "integer", "minimum": 1},
+        "adaptive_sampling": {"const": true},
+        "loss": {"const": "mse"}
+      }},
+      "properties": {
+        "device": {
+          "type": "string",
+          "pattern": "^(cpu|cpu-xla|metal|mps|cuda(-mlx|-xla)?(:[0-9]+)?)$",
+          "default": "cpu"
+        },
+        "dtype": {
+          "enum": [
+            "float32",
+            "float64",
+            null
+          ],
+          "default": null
+        },
+        "compile": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "interior": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 256
+        },
+        "validation": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 256
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1500
+        },
+        "record_every": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 100
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        },
+        "seeds": {
+          "type": ["array", "null"], "minItems": 1, "uniqueItems": true,
+          "items": {"type": "integer", "minimum": 0}
+        },
+        "repeats": {"type": ["integer", "null"], "minimum": 1},
+        "workers": {"type": ["integer", "null"], "minimum": 1},
+        "executor": {"enum": ["auto", "serial", "process", "ray"], "default": "auto"},
+        "hidden": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "default": [
+            32,
+            32
+          ]
+        },
+        "lr": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "Defaults to 0.003 for Adam and 1 for L-BFGS."
+        },
+        "optimizer": {"enum": ["adam", "lbfgs"], "default": "adam"},
+        "history_size": {"type": "integer", "minimum": 1, "default": 10},
+        "sampling": {"enum": ["random", "latin"], "default": "random"},
+        "loss": {"$ref": "#/$defs/loss"},
+        "adaptive_every": {"type": ["integer", "null"], "minimum": 1, "default": null},
+        "adaptive_weights": {
+          "enum": [false, true, "residual", "gradient", "minimax"],
+          "default": false,
+          "description": "Update loss weights from residual magnitudes, gradient scales, or minimax ascent."
+        },
+        "adaptive_sampling": {
+          "type": "boolean",
+          "default": true,
+          "description": "Refresh collocation points at adaptive_every. Disable to update weights on fixed points."
+        },
+        "adaptive_quadrature": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "description": "Refine box-averaged mean squared residuals with paired Gauss rules at each refresh.",
+          "properties": {
+            "order": {"type": "integer", "minimum": 2, "default": 3},
+            "atol": {"type": "number", "exclusiveMinimum": 0, "default": 1e-8},
+            "rtol": {"type": "number", "minimum": 0, "default": 0.005},
+            "max_points": {"type": "integer", "minimum": 1, "default": 1024},
+            "min_cells": {
+              "type": ["integer", "null"], "minimum": 1, "default": null,
+              "description": "Initial cell count. Null covers up to four cells within the per-region point budget."
+            }
+          },
+          "default": null
+        },
+        "adaptive_rate": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "default": null,
+          "description": "Positive minimax weight update rate. The minimax default is 0.2."
+        },
+        "accuracy_target": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "default": null
+        }
+      }
+    }
+  },
+  "$defs": {
+    "stochastic_moments": {
+      "type": "object",
+      "required": ["times"],
+      "additionalProperties": false,
+      "anyOf": [{"required": ["mean"]}, {"required": ["variance"]}],
+      "dependentRequired": {"mean_weight": ["mean"], "variance_weight": ["variance"]},
+      "not": {"required": ["quadrature_order", "noise_rule"]},
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "field": {"type": "string", "minLength": 1, "description": "Required when the SDE has several fields."},
+        "times": {"type": "array", "minItems": 1, "items": {"type": "number"}},
+        "mean": {"type": "array", "minItems": 1, "items": {"type": "number"}},
+        "variance": {"type": "array", "minItems": 1, "items": {"type": "number", "minimum": 0}},
+        "mean_weight": {"type": "number", "exclusiveMinimum": 0, "default": 10},
+        "variance_weight": {"type": "number", "exclusiveMinimum": 0, "default": 10},
+        "parameters": {
+          "type": "object", "additionalProperties": {"type": "number"},
+          "description": "A value for every physical family input at which the ensemble was observed."
+        },
+        "quadrature_order": {"type": "integer", "minimum": 2, "maximum": 100, "default": 5},
+        "noise_rule": {
+          "type": "object", "required": ["points", "weights"], "additionalProperties": false,
+          "properties": {
+            "points": {
+              "type": "array", "minItems": 1,
+              "items": {"type": "array", "minItems": 1, "items": {"type": "number"}}
+            },
+            "weights": {"type": "array", "minItems": 1, "items": {"type": "number", "minimum": 0}}
+          }
+        }
+      }
+    },
+    "stochastic_value": {"oneOf": [{"type": "number"}, {"type": "string", "minLength": 1}]},
+    "stochastic_components": {"oneOf": [
+      {"$ref": "#/$defs/stochastic_value"},
+      {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/stochastic_value"}}
+    ]},
+    "stochastic_diffusion": {"oneOf": [
+      {"$ref": "#/$defs/stochastic_value"},
+      {"type": "array", "minItems": 1, "items": {
+        "type": "array", "minItems": 1, "items": {"$ref": "#/$defs/stochastic_value"}
+      }}
+    ], "description": "A scalar represents one state and one Wiener driver."},
+    "generator_shape": {"oneOf": [
+      {"type": "integer", "minimum": 1},
+      {"type": "array", "items": {"type": "integer", "minimum": 1}}
+    ]},
+    "generator": {"oneOf": [
+      {"enum": ["uniform", "latin", "halton"]},
+      {"type": "object", "required": ["type"], "additionalProperties": false,
+       "properties": {"type": {"enum": ["uniform", "latin", "halton"]}}},
+      {"type": "object", "required": ["type", "shape"], "additionalProperties": false,
+       "properties": {"type": {"const": "grid"}, "shape": {"$ref": "#/$defs/generator_shape"},
+                      "endpoints": {"type": "boolean"}}},
+      {"type": "object", "required": ["type", "shape"], "additionalProperties": false,
+       "properties": {"type": {"const": "gauss_legendre"}, "shape": {"$ref": "#/$defs/generator_shape"}}},
+      {"type": "object", "required": ["type", "points"], "additionalProperties": false,
+       "properties": {"type": {"const": "point_cloud"}, "points": {"$ref": "#/$defs/cloud"},
+                      "normals": {"$ref": "#/$defs/cloud"}, "replace": {"type": "boolean"},
+                      "weights": {"type": "array", "minItems": 1,
+                                  "items": {"type": "number", "minimum": 0}}}}
+    ]},
+    "loss": {"enum": ["mse", "mae", "huber", "logcosh"], "default": "mse"},
+    "slice": {
+      "type": "object", "minProperties": 1,
+      "additionalProperties": {"anyOf": [{"type": "number"}, {"enum": ["low", "high"]}]}
+    },
+    "cloud": {
+      "type": "array", "minItems": 1,
+      "items": {"type": "array", "minItems": 1, "items": {"type": "number"}}
+    },
+    "motion_vector": {
+      "type": "array", "minItems": 1,
+      "items": {"anyOf": [{"type": "number"}, {"type": "string", "minLength": 1}]}
+    },
+    "geometry": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"enum": ["box", "ball", "ellipsoid", "polygon", "mesh", "moving", "union", "difference", "intersection"]},
+        "axes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+        "bounds": {"$ref": "#/$defs/cloud"},
+        "center": {"type": "array", "minItems": 1, "items": {"type": "number"}},
+        "radius": {"type": "number", "exclusiveMinimum": 0},
+        "radii": {"type": "array", "minItems": 1, "items": {"type": "number", "exclusiveMinimum": 0}},
+        "vertices": {"$ref": "#/$defs/cloud"},
+        "cells": {"type": "array", "minItems": 1,
+                  "items": {"type": "array", "minItems": 3, "maxItems": 4, "uniqueItems": true,
+                            "items": {"type": "integer", "minimum": 0}}},
+        "time": {"type": "string", "minLength": 1},
+        "reference": {"$ref": "#/$defs/geometry"},
+        "matrix": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/motion_vector"}},
+        "offset": {"$ref": "#/$defs/motion_vector"},
+        "left": {"$ref": "#/$defs/geometry"},
+        "right": {"$ref": "#/$defs/geometry"}
+      },
+      "allOf": [
+        {"if": {"properties": {"type": {"const": "ball"}}}, "then": {"required": ["center", "radius"]}},
+        {"if": {"properties": {"type": {"const": "ellipsoid"}}}, "then": {"required": ["center", "radii"]}},
+        {"if": {"properties": {"type": {"const": "polygon"}}}, "then": {"required": ["vertices"]}},
+        {"if": {"properties": {"type": {"const": "mesh"}}}, "then": {"required": ["vertices", "cells"]}},
+        {"if": {"properties": {"type": {"const": "moving"}}}, "then": {"required": ["time", "reference"]}},
+        {"if": {"properties": {"type": {"enum": ["union", "difference", "intersection"]}}},
+         "then": {"required": ["left", "right"]}}
+      ]
+    },
+    "expressions": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    }
+  }
+}

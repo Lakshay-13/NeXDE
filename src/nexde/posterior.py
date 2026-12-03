@@ -1,0 +1,295 @@
+"""Hamiltonian sampling of a Gaussian-residual PINN posterior."""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+import math
+from numbers import Real
+from typing import Literal
+
+import numpy as np
+from numpy.typing import ArrayLike
+
+from ._nuts import make_nuts_transition
+from .jets import JetPlan
+from .problem import Solution
+from .solver import DeepGalerkin, DeepONet, MLP, MultiFidelity, Trainer, _point_array
+
+
+POSTERIOR_METHODS = ("hmc", "nuts")
+
+
+@dataclass(frozen=True)
+class Posterior:
+    """Parameter draws in chain order and the acceptance rate of each chain."""
+
+    samples: tuple[np.ndarray, ...]
+    acceptance_rate: tuple[float, ...]
+    warmup_acceptance_rate: tuple[float, ...]
+    _model: MLP | DeepONet | MultiFidelity | DeepGalerkin = field(repr=False, compare=False)
+    _compiled: bool = field(repr=False, compare=False)
+    step_sizes: tuple[float, ...] = ()
+    method: Literal["hmc", "nuts"] = "hmc"
+    trajectory_steps: np.ndarray | None = field(default=None, repr=False, compare=False)
+    divergences: np.ndarray | None = field(default=None, repr=False, compare=False)
+    depth_limit_hits: np.ndarray | None = field(default=None, repr=False, compare=False)
+
+    @property
+    def coefficient_samples(self) -> dict[str, np.ndarray]:
+        """Return named coefficient arrays of shape (chains, draws)."""
+        return {name: self.samples[-1][..., i] for i, name in enumerate(self._model.coefficient_names)}
+
+    def predict(self, points: ArrayLike) -> np.ndarray:
+        """Return latent field draws of shape (chains, draws, points, fields)."""
+        model = self._model
+        backend = model.backend
+        plan = JetPlan.from_derivatives(((),), model.input_dimensions)
+        network_samples = self.samples[:-1] if model.coefficient_names else self.samples
+        chains, draws = network_samples[0].shape[:2]
+        with backend.scope():
+            points = _point_array(points, backend, model.input_dimensions)
+            stack = model._inputs(points, plan)
+            constraint = model._output_transform(points, plan)
+            graph = (model._bind_jets(stack, plan, None, model.output_dimensions)
+                     if isinstance(model, (DeepONet, MultiFidelity, DeepGalerkin)) else None)
+            prediction = np.empty((chains, draws, points.shape[0], model.output_dimensions),
+                                  dtype=backend.dtype_name)
+
+            def evaluate(parameters):
+                values = (model._predict_jets(parameters, stack, plan) if graph is None
+                          else graph.forward(parameters, retain=False)[0])
+                return (constraint.forward(values) if constraint is not None else values)[0]
+
+            evaluate = backend.compile(evaluate, self._compiled)
+            for chain in range(chains):
+                for draw in range(draws):
+                    parameters = tuple(backend.array(block[chain, draw]) for block in network_samples)
+                    prediction[chain, draw] = backend.host(evaluate(parameters))
+        return prediction
+
+
+def _normal_prior(value, name, dtype):
+    try:
+        mean, scale = value
+        with np.errstate(over="ignore", under="ignore"):
+            mean, scale = np.asarray((mean, scale), dtype=dtype)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{name} prior must contain a finite mean and a positive standard deviation") from None
+    if not math.isfinite(mean) or not math.isfinite(scale) or scale <= 0:
+        raise ValueError(f"{name} prior must contain a finite mean and a positive standard deviation")
+    return float(mean), float(scale)
+
+
+def _likelihood_weights(trainer, noise):
+    if noise is None:
+        return trainer._weight_inputs
+    names = {term.name for term in trainer.terms}
+    if not isinstance(noise, Mapping) or noise.keys() != names:
+        raise ValueError(f"noise must provide one standard deviation for each term name: {', '.join(sorted(names))}")
+    weights = np.empty(len(trainer.terms), dtype=trainer.backend.dtype_name)
+    for group in trainer.groups:
+        terms = (group.term,) if hasattr(group, "term") else group.terms
+        for term in terms:
+            index = term.weight_index
+            name = trainer.terms[index].name
+            _, sigma = _normal_prior((0, noise[name]), f"{name} noise", trainer.backend.dtype_name)
+            counts = {graph.row_counts[graph.root] for graph in term.graphs}
+            if len(counts) != 1 or None in counts:
+                raise ValueError(f"split {name!r} into terms with a common number of residuals before specifying noise")
+            with np.errstate(divide="ignore", over="ignore", under="ignore"):
+                weights[index] = np.divide(counts.pop(), np.float64(sigma)**2)
+    if not np.isfinite(weights).all() or np.any(weights <= 0):
+        raise ValueError("likelihood weights are outside the training dtype's range")
+    return (trainer.backend.array(weights),)
+
+
+def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int = 128,
+                     chains: int = 2, step_size: float = .02, leapfrog_steps: int | None = None,
+                     seed: int = 0, network_prior: Sequence[float] = (0., 1.),
+                     coefficient_priors: Mapping[str, Sequence[float]] | None = None,
+                     noise: Mapping[str, float] | None = None,
+                     target_acceptance: float | None = None, method: Literal["hmc", "nuts"] = "hmc",
+                     max_tree_depth: int | None = None) -> Posterior:
+    """Draw from exp(-0.5 * training_loss) times independent normal priors.
+
+    Give each named MSE term a Gaussian standard deviation in noise, or set
+    its fixed weight to N / sigma**2 for N independent residuals. Multiple
+    equations in one term share its weight and noise scale. Sample weights
+    specify relative residual precision. Sampling leaves the fit untouched.
+    Provide a target acceptance probability to tune the step size during warmup.
+    The no-U-turn method adapts trajectory length and defaults to a warmup
+    target acceptance of 0.8. Its diagnostic arrays are in chain, draw order.
+    """
+    trainer = fit.trainer if isinstance(fit, Solution) else fit
+    if not isinstance(trainer, Trainer):
+        raise TypeError("sample_posterior requires a Trainer or a Solution with a Trainer")
+    if any(term.loss != "mse" for term in trainer.terms):
+        raise ValueError("Gaussian-residual sampling requires MSE for every term")
+    if method not in POSTERIOR_METHODS:
+        raise ValueError("method must be 'hmc' or 'nuts'")
+    nuts = method == "nuts"
+    if nuts and leapfrog_steps is not None:
+        raise ValueError("leapfrog_steps applies to method='hmc'")
+    if not nuts and max_tree_depth is not None:
+        raise ValueError("max_tree_depth applies to method='nuts'")
+    depth = 8 if max_tree_depth is None else max_tree_depth
+    leapfrog_steps = 10 if leapfrog_steps is None else leapfrog_steps
+    for name, value, minimum in (("draws", draws, 1), ("warmup", warmup, 0), ("chains", chains, 1),
+                                 ("leapfrog_steps", leapfrog_steps, 1), ("seed", seed, 0),
+                                 ("max_tree_depth", depth, 1)):
+        if type(value) is not int or value < minimum:
+            raise ValueError(f"{name} must be an integer of at least {minimum}")
+    if nuts and warmup and target_acceptance is None:
+        target_acceptance = .8
+    if target_acceptance is not None and (
+            not isinstance(target_acceptance, Real) or not 0 < target_acceptance < 1 or warmup == 0):
+        raise ValueError("target_acceptance must be between zero and one and requires positive warmup")
+    backend = trainer.backend
+    try:
+        with np.errstate(over="ignore", under="ignore"):
+            step = np.asarray(step_size, dtype=backend.dtype_name)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("step_size must be finite and positive in the training dtype") from None
+    if step.ndim != 0 or not 0 < step < np.finfo(step.dtype).max / 1.1:
+        raise ValueError("step_size must be finite and positive in the training dtype")
+    limits = np.finfo(step.dtype)
+    step = float(step)
+    min_log_step, max_log_step = math.log(limits.tiny), math.log(limits.max / 1.1)
+
+    model = trainer.model
+    names = model.coefficient_names
+    coefficient_priors = {} if coefficient_priors is None else coefficient_priors
+    if not isinstance(coefficient_priors, Mapping) or set(coefficient_priors).difference(names):
+        raise ValueError("coefficient_priors must map fitted coefficient names to (mean, standard deviation)")
+    net_mean, net_scale = _normal_prior(network_prior, "network", backend.dtype_name)
+    coefficient_normals = tuple(_normal_prior(coefficient_priors.get(name, (0., 1.)), name, backend.dtype_name)
+                                for name in names)
+    rng = np.random.default_rng(seed)
+    xp = backend.xp
+    with backend.scope():
+        weights = _likelihood_weights(trainer, noise)
+        full_start = model._state()
+        active = tuple(range(len(full_start)))
+        if isinstance(model, MultiFidelity) and not all(model.trainable):
+            active = model._active_parameter_indices()
+            if names:
+                active += (len(model.parameters),)
+        if not active:
+            raise ValueError("posterior sampling needs a trainable stage or physical coefficient")
+        conditional = len(active) != len(full_start)
+        positions = {index: i for i, index in enumerate(active)}
+
+        def full_state(state):
+            if not conditional:
+                return state
+            return tuple(state[positions[i]] if i in positions else block for i, block in enumerate(full_start))
+
+        start = tuple(full_start[i] for i in active)
+        means = (net_mean,) * len(model.parameters)
+        scales = (net_scale,) * len(model.parameters)
+        if coefficient_normals:
+            means += (backend.array([mean for mean, _ in coefficient_normals]),)
+            scales += (backend.array([scale for _, scale in coefficient_normals]),)
+        means = tuple(means[i] for i in active)
+        scales = tuple(scales[i] for i in active)
+        samples = tuple(np.empty((chains, draws, *block.shape), dtype=backend.dtype_name) for block in full_start)
+        if nuts:
+            trajectory_steps = np.empty((chains, draws), dtype=np.int64)
+            divergences = np.empty((chains, draws), dtype=bool)
+            depth_limit_hits = np.empty((chains, draws), dtype=bool)
+        else:
+            trajectory_steps = divergences = depth_limit_hits = None
+
+        def potential(parameters, *objective_weights):
+            loss, gradient = trainer._loss_and_gradient(full_state(parameters), *objective_weights)
+            if conditional:
+                gradient = tuple(gradient[i] for i in active)
+            standardized = tuple((p - mean) / scale for p, mean, scale in zip(parameters, means, scales))
+            prior_energy = sum(xp.sum(block * block) for block in standardized)
+            energy_gradient = tuple(.5 * g + z / scale for g, z, scale in zip(gradient, standardized, scales))
+            return .5 * (loss + prior_energy), energy_gradient
+
+        jax_loop = trainer.compiled and backend.kind == "jax" and not nuts
+        evaluate = backend.compile(potential, trainer.compiled and not jax_loop)
+
+        def transition(parameters, momentum, energy, gradient, increment, *objective_weights):
+            initial_momentum = tuple(p - .5 * increment * g for p, g in zip(momentum, gradient))
+
+            def advance(state, fraction):
+                q, p, _, _ = state
+                q = tuple(a + increment * b for a, b in zip(q, p))
+                value, grad = evaluate(q, *objective_weights)
+                p = tuple(a - fraction * increment * b for a, b in zip(p, grad))
+                return q, p, value, grad
+
+            state = parameters, initial_momentum, energy, gradient
+            if jax_loop:
+                state = backend.jax.lax.fori_loop(0, leapfrog_steps - 1, lambda _, state: advance(state, 1.), state)
+            else:
+                for _ in range(leapfrog_steps - 1):
+                    state = advance(state, 1.)
+                    backend.evaluate(state)
+            proposal, velocity, value, grad = advance(state, .5)
+            delta = value - energy + .5 * sum(xp.sum((p - initial) * (p + initial))
+                                               for p, initial in zip(velocity, momentum))
+            return proposal, value, grad, delta
+
+        propose = (make_nuts_transition(backend, potential, trainer.compiled) if nuts
+                   else backend.compile(transition, jax_loop))
+        initialize = backend.compile(potential, jax_loop) if jax_loop else evaluate
+        energy, gradient = initialize(start, *weights)
+        backend.evaluate(energy, gradient)
+        if not math.isfinite(float(backend.host(energy))) or any(
+                not np.isfinite(backend.host(block)).all() for block in gradient):
+            raise FloatingPointError("the starting PINN state has a nonfinite posterior energy or gradient")
+        rates, warmup_rates, step_sizes = [], [], []
+        for chain in range(chains):
+            state, value, grad = start, energy, gradient
+            accepted, accepted_warmup = 0, 0
+            epsilon = step
+            mean_error = 0.
+            average_log_step = math.log(step)
+            center = average_log_step + math.log(10.)
+            for i in range(warmup + draws):
+                momentum = tuple(backend.array(rng.standard_normal(block.shape)) for block in state)
+                increment = epsilon * rng.uniform(.9, 1.1)
+                if nuts:
+                    (q, u, g), moved, probability, count, divergent, hit_depth = propose(
+                        state, momentum, value, grad, increment, depth, rng, weights)
+                    if i >= warmup:
+                        trajectory_steps[chain, i - warmup] = count
+                        divergences[chain, i - warmup] = divergent
+                        depth_limit_hits[chain, i - warmup] = hit_depth
+                else:
+                    q, u, g, delta = propose(state, momentum, value, grad, backend.array(increment), *weights)
+                    backend.evaluate(q, u, g, delta)
+                    change = float(backend.host(delta))
+                    finite = math.isfinite(change)
+                    probability = math.exp(-max(change, 0.)) if finite else 0.
+                    moved = finite and rng.random() < probability
+                if moved:
+                    state, value, grad = q, u, g
+                    if i < warmup:
+                        accepted_warmup += 1
+                    else:
+                        accepted += 1
+                if target_acceptance is not None and i < warmup:
+                    iteration = i + 1
+                    # Dual averaging of the log step size, with the stable
+                    # average used for all post-warmup trajectories.
+                    mean_error += (target_acceptance - probability - mean_error) / (iteration + 10)
+                    log_step = center - math.sqrt(iteration) * mean_error / .05
+                    log_step = max(min_log_step, min(log_step, max_log_step))
+                    average_log_step += iteration ** -.75 * (log_step - average_log_step)
+                    epsilon = math.exp(average_log_step if iteration == warmup else log_step)
+                if i >= warmup:
+                    for dest, block in zip(samples, full_state(state)):
+                        dest[chain, i - warmup] = backend.host(block)
+            rates.append(accepted / draws)
+            warmup_rates.append(accepted_warmup / warmup if warmup else 0.)
+            step_sizes.append(epsilon)
+    diagnostics = () if not nuts else (trajectory_steps, divergences, depth_limit_hits)
+    for block in (*samples, *diagnostics):
+        block.setflags(write=False)
+    return Posterior(samples, tuple(rates), tuple(warmup_rates), model, trainer.compiled, tuple(step_sizes),
+                     method=method, trajectory_steps=trajectory_steps, divergences=divergences,
+                     depth_limit_hits=depth_limit_hits)

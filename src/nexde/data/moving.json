@@ -1,0 +1,18 @@
+{
+  "coordinates": {"x": [-1, 2], "t": [0, 1], "y": [-1.5, 1.5]},
+  "geometry": {
+    "type": "moving",
+    "time": "t",
+    "reference": {"type": "ellipsoid", "center": [0, 0], "radii": [0.8, 0.7]},
+    "matrix": [["1+0.2*t", 0], [0, 1]],
+    "offset": ["0.5*t", "0.1*sin(pi*t)"]
+  },
+  "equations": ["D(u,t) - 1"],
+  "conditions": [
+    {"name": "initial", "at": {"t": "low"}, "residual": "u-x-2*y"},
+    {"name": "flux", "boundary": true, "residual": "N(u-x-2*y)"}
+  ],
+  "reference": "x + t + 2*y",
+  "training": {"hidden": [], "interior": 48, "optimizer": "lbfgs", "steps": 35,
+               "sampling": "latin", "accuracy_target": 0.00001}
+}

@@ -1,0 +1,306 @@
+"""Native message passing and discrete derivative transposes on simplex graphs."""
+
+from collections import Counter
+from itertools import product
+import math
+
+import numpy as np
+
+from ._gpu_mesh import launch_mesh_kernel, mesh_kernel
+from .constraints import BoundConstraints
+from .jets import JetPlan, _CPU_TANH, _cpu_compatible, _cpu_jets
+
+
+_scatter_rows = getattr(_cpu_jets, "scatter_rows", None)
+_add_edge_endpoints = getattr(_cpu_jets, "add_edge_endpoints", None)
+_sum_edge_endpoints = getattr(_cpu_jets, "sum_edge_endpoints", None)
+_scale_tanh_gradient = getattr(_cpu_jets, "scale_tanh_gradient", None)
+_METAL_SEGMENTED_MIN_VERTICES = 4096
+
+
+def _index(values, backend):
+    xp = backend.xp
+    if backend.kind == "torch":
+        return xp.tensor(values, dtype=xp.int64, device=backend.device)
+    return xp.array(values, dtype=xp.int32)
+
+
+class _RowSum:
+    """Sum edge rows at their destination on the active array runtime."""
+
+    def __init__(self, groups, size, backend):
+        self.backend = backend
+        self.size = size
+        self.groups = _index(groups, backend)
+        self.gpu = None
+        if size >= _METAL_SEGMENTED_MIN_VERTICES and backend.gpu_kernel == "metal":
+            # One thread per destination cell avoids atomics at shared vertices.
+            self.gpu = mesh_kernel(backend.xp, "rows")
+            counts = np.bincount(np.asarray(groups, dtype=np.intp), minlength=size)
+            self.order = _index(np.argsort(groups, kind="stable"), backend)
+            self.offsets = _index(np.r_[0, np.cumsum(counts)], backend)
+            backend.evaluate(self.order, self.offsets)
+        if backend.kind == "numpy" and _scatter_rows is None:
+            order = np.argsort(groups, kind="stable")
+            self.order = None if np.array_equal(order, np.arange(len(groups))) else order
+            self.present, self.starts = np.unique(groups[order], return_index=True)
+
+    def __call__(self, values):
+        xp = self.backend.xp
+        shape = (self.size, *values.shape[1:])
+        if self.gpu is not None:
+            flat = values.reshape(values.shape[0], -1)
+            return launch_mesh_kernel(self.gpu, shape, flat, self.order, self.offsets)
+        if self.backend.kind == "numpy":
+            if _scatter_rows is not None:
+                result = np.empty(shape, dtype=values.dtype)
+                _scatter_rows(np.ascontiguousarray(values), self.groups, result)
+                return result
+            data = values if self.order is None else values[self.order]
+            reduced = np.add.reduceat(data, self.starts, axis=0)
+            if len(self.present) == self.size:
+                return reduced
+            result = np.zeros(shape, dtype=values.dtype)
+            result[self.present] = reduced
+            return result
+        if self.backend.kind == "torch":
+            return values.new_zeros(shape).index_add(0, self.groups, values)
+        return xp.zeros(shape, dtype=values.dtype).at[self.groups].add(values)
+
+
+def _neighborhood(mesh, edges, degree, derivative_keys, degree_limit, rings):
+    """Fit local Taylor polynomials and retain only the requested derivative rows."""
+    points = mesh.vertices
+    dimensions = points.shape[1]
+    if math.comb(degree_limit + dimensions, dimensions) > len(points):
+        raise ValueError(f"a degree-{degree_limit} derivative stencil needs more vertices than this mesh has")
+    powers = np.array([key for key in product(range(degree_limit+1), repeat=dimensions)
+                       if 0 < sum(key) <= degree_limit], dtype=int)
+    requests = [Counter(key) for key in derivative_keys]
+    multiindices = [tuple(counter[i] for i in range(dimensions)) for counter in requests]
+    slots = {tuple(power): i for i, power in enumerate(powers)}
+    selected = [slots[key] for key in multiindices]
+    factors = np.array([math.prod(math.factorial(i) for i in key) for key in multiindices])
+    orders = np.array([len(key) for key in derivative_keys])
+    splits = np.r_[0, np.cumsum(degree)]
+    neighbors = edges[:, 1]
+    adjacent = tuple(set(neighbors[a:b]) for a, b in zip(splits, splits[1:]))
+    chosen, weights = [], []
+    target_count = (3*len(powers)+1)//2
+    for target, first in enumerate(adjacent):
+        seen = {target}
+        frontier = first
+        best = None
+        for _ in range(rings):
+            seen.update(frontier)
+            if len(seen) > len(powers):
+                rows = np.fromiter(sorted(seen - {target}), dtype=np.int64)
+                offsets = points[rows] - points[target]
+                distances = np.linalg.norm(offsets, axis=1)
+                scale = distances.max()
+                if not np.isfinite(scale) or scale <= 0:
+                    raise ValueError(f"mesh stencil at vertex {target} has an invalid length scale")
+                scaled = offsets / scale
+                influence = 1 / np.sqrt(1 + (distances/scale)**2)
+                basis = np.prod(scaled[:, None, :] ** powers[None, :, :], axis=2)
+                u, singular, vh = np.linalg.svd(basis * influence[:, None], full_matrices=False)
+                if singular[-1] > 1e-10 * singular[0]:
+                    inverse = (vh.T[selected] / singular) @ u.T
+                    derivative = inverse * influence * (factors / scale**orders)[:, None]
+                    if np.isfinite(derivative).all():
+                        best = (rows, derivative.T)
+                        if len(rows) >= target_count:
+                            break
+            frontier = set().union(*(adjacent[i] for i in frontier)) - seen
+            if not frontier:
+                break
+        if best is None:
+            raise ValueError(f"mesh vertex {target} has no well-conditioned degree-{degree_limit} derivative stencil "
+                             f"within {rings} edge rings")
+        chosen.append(best[0])
+        weights.append(best[1])
+    return np.repeat(np.arange(len(points)), list(map(len, chosen))), np.concatenate(chosen), np.concatenate(weights)
+
+
+class _MeshDerivatives:
+    def __init__(self, batch, plan, backend, degree, rings):
+        self.xp = backend.xp
+        self.active = len(plan.keys) > 1
+        if not self.active:
+            return
+        keys = plan.keys[1:]
+        order = max(map(len, keys))
+        degree = order if degree is None else degree
+        if degree < order:
+            raise ValueError(f"mesh stencil_degree {degree} cannot evaluate a derivative of order {order}")
+        centers, neighbors, weights = [], [], []
+        local = {}
+        edge_splits = np.r_[0, np.cumsum(batch.degree)]
+        for sample, (entry, start, stop) in enumerate(zip(batch.data, batch.offsets, batch.offsets[1:])):
+            mesh = entry.mesh
+            if id(mesh) not in local:
+                edges = batch.edges[edge_splits[start]:edge_splits[stop]] - start
+                try:
+                    local[id(mesh)] = _neighborhood(mesh, edges, batch.degree[start:stop], keys, degree, rings)
+                except ValueError as error:
+                    raise ValueError(f"training or query mesh {sample}: {error}") from error
+            center, neighbor, weight = local[id(mesh)]
+            centers.append(center + start)
+            neighbors.append(neighbor + start)
+            weights.append(weight)
+        center, neighbor = np.concatenate(centers), np.concatenate(neighbors)
+        self.center = _RowSum(center, len(batch), backend)
+        self.neighbor = _RowSum(neighbor, len(batch), backend)
+        self.weights = backend.array(np.concatenate(weights)[..., None])
+        self.gpu = (tuple(mesh_kernel(backend.xp, op)
+                          for op in ("stencil", "transpose_edges", "transpose_rows"))
+                    if self.center.gpu is not None else None)
+        backend.evaluate(self.center.groups, self.neighbor.groups, self.weights)
+
+    def forward(self, values):
+        if not self.active:
+            return values[None, ...]
+        if self.gpu is not None:
+            return launch_mesh_kernel(self.gpu[0], (1 + self.weights.shape[1], *values.shape),
+                                 values, self.neighbor.groups, self.center.offsets, self.weights)
+        delta = values[self.neighbor.groups] - values[self.center.groups]
+        differentiated = self.center(self.weights * delta[:, None, :])
+        return self.xp.concatenate((values[None, ...], self.xp.swapaxes(differentiated, 0, 1)), axis=0)
+
+    def pullback(self, adjoint):
+        if not self.active:
+            return adjoint[0]
+        if self.gpu is not None:
+            edges = launch_mesh_kernel(self.gpu[1], (len(self.center.groups), adjoint.shape[2]),
+                                  adjoint, self.center.groups, self.weights)
+            return launch_mesh_kernel(self.gpu[2], adjoint.shape[1:], adjoint, edges,
+                                 self.center.offsets, self.neighbor.offsets, self.neighbor.order)
+        directions = self.xp.swapaxes(adjoint[1:], 0, 1)[self.center.groups]
+        edge_bar = self.xp.sum(self.weights * directions, axis=1)
+        return adjoint[0] + self.neighbor(edge_bar) - self.center(edge_bar)
+
+
+class MeshJets:
+    """Bind one disconnected batch to a shared message-passing operator."""
+
+    def __init__(self, model, batch, points, plan, *, with_input_jets=True):
+        backend, self.width = model.backend, model.width
+        self.xp, self.layers = backend.xp, model.layers
+        self.outputs = model.output_dimensions
+        self.activation = model.activation == "tanh"
+        self.receiver = _RowSum(batch.edges[:, 0], len(batch), backend)
+        self.sender = _RowSum(batch.edges[:, 1], len(batch), backend)
+        self.mean_scale = backend.array(1 / batch.degree[:, None])
+        positions = points[:, :model.spatial_dimensions]
+        functions = points[:, model.spatial_dimensions:]
+        features = ((positions, functions) if model.positional_encoding else (functions,))
+        self.nodes = self.xp.concatenate((*features, backend.array(batch.boundary[:, None])), axis=1)
+        offsets = positions[self.sender.groups] - positions[self.receiver.groups]
+        length = self.xp.sqrt(self.xp.sum(offsets * offsets, axis=1))[:, None]
+        self.edges = self.xp.concatenate((offsets, length), axis=1)
+        self.derivatives = _MeshDerivatives(batch, plan, backend, model.stencil_degree, model.stencil_rings)
+        self.fixed = self.derivatives.forward(functions) if with_input_jets and functions.shape[1] else None
+        value_plan = JetPlan.from_derivatives((), model.spatial_dimensions)
+        self.boundary = (BoundConstraints(model.hard_constraints, positions, value_plan, backend)
+                         if model.hard_constraints else None)
+        backend.evaluate(self.nodes, self.edges, self.mean_scale)
+        if self.fixed is not None:
+            backend.evaluate(self.fixed)
+
+    def _activate(self, update):
+        if not self.activation:
+            return update
+        if self.xp is np and _CPU_TANH is not None and _cpu_compatible(update):
+            result = np.empty_like(update)
+            _CPU_TANH(update, result)
+            return result
+        return self.xp.tanh(update)
+
+    def _activation_transpose(self, value, adjoint):
+        if not self.activation:
+            return adjoint
+        if self.xp is np and _scale_tanh_gradient is not None and _cpu_compatible(value) and _cpu_compatible(adjoint):
+            result = np.empty_like(adjoint)
+            _scale_tanh_gradient(value, adjoint, result)
+            return result
+        return adjoint * (1 - value*value)
+
+    def _network(self, parameters, retain):
+        nodes = self.nodes @ parameters[0] + parameters[1]
+        edges = self.edges @ parameters[2] + parameters[3]
+        tape = []
+        source, target = self.sender.groups, self.receiver.groups
+        for start in range(4, 4 + 6*self.layers, 6):
+            link, edge, edge_bias, local, message, node_bias = parameters[start:start+6]
+            ends = nodes @ link
+            update = edges @ edge
+            if self.xp is np:
+                update += edge_bias
+                if _add_edge_endpoints is not None:
+                    _add_edge_endpoints(ends, update, source, target)
+                else:
+                    update += ends[:, :self.width][source]
+                    update += ends[:, self.width:][target]
+            else:
+                update = update + edge_bias + ends[:, :self.width][source] + ends[:, self.width:][target]
+            edge_update = self._activate(update)
+            next_edges = edges + edge_update
+            messages = self.receiver(next_edges) * self.mean_scale
+            update = nodes @ local + messages @ message + node_bias
+            node_update = self._activate(update)
+            if retain:
+                tape.append((nodes, edges, messages, node_update, edge_update, link, edge, local, message))
+            nodes, edges = nodes + node_update, next_edges
+        weight, bias = parameters[-2:]
+        output = nodes @ weight + bias
+        if self.boundary is not None:
+            output = self.boundary.forward(output[None, ...])[0]
+        return output, (tape, nodes, edges, weight)
+
+    def predict(self, parameters):
+        output, _ = self._network(parameters, retain=False)
+        return self.derivatives.forward(output)
+
+    def forward(self, parameters, retain=True):
+        output, tape = self._network(parameters, retain)
+        jet = self.derivatives.forward(output)
+        if self.fixed is not None:
+            jet = self.xp.concatenate((jet, self.fixed), axis=2)
+        return jet, tape
+
+    def pullback(self, adjoint, tape):
+        layers, nodes, edges, read = tape
+        output_bar = self.derivatives.pullback(adjoint[..., :self.outputs])
+        if self.boundary is not None:
+            output_bar = self.boundary.pullback(output_bar[None, ...])[0]
+        xp = self.xp
+        gradient = [(nodes.T @ output_bar, xp.sum(output_bar, axis=0))]
+        node_bar = output_bar @ read.T
+        edge_bar = xp.zeros_like(edges)
+        for nodes, edges, messages, node_update, edge_update, link, edge, local, message in reversed(layers):
+            node_step = self._activation_transpose(node_update, node_bar)
+            local_bar, message_bar = nodes.T @ node_step, messages.T @ node_step
+            node_bias = xp.sum(node_step, axis=0)
+            incoming = ((node_step @ message.T) * self.mean_scale)[self.receiver.groups]
+            if xp is np:
+                edge_bar += incoming
+            else:
+                edge_bar = edge_bar + incoming
+            edge_step = self._activation_transpose(edge_update, edge_bar)
+            if xp is np and _sum_edge_endpoints is not None:
+                link_step = np.empty((len(nodes), 2*self.width), dtype=edge_step.dtype)
+                _sum_edge_endpoints(link_step, edge_step, self.sender.groups, self.receiver.groups)
+            else:
+                link_step = xp.concatenate((self.sender(edge_step), self.receiver(edge_step)), axis=1)
+            gradient.append((nodes.T @ link_step, edges.T @ edge_step, xp.sum(edge_step, axis=0),
+                             local_bar, message_bar, node_bias))
+            if xp is np:
+                edge_bar += edge_step @ edge.T
+                node_bar += node_step @ local.T
+                node_bar += link_step @ link.T
+            else:
+                edge_bar = edge_bar + edge_step @ edge.T
+                node_bar = node_bar + node_step @ local.T + link_step @ link.T
+        gradient.append((self.nodes.T @ node_bar, xp.sum(node_bar, axis=0),
+                         self.edges.T @ edge_bar, xp.sum(edge_bar, axis=0)))
+        return tuple(array for layer in reversed(gradient) for array in layer)

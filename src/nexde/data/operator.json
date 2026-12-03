@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "coordinates": {"x": [0, 1]},
+  "parameters": {"f0": [-1.5, 1.5], "f1": [-1.5, 1.5], "f2": [-1.5, 1.5]},
+  "operator": {"rank": 4, "branch_hidden": []},
+  "features": ["x", "x**2"],
+  "equations": "D(u,x,x) - ((1-x)*(1-2*x)*f0 + 4*x*(1-x)*f1 + x*(2*x-1)*f2)",
+  "hard_constraints": {"u": {"factor": "x*(1-x)"}},
+  "reference": "f0*(x**2-x)/2 + (-3*f0+4*f1-f2)*(x**3-x)/6 + (2*f0-4*f1+2*f2)*(x**4-x)/12",
+  "training": {"hidden": [], "optimizer": "lbfgs", "interior": 256, "steps": 110,
+               "validation": 181, "seed": 823, "accuracy_target": 0.002}
+}

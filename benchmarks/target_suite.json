@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "seeds": [74231, 74257, 74279],
+  "steps": 1500,
+  "batch_updates": 50,
+  "validation_every": 100,
+  "learning_rates": [[0, 0.003], [1000, 0.00075], [1300, 0.0002]],
+  "paired_relative_error_multiplier": 1.1,
+  "paired_relative_error_floor": 0.00001,
+  "maximum_total_ratio": 0.85,
+  "cases": [
+    {"name": "poisson1d", "template": "poisson1d", "points": 1024, "field_error": 0.02},
+    {"name": "poisson2d-4096", "template": "poisson2d", "points": 4096, "field_error": 0.05},
+    {"name": "poisson2d-8192", "template": "poisson2d", "points": 8192, "field_error": 0.05},
+    {"name": "heat1d-4096", "template": "heat1d", "points": 4096, "field_error": 0.04},
+    {"name": "heat1d-8192", "template": "heat1d", "points": 8192, "field_error": 0.04},
+    {"name": "inverse-diffusion", "template": "inverse", "points": 1024, "field_error": 0.03, "coefficient_error": 0.05},
+    {"name": "damped-oscillator", "template": "system", "points": 1024, "field_error": 0.02},
+    {"name": "clamped-beam", "template": "beam", "points": 1024, "field_error": 0.02},
+    {"name": "caputo", "template": "caputo", "points": 256, "field_error": 0.02},
+    {"name": "condition-bundle", "template": "bundle", "points": 2048, "field_error": 0.03},
+    {"name": "spherical-shell", "template": "spherical", "points": 1024, "field_error": 0.035},
+    {"name": "inverse-field", "template": "inverse-field", "points": 1024, "field_error": 0.04, "coefficient_error": 0.05},
+    {"name": "index1-dae", "template": "dae", "points": 1024, "field_error": 0.02}
+  ],
+  "platforms": {
+    "cpu": {"dtype": "float64", "references": ["jax-jvp", "jax-jet-ad", "pinnx"], "anchor": "jax-jvp"},
+    "metal": {"dtype": "float32", "references": ["mlx-ad", "mlx-jet-ad"], "anchor": "mlx-ad"},
+    "cuda": {"dtype": "float32", "references": ["mlx-ad", "mlx-jet-ad", "pinnx"], "anchor": "mlx-ad"}
+  },
+  "compiled_cpu": {"minimum_points": 4096, "diagnostic_cases": ["clamped-beam"]},
+  "metal_beam": {"references": ["mlx-jet-ad", "mlx-ad-eager"], "anchor": "mlx-ad-eager"}
+}

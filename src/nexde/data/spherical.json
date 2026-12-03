@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "coordinates": {"r": [0.4, 1.2], "theta": [0.12, 3.021592653589793], "phi": [-3.141592653589793, 3.141592653589793]},
+  "equations": ["spherical_laplacian(u,r,theta,phi) - 6"],
+  "conditions": [
+    {"name": "inner_value", "at": {"r": "low"}, "points": 48,
+     "residual": "u - r**2 - r*(sin(theta)*cos(phi) - 0.5*sin(theta)*sin(phi) + 0.3*cos(theta))"},
+    {"name": "outer_flux", "at": {"r": "high"}, "points": 48,
+     "residual": "N(u) - 2*r - (sin(theta)*cos(phi) - 0.5*sin(theta)*sin(phi) + 0.3*cos(theta))"}
+  ],
+  "features": ["r**2", "r*sin(theta)*cos(phi)", "r*sin(theta)*sin(phi)", "r*cos(theta)"],
+  "reference": ["r**2 + r*(sin(theta)*cos(phi) - 0.5*sin(theta)*sin(phi) + 0.3*cos(theta))"],
+  "training": {"hidden": [], "optimizer": "lbfgs", "interior": 120, "validation": 71,
+               "steps": 45, "accuracy_target": 0.00003}
+}

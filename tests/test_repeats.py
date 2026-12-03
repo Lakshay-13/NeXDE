@@ -1,0 +1,89 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+
+from nexde import RepeatResult, Solution, example, field, operation, solve
+from nexde import repeats as scheduling
+
+
+def test_generated_seeds_are_distinct_and_repeatable():
+    a = solve(example("inverse"), repeats=3, workers=1, seed=19, steps=4)
+    b = solve(example("inverse"), repeats=3, workers=1, seed=19, steps=4)
+    assert isinstance(a, RepeatResult)
+    assert a.seeds == b.seeds and a.seeds[0] == 19 and len(set(a.seeds)) == 3
+    assert a.report["validation"]["target_met"] is False
+    np.testing.assert_array_equal(a([[.3], [.6]]), b([[.3], [.6]]))
+    single = solve(example("inverse"), seeds=[19], steps=4)
+    assert isinstance(single, Solution)
+    np.testing.assert_array_equal(single([[.3]]), a[0]([[.3]]))
+    assert solve(example("inverse"), seeds=np.array([19, 7]), executor="serial", steps=4).seeds == (19, 7)
+
+
+def test_process_repeats_checkpoint_and_resume_without_a_main_guard(tmp_path):
+    code = '''
+import json
+from pathlib import Path
+import sys
+import numpy as np
+from nexde import example, solve
+
+spec = example("inverse")
+directory = Path(sys.argv[1]) / "repeats"
+options = {"seeds": [11, 4, 7], "steps": 20, "workers": 2, "executor": "process"}
+first = solve(spec, **options)
+first.save(directory)
+second = solve(spec, resume=directory, **options)
+full = solve(spec, seeds=[11, 4, 7], steps=40, executor="serial")
+np.testing.assert_array_equal(second([[.2], [.7]]), full([[.2], [.7]]))
+print(json.dumps(first.report))
+'''
+    run = subprocess.run([sys.executable, "-c", code, str(tmp_path)], text=True,
+                         capture_output=True, timeout=60, check=True)
+    result = json.loads(run.stdout)
+    assert result["executor"] == "process"
+    assert result["workers"] == 2 and result["seeds"] == [11, 4, 7]
+    assert sorted(p.name for p in (tmp_path / "repeats").glob("*.npz")) == [
+        "seed-11.npz", "seed-4.npz", "seed-7.npz"]
+
+
+def test_parallel_fit_serializes_local_custom_residuals():
+    scale = 2.
+    wrapped = operation("scale-two", lambda xp, x: scale*x, lambda xp, i, args, value: scale, field())
+    problem = {"coordinates": {"x": [0, 1]}, "equations": (wrapped-field(),),
+               "training": {"hidden": [], "interior": 12, "steps": 3}}
+    spec = {"seeds": [7, 11], "workers": 2}
+    serial = solve(problem, executor="serial", **spec)
+    parallel = solve(problem, executor="process", **spec)
+    np.testing.assert_array_equal(parallel([[.1], [.3]]), serial([[.1], [.3]]))
+
+
+@pytest.mark.parametrize("settings", [{"workers": 0}, {"repeats": 0},
+                                        {"seeds": [2, 2]}, {"seeds": [1, 2], "repeats": 3}])
+def test_repeat_settings_validation(settings):
+    with pytest.raises(ValueError):
+        solve(example("inverse"), **settings)
+
+
+def test_gpu_defaults_to_one_worker_and_windows_can_select_ray(monkeypatch):
+    assert scheduling._workers({"device": "metal", "workers": None, "executor": "auto"}, 5) == ("serial", 1)
+    assert scheduling._workers({"device": "metal", "workers": 2, "executor": "auto"}, 5) == ("process", 2)
+    monkeypatch.setattr(scheduling.sys, "platform", "win32")
+    monkeypatch.setattr(scheduling, "find_spec", lambda _: object())
+    assert scheduling._workers({"device": "cpu", "workers": 2, "executor": "auto"}, 5) == ("ray", 2)
+
+
+def test_cli_repeats_and_per_seed_checkpoints(tmp_path):
+    output = tmp_path / "checkpoints"
+    command = [sys.executable, "-m", "nexde", "demo", "inverse", "--repeats", "2", "--workers", "2",
+               "--seeds", "19", "27", "--checkpoint", str(output)]
+    run = subprocess.run(command, text=True, capture_output=True, timeout=50)
+    assert run.returncode == 0, run.stderr or run.stdout
+    report = json.loads(run.stdout)
+    assert report["seeds"] == [19, 27] and report["validation"]["target_met"]
+    assert Path(report["checkpoint"]) == output
+    assert (output / "seed-19.npz").is_file()
+    assert (output / "repeat.json").is_file()

@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.9.3.dev22
+
+- Reuse accepted loss and gradient evaluations across adjacent L-BFGS iterations and read line search statistics together on accelerators.
+- Fuse endpoint gathers and reverse accumulation for mesh operators on CPU. Use segmented native Metal graph kernels for larger meshes.
+- Compare the installed mesh solver on Apple CPU and Metal, Linux CPU, and NVIDIA CUDA against released PhysicsNeMo and PINA and compiled JAX and MLX. [Paired scores and losses](benchmarks/graph/SCORES.md)
+
+## 0.9.3.dev19–dev21
+
+- Correct mixed periodic-axis derivatives for Fourier operators and check interpolation and residuals on independent grids.
+- Add physics-informed mesh operator models for unstructured triangles and tetrahedra, with JSON CLI and MCP integration.
+- Accept unsigned mesh connectivity with the supported NumPy 1.26 minimum.
+
+Earlier functionality and route coverage are recorded in the [feature matrix](docs/feature-matrix.md).

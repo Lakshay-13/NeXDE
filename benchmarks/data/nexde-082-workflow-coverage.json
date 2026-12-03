@@ -1,0 +1,1376 @@
+{
+  "version": "0.8.2",
+  "installed_route_records": {
+    "macOS arm64 / cpu / float64 / eager": {
+      "files": [
+        "nexde-082-local-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "macOS arm64 / cpu / float32 / eager": {
+      "files": [
+        "nexde-082-local-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "macOS arm64 / cpu-xla / float64 / compiled": {
+      "files": [
+        "nexde-082-local-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "macOS arm64 / cpu-xla / float32 / compiled": {
+      "files": [
+        "nexde-082-local-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "macOS arm64 / metal / float32 / compiled": {
+      "files": [
+        "nexde-082-local-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "macOS arm64 / metal / float32 / eager": {
+      "files": [
+        "nexde-082-local-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "macOS arm64 / mps / float32 / eager": {
+      "files": [
+        "nexde-082-local-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "Linux x86-64 / cuda / float32 / eager": {
+      "files": [
+        "nexde-082-cuda-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "Linux x86-64 / cuda / float64 / eager": {
+      "files": [
+        "nexde-082-cuda-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "Linux x86-64 / cuda / float32 / compiled": {
+      "files": [
+        "nexde-082-cuda-workflows.jsonl",
+        "nexde-082-cuda-compiled-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "Linux x86-64 / cuda-mlx / float32 / compiled": {
+      "files": [
+        "nexde-082-cuda-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "Linux x86-64 / cuda-mlx / float32 / eager": {
+      "files": [
+        "nexde-082-cuda-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "Linux x86-64 / cuda-xla / float32 / compiled": {
+      "files": [
+        "nexde-082-cuda-compiled-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "Linux x86-64 / cuda-xla / float64 / compiled": {
+      "files": [
+        "nexde-082-cuda-compiled-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    },
+    "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": {
+      "files": [
+        "nexde-082-cuda13-workflows.jsonl"
+      ],
+      "checks": {
+        "poisson": "passed",
+        "inverse": "passed",
+        "beam": "passed",
+        "hard-periodic": "passed",
+        "heat": "passed",
+        "disk": "passed",
+        "periodic": "passed",
+        "interface": "passed",
+        "mesh": "passed",
+        "moving": "passed",
+        "bundle": "passed",
+        "spherical": "passed",
+        "inverse_field": "passed",
+        "index1_dae": "passed",
+        "complex_ode": "passed",
+        "custom_objective": "passed",
+        "weak_poisson": "passed",
+        "volterra": "passed",
+        "caputo": "passed",
+        "fractional_laplacian": "passed",
+        "inverse_fractional_order": "passed",
+        "bundle_resume": "passed",
+        "adaptive_resume": "passed"
+      }
+    }
+  },
+  "workflows": {
+    "poisson": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "inverse": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "beam": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "hard-periodic": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "heat": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "disk": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "periodic": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "interface": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "mesh": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "moving": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "bundle": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "spherical": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "inverse_field": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "index1_dae": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "complex_ode": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "custom_objective": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "weak_poisson": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "volterra": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "caputo": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "fractional_laplacian": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "inverse_fractional_order": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "bundle_resume": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    },
+    "adaptive_resume": {
+      "macOS arm64 / cpu / float64 / eager": "passed",
+      "macOS arm64 / cpu / float32 / eager": "passed",
+      "macOS arm64 / cpu-xla / float64 / compiled": "passed",
+      "macOS arm64 / cpu-xla / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / compiled": "passed",
+      "macOS arm64 / metal / float32 / eager": "passed",
+      "macOS arm64 / mps / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / eager": "passed",
+      "Linux x86-64 / cuda / float64 / eager": "passed",
+      "Linux x86-64 / cuda / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-mlx / float32 / eager": "passed",
+      "Linux x86-64 / cuda-xla / float32 / compiled": "passed",
+      "Linux x86-64 / cuda-xla / float64 / compiled": "passed",
+      "Linux x86-64 CUDA 13 / cuda-mlx / float32 / compiled": "passed"
+    }
+  },
+  "public_dimensional_and_fidelity_solvers": {
+    "nexde-082-cuda-mlx-public-solvers.json": {
+      "ode": {
+        "device": "cuda-mlx",
+        "reference_target_met": true,
+        "max_absolute_error": 4.7683715642676816e-08
+      },
+      "space_time": {
+        "device": "cuda-mlx",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "mixed_3d": {
+        "device": "cuda-mlx",
+        "reference_target_met": true,
+        "max_absolute_error": 2.3841857821338408e-08
+      },
+      "multi_fidelity": {
+        "device": "cuda-mlx",
+        "reference_target_met": true,
+        "max_absolute_error": 2.3841857904605135e-08
+      },
+      "bundle": {
+        "device": "cuda-mlx",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      }
+    },
+    "nexde-082-cuda-public-solvers.json": {
+      "ode": {
+        "device": "cuda",
+        "reference_target_met": true,
+        "max_absolute_error": 4.7683715642676816e-08
+      },
+      "space_time": {
+        "device": "cuda",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "mixed_3d": {
+        "device": "cuda",
+        "reference_target_met": true,
+        "max_absolute_error": 2.3841857821338408e-08
+      },
+      "multi_fidelity": {
+        "device": "cuda",
+        "reference_target_met": true,
+        "max_absolute_error": 4.768371586472142e-08
+      },
+      "bundle": {
+        "device": "cuda",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      }
+    },
+    "nexde-082-cuda-xla-public-solvers.json": {
+      "ode": {
+        "device": "cuda-xla",
+        "reference_target_met": true,
+        "max_absolute_error": 4.7683715642676816e-08
+      },
+      "space_time": {
+        "device": "cuda-xla",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "mixed_3d": {
+        "device": "cuda-xla",
+        "reference_target_met": true,
+        "max_absolute_error": 2.3841857821338408e-08
+      },
+      "multi_fidelity": {
+        "device": "cuda-xla",
+        "reference_target_met": true,
+        "max_absolute_error": 2.3841857904605135e-08
+      },
+      "bundle": {
+        "device": "cuda-xla",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      }
+    },
+    "nexde-082-cuda13-public-solvers.json": {
+      "ode": {
+        "device": "cuda-mlx",
+        "reference_target_met": true,
+        "max_absolute_error": 4.7683715642676816e-08
+      },
+      "space_time": {
+        "device": "cuda-mlx",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "mixed_3d": {
+        "device": "cuda-mlx",
+        "reference_target_met": true,
+        "max_absolute_error": 2.3841857821338408e-08
+      },
+      "multi_fidelity": {
+        "device": "cuda-mlx",
+        "reference_target_met": true,
+        "max_absolute_error": 4.768371586472142e-08
+      },
+      "bundle": {
+        "device": "cuda-mlx",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      }
+    },
+    "nexde-082-linux-x86-64-cpu-public-solvers.json": {
+      "ode": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "space_time": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "mixed_3d": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "multi_fidelity": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 2.220446049250313e-16
+      },
+      "bundle": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      }
+    },
+    "nexde-082-mac-cpu-public-solvers.json": {
+      "ode": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "space_time": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "mixed_3d": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "multi_fidelity": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 2.220446049250313e-16
+      },
+      "bundle": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      }
+    },
+    "nexde-082-mac-cpu-xla-public-solvers.json": {
+      "ode": {
+        "device": "cpu-xla",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "space_time": {
+        "device": "cpu-xla",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "mixed_3d": {
+        "device": "cpu-xla",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "multi_fidelity": {
+        "device": "cpu-xla",
+        "reference_target_met": true,
+        "max_absolute_error": 2.220446049250313e-16
+      },
+      "bundle": {
+        "device": "cpu-xla",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      }
+    },
+    "nexde-082-mac-metal-public-solvers.json": {
+      "ode": {
+        "device": "metal",
+        "reference_target_met": true,
+        "max_absolute_error": 4.7683715642676816e-08
+      },
+      "space_time": {
+        "device": "metal",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "mixed_3d": {
+        "device": "metal",
+        "reference_target_met": true,
+        "max_absolute_error": 2.3841857821338408e-08
+      },
+      "multi_fidelity": {
+        "device": "metal",
+        "reference_target_met": true,
+        "max_absolute_error": 4.768371586472142e-08
+      },
+      "bundle": {
+        "device": "metal",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      }
+    },
+    "nexde-082-mac-mps-public-solvers.json": {
+      "ode": {
+        "device": "mps",
+        "reference_target_met": true,
+        "max_absolute_error": 4.7683715642676816e-08
+      },
+      "space_time": {
+        "device": "mps",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "mixed_3d": {
+        "device": "mps",
+        "reference_target_met": true,
+        "max_absolute_error": 2.3841857821338408e-08
+      },
+      "multi_fidelity": {
+        "device": "mps",
+        "reference_target_met": true,
+        "max_absolute_error": 1.7881393421514957e-08
+      },
+      "bundle": {
+        "device": "mps",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      }
+    },
+    "nexde-082-macos311-public-solvers.json": {
+      "ode": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "space_time": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "mixed_3d": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "multi_fidelity": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 2.220446049250313e-16
+      },
+      "bundle": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      }
+    },
+    "nexde-082-linux-arm64.jsonl": {
+      "ode": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "space_time": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "mixed_3d": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      },
+      "multi_fidelity": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 2.220446049250313e-16
+      },
+      "bundle": {
+        "device": "cpu",
+        "reference_target_met": true,
+        "max_absolute_error": 0.0
+      }
+    }
+  },
+  "sampled_forcing_bundle": {
+    "nexde-082-cuda-mlx-sensor-bundle.json": [
+      {
+        "device": "cuda-mlx",
+        "dtype": "float32",
+        "forcing_samples": [
+          [
+            0.41,
+            -0.26,
+            0.8
+          ],
+          [
+            -0.75,
+            0.22,
+            1.1
+          ],
+          [
+            1.4,
+            0.7,
+            -0.32
+          ]
+        ],
+        "held_out_relative_l2": [
+          1.6846262971069076e-07,
+          9.260909793242998e-08,
+          1.0258848408717999e-07
+        ],
+        "final_loss": 5.045127710105691e-15
+      }
+    ],
+    "nexde-082-cuda-sensor-bundle.json": [
+      {
+        "device": "cuda",
+        "dtype": "float32",
+        "forcing_samples": [
+          [
+            0.41,
+            -0.26,
+            0.8
+          ],
+          [
+            -0.75,
+            0.22,
+            1.1
+          ],
+          [
+            1.4,
+            0.7,
+            -0.32
+          ]
+        ],
+        "held_out_relative_l2": [
+          1.3823758095714827e-07,
+          1.1495142064576194e-07,
+          1.0152921870820975e-07
+        ],
+        "final_loss": 5.832529537873289e-15
+      }
+    ],
+    "nexde-082-cuda-xla-sensor-bundle.json": [
+      {
+        "device": "cuda-xla",
+        "dtype": "float32",
+        "forcing_samples": [
+          [
+            0.41,
+            -0.26,
+            0.8
+          ],
+          [
+            -0.75,
+            0.22,
+            1.1
+          ],
+          [
+            1.4,
+            0.7,
+            -0.32
+          ]
+        ],
+        "held_out_relative_l2": [
+          1.6544085367554004e-07,
+          9.898390231937119e-08,
+          9.46309049953088e-08
+        ],
+        "final_loss": 6.669099934163104e-15
+      }
+    ],
+    "nexde-082-linux-x86-64-cpu-sensor-bundle.json": [
+      {
+        "device": "cpu",
+        "dtype": "float64",
+        "forcing_samples": [
+          [
+            0.41,
+            -0.26,
+            0.8
+          ],
+          [
+            -0.75,
+            0.22,
+            1.1
+          ],
+          [
+            1.4,
+            0.7,
+            -0.32
+          ]
+        ],
+        "held_out_relative_l2": [
+          3.0395015731444504e-15,
+          2.242071510308623e-15,
+          9.386149482250379e-16
+        ],
+        "final_loss": 6.192198376501727e-31
+      }
+    ],
+    "nexde-082-mac-sensor-bundle.jsonl": [
+      {
+        "device": "cpu",
+        "dtype": "float64",
+        "forcing_samples": [
+          [
+            0.41,
+            -0.26,
+            0.8
+          ],
+          [
+            -0.75,
+            0.22,
+            1.1
+          ],
+          [
+            1.4,
+            0.7,
+            -0.32
+          ]
+        ],
+        "held_out_relative_l2": [
+          2.5225830596563334e-15,
+          2.074928783233896e-15,
+          9.461949250009762e-16
+        ],
+        "final_loss": 1.0354530401370983e-30
+      },
+      {
+        "device": "cpu-xla",
+        "dtype": "float64",
+        "forcing_samples": [
+          [
+            0.41,
+            -0.26,
+            0.8
+          ],
+          [
+            -0.75,
+            0.22,
+            1.1
+          ],
+          [
+            1.4,
+            0.7,
+            -0.32
+          ]
+        ],
+        "held_out_relative_l2": [
+          2.6780153701101235e-15,
+          2.1957820442641572e-15,
+          9.73040916613668e-16
+        ],
+        "final_loss": 1.0028352975044173e-30
+      },
+      {
+        "device": "metal",
+        "dtype": "float32",
+        "forcing_samples": [
+          [
+            0.41,
+            -0.26,
+            0.8
+          ],
+          [
+            -0.75,
+            0.22,
+            1.1
+          ],
+          [
+            1.4,
+            0.7,
+            -0.32
+          ]
+        ],
+        "held_out_relative_l2": [
+          1.332062707543583e-07,
+          1.9517368315388663e-07,
+          7.31567955263725e-08
+        ],
+        "final_loss": 3.950282145121463e-15
+      },
+      {
+        "device": "mps",
+        "dtype": "float32",
+        "forcing_samples": [
+          [
+            0.41,
+            -0.26,
+            0.8
+          ],
+          [
+            -0.75,
+            0.22,
+            1.1
+          ],
+          [
+            1.4,
+            0.7,
+            -0.32
+          ]
+        ],
+        "held_out_relative_l2": [
+          1.9862031373206317e-07,
+          1.3574587651646265e-07,
+          9.506730461096177e-08
+        ],
+        "final_loss": 5.403167266360663e-15
+      }
+    ]
+  }
+}

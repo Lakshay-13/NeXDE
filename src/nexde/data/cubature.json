@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "coordinates": {"x": [0, 1], "y": [0, 1]},
+  "equations": "u-exp(-150*((x-0.31)**2+(y-0.68)**2))",
+  "reference": "0.022200585905806657-0.0477522025576514*x+0.045238930514669755*y",
+  "train_generator": {"type": "gauss_legendre", "shape": [5, 5]},
+  "validation_generator": {"type": "gauss_legendre", "shape": [11, 9]},
+  "training": {
+    "hidden": [],
+    "optimizer": "lbfgs",
+    "steps": 50,
+    "adaptive_every": 10,
+    "adaptive_quadrature": {"atol": 1e-8, "rtol": 0.001, "max_points": 1400},
+    "accuracy_target": 0.008,
+    "seed": 172
+  }
+}

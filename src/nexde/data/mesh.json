@@ -1,0 +1,15 @@
+{
+  "coordinates": {"x": [0, 2], "y": [0, 2]},
+  "geometry": {
+    "type": "mesh",
+    "vertices": [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2]],
+    "cells": [[0, 1, 4], [0, 4, 3], [1, 2, 5], [1, 5, 4], [3, 4, 7], [3, 7, 6]]
+  },
+  "equations": ["D(u,x,x) + D(u,y,y)"],
+  "conditions": [
+    {"name": "robin", "boundary": true, "residual": "u-x-2*y + N(u-x-2*y)"}
+  ],
+  "reference": "x + 2*y",
+  "training": {"hidden": [], "interior": 48, "optimizer": "lbfgs", "steps": 35,
+               "sampling": "latin", "accuracy_target": 0.00001}
+}

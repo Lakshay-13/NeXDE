@@ -1,0 +1,86 @@
+# NeXDE
+
+> Fit physics-informed neural networks using a Python API or JSON CLI.
+
+- [Input JSON Schema, version 1](src/nexde/data/schema.json)
+- [Python API](docs/python.md)
+- [Composable solver and generators](examples/composable_solver.py)
+- [Parameter bundles, spherical equations, and inverse fields](examples/advanced_workflows.py)
+- [Use function samples as bundle inputs](examples/sensor_bundle.py)
+- [Train and evaluate a neural operator](examples/neural_operator.py)
+- [Installation and device settings](README.md)
+- [Runnable Python tool](examples/tool.py)
+- [Local MCP connector](README.md#use-from-an-llm-or-another-program)
+- [Dimension-specific builders](examples/public_solvers.py)
+- [Fit coarse and fine observations with stacked networks](examples/multifidelity.py)
+- [Solve viscous Burgers with gated Deep Galerkin layers](examples/deep_galerkin.py)
+- [Repeat experiments from Python](examples/repeat_experiments.py)
+- [Bayesian inverse fit and closed-form posterior](examples/bayesian_inverse.py)
+- [Bayesian prediction request](examples/bayesian_inverse.json)
+- [Stochastic ODE example](examples/stochastic_process.py)
+- [Time-dependent probability density example](examples/fokker_planck.py)
+- [Inverse SDE from observed moments](examples/stochastic_moments.py)
+- [Adaptive quadrature example](examples/adaptive_quadrature.py)
+- [Feature matrix](docs/feature-matrix.md)
+- [Benchmark protocol](benchmarks/nexde-protocol.md)
+
+## Python contract
+
+```python
+from nexde import Problem, device_info, example, problem_schema, solve
+
+spec = Problem.from_dict(example("inverse"))
+info = device_info("cpu")
+run = solve(spec, device=info["device"])
+result = {"report": run.report, "values": run([[.25], [.5]]).tolist()}
+```
+
+Prediction columns follow `report.coordinate_order` for input and `report.fields` for output. `report.validation.target_met` is null when no independent accuracy target was requested. Inspect `report.validation.field_errors` and `report.coefficients` when present.
+
+`Solver` accepts Python equations, `Condition` objects, observations and train or validation generators. `solver.fit(repeats=4, workers=2)` returns a `RepeatResult` that can predict all fits in seed order. [Python components and generators](docs/python.md#compose-a-solver-from-components)
+
+In `problem.training`, set `adaptive_every` and set `adaptive_weights` to `"residual"`, `"gradient"`, or `"minimax"`. Use `adaptive_sampling=false` to keep the collocation points fixed while changing loss weights. Inspect the final weights in `report.adaptation.final_weights`. [Adaptive fitting](docs/python.md#inverse-fitting-and-optimization)
+
+Use `nexde example cubature` for an adaptive quadrature specification. Set `problem.training.adaptive_every` and `problem.training.adaptive_quadrature` to a positive interval and a settings object with `order`, `atol`, `rtol`, and `max_points`. Use pointwise MSE equations over boxes. Read `report.adaptation.quadrature.last_refresh` for per-region estimates and tolerance results. [Adaptive quadrature](docs/python.md#refine-quadrature-during-training)
+
+Declare sampled parameter ranges in `parameters`, which appends their values after the coordinate columns. `Solution.bind(**values)` and `RepeatResult.bind(**values)` construct callable prediction slices. Use `nexde example bundle` for a complete specification. A generator can be a name such as `"halton"`, a mapping such as `{"type":"gauss_legendre","shape":[12,12]}`, or a Python callable. [Bundle API](docs/python.md#fit-a-family-of-solutions) · [Quadrature API](docs/python.md#weight-residuals-with-quadrature)
+
+Use `operator_solver` for a DeepONet. In JSON, put named sensor values in `parameters` and set `operator` with `rank`, `branch_hidden`, and optional `branches`. Use `nexde example operator` to start from a complete definition. One `points` row has the physical coordinates followed by the sensor values. Python also offers `fit.model.predict_grid(coordinates, sensors)`, returning an array in function, coordinate and field order. [Operator API](docs/python.md#fit-a-neural-operator)
+
+Use `multifidelity_solver` for separate coarse and fine measurements or equations. In JSON, set `problem.multifidelity.levels` to equally sized field-name groups such as `[["coarse"], ["fine"]]`, ordered from lowest to highest fidelity. Reference those names in equations and observations. Run `nexde example multifidelity` for a complete problem compatible with `fit_and_predict`. Prediction columns follow that same order. [Multi-fidelity API](docs/python.md#fit-a-stacked-multi-fidelity-model)
+
+Use `dgm_solver` to select a Deep Galerkin network. Set `problem.dgm` to an object with positive integers `width` and `layers`. The `nexde example dgm` JSON definition includes an analytic reference and exact initial and boundary conditions. Pass it to the same `fit_and_predict` tool. [Deep Galerkin API](docs/python.md#fit-a-deep-galerkin-network)
+
+Use `fourier_operator_solver` for a learned operator between full Cartesian grids. A named input array is `(samples, *grid_shape)`. Packed input arrays add a final input-channel axis in `input_fields` order. Prediction returns `(samples, *grid_shape, fields)` and supports a different compatible grid resolution over the same coordinate intervals. Use `D` in equations for derivatives of outputs or input fields. Pass optional `observations`, masks, `FourierData` for held-out validation, and `workers` or `repeats` to `fit`. [Fourier operator API](docs/python.md#fit-a-physics-informed-fourier-operator)
+
+## Fit and predict in one call
+
+For a stochastic ODE, obtain a valid problem with `nexde example stochastic`. Supply actual Gaussian mode values as columns, ordered by `report.stochastic.noise_order` after time and any physical parameters. The same `fit_and_predict` tool handles these requests. Use the Python `sde_solver` to draw seeded modes and return complete path arrays. [Stochastic API](docs/python.md#fit-stochastic-odes)
+
+For an inverse fit from ensemble measurements, use `nexde example stochastic-moments`. Each `sde.moments` entry pairs `times` with `mean`, `variance` or both. It accepts a Gaussian quadrature order or explicit weighted noise points. Python uses `sde_solver(..., moments=[...])` and can predict ensemble mean and variance at new times. [Moment observations](docs/python.md#fit-an-sde-from-observed-moments)
+
+For a Fokker–Planck density, use `nexde example fokker-planck` or Python's `fokker_planck_solver`. The JSON `fokker_planck` section takes drift, diffusion amplitudes and an initial density expression. Predictions use space and time coordinates. These requests use the same fit/predict schema and tool as forward PDEs. [Density API](docs/python.md#fit-a-probability-density)
+
+Call `nexde fit-predict-schema` for the request schema and `nexde fit-predict -` to execute it. The Python equivalent is `fit_and_predict(**request)`. Use `problem` for the full problem, `points` for ordered arrays or named coordinate objects, and `bind` to fix bundle inputs before prediction. Point rows include exactly the remaining coordinates. The optional `seeds`, `repeats`, `workers`, and `executor` fields select repeat execution. Repeat results add a leading seed axis to `values`. The same function and schema power the MCP tool `fit_and_predict`.
+
+Call `nexde sample-predict-schema` for the Bayesian request and run `nexde sample-predict examples/bayesian_nuts.json`. Python and MCP use the same request schema for `sample_and_predict`. Set `sampling.method` to `nuts` for adaptive trajectory lengths and per-chain divergence and depth-limit counts. The default `hmc` uses a fixed leapfrog count. Put named Gaussian noise scales and sampler settings under `sampling`. Use `sample_posterior` in Python to retrieve raw draws. [Sampling API](docs/python.md#sample-a-bayesian-posterior)
+
+Run `nexde fit-grid-predict-schema` for the Fourier tool contract, then `nexde fit-grid-predict examples/fourier_request.json`. The Python function and local MCP tool are both `fit_grid_and_predict`. Use `problem` for coordinates, input fields and equations, `train` for full input functions and optional observations, and `inputs` for prediction. A request can carry `validation` and `training` settings. [Runnable grid request](examples/fourier_request.json)
+
+Use `mesh_operator_solver` for triangle or tetrahedron data with different mesh sizes. Python uses `MeshData(SimplexMesh(vertices, cells), inputs=...)`. A JSON sample contains `{"mesh":{"vertices":[...],"cells":[...]},"inputs":{...}}`. Equations can differentiate named output or prescribed input fields through `D`. `MeshCondition` uses all exterior facets or indices labeled with `boundary_tags`. Call `nexde fit-mesh-predict-schema`, run `nexde fit-mesh-predict examples/mesh_request.json`, or call the local MCP tool `fit_mesh_and_predict`. Batch predictions are one array per input mesh. [Mesh operator API](docs/python.md#fit-a-physics-informed-mesh-operator) · [Runnable mesh request](examples/mesh_request.json)
+
+## CLI contract
+
+1. Run `nexde schema` to read the schema and `nexde example inverse` to retrieve a runnable example.
+2. Run `nexde validate problem.json` to check an input before training. Use `-` for a JSON object on stdin.
+3. Run `nexde device-info --device cpu --dtype float64` to check availability. A valid request for an unavailable route returns `available=false` and a message.
+4. Run `nexde solve problem.json --device cpu --checkpoint fit.npz` to fit and save a new trainable checkpoint. Resume with `--resume fit.npz --steps N` for N additional updates.
+5. Run `nexde predict fit.npz points.json` to get a JSON `values` array. Use `-` to read points from stdin.
+
+Use `--repeats 4 --workers 2` for independent fits. `--seeds 19 27 41 53` sets their order explicitly. Repeat reports contain individual `runs` plus summary statistics. `--checkpoint` creates a directory of per-seed checkpoints in repeat mode. [Repeat API](docs/python.md#repeat-a-fit)
+
+Use `solve(problem, warm_start=fitted_solution)` or `nexde solve target.json --warm-start source.npz` to transfer network weights to a compatible problem. The new solve uses its own optimizer, equations and physical coefficients. [Transfer learning](docs/python.md#reuse-weights-on-a-related-problem)
+
+Exit code 0 denotes a valid request or successful command. Exit code 2 gives a JSON object with `status="error"`, an error type and a message. Exit code 3 gives a completed report with `validation.target_met=false`. `nexde --version` returns the distribution name and version. `--help` prints usage text.
+
+Use `D(expr,x,y)` for mixed or higher derivatives, `N(u)` for an outward normal derivative, and `left(u)` / `right(u)` in paired conditions. Declare trainable scalars in `coefficients`, observations in `observations`, complex domains in `geometry` and subdomain equations in `regions`. Optional reference expressions use coordinates and fixed constants and are evaluated separately.

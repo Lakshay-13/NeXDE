@@ -1,0 +1,288 @@
+from itertools import permutations
+import json
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+
+from nexde import (MeshCondition, MeshData, MeshOperator, SimplexMesh, Term, Trainer, coefficient, field,
+                   device_info, fit_mesh_and_predict, fit_mesh_predict_schema, load_model, mesh_operator_solver,
+                   residual_values)
+from nexde import _meshgraph
+from nexde.backend import Backend
+
+
+def triangles(nx, ny, seed):
+    rng = np.random.default_rng(seed)
+    points = np.moveaxis(np.meshgrid(np.linspace(0, 1, nx), np.linspace(0, 1, ny), indexing="ij"), 0, -1)
+    points[1:-1, 1:-1] += rng.uniform(-.16, .16, (nx-2, ny-2, 2)) / [nx-1, ny-1]
+    cells = []
+    for i in range(nx-1):
+        for j in range(ny-1):
+            a, b = i*ny+j, (i+1)*ny+j
+            if rng.random() < .5:
+                cells.extend(((a, b, b+1), (a, b+1, a+1)))
+            else:
+                cells.extend(((a, b, a+1), (b, b+1, a+1)))
+    return SimplexMesh(points.reshape(-1, 2), cells)
+
+
+def tetrahedra(size):
+    points = np.column_stack([x.reshape(-1) for x in np.meshgrid(*([np.linspace(0, 1, size)]*3), indexing="ij")])
+    cells = []
+    for origin in np.ndindex(*(size-1,)*3):
+        for axes in permutations(np.eye(3, dtype=int)):
+            corners = np.vstack((origin, origin + np.cumsum(axes, axis=0)))
+            cells.append(np.ravel_multi_index(corners.T, (size,)*3))
+    return SimplexMesh(points, cells)
+
+
+def identity(axes):
+    shape = MeshOperator(axes, ("f",), width=1, layers=1, activation="identity", positional_encoding=False)
+    parameters = [np.zeros_like(p) for p in shape.host_parameters()]
+    parameters[0][0, 0] = parameters[-2][0, 0] = 1.
+    return MeshOperator(axes, ("f",), width=1, layers=1, activation="identity", positional_encoding=False,
+                        parameters=parameters)
+
+
+def test_mesh_derivatives_are_polynomial_exact_on_ragged_batches():
+    model = identity(("x", "y"))
+    meshes = (triangles(5, 7, 13), triangles(6, 5, 42))
+    data = []
+    for mesh in meshes:
+        x, y = mesh.vertices.T
+        data.append(MeshData(mesh, {"f": 1 + x + 2*x*x + 3*x*y - 5*y*y}))
+    jets = model.derivatives(data, ((), (0,), (1,), (0, 0), (1, 0), (1, 1)))
+    for i, mesh in enumerate(meshes):
+        x, y = mesh.vertices.T
+        assert jets[()][i].shape == (len(x), 1)
+        np.testing.assert_array_equal(jets[()][i][:, 0], data[i].inputs["f"])
+        np.testing.assert_allclose(jets[(0,)][i][:, 0], 1 + 4*x + 3*y, atol=5e-12)
+        np.testing.assert_allclose(jets[(1,)][i][:, 0], 3*x - 10*y, atol=5e-12)
+        for key, expected in { (0, 0): 4, (0, 1): 3, (1, 1): -10 }.items():
+            np.testing.assert_allclose(jets[key][i][:, 0], expected, atol=5e-12)
+    residual, = residual_values(model, data, field().d(0, 1) - 3.)
+    np.testing.assert_allclose(residual, 0, atol=5e-12)
+
+
+def test_tetrahedral_mesh_mixed_derivatives_and_stencil_errors():
+    model = identity(("x", "y", "z"))
+    mesh = tetrahedra(4)
+    x, y, z = mesh.vertices.T
+    data = MeshData(mesh, {"f": 1 + x*y - 2*x*z + 4*y*z + 3*z*z})
+    for key, expected in { (0, 1): 1., (0, 2): -2., (1, 2): 4., (2, 2): 6. }.items():
+        np.testing.assert_allclose(model.derivatives(data, [key])[key], expected, atol=2e-12)
+    small = MeshData(tetrahedra(2), {"f": np.ones(8)})
+    with pytest.raises(ValueError, match="degree-2 derivative stencil needs more vertices"):
+        model.derivatives(small, [(0, 1)])
+
+
+def test_mesh_operator_accepts_unsigned_cell_indices():
+    mesh = triangles(5, 6, 704)
+    values = mesh.vertices @ [.5, -.2]
+    model = MeshOperator(("x", "y"), ("f",), width=6, layers=2, seed=14)
+    signed = MeshData(mesh, {"f": values})
+    unsigned = MeshData(SimplexMesh(mesh.vertices, mesh.cells.astype(np.uint64)), {"f": values})
+    np.testing.assert_array_equal(model.predict(signed), model.predict(unsigned))
+
+
+def test_message_passing_is_permutation_equivariant_and_batch_independent():
+    mesh = triangles(7, 5, 63)
+    expected = mesh.vertices @ [-.5, .4]
+    data = MeshData(mesh, {"f": expected})
+    rng = np.random.default_rng(92)
+    order = rng.permutation(len(expected))
+    permuted = SimplexMesh(mesh.vertices[order], np.argsort(order)[mesh.cells[::-1]])
+    model = MeshOperator(("x", "y"), ("f",), ("u", "v"), width=6, layers=2, seed=55)
+    alone = model.predict(data)
+    first, second = model.predict([data, MeshData(permuted, {"f": expected[order]})])
+    np.testing.assert_allclose(first, alone, atol=1e-14)
+    np.testing.assert_allclose(second, alone[order], atol=1e-14)
+    uniform = model.predict(MeshData(mesh, {"f": np.zeros(len(expected))}))
+    assert np.linalg.norm(first - uniform) > .05
+    changed = expected.copy()
+    changed[0] += .6
+    influenced = np.max(np.abs(model.predict(MeshData(mesh, {"f": changed})) - alone), axis=1)
+    assert np.any(influenced[1:] > 1e-6)
+
+
+def test_native_graph_adjoint_matches_a_finite_difference():
+    rng = np.random.default_rng(845)
+    mesh = triangles(5, 6, 94)
+    x, y = mesh.vertices.T
+    data = MeshData(mesh, {"f": x*y + .3*x})
+    model = MeshOperator(("x", "y"), ("f",), width=5, layers=2, seed=591, coefficients={"k": .42})
+    batch = model.training_points(data)
+    u, f, k = field(), field(1), coefficient("k")
+    trainer = Trainer(model, [Term(batch, (k*u.d(0,1)-f.d(0), u.d(1)+u*u), weight=.6),
+                              Term(batch, u-x, sample_weights=np.linspace(.01, 1., len(x)))])
+    loss, gradient = trainer.loss_and_gradient()
+    assert loss == pytest.approx(trainer.loss(), rel=2e-14)
+    state = model._state()
+    directions = tuple(rng.normal(size=p.shape) for p in state)
+    expected = sum(float(np.sum(g*d)) for g, d in zip(gradient, directions))
+    delta = 1e-6
+    model._set_state(tuple(p+delta*d for p, d in zip(state, directions)))
+    hi = trainer.loss()
+    model._set_state(tuple(p-delta*d for p, d in zip(state, directions)))
+    lo = trainer.loss()
+    model._set_state(state)
+    assert expected == pytest.approx((hi-lo)/(2*delta), rel=2e-7, abs=2e-9)
+
+
+@pytest.mark.parametrize("dtype", ["float32", "float64"])
+def test_cpu_graph_reduction_matches_the_array_fallback(dtype, monkeypatch):
+    backend = Backend("cpu", dtype)
+    groups = np.array([2, 1, 1, 4, 1, 2])
+    values = np.arange(36, dtype=dtype).reshape(6, 6)[:, ::2]
+    expected = np.zeros((6, 3), dtype=dtype)
+    np.add.at(expected, groups, values)
+    actual = _meshgraph._RowSum(groups, 6, backend)(values)
+    monkeypatch.setattr(_meshgraph, "_scatter_rows", None)
+    fallback = _meshgraph._RowSum(groups, 6, backend)(values)
+    np.testing.assert_array_equal(actual, expected)
+    np.testing.assert_array_equal(fallback, expected)
+
+
+@pytest.mark.parametrize("dtype", ["float32", "float64"])
+def test_cpu_graph_endpoint_passes_match_array_operations(dtype, monkeypatch):
+    device_kernels = ("_add_edge_endpoints", "_sum_edge_endpoints", "_scale_tanh_gradient")
+    if any(getattr(_meshgraph, name, None) is None for name in device_kernels):
+        pytest.skip("optional CPU mesh kernels are unavailable")
+    mesh = triangles(6, 8, 264)
+    x, y = mesh.vertices.T
+    data = MeshData(mesh, {"f": x*y + .1*x})
+    model = MeshOperator(("x", "y"), ("f",), width=5, layers=2, seed=183, dtype=dtype)
+    batch = model.training_points(data)
+    u = field()
+    trainer = Trainer(model, [Term(batch, u.d(0, 1) + .6*u.d(1) + u - field(1))])
+    native = model.predict(data)
+    native_loss, native_gradient = trainer.loss_and_gradient()
+    for name in device_kernels:
+        monkeypatch.setattr(_meshgraph, name, None)
+    portable_loss, portable_gradient = trainer.loss_and_gradient()
+    np.testing.assert_array_equal(native, model.predict(data))
+    assert native_loss == portable_loss
+    for fast, portable in zip(native_gradient, portable_gradient):
+        np.testing.assert_array_equal(fast, portable)
+
+
+def test_large_metal_mesh_stencil_and_transpose(monkeypatch):
+    if not device_info("metal")["available"]:
+        pytest.skip("Apple Metal device required")
+    mesh = triangles(64, 64, 756)
+    x, y = mesh.vertices.T
+    data = MeshData(mesh, {"f": x*y + .25*x*x})
+    reference = identity(("x", "y"))
+    analytic = MeshOperator(("x", "y"), ("f",), width=1, layers=1, activation="identity",
+                            positional_encoding=False, parameters=reference.host_parameters(), device="metal")
+    mixed = analytic.derivatives(data, ((0, 1),))[(0, 1)]
+    np.testing.assert_allclose(mixed, 1., rtol=0., atol=2e-3)
+
+    fitted = MeshOperator(("x", "y"), ("f",), width=6, layers=2, seed=481, device="metal")
+    batch = fitted.training_points(data)
+    u = field()
+    objective = (Term(batch, .2*u.d(0, 1) + u - field(1)),)
+    compiled = Trainer(fitted, objective, optimizer="lbfgs")
+    expected_loss, expected_gradient = compiled.loss_and_gradient()
+    monkeypatch.setattr(_meshgraph, "_METAL_SEGMENTED_MIN_VERTICES", len(x)+1)
+    portable = Trainer(fitted, objective, optimizer="lbfgs")
+    actual_loss, actual_gradient = portable.loss_and_gradient()
+    assert actual_loss == pytest.approx(expected_loss, rel=5e-5, abs=1e-6)
+    for actual, expected in zip(actual_gradient, expected_gradient):
+        np.testing.assert_allclose(actual, expected, rtol=8e-4, atol=1e-5)
+
+
+def _linear_sample(mesh, a=.4, b=-.18):
+    x, y = mesh.vertices.T
+    exact = a*x + b*y + .12
+    exterior = mesh.vertices[mesh.boundary_facets]
+    left = np.flatnonzero(np.all(exterior[:, :, 0] == 0, axis=1))
+    return MeshData(mesh, {"f":2*exact, "g":np.full(len(exact), -a)}, {"u": exact},
+                    boundary_tags={"inlet": left})
+
+
+def test_mesh_solver_roi_normals_held_out_and_checkpoint(tmp_path):
+    training = [_linear_sample(triangles(5,6,50)), _linear_sample(triangles(6,5,51), -.18, .43)]
+    validation = [_linear_sample(triangles(7,5,56), .25, .37), _linear_sample(triangles(7,6,57), .61, -.38)]
+    solver = mesh_operator_solver(("x", "y"), ("f", "g"), "u - .1*(D(u,x,x)+D(u,y,y)) - .5*f",
+                                  width=4, layers=1, activation="identity",
+                                  conditions=[MeshCondition("N(u)-g", boundary="inlet", weight=1)],
+                                  training={"optimizer": "lbfgs", "seed": 5, "accuracy_target": .001})
+    fit = solver.fit(training, 200, validation=validation)
+    assert fit.report["validation"]["target_met"]
+    prediction = fit.predict(validation)
+    assert [a.shape for a in prediction] == [(35, 1), (42, 1)]
+    path = tmp_path / "operator.npz"
+    fit.save(path)
+    assert isinstance(load_model(path), MeshOperator)
+    for a, b in zip(load_model(path).predict(validation), prediction):
+        np.testing.assert_array_equal(a, b)
+    next_fit = solver.fit(training, 7, validation=validation, resume=path)
+    direct = solver.fit(training, 207, validation=validation)
+    assert next_fit.report["steps"] == 207
+    for a, b in zip(next_fit.predict(validation), direct.predict(validation)):
+        np.testing.assert_array_equal(a, b)
+    altered = list(training)
+    old = training[0].mesh
+    cells = old.cells.copy()
+    cells[[0, 1]] = cells[[1, 0]]
+    altered[0] = MeshData(SimplexMesh(old.vertices, cells), training[0].inputs, training[0].observations,
+                          boundary_tags=training[0].boundary_tags)
+    with pytest.raises(ValueError, match="objective differs"):
+        solver.fit(altered, 3, validation=validation, resume=path)
+
+
+def _mesh_request():
+    mesh = {"vertices": [[0,0],[1,0],[0,1]], "cells": [[0,1,2]]}
+    refined = {"vertices": [[0,0],[1,0],[0,1],[.5,.5]], "cells": [[0,1,3],[0,3,2]]}
+    square = {"vertices": [[0,0],[1,0],[1,1],[0,1],[.46,.57]], "cells": [[0,1,4],[1,2,4],[2,3,4],[3,0,4]]}
+    def sample(geometry, values):
+        return {"mesh": geometry, "inputs": {"f": values}, "observations": {"u": values}}
+    train = [sample(mesh, row) for row in ([.1,.6,-.2], [-.75,.2,.59], [.91,.12,-.6])]
+    train.extend(sample(square, row) for row in ([.23,-.52,.94,.72,.34], [.58,.43,-.39,-.59,.11],
+                                                    [-.51,.37,-.41,.84,.83], [.77,-.23,.49,.21,-.1]))
+    new = sample(refined, [.34,.21,.49,.18])
+    other = sample(mesh, [.21,-.83,.71])
+    return {"problem": {"coordinates": ["x","y"], "input_fields": ["f"], "equations": "u-f", "width": 4,
+                        "layers":1, "activation":"identity", "positional_encoding": False},
+            "train": train, "inputs": [new, other], "validation": [new, other],
+            "training": {"optimizer":"lbfgs", "steps":100, "accuracy_target":1e-4, "seed": 882}}
+
+
+def test_mesh_python_cli_schema_and_process_repeats(tmp_path):
+    import jsonschema
+
+    request = _mesh_request()
+    schema = fit_mesh_predict_schema()
+    jsonschema.Draft202012Validator.check_schema(schema)
+    jsonschema.validate(request, schema)
+    path = tmp_path / "mesh.json"
+    path.write_text(json.dumps(request))
+    direct = fit_mesh_and_predict(**request)
+    assert direct["report"]["validation"]["target_met"]
+    result = subprocess.run([sys.executable, "-m", "nexde", "fit-mesh-predict", str(path)],
+                            capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout)["values"] == direct["values"]
+    result = subprocess.run([sys.executable, "-m", "nexde", "fit-mesh-predict-schema"],
+                            capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == schema
+    repeated = fit_mesh_and_predict(**{**request,"training":{**request["training"],"seeds":[882,883],
+                                                            "workers":2,"executor":"process"}})
+    assert repeated["report"]["workers"] == 2
+    assert [np.shape(v) for v in repeated["values"]] == [(2,4,1),(2,3,1)]
+    assert repeated["report"]["validation"]["target_met"]
+
+
+def test_mesh_weights_and_boundary_tag_validation():
+    mesh = triangles(5,5,5)
+    data = _linear_sample(mesh)
+    erroneous = MeshData(mesh, data.inputs, data.observations, boundary_tags={"inlet":[100]})
+    solver = mesh_operator_solver(("x","y"),("f","g"),"u-.5*f",
+                                  conditions=[MeshCondition("u", boundary="inlet")])
+    with pytest.raises(ValueError, match="distinct exterior facet indices"):
+        solver.fit(erroneous,1)
+    with pytest.raises(ValueError, match="corresponding values"):
+        solver.fit(MeshData(mesh, data.inputs, observation_weights={"u": np.ones(25)},
+                            boundary_tags=data.boundary_tags),1)
