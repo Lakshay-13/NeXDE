@@ -1,0 +1,15 @@
+{
+  "reference": "0.9.4.dev22",
+  "candidate": "0.9.4.dev23",
+  "devices": [
+    "cpu",
+    "cpu-xla",
+    "metal",
+    "mps"
+  ],
+  "methods": [
+    "hmc",
+    "nuts"
+  ],
+  "identical_arrays_and_diagnostics": 44
+}

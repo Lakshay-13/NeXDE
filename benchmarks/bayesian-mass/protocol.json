@@ -1,0 +1,12 @@
+{
+  "case": "examples/bayesian_diagonal.json",
+  "devices": ["cpu", "metal"],
+  "development_seed": 58231,
+  "paired_seeds": [57241, 57251, 57259],
+  "sampler": {"warmup": 260, "draws": 640, "chains": 2, "max_tree_depth": 7, "target_acceptance": 0.8},
+  "accuracy": {
+    "maximum_standardized_mean_error": 0.22,
+    "maximum_relative_standard_deviation_error": 0.20,
+    "maximum_scaled_parameter_covariance_error": 0.25
+  }
+}

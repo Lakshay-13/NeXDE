@@ -1,0 +1,28 @@
+{
+  "problem": {
+    "version": 1,
+    "coordinates": {"x": [-1, 1]},
+    "coefficients": {"k": 0.5},
+    "equations": ["D(u,x) - k"],
+    "observations": [{
+      "name": "measurements",
+      "points": [[-1], [-0.5], [0], [0.5], [1]],
+      "values": {"u": [-1.45, -0.76, -0.04, 0.65, 1.34]}
+    }],
+    "training": {"hidden": [], "interior": 5, "steps": 18, "optimizer": "lbfgs"}
+  },
+  "points": [{"x": -0.75}, {"x": 0.0}, {"x": 0.68}],
+  "sampling": {
+    "method": "nuts",
+    "adapt_mass": true,
+    "max_tree_depth": 7,
+    "draws": 450,
+    "warmup": 225,
+    "chains": 2,
+    "step_size": 0.03,
+    "seed": 27471,
+    "network_prior": [0, 2],
+    "coefficient_priors": {"k": [0.2, 1.5]},
+    "noise": {"residual": 0.75, "measurements": 0.025}
+  }
+}

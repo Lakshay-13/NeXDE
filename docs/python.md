@@ -431,11 +431,15 @@ The prediction shape is `(chains, draws, points, fields)`. Each parameter block 
 
 Dense MLP predictions on XLA and MLX evaluate posterior draws in bounded batches. The batch size depends on the number of points and the size of the model. Compiled XLA prediction can reuse its network and hard-constraint graph across calls with the same shapes and new point coordinates.
 
-`method="nuts"` grows a slice-based Hamiltonian trajectory until it turns back, diverges, or reaches `max_tree_depth` (default 8). It uses an identity mass matrix. The posterior exposes read-only `trajectory_steps`, `divergences`, and `depth_limit_hits` arrays in chain and draw order. The default `method="hmc"` uses a fixed `leapfrog_steps` and a Metropolis acceptance check. Both methods jitter the nominal step size per draw. The reported chain acceptance rate is the fraction of draws that moved. [Hoffman and Gelman](https://jmlr.org/papers/v15/hoffman14a.html)
+`method="nuts"` grows a slice-based Hamiltonian trajectory until it turns back, diverges, or reaches `max_tree_depth` (default 8). The posterior exposes read-only `trajectory_steps`, `divergences`, and `depth_limit_hits` arrays in chain and draw order. The default `method="hmc"` uses a fixed `leapfrog_steps` and a Metropolis acceptance check. Both methods use an identity mass matrix by default and jitter the nominal step size per draw. The reported chain acceptance rate is the fraction of draws that moved. [Hoffman and Gelman](https://jmlr.org/papers/v15/hoffman14a.html)
 
 Set `target_acceptance` to adapt the step size with dual averaging during positive warmup. NUTS defaults to 0.8 during warmup. Use `warmup=0` to retain a fixed step size. Read the final step sizes from `posterior.step_sizes`.
 
+Set `adapt_mass=True` when network parameters and fitted coefficients have different posterior scales. HMC and NUTS estimate a diagonal inverse mass from regularized variances in each chain during at least 20 warmup transitions. Step-size adaptation defaults to a target of 0.8 and restarts after each mass update. All kept draws use the final metric and step-size setting, with the usual per-draw jitter. `posterior.inverse_mass_diagonal` returns read-only arrays in parameter order with one leading chain axis. Frozen blocks retain unit entries and fixed draws. [Diagonal warmup method](https://mc-stan.org/docs/reference-manual/mcmc.html)
+
 Run `nexde sample-predict-schema` for the shared JSON request. `nexde sample-predict examples/bayesian_nuts.json`, `sample_and_predict(**request)`, and the MCP tool `sample_and_predict` fit one model and report posterior means, standard deviations, and the 5th, 50th and 95th percentiles. The request uses named points and optional `bind` and puts the Hamiltonian settings under `sampling`. The NUTS summary includes each chain's mean trajectory length and its counts of divergences and depth-limit hits. [NUTS request](../examples/bayesian_nuts.json) · [Fixed-length HMC request](../examples/bayesian_inverse.json)
+
+Use `sampling.adapt_mass: true` in the shared request. The compact JSON response reports the minimum and maximum inverse-mass entry per chain. [Runnable diagonal-mass request](../examples/bayesian_diagonal.json)
 
 ## Fit stochastic ODEs
 

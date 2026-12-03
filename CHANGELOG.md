@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev23
+
+- Adapt a diagonal inverse mass during HMC and NUTS warmup. Return its final values by chain in Python and report the range in JSON and MCP. [Bayesian sampling API](docs/python.md#sample-a-bayesian-posterior)
+
 ## 0.9.4.dev22
 
 - Reuse the prebuilt CUDA affine-residual kernel in eager dense Adam fits and queue short update groups. Keep eager network derivatives in MLX array operations and preserve checkpoint and repeat behavior. [Matched eager timings and losses](benchmarks/experimental/cuda-affine-mse/eager-dev22.md)

@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The installed dev23 diagonal NUTS replay matched the exact posterior on all six CPU and Metal pairs. It used 56.1% less median paired fresh time on Apple CPU and 54.9% less on Apple Metal than the same wheel's unit-metric sampler. [Posterior errors, losses, timings, and memory](bayesian-mass/README.md)
+
 The dev22 public eager CUDA path passed all 28 paired final and target accuracy checks. It used 70.3% less median cold-cache time to target than the dev21 graph route and 17.2% less warm fit time than the previous eager route. [Seven workloads, inverse readout pilot, losses, and memory](experimental/cuda-affine-mse/eager-dev22.md)
 
 The dev21 cold-cache CUDA replay ran 50 fresh processes against released and compiled controls. The eager experiment reached the same held-out target sooner on three of four development cases. Inverse diffusion and the warm fits remained slower than compiled JAX. [All timings, losses, and memory](experimental/cuda-affine-mse/strict-cold-dev21.md)

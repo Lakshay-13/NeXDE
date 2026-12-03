@@ -7,6 +7,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from ._activation import ACTIVATION_NAMES, ADAPTIVE_ACTIVATIONS
+from ._hamiltonian import MIN_MASS_WARMUP
 from ._version import __version__
 from .backend import DEVICE_CHOICES
 from .fourier import FourierData, FourierSolver
@@ -39,7 +40,7 @@ def capabilities() -> dict:
             "adaptive_quadrature": {"python": "AdaptiveQuadrature", "training": "adaptive_quadrature"},
             "tensor_residuals": {"python": ["tensor", "tensor_operation"]},
             "posterior": {"python": "sample_posterior", "cli": "sample-predict", "mcp": "sample_and_predict",
-                          "methods": list(POSTERIOR_METHODS)}}
+                          "methods": list(POSTERIOR_METHODS), "diagonal_mass_adaptation": "adapt_mass"}}
 
 
 def fit_predict_schema() -> dict:
@@ -262,6 +263,8 @@ def sample_predict_schema() -> dict:
         "type": "object", "additionalProperties": False, "properties": {
             "method": {"enum": list(POSTERIOR_METHODS), "default": "hmc"},
             "draws": count, "warmup": {"type": "integer", "minimum": 0},
+            "adapt_mass": {"type": "boolean", "default": False,
+                           "description": "Estimate a diagonal inverse mass during warmup for each chain."},
             "chains": count, "leapfrog_steps": count, "max_tree_depth": count,
             "step_size": positive, "seed": {"type": "integer", "minimum": 0}, "network_prior": prior,
             "target_acceptance": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
@@ -270,6 +273,8 @@ def sample_predict_schema() -> dict:
         "if": {"properties": {"method": {"const": "nuts"}}, "required": ["method"]},
         "then": {"not": {"required": ["leapfrog_steps"]}},
         "else": {"not": {"required": ["max_tree_depth"]}},
+        "allOf": [{"if": {"properties": {"adapt_mass": {"const": True}}, "required": ["adapt_mass"]},
+                   "then": {"properties": {"warmup": {"minimum": MIN_MASS_WARMUP}}}}],
     }
     return schema
 
@@ -306,6 +311,13 @@ def sample_and_predict(problem: Problem | Mapping, points: ArrayLike | Sequence[
                "warmup_acceptance_rate": list(posterior.warmup_acceptance_rate),
                "step_sizes": list(posterior.step_sizes), "field": summarize(values),
                "coefficients": {name: summarize(draws) for name, draws in posterior.coefficient_samples.items()}}
+    if posterior.inverse_mass_diagonal is not None:
+        chains = len(posterior.step_sizes)
+        blocks = tuple(block.reshape(chains, -1) for block in posterior.inverse_mass_diagonal)
+        summary["mass_matrix"] = {
+            "kind": "diagonal",
+            "inverse_mass_min": np.min([block.min(axis=1) for block in blocks], axis=0).tolist(),
+            "inverse_mass_max": np.max([block.max(axis=1) for block in blocks], axis=0).tolist()}
     if posterior.trajectory_steps is not None:
         summary["mean_trajectory_steps"] = posterior.trajectory_steps.mean(axis=1).tolist()
         summary["divergences"] = posterior.divergences.sum(axis=1).tolist()

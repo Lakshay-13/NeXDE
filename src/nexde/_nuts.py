@@ -3,6 +3,8 @@
 import math
 from typing import NamedTuple
 
+from ._hamiltonian import kinetic_change, scale_blocks
+
 
 class _Tree(NamedTuple):
     left: tuple
@@ -19,17 +21,19 @@ def make_nuts_transition(backend, potential, compiled):
     """Compile the array work once and expand each trajectory by doubling."""
     xp = backend.xp
 
-    def leapfrog(point, initial_energy, initial_momentum, increment, *weights):
+    def leapfrog(point, initial_energy, initial_momentum, increment, inverse_mass, *weights):
         position, momentum, _, gradient = point
         halfway = tuple(p - .5 * increment * g for p, g in zip(momentum, gradient))
-        position = tuple(q + increment * p for q, p in zip(position, halfway))
+        velocity = scale_blocks(halfway, inverse_mass)
+        position = tuple(q + increment * p for q, p in zip(position, velocity))
         energy, gradient = potential(position, *weights)
         momentum = tuple(p - .5 * increment * g for p, g in zip(halfway, gradient))
-        delta = energy - initial_energy + .5 * sum(xp.sum((p - initial) * (p + initial))
-                                                   for p, initial in zip(momentum, initial_momentum))
+        delta = energy - initial_energy + kinetic_change(xp, momentum, initial_momentum, inverse_mass)
         return (position, momentum, energy, gradient), delta
 
     def is_turn(left, left_momentum, right, right_momentum):
+        # Under diagonal whitening, the displacement and conjugate momentum
+        # scale inversely, leaving their dot product unchanged.
         distance = tuple(b - a for a, b in zip(left, right))
         toward_left = sum(xp.sum(d * p) for d, p in zip(distance, left_momentum))
         toward_right = sum(xp.sum(d * p) for d, p in zip(distance, right_momentum))
@@ -41,7 +45,7 @@ def make_nuts_transition(backend, potential, compiled):
     def turning(left, right):
         return bool(backend.host(turn(left[0], left[1], right[0], right[1])))
 
-    def transition(position, momentum, energy, gradient, increment, max_depth, rng, weights):
+    def transition(position, momentum, energy, gradient, increment, max_depth, rng, weights, inverse_mass=()):
         left = right = proposal = (position, momentum, energy, gradient)
         slice_offset = rng.exponential()
         valid = 1
@@ -53,7 +57,7 @@ def make_nuts_transition(backend, potential, compiled):
 
         def grow(point, signed_step, forward, depth):
             if depth == 0:
-                leaf, change = step(point, energy, momentum, signed_step, *weights)
+                leaf, change = step(point, energy, momentum, signed_step, inverse_mass, *weights)
                 backend.evaluate(leaf, change)
                 delta = float(backend.host(change))
                 finite = math.isfinite(delta)

@@ -10,6 +10,8 @@ import pytest
 
 from nexde import (FeatureMap, HardConstraint, MLP, Posterior, Term, Trainer, coefficient, coordinate, device_info, field,
                    sample_and_predict, sample_posterior, sample_predict_schema)
+from nexde._nuts import make_nuts_transition
+from nexde.backend import Backend
 
 
 @pytest.mark.parametrize("device", ["cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx", "cuda-xla"])
@@ -101,6 +103,8 @@ def test_sampling_validation_and_reproducibility():
                            ({"max_tree_depth": 2}, "max_tree_depth"),
                            ({"target_acceptance": 1.2}, "target_acceptance"),
                            ({"target_acceptance": .8, "warmup": 0}, "target_acceptance"),
+                           ({"adapt_mass": "yes"}, "adapt_mass must be a boolean"),
+                           ({"adapt_mass": True, "warmup": 19}, "at least 20 warmup"),
                            ({"coefficient_priors": {"unknown": (0., 1.)}}, "fitted coefficient names"),
                            ({"noise": {"unknown": 1}}, "each term name"), ({"noise": {"residual": 0}}, "noise")]:
         with pytest.raises(ValueError, match=text):
@@ -115,6 +119,7 @@ def test_sampling_validation_and_reproducibility():
     assert first.warmup_acceptance_rate == (0.,)
     assert first.step_sizes == (.02,)
     assert first.coefficient_samples == {}
+    assert first.inverse_mass_diagonal is None
     for x, y in zip(first.samples, second.samples):
         np.testing.assert_array_equal(x, y)
 
@@ -152,6 +157,64 @@ def test_warmup_adapts_an_initially_unstable_step_size_to_the_analytic_posterior
     mean = variance * len(points) * .7 / .14**2
     assert fitted.mean() == pytest.approx(mean, abs=.025)
     assert fitted.std() == pytest.approx(np.sqrt(variance), rel=.25)
+
+
+def test_diagonal_nuts_agrees_with_whitened_unit_dynamics():
+    backend = Backend("cpu")
+    scales = np.array([.125, 8.])
+
+    def standard(state):
+        z, = state
+        return .5 * np.dot(z, z), (z,)
+
+    def anisotropic(state):
+        z = state[0] / scales
+        return .5 * np.dot(z, z), (z / scales,)
+
+    standard_step = make_nuts_transition(backend, standard, False)
+    anisotropic_step = make_nuts_transition(backend, anisotropic, False)
+    position = (np.array([1.8, -.35]),)
+    physical = (position[0] * scales,)
+    for seed in (4, 12, 19, 62, 74, 112):
+        rng = np.random.default_rng(seed)
+        momentum = rng.standard_normal(2)
+        white, *white_info = standard_step(position, (momentum,), *standard(position), .45, 5,
+                                           np.random.default_rng(seed), ())
+        transformed, *metric_info = anisotropic_step(physical, (momentum / scales,), *anisotropic(physical),
+                                                     .45, 5, np.random.default_rng(seed), (), (scales**2,))
+        np.testing.assert_allclose(transformed[0][0] / scales, white[0][0], rtol=1e-13)
+        np.testing.assert_allclose(transformed[1], white[1], rtol=1e-13)
+        assert metric_info == white_info
+
+
+@pytest.mark.parametrize(("device", "method"), [
+    ("cpu", "hmc"), ("cpu", "nuts"), ("cpu-xla", "hmc"), ("metal", "nuts"), ("mps", "hmc"),
+    ("cuda", "nuts"), ("cuda-mlx", "nuts"), ("cuda-xla", "hmc"),
+])
+def test_diagonal_mass_samples_an_anisotropic_posterior(device, method):
+    if not device_info(device)["available"]:
+        pytest.skip(f"{device} unavailable")
+    model = MLP((1, 1), device=device, seed=9, coefficients={"k": .2})
+    points = np.zeros((5, 1))
+    trainer = Trainer(model, [Term(points, coefficient("k") - .7, weight=len(points) / .08**2)])
+    method_options = {"leapfrog_steps": 9} if method == "hmc" else {"max_tree_depth": 7}
+    result = sample_posterior(trainer, draws=480, warmup=225, chains=2, step_size=.022, method=method,
+                              adapt_mass=True, seed=61723, **method_options)
+    inverse_mass = result.inverse_mass_diagonal
+    assert inverse_mass is not None and len(inverse_mass) == len(result.samples)
+    for diagonal, samples in zip(inverse_mass, result.samples, strict=True):
+        assert diagonal.shape == samples.shape[:1] + samples.shape[2:]
+        assert not diagonal.flags.writeable
+        assert np.all(np.isfinite(diagonal) & (diagonal > 0))
+    assert inverse_mass[-1].max() < .05 * inverse_mass[1].min()
+
+    precision = len(points) / .08**2
+    expected_mean = np.array([0., 0., .7 * precision / (1. + precision)])
+    expected_std = np.array([1., 1., 1. / np.sqrt(1. + precision)])
+    samples = np.stack([block.reshape(-1) for block in result.samples], axis=1)
+    np.testing.assert_array_less(np.abs(samples.mean(axis=0) - expected_mean) / expected_std, .22)
+    np.testing.assert_allclose(samples.std(axis=0), expected_std, rtol=.22)
+    assert min(result.acceptance_rate) > .60
 
 
 def test_posterior_json_contract():
@@ -198,3 +261,20 @@ def test_nuts_schema_and_json_cli():
     assert approximation["method"] == "nuts"
     assert len(approximation["mean_trajectory_steps"]) == len(approximation["divergences"]) == 2
     assert approximation["coefficients"]["k"]["mean"] == pytest.approx(1.8071, abs=.10)
+
+
+def test_diagonal_mass_schema_and_json_cli():
+    from jsonschema import Draft202012Validator
+
+    request = Path(__file__).resolve().parents[1] / "examples" / "bayesian_diagonal.json"
+    raw = json.loads(request.read_text(encoding="utf-8"))
+    validator = Draft202012Validator(sample_predict_schema())
+    validator.validate(raw)
+    assert not validator.is_valid({**raw, "sampling": {**raw["sampling"], "warmup": 19}})
+    result = subprocess.run([sys.executable, "-m", "nexde", "sample-predict", str(request)],
+                            check=True, text=True, capture_output=True, timeout=50)
+    approximation = json.loads(result.stdout)["posterior"]
+    assert approximation["mass_matrix"]["kind"] == "diagonal"
+    assert np.all(np.array(approximation["mass_matrix"]["inverse_mass_max"]) >
+                  np.array(approximation["mass_matrix"]["inverse_mass_min"]))
+    assert approximation["coefficients"]["k"]["mean"] == pytest.approx(1.342, abs=.14)

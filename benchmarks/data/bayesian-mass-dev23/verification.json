@@ -1,0 +1,86 @@
+{
+  "version": "0.9.4.dev23",
+  "artifact_sha256": {
+    "nexde-0.9.4.dev23-cp313-cp313-macosx_11_0_arm64.whl": "a9a5fd2ce367cfc9bc09df77051a362b4d2df014f67f4cc1232d47ccf58d4737",
+    "nexde-0.9.4.dev23.tar.gz": "30c857ed19841e7b657c651178233a27d6afa5ec410a6d4d0cc12cd588ac18fe"
+  },
+  "runtime_source_sha256": {
+    "_version.py": "999275fabe33e25a2a2b13d1c5b3c011717d404a09a65719d71c901cacd246ea",
+    "posterior.py": "55af2128a8608d549a9e9af5af497c360918ca9d36b1e4dbcd740d9c0e8dfa8f",
+    "_nuts.py": "e3bf4c38a56fc7a8ea64cb0a0299c37fd4d53c5f0647afc76c1c09a869e7c777",
+    "_hamiltonian.py": "e57279cbbe7d903e2a00589d91c921f4096804791046214b0f8b872453a4db78",
+    "tooling.py": "bf3a6c18e171538d62acea4ee7cf7f4ee2d55c499be9f3410d6d36c9322c604b",
+    "solver.py": "842342f2eb6be7e6cd7b682b98fdda86f72386626233fac22f77b8679e12f062"
+  },
+  "apple_installed_pytest": {
+    "passed": 426,
+    "skipped": 100
+  },
+  "diagonal_routes_verified": [
+    "cpu",
+    "cpu-xla",
+    "metal",
+    "mps"
+  ],
+  "packaging": {
+    "twine_strict": true,
+    "pip_check": true,
+    "clean_source_cli": {
+      "device": "cpu",
+      "method": "nuts",
+      "metric": "diagonal",
+      "coefficient_mean": 1.3514453357548435
+    }
+  },
+  "api_verified": [
+    "sample_posterior",
+    "sample_and_predict",
+    "nexde sample-predict",
+    "MCP sample_and_predict"
+  ],
+  "identity_compatibility": {
+    "reference": "0.9.4.dev22",
+    "candidate": "0.9.4.dev23",
+    "devices": [
+      "cpu",
+      "cpu-xla",
+      "metal",
+      "mps"
+    ],
+    "methods": [
+      "hmc",
+      "nuts"
+    ],
+    "identical_arrays_and_diagnostics": 44
+  },
+  "paired_benchmark": {
+    "cpu": {
+      "qualified": 3,
+      "planned": 3,
+      "total_ratio": 0.439381218558399,
+      "sampling_ratio": 0.4223553137551844,
+      "trajectory_ratio": 0.29451802796173654
+    },
+    "metal": {
+      "qualified": 3,
+      "planned": 3,
+      "total_ratio": 0.45136965477904506,
+      "sampling_ratio": 0.44690420424463,
+      "trajectory_ratio": 0.30437467833247556
+    }
+  },
+  "cuda": {
+    "diagonal_adaptation": "pending",
+    "dense_fit_solver_matches_active_dev22_replay": true
+  },
+  "cpu_python_examples": {
+    "hmc": {
+      "coefficient_mean": 1.801737791575728,
+      "coefficient_std": 0.2968031448373309
+    },
+    "nuts": {
+      "coefficient_mean": 1.8019493597462422,
+      "coefficient_std": 0.31123902499177764
+    }
+  }
+}

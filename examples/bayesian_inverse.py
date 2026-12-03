@@ -8,7 +8,7 @@ import numpy as np
 from nexde import MLP, Term, Trainer, coefficient, field, sample_posterior
 
 
-def run(device, method="hmc"):
+def run(device, method="hmc", adapt_mass=False):
     x = np.array([0., .2, .55, .9, 1.])
     y = np.array([.80, 1.43, 1.68, 2.77, 2.69])
     physics_sigma, observation_sigma = .3, .25
@@ -22,6 +22,7 @@ def run(device, method="hmc"):
     draws, warmup = (480, 160) if method == "nuts" else (320, 100)
     posterior = sample_posterior(trainer, draws=draws, warmup=warmup, chains=2, step_size=.055, method=method,
                                  network_prior=(0., 2.), coefficient_priors={"k": (.2, 1.5)}, seed=27471,
+                                 adapt_mass=adapt_mass,
                                  noise={"physics": physics_sigma, "observations": observation_sigma})
 
     # The linear inverse problem has a closed-form Gaussian posterior.
@@ -40,7 +41,7 @@ def run(device, method="hmc"):
     np.testing.assert_allclose(k.std(), np.sqrt(covariance[2, 2]), rtol=.2)
     np.testing.assert_allclose(fields.mean(axis=0), query @ mean, atol=.05, rtol=0)
     np.testing.assert_allclose(fields.std(axis=0), field_std, rtol=.2)
-    result = {"device": device, "dtype": trainer.backend.dtype_name, "method": method,
+    result = {"device": device, "dtype": trainer.backend.dtype_name, "method": method, "adapt_mass": adapt_mass,
             "coefficient_mean": float(k.mean()), "reference_mean": float(mean[2]),
             "coefficient_std": float(k.std()), "reference_std": float(np.sqrt(covariance[2, 2])),
             "central_90_percent_interval": np.quantile(k, [.05, .95]).tolist(),
@@ -57,5 +58,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--method", choices=("hmc", "nuts"), default="hmc")
+    parser.add_argument("--adapt-mass", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(run(args.device, args.method)))
+    print(json.dumps(run(args.device, args.method, args.adapt_mass)))

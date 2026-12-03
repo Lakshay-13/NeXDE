@@ -230,12 +230,16 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert min(posterior["acceptance_rate"]) > .5
             assert posterior["coefficients"]["rate"]["mean"] == pytest.approx(2., abs=.25)
             nuts_request = {**sample_request, "sampling": {**sample_request["sampling"], "method": "nuts",
-                                                           "max_tree_depth": 6}}
+                                                           "max_tree_depth": 6, "adapt_mass": True,
+                                                           "warmup": 100, "draws": 100}}
             Draft202012Validator(sample_predict_schema()).validate(nuts_request)
             dynamic = await session.call_tool("sample_and_predict", nuts_request)
             assert not dynamic.isError
             estimate = dynamic.structuredContent["posterior"]
             assert estimate["method"] == "nuts" and len(estimate["mean_trajectory_steps"]) == 2
+            metric = estimate["mass_matrix"]
+            assert metric["kind"] == "diagonal"
+            assert len(metric["inverse_mass_min"]) == 2 and min(metric["inverse_mass_min"]) > 0
             assert estimate["coefficients"]["rate"]["mean"] == pytest.approx(2., abs=.3)
             bad_sampling = await session.call_tool("sample_and_predict", {**sample_request, "sampling": {"noise": {}}})
             assert bad_sampling.isError

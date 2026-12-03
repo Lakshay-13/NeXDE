@@ -9,6 +9,7 @@ from typing import Literal
 import numpy as np
 from numpy.typing import ArrayLike
 
+from ._hamiltonian import MIN_MASS_WARMUP, DiagonalMass, kinetic_change, scale_blocks
 from ._nuts import make_nuts_transition
 from .jets import JetPlan
 from .problem import Solution
@@ -32,6 +33,7 @@ class Posterior:
     trajectory_steps: np.ndarray | None = field(default=None, repr=False, compare=False)
     divergences: np.ndarray | None = field(default=None, repr=False, compare=False)
     depth_limit_hits: np.ndarray | None = field(default=None, repr=False, compare=False)
+    inverse_mass_diagonal: tuple[np.ndarray, ...] | None = field(default=None, repr=False, compare=False)
 
     @property
     def coefficient_samples(self) -> dict[str, np.ndarray]:
@@ -139,7 +141,7 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
                      coefficient_priors: Mapping[str, Sequence[float]] | None = None,
                      noise: Mapping[str, float] | None = None,
                      target_acceptance: float | None = None, method: Literal["hmc", "nuts"] = "hmc",
-                     max_tree_depth: int | None = None) -> Posterior:
+                     max_tree_depth: int | None = None, adapt_mass: bool = False) -> Posterior:
     """Draw from exp(-0.5 * training_loss) times independent normal priors.
 
     Give each named MSE term a Gaussian standard deviation in noise, or set
@@ -149,6 +151,8 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
     Provide a target acceptance probability to tune the step size during warmup.
     The no-U-turn method adapts trajectory length and defaults to a warmup
     target acceptance of 0.8. Its diagnostic arrays are in chain, draw order.
+    Enable adapt_mass to estimate a diagonal inverse mass in each chain during
+    warmup. Its blocks have a leading chain axis and follow the sample order.
     """
     trainer = fit.trainer if isinstance(fit, Solution) else fit
     if not isinstance(trainer, Trainer):
@@ -169,7 +173,11 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
                                  ("max_tree_depth", depth, 1)):
         if type(value) is not int or value < minimum:
             raise ValueError(f"{name} must be an integer of at least {minimum}")
-    if nuts and warmup and target_acceptance is None:
+    if type(adapt_mass) is not bool:
+        raise ValueError("adapt_mass must be a boolean")
+    if adapt_mass and warmup < MIN_MASS_WARMUP:
+        raise ValueError(f"adapt_mass requires at least {MIN_MASS_WARMUP} warmup transitions")
+    if (nuts or adapt_mass) and warmup and target_acceptance is None:
         target_acceptance = .8
     if target_acceptance is not None and (
             not isinstance(target_acceptance, Real) or not 0 < target_acceptance < 1 or warmup == 0):
@@ -223,6 +231,8 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
         means = tuple(means[i] for i in active)
         scales = tuple(scales[i] for i in active)
         samples = tuple(np.empty((chains, draws, *block.shape), dtype=backend.dtype_name) for block in full_start)
+        mass_diagonal = (tuple(np.ones((chains, *block.shape), dtype=backend.dtype_name) for block in full_start)
+                         if adapt_mass else None)
         if nuts:
             trajectory_steps = np.empty((chains, draws), dtype=np.int64)
             divergences = np.empty((chains, draws), dtype=bool)
@@ -242,12 +252,12 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
         jax_loop = trainer.compiled and backend.kind == "jax" and not nuts
         evaluate = backend.compile(potential, trainer.compiled and not jax_loop)
 
-        def transition(parameters, momentum, energy, gradient, increment, *objective_weights):
+        def transition(parameters, momentum, energy, gradient, increment, inverse_mass, *objective_weights):
             initial_momentum = tuple(p - .5 * increment * g for p, g in zip(momentum, gradient))
 
             def advance(state, fraction):
                 q, p, _, _ = state
-                q = tuple(a + increment * b for a, b in zip(q, p))
+                q = tuple(a + increment * b for a, b in zip(q, scale_blocks(p, inverse_mass)))
                 value, grad = evaluate(q, *objective_weights)
                 p = tuple(a - fraction * increment * b for a, b in zip(p, grad))
                 return q, p, value, grad
@@ -260,8 +270,7 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
                     state = advance(state, 1.)
                     backend.evaluate(state)
             proposal, velocity, value, grad = advance(state, .5)
-            delta = value - energy + .5 * sum(xp.sum((p - initial) * (p + initial))
-                                               for p, initial in zip(velocity, momentum))
+            delta = value - energy + kinetic_change(xp, velocity, momentum, inverse_mass)
             return proposal, value, grad, delta
 
         propose = (make_nuts_transition(backend, potential, trainer.compiled) if nuts
@@ -280,18 +289,24 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
             mean_error = 0.
             average_log_step = math.log(step)
             center = average_log_step + math.log(10.)
+            adaptation_start = 0
+            mass = DiagonalMass(backend, start, warmup) if adapt_mass else None
             for i in range(warmup + draws):
                 momentum = tuple(backend.array(rng.standard_normal(block.shape)) for block in state)
+                inverse_mass = () if mass is None else mass.inverse_mass
+                if mass is not None:
+                    momentum = scale_blocks(momentum, mass.momentum_scale)
                 increment = epsilon * rng.uniform(.9, 1.1)
                 if nuts:
                     (q, u, g), moved, probability, count, divergent, hit_depth = propose(
-                        state, momentum, value, grad, increment, depth, rng, weights)
+                        state, momentum, value, grad, increment, depth, rng, weights, inverse_mass)
                     if i >= warmup:
                         trajectory_steps[chain, i - warmup] = count
                         divergences[chain, i - warmup] = divergent
                         depth_limit_hits[chain, i - warmup] = hit_depth
                 else:
-                    q, u, g, delta = propose(state, momentum, value, grad, backend.array(increment), *weights)
+                    q, u, g, delta = propose(state, momentum, value, grad, backend.array(increment), inverse_mass,
+                                             *weights)
                     backend.evaluate(q, u, g, delta)
                     change = float(backend.host(delta))
                     finite = math.isfinite(change)
@@ -304,23 +319,31 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
                     else:
                         accepted += 1
                 if target_acceptance is not None and i < warmup:
-                    iteration = i + 1
+                    iteration = i + 1 - adaptation_start
                     # Dual averaging of the log step size, with the stable
                     # average used for all post-warmup trajectories.
                     mean_error += (target_acceptance - probability - mean_error) / (iteration + 10)
                     log_step = center - math.sqrt(iteration) * mean_error / .05
                     log_step = max(min_log_step, min(log_step, max_log_step))
                     average_log_step += iteration ** -.75 * (log_step - average_log_step)
-                    epsilon = math.exp(average_log_step if iteration == warmup else log_step)
+                    epsilon = math.exp(average_log_step if i + 1 == warmup else log_step)
+                    if mass is not None and mass.update(i, state):
+                        # Tune the step again after each change of geometry.
+                        epsilon = math.exp(average_log_step)
+                        center = average_log_step + math.log(10.)
+                        adaptation_start, mean_error = i + 1, 0.
                 if i >= warmup:
                     for dest, block in zip(samples, full_state(state)):
                         dest[chain, i - warmup] = backend.host(block)
             rates.append(accepted / draws)
             warmup_rates.append(accepted_warmup / warmup if warmup else 0.)
             step_sizes.append(epsilon)
+            if mass is not None:
+                for index, block in zip(active, mass.inverse_mass, strict=True):
+                    mass_diagonal[index][chain] = backend.host(block)
     diagnostics = () if not nuts else (trajectory_steps, divergences, depth_limit_hits)
-    for block in (*samples, *diagnostics):
+    for block in (*samples, *diagnostics, *(mass_diagonal or ())):
         block.setflags(write=False)
     return Posterior(samples, tuple(rates), tuple(warmup_rates), model, trainer.compiled, tuple(step_sizes),
                      method=method, trajectory_steps=trajectory_steps, divergences=divergences,
-                     depth_limit_hits=depth_limit_hits)
+                     depth_limit_hits=depth_limit_hits, inverse_mass_diagonal=mass_diagonal)
