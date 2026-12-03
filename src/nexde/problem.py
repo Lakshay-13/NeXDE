@@ -21,7 +21,7 @@ from .adaptive_quadrature import AdaptiveQuadrature, _refine_box
 from .backend import Backend, COMPILE_CHOICES, check_precision, normalize_device
 from ._checkpoint import objective_signature
 from .constraints import FeatureMap, HardConstraint, fixed_graph
-from .expression import (_ROW_OPERATORS, EquationGraph, Expr, coefficient, coordinate, cos, exp, expression, field,
+from .expression import (_ROW_OPERATORS, EquationGraph, Expr, TensorExpr, coefficient, coordinate, cos, exp, expression, field,
                          left, log, normal_derivative, right, sin, spherical_laplacian, tanh)
 from .formulation import Condition, Observation, Region, Residual
 from .geometry import Box, Extrusion, Geometry, MovingGeometry, geometry_from_dict
@@ -97,6 +97,10 @@ def _symbols(axes, fields, coefficients, reference):
 
 
 def _parse(text, axes, fields, *, reference=False, coefficients=()):
+    if isinstance(text, TensorExpr):
+        if reference:
+            raise ValueError("reference fields must use scalar expressions in model field order")
+        return text
     if isinstance(text, Expr):
         return text
     if not isinstance(text, str) or not text.strip():
@@ -145,7 +149,7 @@ def _parse(text, axes, fields, *, reference=False, coefficients=()):
 def _expressions(value, label, axes, fields, *, reference=False, coefficients=(), normals=False, paired=False):
     if callable(value):
         value = value(MappingProxyType(_symbols(axes, fields, coefficients, reference)))
-    items = (value,) if isinstance(value, (Expr, str)) else value
+    items = (value,) if isinstance(value, (Expr, TensorExpr, str)) else value
     if not isinstance(items, Sequence) or isinstance(items, (str, bytes)) or not items:
         raise ValueError(f"{label} must provide at least one expression")
     expressions = tuple(_parse(x, axes, fields, reference=reference, coefficients=coefficients) for x in items)

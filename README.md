@@ -193,6 +193,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev16 preview** fits shaped outputs and batched Python residuals. The matrix ODE example checks its complex isometry, coordinate derivative, and fixed cross-sector terms on independent points. [Runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/structured_matrix_ode.py) · [Tensor callback API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#fit-tensor-valued-outputs-and-residuals)
 - **0.9.4.dev15 preview** adds checkpointed step-size schedules to the Python, CLI, and MCP solvers. [Runnable ODE](https://github.com/Lakshay-13/NeXDE/blob/main/examples/learning_rate_schedule.py) · [Schedule API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#schedule-step-sizes) · [CUDA schedule timings and accuracy misses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-target/README.md#early-adam-schedules)
 - **0.9.4.dev14 preview** adds a first-order formulation of a coupled wave system. The example learns two fields, their derivatives, and a common forcing, then checks the original second-order equations on independent points. [Python example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/derivative_system.py) · [Packaged problem](https://github.com/Lakshay-13/NeXDE/blob/main/src/nexde/data/first-order-wave.json) · [Installed verification](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/data/nexde-094dev14-first-order-wave.json)
 - **0.9.4.dev13** stops coordinate, Fourier, and mesh fits once they reach a specified held-out field error. Python, JSON, and MCP report actual updates per seed. [Runnable target-stopping example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/target_stopping.py) · [Python and CLI](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#stop-at-a-held-out-target) · [Installed verification](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/data/nexde-094dev13-target-stopping.json)
@@ -221,7 +222,6 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 - Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
 - Improve fractional and small-system time to target on GPU. Close the CUDA warm-fit gap against PINNx.
 - Extend mesh operators to multiscale and rotation-equivariant models, bring trainable activation scales to operator networks, and investigate distributed fitting of a single field.
-- Add Python hooks for matrix-valued output transforms and array-valued residuals, with coordinate derivatives and custom pullbacks for constraints such as Gram normalization.
 
 ## License and artwork
 

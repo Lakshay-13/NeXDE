@@ -878,6 +878,20 @@ class _PreparedTerm:
             graph.bind(coordinates, model.backend, self.plan, self.components, coefficient_names,
                        normals=normals, paired=term.paired, field_span=field_span)
             model.backend.evaluate([a for a in graph.fixed if a is not None])
+        self.objectives = []
+        for graph in self.graphs:
+            samples, scale = self.sample_weights, 1
+            if graph.result_shape:
+                if samples is not None:
+                    rows = graph.row_counts[graph.root] // graph.result_width
+                    if samples.shape != (rows,):
+                        raise ValueError("sample weights need one entry per tensor residual point")
+                    samples = self.xp.broadcast_to(samples[:, None], (rows, graph.result_width)).reshape(-1)
+                    model.backend.evaluate(samples)
+                elif not isinstance(self.loss_function, Loss):
+                    scale = graph.result_width
+            self.objectives.append((graph, samples, scale))
+        self.objectives = tuple(self.objectives)
         model.backend.evaluate(self.stack)
 
     def residuals(self, model):
@@ -887,7 +901,14 @@ class _PreparedTerm:
         return self.residual_arrays(jet, model._coefficients)
 
     def residual_arrays(self, jet, coefficients):
-        return tuple(graph.values(jet, coefficients)[graph.root] for graph in self.graphs)
+        values = []
+        for graph in self.graphs:
+            residual = graph.values(jet, coefficients)[graph.root]
+            if graph.result_shape:
+                values.extend(residual.reshape((-1, graph.result_width)).T)
+            else:
+                values.append(residual)
+        return tuple(values)
 
     def loss_and_adjoint(self, jet, coefficients, weight=None):
         weight = self.weight if weight is None else weight
@@ -897,16 +918,17 @@ class _PreparedTerm:
         columns = [None] * (len(self.plan.keys) * self.components)
         coefficient_bar = [None] * coefficients.shape[0] if coefficients is not None else []
         loss = 0
-        for graph in self.graphs:
+        for graph, samples, scale in self.objectives:
             values = graph.values(jet, coefficients)
             residual = values[graph.root]
-            if self.loss_function == "mse" and self.sample_weights is None:
-                loss = loss + weight * self.xp.mean(residual * residual)
-                direction = residual * (2 * weight / residual.shape[0])
+            equation_weight = weight if scale == 1 else weight * scale
+            if self.loss_function == "mse" and samples is None:
+                loss = loss + equation_weight * self.xp.mean(residual * residual)
+                direction = residual * (2 * equation_weight / residual.shape[0])
             else:
-                value, direction = value_and_gradient(self.loss_function, residual, self.xp, self.sample_weights)
-                loss = loss + weight * value
-                direction = weight * direction
+                value, direction = value_and_gradient(self.loss_function, residual, self.xp, samples)
+                loss = loss + equation_weight * value
+                direction = equation_weight * direction
             for (slot, comp), part in graph.gradients(direction, values):
                 if slot is None:
                     current = coefficient_bar[comp]
@@ -931,11 +953,12 @@ class _PreparedTerm:
         if self.transform is not None:
             jet = self.transform.forward(jet)
         total = 0
-        for graph in self.graphs:
+        for graph, samples, scale in self.objectives:
             residual = graph.values(jet, coefficients)[graph.root]
-            value = (self.xp.mean(residual * residual) if self.loss_function == "mse" and self.sample_weights is None
-                     else value_and_gradient(self.loss_function, residual, self.xp, self.sample_weights)[0])
-            total = total + weight * value
+            value = (self.xp.mean(residual * residual) if self.loss_function == "mse" and samples is None
+                     else value_and_gradient(self.loss_function, residual, self.xp, samples)[0])
+            equation_weight = weight if scale == 1 else weight * scale
+            total = total + equation_weight * value
         return total
 
 def _group_points(terms, backend):
@@ -1396,7 +1419,7 @@ class Trainer:
                 type(self.model) in (MLP, DeepONet, MultiFidelity, DeepGalerkin, FourierOperator, MeshOperator)
                 and getattr(self._loss_and_gradient, "__func__", None) is Trainer._loss_and_gradient
                 and all(not isinstance(term.loss, Loss) and
-                        all(node.op != "custom" for equation in
+                        all(node.op not in ("custom", "tensor_call") for equation in
                             (term.residual if isinstance(term.residual, (tuple, list)) else (term.residual,))
                             for node, _ in EquationGraph(equation).nodes)
                         for term in self.terms)

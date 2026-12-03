@@ -92,7 +92,8 @@ def _likelihood_weights(trainer, noise):
             index = term.weight_index
             name = trainer.terms[index].name
             _, sigma = _normal_prior((0, noise[name]), f"{name} noise", trainer.backend.dtype_name)
-            counts = {graph.row_counts[graph.root] for graph in term.graphs}
+            counts = {graph.row_counts[graph.root] // graph.result_width if graph.result_shape
+                      else graph.row_counts[graph.root] for graph in term.graphs}
             if len(counts) != 1 or None in counts:
                 raise ValueError(f"split {name!r} into terms with a common number of residuals before specifying noise")
             with np.errstate(divide="ignore", over="ignore", under="ignore"):

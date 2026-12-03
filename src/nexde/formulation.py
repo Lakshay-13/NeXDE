@@ -6,13 +6,13 @@ from typing import Literal, TypeAlias
 
 from numpy.typing import ArrayLike
 
-from .expression import Expr
+from .expression import Expr, TensorExpr
 from .geometry import Geometry
 from .losses import Loss
 from .sampling import GeneratorInput
 
 
-Expressions: TypeAlias = str | Expr | Sequence[str | Expr]
+Expressions: TypeAlias = str | Expr | TensorExpr | Sequence[str | Expr | TensorExpr]
 Residual: TypeAlias = Expressions | Callable[[Mapping[str, Expr]], Expressions]
 Slice: TypeAlias = Mapping[str, float | Literal["low", "high"]]
 

@@ -1,11 +1,19 @@
 """Declare a pointwise equation over coordinates, fields, and input partials."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field as dataclass_field
+from math import prod
 from numbers import Integral, Real
+from typing import TYPE_CHECKING
 
 import numpy as np
+from numpy.typing import ArrayLike
 
+from ._tensor_residual import BoundTensor, TENSOR_NODES
+
+if TYPE_CHECKING:
+    from .problem import Solution
+    from .solver import FieldModel
 
 _ROW_OPERATORS = frozenset({"side", "select", "linear", "quadrature", "repeat_rows"})
 
@@ -63,6 +71,8 @@ class Expr:
 
 
 def expression(value):
+    if isinstance(value, TensorExpr):
+        raise TypeError("select a tensor entry or use tensor_operation for tensor expressions")
     return value if isinstance(value, Expr) else Expr("constant", value=value)
 
 
@@ -157,6 +167,97 @@ def operation(name: str, evaluate: Callable, partial: Callable, *arguments) -> E
     return Expr("custom", tuple(map(expression, arguments)), _Operation(name, evaluate, partial))
 
 
+@dataclass(frozen=True, eq=False)
+class TensorExpr:
+    """A real tensor at each collocation point, with a fixed shape after the point axis."""
+
+    _expr: Expr
+
+    def __post_init__(self):
+        if not isinstance(self._expr, Expr) or not self.shape:
+            raise ValueError("construct a tensor expression with tensor or tensor_operation")
+
+    @property
+    def shape(self) -> tuple[int, ...]:
+        return _tensor_shape(self._expr)
+
+    def __getitem__(self, index) -> Expr:
+        """Select a scalar entry by its tensor indices, with no point index."""
+        index = index if isinstance(index, tuple) else (index,)
+        shape = self.shape
+        if (len(index) != len(shape) or any(not isinstance(k, Integral) or isinstance(k, bool) or not -n <= k < n
+                                            for k, n in zip(index, shape))):
+            raise IndexError(f"select one scalar entry of the tensor with shape {shape}")
+        offset = int(np.ravel_multi_index(tuple(k % n for k, n in zip(index, shape)), shape))
+        if self._expr.op == "tensor_pack":
+            return self._expr.args[offset]
+        return Expr("tensor_entry", (self._expr,), offset)
+
+    def d(self, *axes: int) -> "TensorExpr":
+        """Differentiate each tensor entry with respect to the selected coordinates."""
+        return TensorExpr(self._expr.d(*axes))
+
+    def evaluate(self, model: "FieldModel | Solution", points: ArrayLike, *,
+                 normals: ArrayLike | None = None, paired: bool = False) -> np.ndarray:
+        """Evaluate a fitted model or solution and retain the tensor axes after the point axis."""
+        from .solver import residual_values
+
+        values = residual_values(getattr(model, "model", model), points, self, normals=normals, paired=paired)
+        return np.stack(values, axis=-1).reshape((-1, *self.shape))
+
+
+@dataclass(frozen=True)
+class _TensorOperation:
+    name: str
+    shape: tuple[int, ...]
+    evaluate: Callable
+    pullback: Callable
+    derivative: Callable | None
+    pushforward: Callable | None
+
+
+def _tensor_shape(node):
+    if node.op == "tensor_pack":
+        return node.value
+    if node.op == "tensor_call":
+        return node.value.shape
+    return ()
+
+
+def tensor(entries: Sequence | np.ndarray | TensorExpr) -> TensorExpr:
+    """Pack a nonempty rectangular array of scalar expressions into a shaped field."""
+    if isinstance(entries, TensorExpr):
+        return entries
+    array = np.asarray(entries, dtype=object)
+    if not array.ndim or not array.size:
+        raise ValueError("tensor entries need a nonempty tensor shape")
+    if any(not isinstance(entry, (Expr, Real)) for entry in array.flat):
+        raise ValueError("tensor entries must be real numbers or scalar expressions in a rectangular array")
+    return TensorExpr(Expr("tensor_pack", tuple(map(expression, array.flat)), array.shape))
+
+
+def tensor_operation(name: str, evaluate: Callable, pullback: Callable, *arguments: Expr | TensorExpr | Real,
+                     shape: Sequence[int], derivative: Callable | None = None,
+                     pushforward: Callable | None = None) -> TensorExpr:
+    """Apply a pointwise tensor callback and supply its parameter pullback.
+
+    Callbacks are `evaluate(xp, *args)` and `pullback(xp, args, value, cotangent)`.
+    Each argument starts with a point axis, and the pullback returns one matching
+    array per argument. An optional `derivative(args, tangents)` builds the
+    coordinate or state derivative expression. The readout optimizer uses an
+    optional `pushforward(xp, args, value, tangents)` for readout derivatives.
+    """
+    if not isinstance(name, str) or not name or not callable(evaluate) or not callable(pullback) or not arguments:
+        raise ValueError("tensor operations need a stable name, evaluation, pullback and at least one argument")
+    if not isinstance(shape, Sequence) or not shape or any(type(size) is not int or size < 1 for size in shape):
+        raise ValueError("tensor operation shape needs positive integer axis lengths")
+    if any(rule is not None and not callable(rule) for rule in (derivative, pushforward)):
+        raise ValueError("tensor operation derivative and pushforward must be callable")
+    operands = tuple(value._expr if isinstance(value, TensorExpr) else expression(value) for value in arguments)
+    return TensorExpr(Expr("tensor_call", operands,
+                           _TensorOperation(name, tuple(shape), evaluate, pullback, derivative, pushforward)))
+
+
 def sin(x):
     return Expr("sin", (expression(x),))
 
@@ -239,6 +340,19 @@ def _differentiate(expr, axis, *, field_partial=False):
             slope = {"neg": lambda: -1, "sin": lambda: cos(arg), "cos": lambda: -sin(arg),
                      "exp": lambda: node, "log": lambda: 1 / arg, "tanh": lambda: 1 - node*node}
             value = scaled(visit(arg), slope[op]())
+        elif op in ("tensor_pack", "tensor_entry"):
+            value = Expr(op, tuple(map(visit, args)), node.value)
+        elif op == "tensor_call":
+            rule = node.value.derivative
+            if rule is None:
+                raise ValueError(f"tensor operation {node.value.name!r} needs a derivative rule")
+            operands = tuple(TensorExpr(arg) if _tensor_shape(arg) else arg for arg in args)
+            differentiated = tuple(map(visit, args))
+            tangents = tuple(TensorExpr(arg) if _tensor_shape(arg) else arg for arg in differentiated)
+            result = rule(operands, tangents)
+            if not isinstance(result, TensorExpr) or result.shape != node.value.shape:
+                raise ValueError(f"tensor operation {node.value.name!r} derivative must return shape {node.value.shape}")
+            value = result._expr
         else:
             label = "state" if field_partial else "coordinate"
             raise ValueError(f"cannot take a {label} derivative through {op!r}")
@@ -311,7 +425,9 @@ class EquationGraph:
                 self.nodes.append((node, args))
             return positions[node]
 
-        self.root = visit(expression(equation))
+        self.result_shape = equation.shape if isinstance(equation, TensorExpr) else ()
+        self.result_width = prod(self.result_shape)
+        self.root = visit(equation._expr if isinstance(equation, TensorExpr) else expression(equation))
         self.fields = tuple(node.value for node, _ in self.nodes if node.op == "field")
         self.coefficients = tuple(node.value for node, _ in self.nodes if node.op == "coefficient")
 
@@ -335,7 +451,8 @@ class EquationGraph:
         # Bind coordinate-only arithmetic on the host in one pass. On CPU XLA
         # this avoids dispatching a sequence of tiny compilations for constants.
         host_bind = backend.kind == "jax" and all(
-            node.op not in _ROW_OPERATORS and node.op != "custom" for node, _ in self.nodes)
+            node.op not in _ROW_OPERATORS and node.op not in TENSOR_NODES and node.op != "custom"
+            for node, _ in self.nodes)
         fixed_xp = self.xp
         if host_bind:
             points = backend.host(points)
@@ -346,6 +463,7 @@ class EquationGraph:
         self.slots = []
         self.parameter_slots = {}
         self.maps = {}
+        self.tensors = {}
         row_counts = []
         n = points.shape[0]
         self.coefficient_zeros = (backend.array(np.zeros(n)) if field_span is not None and self.coefficients else None)
@@ -388,6 +506,14 @@ class EquationGraph:
                 self.maps[i] = transform
                 if not active:
                     fixed = transform[0](self.fixed[args[0]])
+            elif node.op in TENSOR_NODES:
+                block = BoundTensor(node, backend, _tensor_shape(node),
+                                    tuple(_tensor_shape(self.nodes[arg][0]) for arg in args),
+                                    tuple(row_counts[arg] for arg in args), n)
+                self.tensors[i] = block
+                rows = block.rows
+                if not active:
+                    fixed = block.forward(tuple(self.fixed[arg] for arg in args))
             else:
                 counts = {row_counts[a] for a in args} - {None}
                 if len(counts - {1}) > 1:
@@ -463,7 +589,9 @@ class EquationGraph:
             elif self.active[i] and i in self.maps:
                 values[i] = self.maps[i][0](values[args[0]])
             elif self.active[i]:
-                values[i] = _evaluate(node, tuple(values[j] for j in args), self.xp)
+                operands = tuple(values[j] for j in args)
+                values[i] = (self.tensors[i].forward(operands) if node.op in TENSOR_NODES
+                             else _evaluate(node, operands, self.xp))
         return values
 
     def tangents(self, values, field_columns, coefficient_columns):
@@ -478,6 +606,9 @@ class EquationGraph:
                 columns[i] = coefficient_columns(self.parameter_slots[i], self.row_counts[i])
             elif i in self.maps:
                 columns[i] = self.maps[i][0](columns[args[0]])
+            elif node.op in TENSOR_NODES:
+                columns[i] = self.tensors[i].columns(tuple(values[j] for j in args), values[i],
+                                                     tuple(columns[j] for j in args))
             else:
                 args_values = tuple(values[j] for j in args)
                 shared = (node.value.partials(self.xp, args_values, values[i])
@@ -512,11 +643,14 @@ class EquationGraph:
                 continue
             node, args = self.nodes[i]
             args_values = tuple(values[j] for j in args)
+            tensor_bars = (self.tensors[i].reverse(args_values, values[i], bar) if node.op in TENSOR_NODES else None)
             shared = (node.value.partials(self.xp, args_values, values[i])
                       if node.op == "custom" and node.value.partials is not None else None)
             for k, a in enumerate(args):
                 if self.active[a]:
-                    if shared is not None:
+                    if tensor_bars is not None:
+                        part = tensor_bars[k]
+                    elif shared is not None:
                         part = bar * shared[k]
                     elif i in self.maps:
                         part = self.maps[i][1](bar)

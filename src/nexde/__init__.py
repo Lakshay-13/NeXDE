@@ -7,8 +7,9 @@ from .adaptive_quadrature import AdaptiveQuadrature
 from .builders import bundle_solver, dgm_solver, multifidelity_solver, operator_solver, solver_1d, solver_2d, solver_nd
 from .constraints import FeatureMap, HardConstraint
 from .density import fokker_planck_solver
-from .expression import (Expr, coefficient, coordinate, cos, exp, field, left, linear, log, normal, normal_derivative,
-                         operation, quadrature, right, select, sin, spherical_laplacian, spherical_to_cartesian, tanh)
+from .expression import (Expr, TensorExpr, coefficient, coordinate, cos, exp, field, left, linear, log, normal, normal_derivative,
+                         operation, quadrature, right, select, sin, spherical_laplacian, spherical_to_cartesian, tanh,
+                         tensor, tensor_operation)
 from .formulation import Condition, Observation, Region
 from .fourier import FourierData, FourierSolution, FourierSolver, fourier_operator_solver
 from .geometry import Box, CSG, Ellipsoid, Extrusion, Geometry, MovingGeometry, Polygon
@@ -36,7 +37,7 @@ __all__ = ["Activation", "ActivationSpec", "AdaptiveActivation", "AdaptiveQuadra
            "MovingGeometry", "MultiFidelity", "Observation", "PointCloud", "PointGenerator",
            "Polygon", "Posterior", "Problem", "QuadratureGrid", "RandomSampler", "Region", "RepeatResult", "RepeatRun",
            "SampleBatch", "SampleRequest", "SDESolver", "SimplexMesh", "Sobol", "Solution", "SolutionSlice", "Solver",
-           "Term", "Trainer",
+           "TensorExpr", "Term", "Trainer",
            "bundle_solver", "capabilities", "caputo", "coefficient", "coordinate",
            "cos", "device_info", "dgm_solver", "example", "exp", "field", "fit_and_predict", "fit_grid_and_predict",
            "fit_grid_predict_schema", "fit_mesh_and_predict", "fit_mesh_predict_schema", "fit_predict_schema",
@@ -45,4 +46,4 @@ __all__ = ["Activation", "ActivationSpec", "AdaptiveActivation", "AdaptiveQuadra
            "normal", "normal_derivative", "operation", "operator_solver", "problem_schema", "quadrature", "residual_values", "right",
            "sample_and_predict", "sample_points", "sample_posterior", "sample_predict_schema", "sde_solver", "select",
            "sin", "solve", "solver_1d", "solver_2d", "solver_nd", "spherical_laplacian",
-           "spherical_to_cartesian", "tanh", "validate_problem", "volterra"]
+           "spherical_to_cartesian", "tanh", "tensor", "tensor_operation", "validate_problem", "volterra"]

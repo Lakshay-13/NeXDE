@@ -505,9 +505,37 @@ print(model.predict([[.25], [.5]]))
 
 `Term` accepts one expression or a sequence. A fixed forcing array supplies one scalar per point. Use `loss="mae"`, `"huber"`, or `"logcosh"` to change the default mean squared error. Use `Loss(name, value_and_gradient)` for a custom scalar loss and derivative with respect to the residual vector. `operation(name, evaluate, partial, *arguments)` adds an elementwise operation with explicit argument partials. Its callbacks receive the selected array runtime. Use stable names that identify custom function settings when resuming a checkpoint.
 
-For a small complex system, define separate real and imaginary fields and write the matrix entries and fixed maps as real expressions. Built-in expression arithmetic supports coordinate derivatives through those expressions. Matrix-valued model heads and coordinate derivatives through custom callbacks remain open. [Complex ODE example](../examples/advanced_workflows.py)
-
 `Trainer.step()` returns the pre-update loss and `Trainer.fit(n)` returns recorded iteration/loss pairs. `loss_and_gradient()` returns host gradients in weight and bias order, with an additional coefficient vector when applicable. `residual_values(model, points, expression)` evaluates the supplied residuals. Use `paired=True` with two equal-sized clouds stacked by side, and `normals=` with one unit vector per row when needed.
+
+### Fit tensor-valued outputs and residuals
+
+Use `tensor(entries)` to arrange real scalar expressions in a vector or matrix. The entries can depend on coordinates, trainable fields, their derivatives, and physical coefficients. Select an entry with `head[i, j]`, differentiate all entries with `head.d(0)`, and evaluate them on a fitted solution with `head.evaluate(fit, points)`. The result has shape `(points, *head.shape)`. Put real and imaginary parts on the last axis for a complex field, as in the two-column Gram normalization example. [Runnable matrix ODE](../examples/structured_matrix_ode.py)
+
+```python
+from nexde import Condition, solver_1d, tensor, tensor_operation
+
+
+def residual(xp, value, derivative):
+    return derivative + xp.stack((value[:, 1], -value[:, 0]), axis=1)
+
+
+def pullback(xp, args, value, bar):
+    return xp.stack((-bar[:, 1], bar[:, 0]), axis=1), bar
+
+
+def equations(symbols):
+    state = tensor([symbols["a"], symbols["b"]])
+    return tensor_operation("rotation-v1", residual, pullback, state, state.d(0), shape=(2,))
+
+
+solver = solver_1d((0, 1), equations, fields=("a", "b"),
+                   conditions=[Condition.initial({"x": "low"}, ["a-1", "b"])])
+fit = solver.fit()
+```
+
+The evaluation callback receives `xp, *args`. Each argument starts with a point axis. Return a real array of the solver's dtype and shape `(points, *shape)`. The pullback receives `xp, args, result, cotangent` and returns one same-shaped adjoint per input. Keep callbacks in the supplied array runtime. The optimizer sums the per-component collocation means, the same normalization as separate scalar equations. Sample weights apply per point. A custom scalar `Loss` receives the flattened residual in point-major order.
+
+To differentiate through a callback, supply `derivative(args, tangents)`. It receives symbolic operands and their coordinate or state derivatives and must return a `TensorExpr` of the declared shape. The readout optimizer uses `pushforward(xp, args, result, tangents)` for its numeric Jacobian, while Adam and L-BFGS use the pullback. Use a stable operation name that includes any configuration revision, and rebuild the same Python definition on checkpoint resume. The JSON and MCP fit requests accept the existing declarative scalar equations. [Regression tests](../tests/test_tensor_residual.py)
 
 ## Weak, integral, and fractional forms
 

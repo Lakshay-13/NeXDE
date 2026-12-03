@@ -82,7 +82,10 @@ def objective_signature(terms):
         for expression in expressions:
             for node, positions in EquationGraph(expression).nodes:
                 update((node.op, positions))
-                update(node.value.name if node.op == "custom" else node.value)
+                if node.op == "tensor_call":
+                    update((node.value.name, node.value.shape))
+                else:
+                    update(node.value.name if node.op == "custom" else node.value)
             digest.update(b"\x01")
         digest.update(b"\x02")
     return digest.hexdigest()

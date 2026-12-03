@@ -20,7 +20,7 @@ def _affine_residual(graph):
         if not graph.active[index]:
             continue
         op = node.op
-        if op in ("field", "coefficient", "add", "sub", "neg") or op in _ROW_OPERATORS:
+        if op in ("field", "coefficient", "add", "sub", "neg", "tensor_pack", "tensor_entry") or op in _ROW_OPERATORS:
             continue
         if op == "mul" and not (graph.active[args[0]] and graph.active[args[1]]):
             continue
@@ -130,9 +130,14 @@ class ReadoutLeastSquares:
         terms = [term for group in groups for term in group.terms] + [group.term for group in projected]
         if any(term.loss_function != "mse" for term in terms):
             raise ValueError("the readout optimizer requires MSE residuals")
+        for term in terms:
+            for graph in term.graphs:
+                for index, block in graph.tensors.items():
+                    if graph.active[index] and block.call is not None and block.call.pushforward is None:
+                        raise ValueError(f"the readout optimizer needs a pushforward for tensor operation {block.call.name!r}")
         self._affine = all(_affine_residual(graph) for term in terms for graph in term.graphs)
         self._scaled_jacobian = None
-        self._needs_row_columns = bool(projected) or any(graph.maps for term in terms for graph in term.graphs)
+        self._needs_row_columns = bool(projected) or any(graph.maps or graph.tensors for term in terms for graph in term.graphs)
 
     def _prepare(self, parameters):
         start = self.readout_start
@@ -215,21 +220,21 @@ class ReadoutLeastSquares:
         residuals, matrices = [], []
         for term, features, jets, coefficients in self._inputs(vector):
             design = None
-            if linearize and features is not None and any(graph.maps for graph in term.graphs):
+            if linearize and features is not None and any(graph.maps or graph.tensors for graph in term.graphs):
                 bias = xp.concatenate((xp.ones_like(features[:1, :, :1]), xp.zeros_like(features[1:, :, :1])), axis=0)
                 design = xp.concatenate((features, bias), axis=2)
-            for graph in term.graphs:
+            for graph, samples, scale in term.objectives:
                 values = graph.values(jets, coefficients)
                 residual = values[graph.root]
-                if term.sample_weights is None:
-                    scales = math.sqrt(term.weight / residual.shape[0]) * xp.ones_like(residual)
+                if samples is None:
+                    scales = math.sqrt(term.weight * scale / residual.shape[0]) * xp.ones_like(residual)
                 else:
-                    if term.sample_weights.shape != residual.shape:
+                    if samples.shape != residual.shape:
                         raise ValueError("sample weights must have one entry per residual row")
-                    scales = xp.sqrt(term.weight * term.sample_weights)
+                    scales = xp.sqrt(term.weight * samples)
                 residuals.append(scales * residual)
                 if linearize:
-                    if features is None or graph.maps:
+                    if features is None or graph.maps or graph.tensors:
                         columns = self._row_columns(term, design, graph, values)
                     else:
                         columns = self._columns(term, features, jets, graph, values, residual)

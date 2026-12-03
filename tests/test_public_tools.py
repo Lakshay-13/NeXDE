@@ -118,6 +118,7 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             np.testing.assert_allclose(result.structuredContent["values"], [[[1.25], [2.]], [[1.25], [2.]]], atol=1e-5)
             advertised = await session.call_tool("capabilities", {})
             assert {"hammersley", "sobol", "chebyshev"} <= set(advertised.structuredContent["generators"])
+            assert advertised.structuredContent["tensor_residuals"] == {"python": ["tensor", "tensor_operation"]}
             coupled_problem = example("coupled-heat")
             coupled_problem["train_generator"] = "hammersley"
             coupled_problem["validation_generator"] = {"type": "chebyshev", "shape": [27, 25]}

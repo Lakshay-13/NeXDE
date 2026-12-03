@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev16
+
+- Compose shaped fields and batched Python residuals from native coordinate derivatives. Add explicit pullbacks and optional derivative rules for matrix-valued constraints and fixed maps. [Matrix ODE](examples/structured_matrix_ode.py) · [Python API](docs/python.md#fit-tensor-valued-outputs-and-residuals)
+
 ## 0.9.4.dev15
 
 - Configure piecewise optimizer step sizes in Python, the CLI, or MCP. Resume at the saved update count on coordinate, Fourier, and mesh solvers. [Runnable example](examples/learning_rate_schedule.py) · [Schedule API](docs/python.md#schedule-step-sizes)
