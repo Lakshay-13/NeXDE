@@ -1,0 +1,377 @@
+{
+  "version": "0.9.4.dev14",
+  "source_commit": "5f2dd6cf4fdc270540889205cca6061b948f4364",
+  "source_tree": "d27bc19f319c05f92e14280cb7326c3a2bbe2534",
+  "wheel_and_sdist_sha256": {
+    "nexde-0.9.4.dev14-cp312-cp312-linux_x86_64.whl": "fa483fb8e1890ed61fcf20ee91c67f87633203a948f38fdb619dec0b52cd5558",
+    "nexde-0.9.4.dev14-cp313-cp313-macosx_11_0_arm64.whl": "457cbf2e84455b25a728c6ee8ba3273ef88f617a6bfea081bd958d97d417d852",
+    "nexde-0.9.4.dev14.tar.gz": "98979cb3a11edea4af4f8d93284e57611fca6930f9d45a6dab2aa0532c981d62"
+  },
+  "twine_strict": "passed",
+  "installed_tests": {
+    "apple": {
+      "passed": 387,
+      "skipped": 82,
+      "dependency_warnings": 0,
+      "seconds": 143.95,
+      "schema_cli_mcp_targeted_checks_passed": 3
+    },
+    "linux": {
+      "passed": 414,
+      "skipped": 55,
+      "dependency_warnings": 14,
+      "seconds": 347.26,
+      "schema_cli_mcp_targeted_checks_passed": 3
+    }
+  },
+  "device_route_wave_example": {
+    "apple-cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "updates": 6,
+      "requested_steps": 12,
+      "stopped_on_target": true,
+      "final_training_loss": 1.2577562812650392e-21,
+      "heldout_relative_l2": {
+        "u": 5.6143838678931634e-12,
+        "v": 8.311962103055773e-13,
+        "forcing": 1.09538600699669e-11,
+        "ux": 8.129160567228757e-12,
+        "ut": 2.3285321870716315e-11,
+        "vx": 3.957965894578061e-12,
+        "vt": 8.195128782442659e-12
+      },
+      "second_order_residual_relative_l2": {
+        "u": 5.0907526493184325e-12,
+        "v": 9.208880798631094e-12
+      }
+    },
+    "apple-cpu-xla": {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "updates": 6,
+      "requested_steps": 12,
+      "stopped_on_target": true,
+      "final_training_loss": 1.2577598736411806e-21,
+      "heldout_relative_l2": {
+        "u": 5.614447151736495e-12,
+        "v": 8.312829483319087e-13,
+        "forcing": 1.0953918251987067e-11,
+        "ux": 8.12910483322513e-12,
+        "ut": 2.3285293187965538e-11,
+        "vx": 3.957928251365197e-12,
+        "vt": 8.194934704246902e-12
+      },
+      "second_order_residual_relative_l2": {
+        "u": 5.090778808978183e-12,
+        "v": 9.208922741113175e-12
+      }
+    },
+    "apple-metal": {
+      "device": "metal",
+      "dtype": "float32",
+      "optimizer": "readout",
+      "updates": 6,
+      "requested_steps": 12,
+      "stopped_on_target": true,
+      "final_training_loss": 2.2488584345420337e-12,
+      "heldout_relative_l2": {
+        "u": 1.2949027731114138e-07,
+        "v": 1.0443071086990297e-07,
+        "forcing": 7.660487124455689e-08,
+        "ux": 1.4021505398673501e-07,
+        "ut": 1.0318826218127676e-07,
+        "vx": 1.0726524640056442e-07,
+        "vt": 1.1464922237574816e-07
+      },
+      "second_order_residual_relative_l2": {
+        "u": 1.5928102134211367e-07,
+        "v": 1.1763107081293195e-07
+      }
+    },
+    "apple-mps": {
+      "device": "mps",
+      "dtype": "float32",
+      "optimizer": "readout",
+      "updates": 6,
+      "requested_steps": 12,
+      "stopped_on_target": true,
+      "final_training_loss": 2.7283242939185604e-12,
+      "heldout_relative_l2": {
+        "u": 1.1444676907004882e-07,
+        "v": 1.1846603355410108e-07,
+        "forcing": 7.995725437326403e-08,
+        "ux": 1.274406955510696e-07,
+        "ut": 1.3192459801654608e-07,
+        "vx": 1.0691005401030527e-07,
+        "vt": 1.8358114659160395e-07
+      },
+      "second_order_residual_relative_l2": {
+        "u": 1.620910859590301e-07,
+        "v": 1.1708072227368356e-07
+      }
+    },
+    "linux-cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "updates": 6,
+      "requested_steps": 12,
+      "stopped_on_target": true,
+      "final_training_loss": 1.2577683203896574e-21,
+      "heldout_relative_l2": {
+        "u": 5.6144434006107525e-12,
+        "v": 8.312085061834567e-13,
+        "forcing": 1.095407490077757e-11,
+        "ux": 8.129075218575003e-12,
+        "ut": 2.328533924790644e-11,
+        "vx": 3.957925317747623e-12,
+        "vt": 8.195096165883207e-12
+      },
+      "second_order_residual_relative_l2": {
+        "u": 5.090808223982158e-12,
+        "v": 9.209095924049211e-12
+      }
+    },
+    "linux-cpu-xla": {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "updates": 6,
+      "requested_steps": 12,
+      "stopped_on_target": true,
+      "final_training_loss": 1.2577530942589756e-21,
+      "heldout_relative_l2": {
+        "u": 5.614419183440394e-12,
+        "v": 8.312101829396357e-13,
+        "forcing": 1.0953875706290694e-11,
+        "ux": 8.129105392159595e-12,
+        "ut": 2.3285236850086963e-11,
+        "vx": 3.957915128970832e-12,
+        "vt": 8.194972992119673e-12
+      },
+      "second_order_residual_relative_l2": {
+        "u": 5.090767011058871e-12,
+        "v": 9.208922020359173e-12
+      }
+    },
+    "linux-cuda": {
+      "device": "cuda",
+      "dtype": "float32",
+      "optimizer": "readout",
+      "updates": 6,
+      "requested_steps": 12,
+      "stopped_on_target": true,
+      "final_training_loss": 2.5319425375758264e-12,
+      "heldout_relative_l2": {
+        "u": 1.249717560194745e-07,
+        "v": 1.029281933980831e-07,
+        "forcing": 6.397106962476847e-08,
+        "ux": 1.0410325736068661e-07,
+        "ut": 1.0945918156360026e-07,
+        "vx": 1.152517094006791e-07,
+        "vt": 1.2214041403212783e-07
+      },
+      "second_order_residual_relative_l2": {
+        "u": 1.0709795968359672e-07,
+        "v": 1.3228310715755997e-07
+      }
+    },
+    "linux-cuda-mlx": {
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "optimizer": "readout",
+      "updates": 6,
+      "requested_steps": 12,
+      "stopped_on_target": true,
+      "final_training_loss": 2.3066414230055177e-12,
+      "heldout_relative_l2": {
+        "u": 9.680357639258662e-08,
+        "v": 9.372537315461328e-08,
+        "forcing": 1.222801903354844e-07,
+        "ux": 1.2882374103670514e-07,
+        "ut": 1.263189286471454e-07,
+        "vx": 1.215665222489779e-07,
+        "vt": 1.1233999915624479e-07
+      },
+      "second_order_residual_relative_l2": {
+        "u": 1.2015009912431928e-07,
+        "v": 1.1163889149137645e-07
+      }
+    },
+    "linux-cuda-xla": {
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "optimizer": "readout",
+      "updates": 6,
+      "requested_steps": 12,
+      "stopped_on_target": true,
+      "final_training_loss": 2.1382188554464054e-12,
+      "heldout_relative_l2": {
+        "u": 1.028535324310774e-07,
+        "v": 1.07117548473843e-07,
+        "forcing": 7.177945847444956e-08,
+        "ux": 1.1515375532473582e-07,
+        "ut": 1.9909408502578904e-07,
+        "vx": 1.2171300873723326e-07,
+        "vt": 9.4699561711744e-08
+      },
+      "second_order_residual_relative_l2": {
+        "u": 1.1366629482620826e-07,
+        "v": 1.2512174647229716e-07
+      }
+    }
+  },
+  "clean_install_wave_example": {
+    "apple_wheel": {
+      "device": "cpu",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "updates": 6,
+      "requested_steps": 12,
+      "stopped_on_target": true,
+      "final_training_loss": 1.2577562812650392e-21,
+      "heldout_relative_l2": {
+        "u": 5.6143838678931634e-12,
+        "v": 8.311962103055773e-13,
+        "forcing": 1.09538600699669e-11,
+        "ux": 8.129160567228757e-12,
+        "ut": 2.3285321870716315e-11,
+        "vx": 3.957965894578061e-12,
+        "vt": 8.195128782442659e-12
+      },
+      "second_order_residual_relative_l2": {
+        "u": 5.0907526493184325e-12,
+        "v": 9.208880798631094e-12
+      }
+    },
+    "apple_sdist": {
+      "device": "cpu",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "updates": 6,
+      "requested_steps": 12,
+      "stopped_on_target": true,
+      "final_training_loss": 1.2577562812650392e-21,
+      "heldout_relative_l2": {
+        "u": 5.6143838678931634e-12,
+        "v": 8.311962103055773e-13,
+        "forcing": 1.09538600699669e-11,
+        "ux": 8.129160567228757e-12,
+        "ut": 2.3285321870716315e-11,
+        "vx": 3.957965894578061e-12,
+        "vt": 8.195128782442659e-12
+      },
+      "second_order_residual_relative_l2": {
+        "u": 5.0907526493184325e-12,
+        "v": 9.208880798631094e-12
+      }
+    },
+    "linux_wheel": {
+      "device": "cpu",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "updates": 6,
+      "requested_steps": 12,
+      "stopped_on_target": true,
+      "final_training_loss": 1.257768582083566e-21,
+      "heldout_relative_l2": {
+        "u": 5.614439067735814e-12,
+        "v": 8.312652553381769e-13,
+        "forcing": 1.095392233252286e-11,
+        "ux": 8.129126126471048e-12,
+        "ut": 2.3285287016180927e-11,
+        "vx": 3.95797449099301e-12,
+        "vt": 8.1949830745988e-12
+      },
+      "second_order_residual_relative_l2": {
+        "u": 5.0907718667426615e-12,
+        "v": 9.208913349823322e-12
+      }
+    }
+  },
+  "two_process_repeat_checks": {
+    "apple-cpu": {
+      "device": "cpu",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        9533,
+        9547,
+        9551
+      ],
+      "updates": [
+        6,
+        6,
+        6
+      ],
+      "maximum_independent_relative_l2": 1.7751592221113457e-11,
+      "serial_process_max_delta": 0.0
+    },
+    "apple-metal": {
+      "device": "metal",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        9533,
+        9547,
+        9551
+      ],
+      "updates": [
+        6,
+        6,
+        6
+      ],
+      "maximum_independent_relative_l2": 2.4518448689865547e-07,
+      "serial_process_max_delta": 0.0
+    },
+    "linux-cpu": {
+      "device": "cpu",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        9533,
+        9547,
+        9551
+      ],
+      "updates": [
+        6,
+        6,
+        6
+      ],
+      "maximum_independent_relative_l2": 1.7751651251401133e-11,
+      "serial_process_max_delta": 0.0
+    },
+    "linux-cuda-mlx": {
+      "device": "cuda-mlx",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        9533,
+        9547,
+        9551
+      ],
+      "updates": [
+        6,
+        6,
+        6
+      ],
+      "maximum_independent_relative_l2": 1.8906820579227747e-07,
+      "serial_process_max_delta": 0.0
+    }
+  },
+  "legacy_checkpoint_migration": {
+    "wheel_sha256": "457cbf2e84455b25a728c6ee8ba3273ef88f617a6bfea081bd958d97d417d852",
+    "nexde": "0.9.4.dev14",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  }
+}

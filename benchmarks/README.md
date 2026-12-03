@@ -1,5 +1,9 @@
 # NeXDE benchmarks
 
+The dev14 first-order wave example verified all seven learned fields and the original second-order equations on nine installed device routes. Two-worker fits matched serial predictions exactly on four routes. The installed CLI and MCP checks exercised the packaged problem. [Independent errors and wheel verification](data/nexde-094dev14-first-order-wave.json)
+
+A CUDA startup study profiled the installed dev13 wheel and tested 360 process-fresh fits. The raw records include gradient compilation, readout initialization, batched objective preparation, preassembled Blackwell activation kernels, and a native Adam update. [CUDA experiments and accuracy checks](experimental/cuda-target/README.md)
+
 The 0.9.4.dev13 target-stopping example reached the independent field target in 2 of 20 allowed updates on nine installed device routes. Two-worker fits agreed exactly with serial predictions on five CPU, Metal, and CUDA configurations. [Installed tests, errors, and artifact hashes](data/nexde-094dev13-target-stopping.json)
 
 The 0.9.4.dev12 representative replay completed 501 fresh processes. The staged schedule cleared the 15% fresh-time gate on Apple CPU, Apple Metal, and NVIDIA CUDA, and the warm and time-to-target gates on Apple CPU and Metal. CUDA reached the common target 13.1% sooner and PINNx led the warm comparisons. [All workloads, timings, losses, and memory](representative-dev12.md)
