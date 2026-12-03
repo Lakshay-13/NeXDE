@@ -1,0 +1,506 @@
+{
+  "nsys": "NVIDIA Nsight Systems version 2025.3.2.474-253236389321v0",
+  "gpu": "NVIDIA RTX PRO 5000 Blackwell, driver 580.95.05",
+  "wheel_sha256": "9807fdc5bd0b6e676969693ba62dea43e04b277e69d440d445e60731e2c90f47",
+  "source_sha256": {
+    "warmed_profile_source": "34c504741bfa48c9e7788cda646b8f7582c79bdf27f2d59c3f10a70e072fda0d",
+    "bench_driver": "059f7fa006e3e5da124569ee1dddb6a2b4361b985b0c39b7235fae91f4a488cc"
+  },
+  "warmup_updates": 50,
+  "runs": {
+    "changed_block_size": {
+      "nexde": {
+        "method": "nexde",
+        "case": "inverse-diffusion",
+        "seed": 80311,
+        "warm_updates": 100,
+        "captured_s": 0.07613550312817097,
+        "loss": 0.9331718683242798,
+        "api": [
+          {
+            "name": "cudaGraphLaunch_v10000",
+            "calls": 88,
+            "total_ns": 5852980
+          },
+          {
+            "name": "cudaGraphExecUpdate_v10020",
+            "calls": 86,
+            "total_ns": 3431467
+          },
+          {
+            "name": "cudaGraphDestroy_v10000",
+            "calls": 1488,
+            "total_ns": 2320159
+          },
+          {
+            "name": "cudaGraphAddChildGraphNode_v10000",
+            "calls": 1400,
+            "total_ns": 2182567
+          },
+          {
+            "name": "cudaGraphInstantiate_v12000",
+            "calls": 2,
+            "total_ns": 1889020
+          },
+          {
+            "name": "cudaGraphAddKernelNode_v10000",
+            "calls": 2906,
+            "total_ns": 1861971
+          },
+          {
+            "name": "cudaStreamBeginCapture_v10000",
+            "calls": 1400,
+            "total_ns": 1592123
+          },
+          {
+            "name": "cuGraphAddKernelNode_v2",
+            "calls": 3801,
+            "total_ns": 1356306
+          },
+          {
+            "name": "cudaLaunchKernel",
+            "calls": 1200,
+            "total_ns": 853235
+          },
+          {
+            "name": "cudaGraphAddDependencies_v10000",
+            "calls": 88,
+            "total_ns": 821845
+          },
+          {
+            "name": "cudaGraphGetNodes_v10000",
+            "calls": 2800,
+            "total_ns": 642760
+          },
+          {
+            "name": "cudaStreamEndCapture_v10000",
+            "calls": 1400,
+            "total_ns": 444988
+          },
+          {
+            "name": "cudaGraphKernelNodeGetAttribute_v11000",
+            "calls": 1800,
+            "total_ns": 426859
+          },
+          {
+            "name": "cudaLaunchHostFunc_v10000",
+            "calls": 90,
+            "total_ns": 393533
+          },
+          {
+            "name": "cudaGraphNodeGetType_v10000",
+            "calls": 1800,
+            "total_ns": 374932
+          },
+          {
+            "name": "cudaEventRecord",
+            "calls": 103,
+            "total_ns": 263887
+          },
+          {
+            "name": "cuLaunchKernel",
+            "calls": 600,
+            "total_ns": 246081
+          },
+          {
+            "name": "cuKernelGetFunction",
+            "calls": 600,
+            "total_ns": 197292
+          },
+          {
+            "name": "cudaEventQuery",
+            "calls": 253,
+            "total_ns": 179559
+          },
+          {
+            "name": "cudaGraphCreate_v10000",
+            "calls": 88,
+            "total_ns": 130275
+          },
+          {
+            "name": "cudaStreamWaitEvent",
+            "calls": 90,
+            "total_ns": 121763
+          },
+          {
+            "name": "cudaGraphAddEmptyNode_v10000",
+            "calls": 400,
+            "total_ns": 113173
+          },
+          {
+            "name": "cuCtxSynchronize",
+            "calls": 1,
+            "total_ns": 36668
+          },
+          {
+            "name": "cuProfilerStart",
+            "calls": 1,
+            "total_ns": 7799
+          },
+          {
+            "name": "cudaStreamSynchronize",
+            "calls": 2,
+            "total_ns": 4212
+          },
+          {
+            "name": "cuProfilerStop",
+            "calls": 1,
+            "total_ns": 436
+          }
+        ]
+      },
+      "pinnx": {
+        "method": "pinnx",
+        "case": "inverse-diffusion",
+        "seed": 80311,
+        "warm_updates": 100,
+        "captured_s": 0.4334250735118985,
+        "loss": 0.9331974983215332,
+        "api": [
+          {
+            "name": "cuModuleLoadFatBinary",
+            "calls": 45,
+            "total_ns": 780708
+          },
+          {
+            "name": "cuGraphLaunch",
+            "calls": 101,
+            "total_ns": 549760
+          },
+          {
+            "name": "cuGraphInstantiateWithFlags",
+            "calls": 2,
+            "total_ns": 219424
+          },
+          {
+            "name": "cuMemcpyDtoDAsync_v2",
+            "calls": 10,
+            "total_ns": 176532
+          },
+          {
+            "name": "cuGraphExecDestroy",
+            "calls": 2,
+            "total_ns": 165060
+          },
+          {
+            "name": "cuLaunchHostFunc",
+            "calls": 20,
+            "total_ns": 128085
+          },
+          {
+            "name": "cuLaunchKernelEx",
+            "calls": 10,
+            "total_ns": 106371
+          },
+          {
+            "name": "cuMemcpyHtoDAsync_v2",
+            "calls": 5,
+            "total_ns": 97684
+          },
+          {
+            "name": "cuMemGetInfo_v2",
+            "calls": 2,
+            "total_ns": 94112
+          },
+          {
+            "name": "cuEventRecord",
+            "calls": 38,
+            "total_ns": 64132
+          },
+          {
+            "name": "cuStreamWaitEvent",
+            "calls": 28,
+            "total_ns": 40926
+          },
+          {
+            "name": "cuGraphDestroy",
+            "calls": 2,
+            "total_ns": 31146
+          },
+          {
+            "name": "cuCtxSetCurrent",
+            "calls": 83,
+            "total_ns": 26310
+          },
+          {
+            "name": "cuGraphAddNode_v2",
+            "calls": 42,
+            "total_ns": 25649
+          },
+          {
+            "name": "cuCtxSynchronize",
+            "calls": 1,
+            "total_ns": 24794
+          },
+          {
+            "name": "cuGraphCreate",
+            "calls": 2,
+            "total_ns": 18234
+          },
+          {
+            "name": "cuGraphAddMemcpyNode",
+            "calls": 24,
+            "total_ns": 15550
+          },
+          {
+            "name": "cuMemHostAlloc",
+            "calls": 1,
+            "total_ns": 9544
+          },
+          {
+            "name": "cuMemcpyDtoHAsync_v2",
+            "calls": 1,
+            "total_ns": 8728
+          },
+          {
+            "name": "cuProfilerStart",
+            "calls": 1,
+            "total_ns": 7312
+          },
+          {
+            "name": "cuStreamIsCapturing",
+            "calls": 10,
+            "total_ns": 3826
+          },
+          {
+            "name": "cuProfilerStop",
+            "calls": 1,
+            "total_ns": 2989
+          },
+          {
+            "name": "cuStreamSynchronize",
+            "calls": 1,
+            "total_ns": 2031
+          },
+          {
+            "name": "cuGraphNodeGetType",
+            "calls": 40,
+            "total_ns": 2005
+          }
+        ]
+      }
+    },
+    "warmed_block_size": {
+      "nexde": {
+        "method": "nexde",
+        "case": "inverse-diffusion",
+        "seed": 80311,
+        "warm_updates": 100,
+        "captured_s": 0.0641600489616394,
+        "loss": 0.9331718683242798,
+        "api": [
+          {
+            "name": "cudaGraphLaunch_v10000",
+            "calls": 88,
+            "total_ns": 5266377
+          },
+          {
+            "name": "cudaGraphExecUpdate_v10020",
+            "calls": 88,
+            "total_ns": 3171577
+          },
+          {
+            "name": "cudaGraphDestroy_v10000",
+            "calls": 1488,
+            "total_ns": 1957307
+          },
+          {
+            "name": "cudaGraphAddChildGraphNode_v10000",
+            "calls": 1400,
+            "total_ns": 1826739
+          },
+          {
+            "name": "cudaGraphAddKernelNode_v10000",
+            "calls": 2912,
+            "total_ns": 1630644
+          },
+          {
+            "name": "cudaStreamBeginCapture_v10000",
+            "calls": 1400,
+            "total_ns": 1408347
+          },
+          {
+            "name": "cuGraphAddKernelNode_v2",
+            "calls": 3802,
+            "total_ns": 1138974
+          },
+          {
+            "name": "cudaLaunchKernel",
+            "calls": 1200,
+            "total_ns": 717215
+          },
+          {
+            "name": "cudaGraphAddDependencies_v10000",
+            "calls": 88,
+            "total_ns": 694959
+          },
+          {
+            "name": "cudaGraphGetNodes_v10000",
+            "calls": 2800,
+            "total_ns": 541704
+          },
+          {
+            "name": "cudaStreamEndCapture_v10000",
+            "calls": 1400,
+            "total_ns": 375433
+          },
+          {
+            "name": "cudaGraphKernelNodeGetAttribute_v11000",
+            "calls": 1800,
+            "total_ns": 373980
+          },
+          {
+            "name": "cudaLaunchHostFunc_v10000",
+            "calls": 91,
+            "total_ns": 348847
+          },
+          {
+            "name": "cudaGraphNodeGetType_v10000",
+            "calls": 1800,
+            "total_ns": 303212
+          },
+          {
+            "name": "cudaEventRecord",
+            "calls": 105,
+            "total_ns": 262092
+          },
+          {
+            "name": "cuLaunchKernel",
+            "calls": 600,
+            "total_ns": 216668
+          },
+          {
+            "name": "cuKernelGetFunction",
+            "calls": 600,
+            "total_ns": 164216
+          },
+          {
+            "name": "cudaEventQuery",
+            "calls": 254,
+            "total_ns": 154402
+          },
+          {
+            "name": "cudaGraphCreate_v10000",
+            "calls": 88,
+            "total_ns": 114680
+          },
+          {
+            "name": "cudaStreamWaitEvent",
+            "calls": 91,
+            "total_ns": 107348
+          },
+          {
+            "name": "cudaGraphAddEmptyNode_v10000",
+            "calls": 400,
+            "total_ns": 94376
+          },
+          {
+            "name": "cuCtxSynchronize",
+            "calls": 1,
+            "total_ns": 32737
+          },
+          {
+            "name": "cudaStreamSynchronize",
+            "calls": 3,
+            "total_ns": 6313
+          },
+          {
+            "name": "cuProfilerStart",
+            "calls": 1,
+            "total_ns": 6103
+          },
+          {
+            "name": "cuProfilerStop",
+            "calls": 1,
+            "total_ns": 330
+          }
+        ]
+      },
+      "pinnx": {
+        "method": "pinnx",
+        "case": "inverse-diffusion",
+        "seed": 80311,
+        "warm_updates": 100,
+        "captured_s": 0.013515031896531582,
+        "loss": 0.9331974983215332,
+        "api": [
+          {
+            "name": "cuGraphLaunch",
+            "calls": 102,
+            "total_ns": 792646
+          },
+          {
+            "name": "cuLaunchHostFunc",
+            "calls": 40,
+            "total_ns": 246413
+          },
+          {
+            "name": "cuMemcpyDtoDAsync_v2",
+            "calls": 20,
+            "total_ns": 212456
+          },
+          {
+            "name": "cuMemcpyHtoDAsync_v2",
+            "calls": 8,
+            "total_ns": 155348
+          },
+          {
+            "name": "cuLaunchKernelEx",
+            "calls": 20,
+            "total_ns": 129187
+          },
+          {
+            "name": "cuEventRecord",
+            "calls": 76,
+            "total_ns": 114814
+          },
+          {
+            "name": "cuGraphExecMemcpyNodeSetParams",
+            "calls": 46,
+            "total_ns": 76707
+          },
+          {
+            "name": "cuStreamWaitEvent",
+            "calls": 56,
+            "total_ns": 73609
+          },
+          {
+            "name": "cuGraphExecKernelNodeSetParams_v2",
+            "calls": 56,
+            "total_ns": 63679
+          },
+          {
+            "name": "cuCtxSetCurrent",
+            "calls": 162,
+            "total_ns": 41775
+          },
+          {
+            "name": "cuMemcpyDtoHAsync_v2",
+            "calls": 2,
+            "total_ns": 27863
+          },
+          {
+            "name": "cuCtxSynchronize",
+            "calls": 1,
+            "total_ns": 13224
+          },
+          {
+            "name": "cuProfilerStart",
+            "calls": 1,
+            "total_ns": 8135
+          },
+          {
+            "name": "cuStreamIsCapturing",
+            "calls": 20,
+            "total_ns": 3172
+          },
+          {
+            "name": "cuProfilerStop",
+            "calls": 1,
+            "total_ns": 535
+          }
+        ]
+      }
+    }
+  }
+}

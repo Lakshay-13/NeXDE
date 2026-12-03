@@ -45,6 +45,8 @@ CPU-XLA used 41.4% less paired fresh time on Apple CPU and 40.9% less on Linux C
 
 The full test suites passed on Apple silicon (351 passed, 73 skipped) and Linux (375 passed, 49 skipped). The activation tests compared independent PyTorch derivatives and parameter gradients at first, second, and fourth order. They also checked the native stencil against the NumPy fallback on sparse mixed partials in float32 and float64. The packaged periodic PDE ran through the public solver on the hardware routes available to each suite. [Test source](../../../tests/test_activations.py)
 
+The public repeat verifier reproduced the serial predictions exactly with two workers on Apple CPU, Metal, Linux CPU, PyTorch CUDA, CUDA MLX, and CUDA XLA. The single-process PDE example also passed its independent field checks on those routes. [Apple routes](apple-routes.jsonl) · [Linux and NVIDIA routes](linux-routes.jsonl) · [Repeat verifier](../activations/verify.py)
+
 ## Reproduce
 
 Use the installed wheels from the same host and matching dependencies. The replay validates the contents of each wheel against its installed package and starts the two arms in separate processes. For the NumPy-only prototype, apply `numpy-only.patch` to commit `ee2716d` and build its wheel. [Wheel-pair replay](replay.py)
