@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3.dev35
+
+- Use full float32 matrix multiplication within the solver on MLX 0.32.5 and later. The scoped setting preserves the caller's MLX configuration. It fixes a CUDA line-search failure in the coupled heat example.
+
 ## 0.9.3.dev34
 
 - Support both native representations of signed 32-bit mesh indices on Windows in row reductions, endpoint passes, and Taylor stencils. Test the native mesh kernels in the wheel workflow.

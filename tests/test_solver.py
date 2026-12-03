@@ -492,6 +492,28 @@ def test_cuda_mlx_settings_validate_without_a_device(monkeypatch):
     assert not info["available"] and "Install nexde[cuda12]" in info["message"]
 
 
+@pytest.mark.parametrize("device", ["metal", "cuda-mlx"])
+def test_mlx_model_uses_full_float32_inside_callers_precision_scope(device):
+    if not device_info(device)["available"]:
+        pytest.skip(f"{device} unavailable")
+    from mlx import core as mx
+    if not hasattr(mx, "config"):
+        pytest.skip("MLX lacks scoped configuration")
+
+    rng = np.random.default_rng(78079)
+    coordinates, weight = rng.normal(size=(2, 128, 128)).astype(np.float32)
+    bias = np.zeros(128, dtype=np.float32)
+    expected = coordinates.astype(np.float64) @ weight.astype(np.float64)
+    with mx.config.scoped_update(MLX_ENABLE_TF32=1):
+        model = MLP((128, 128), parameters=(weight, bias), device=device)
+        actual = model.predict(coordinates)
+        assert mx.config.get("MLX_ENABLE_TF32", 0) == 1
+
+    assert actual.dtype == np.float32
+    error = np.linalg.norm(actual - expected) / np.linalg.norm(expected)
+    assert error < 5e-7
+
+
 def test_device_info_checks_settings_and_reports_missing_cuda_ordinal(monkeypatch):
     monkeypatch.setattr(jets, "_cpu_jets", None)
     assert device_info("CPU") == {

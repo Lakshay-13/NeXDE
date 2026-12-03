@@ -98,6 +98,8 @@ The feature matrix compares public workflows and known gaps against DeepXDE, Neu
 
 Run `nexde device-info --device metal` to check a route. An explicit GPU request produces a device error if its runtime is unavailable. [Device verification and precision](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/README.md#installed-device-checks)
 
+With MLX 0.32.5 and later, NeXDE uses full float32 matrix multiplication within each fit and prediction. For older MLX versions on Metal, launch Python with `MLX_ENABLE_TF32=0` to request the same precision. [MLX numerical precision](https://ml-explore.github.io/mlx/build/html/usage/precision.html)
+
 ## What makes it fast
 
 The solver builds a derivative plan from the equations and propagates the required partials through the network. One native reverse pass accumulates the parameter gradients for the weighted residuals. The plan can fuse common derivatives into C++, Metal, and CUDA kernels and batch optimizer updates on compiled routes. Mesh operators batch the local stencil solves during preparation. On Linux CPU, message passing works on blocks of complete meshes to keep the intermediate arrays smaller. L-BFGS reuses the accepted value and gradient in a deterministic fit. JAX/XLA is available for CPU and CUDA, and MLX powers the Apple Metal route.
@@ -170,6 +172,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.3.dev35** uses full float32 matrix multiplication in MLX fits and predictions. The coupled heat example reaches its independent accuracy target with the default CUDA launch settings. [Precision regression test](https://github.com/Lakshay-13/NeXDE/blob/main/tests/test_solver.py)
 - **0.9.3.dev34** fixes the native Windows mesh kernels. Two Ray workers passed the inverse ODE check, and the repeated mesh predictions matched the serial fit exactly. [Windows verification](https://github.com/Lakshay-13/NeXDE/actions/runs/47064606185)
 - **0.9.3.dev31** adds Hammersley and Sobol collocation and Chebyshev grids in Python, JSON, and MCP. [Generator example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/collocation_generators.py)
 - **0.9.3.dev27** adds the coupled heat example and seven-library speed and loss comparisons. The source distribution and 30 native wheels passed build and install checks, including a two-worker Windows repeat and resume test. [Distribution checks](https://github.com/Lakshay-13/NeXDE/actions/runs/47057060974) · [Experimental accelerator L-BFGS results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/optimizer-host/RESULTS.md)

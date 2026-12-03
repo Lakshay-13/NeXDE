@@ -131,6 +131,7 @@ class Backend:
                 self.gpu_kernel = "cuda"
             self.xp = mx
             self.kind = "mlx"
+            self._mlx_config = getattr(getattr(mx, "config", None), "scoped_update", None)
         else:
             try:
                 import torch
@@ -184,9 +185,17 @@ class Backend:
         with self.jax.default_device(self.jax_device), enable_x64(self.dtype_name == "float64"), precision:
             yield
 
+    @contextmanager
+    def _mlx_scope(self):
+        # Keep the caller's MLX settings while using full float32 for solver operations.
+        config = self._mlx_config
+        precision = config(MLX_ENABLE_TF32=0) if config is not None else nullcontext()
+        with self.xp.stream(self.mlx_device), precision:
+            yield
+
     def scope(self):
         if self.kind == "mlx":
-            return self.xp.stream(self.mlx_device)
+            return self._mlx_scope()
         if self.kind == "jax":
             return self._jax_scope()
         return nullcontext()
