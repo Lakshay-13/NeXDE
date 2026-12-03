@@ -15,6 +15,8 @@ _scatter_rows = getattr(_cpu_jets, "scatter_rows", None)
 _add_edge_endpoints = getattr(_cpu_jets, "add_edge_endpoints", None)
 _sum_edge_endpoints = getattr(_cpu_jets, "sum_edge_endpoints", None)
 _scale_tanh_gradient = getattr(_cpu_jets, "scale_tanh_gradient", None)
+_mesh_stencil_forward = getattr(_cpu_jets, "mesh_stencil_forward", None)
+_mesh_stencil_pullback = getattr(_cpu_jets, "mesh_stencil_pullback", None)
 _METAL_SEGMENTED_MIN_VERTICES = 4096
 
 
@@ -155,6 +157,10 @@ class _MeshDerivatives:
         self.gpu = (tuple(mesh_kernel(backend.xp, op)
                           for op in ("stencil", "transpose_edges", "transpose_rows"))
                     if self.center.gpu is not None else None)
+        self.cpu_offsets = None
+        if self.xp is np and _mesh_stencil_forward is not None and _mesh_stencil_pullback is not None:
+            self.cpu_offsets = np.r_[0, np.cumsum(np.bincount(center, minlength=len(batch)))].astype(np.int32)
+            self.cpu_weights = np.ascontiguousarray(self.weights[..., 0])
         backend.evaluate(self.center.groups, self.neighbor.groups, self.weights)
 
     def forward(self, values):
@@ -163,6 +169,11 @@ class _MeshDerivatives:
         if self.gpu is not None:
             return launch_mesh_kernel(self.gpu[0], (1 + self.weights.shape[1], *values.shape),
                                  values, self.neighbor.groups, self.center.offsets, self.weights)
+        if self.cpu_offsets is not None:
+            result = np.empty((1 + self.weights.shape[1], *values.shape), dtype=values.dtype)
+            _mesh_stencil_forward(np.ascontiguousarray(values), self.cpu_weights, self.cpu_offsets,
+                                  self.neighbor.groups, result)
+            return result
         delta = values[self.neighbor.groups] - values[self.center.groups]
         differentiated = self.center(self.weights * delta[:, None, :])
         return self.xp.concatenate((values[None, ...], self.xp.swapaxes(differentiated, 0, 1)), axis=0)
@@ -175,6 +186,11 @@ class _MeshDerivatives:
                                   adjoint, self.center.groups, self.weights)
             return launch_mesh_kernel(self.gpu[2], adjoint.shape[1:], adjoint, edges,
                                  self.center.offsets, self.neighbor.offsets, self.neighbor.order)
+        if self.cpu_offsets is not None:
+            result = np.empty(adjoint.shape[1:], dtype=adjoint.dtype)
+            _mesh_stencil_pullback(np.ascontiguousarray(adjoint), self.cpu_weights, self.cpu_offsets,
+                                   self.neighbor.groups, result, np.empty_like(result))
+            return result
         directions = self.xp.swapaxes(adjoint[1:], 0, 1)[self.center.groups]
         edge_bar = self.xp.sum(self.weights * directions, axis=1)
         return adjoint[0] + self.neighbor(edge_bar) - self.center(edge_bar)

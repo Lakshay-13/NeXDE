@@ -784,6 +784,121 @@ PyObject* scale_tanh_gradient_python(PyObject*, PyObject* args) {
     Py_RETURN_NONE;
 }
 
+template <bool Reverse, class T>
+bool mesh_stencil(const Buffer& input, const Buffer& weights, const Buffer& offsets,
+                  const Buffer& neighbors, const Buffer& output, const Buffer& scratch) {
+    const auto vertices = input.view.shape[Reverse ? 1 : 0];
+    const auto features = input.view.shape[Reverse ? 2 : 1];
+    const auto keys = weights.view.shape[1];
+    const auto size = vertices * features;
+    const auto* __restrict source = input.data<T>();
+    const auto* __restrict coefficients = weights.data<T>();
+    const auto* split = offsets.data<std::int32_t>();
+    const auto* column = neighbors.data<std::int32_t>();
+    auto* __restrict result = output.data<T>();
+    auto* __restrict outgoing = scratch.data<T>();
+    const auto edges = neighbors.view.shape[0];
+    bool valid = true;
+    Py_BEGIN_ALLOW_THREADS
+    if constexpr (Reverse) {
+        std::fill(result, result + size, T(0));
+        std::fill(outgoing, outgoing + size, T(0));
+    } else {
+        std::copy(source, source + size, result);
+        std::fill(result + size, result + (keys + 1) * size, T(0));
+    }
+    for (Py_ssize_t vertex = 0; vertex < vertices && valid; ++vertex) {
+        const auto row = vertex * features;
+        const auto start = split[vertex];
+        const auto end = split[vertex + 1];
+        if (start < 0 || end < start || end > edges || (!vertex && start != 0)
+                || (vertex + 1 == vertices && end != edges)) {
+            valid = false;
+            break;
+        }
+        for (auto edge = start; edge < end; ++edge) {
+            const auto index = column[edge];
+            if (index < 0 || index >= vertices) {
+                valid = false;
+                break;
+            }
+            const auto neighbor = static_cast<Py_ssize_t>(index) * features;
+            const auto* row_weights = coefficients + edge * keys;
+            if constexpr (Reverse) {
+                for (Py_ssize_t feature = 0; feature < features; ++feature) {
+                    T product = 0;
+                    for (Py_ssize_t key = 0; key < keys; ++key) {
+                        product += row_weights[key] * source[(key + 1) * size + row + feature];
+                    }
+                    outgoing[row + feature] += product;
+                    result[neighbor + feature] += product;
+                }
+            } else {
+                for (Py_ssize_t key = 0; key < keys; ++key) {
+                    auto* derivative = result + (key + 1) * size + row;
+                    for (Py_ssize_t feature = 0; feature < features; ++feature) {
+                        derivative[feature] += row_weights[key] * (source[neighbor + feature] - source[row + feature]);
+                    }
+                }
+            }
+        }
+    }
+    if constexpr (Reverse) {
+        for (Py_ssize_t i = 0; i < size; ++i) result[i] = (source[i] + result[i]) - outgoing[i];
+    }
+    Py_END_ALLOW_THREADS
+    return valid;
+}
+
+template <bool Reverse>
+PyObject* mesh_stencil_python(PyObject*, PyObject* args) {
+    PyObject *input_obj, *weights_obj, *offsets_obj, *neighbors_obj, *output_obj, *scratch_obj;
+    if (!PyArg_ParseTuple(args, Reverse ? "OOOOOO" : "OOOOO", &input_obj, &weights_obj, &offsets_obj,
+                          &neighbors_obj, &output_obj, &scratch_obj)) return nullptr;
+    Buffer input, weights, offsets, neighbors, output, scratch;
+    if (!input.get(input_obj) || !weights.get(weights_obj) || !offsets.get(offsets_obj)
+            || !neighbors.get(neighbors_obj) || !output.get(output_obj, true)) return nullptr;
+    if constexpr (Reverse) {
+        if (!scratch.get(scratch_obj, true)) return nullptr;
+    }
+    const auto& jets = Reverse ? input : output;
+    const auto& field = Reverse ? output : input;
+    const auto aliases_inputs = [&](const Buffer& destination) {
+        return destination.overlaps(input) || destination.overlaps(weights)
+               || destination.overlaps(offsets) || destination.overlaps(neighbors);
+    };
+    if (jets.view.ndim != 3 || field.view.ndim != 2 || weights.view.ndim != 2
+            || offsets.view.ndim != 1 || neighbors.view.ndim != 1
+            || field.view.len < 1 || weights.view.len < 1
+            || jets.view.shape[0] - 1 != weights.view.shape[1]
+            || jets.view.shape[1] != field.view.shape[0] || jets.view.shape[2] != field.view.shape[1]
+            || offsets.view.shape[0] - 1 != field.view.shape[0] || weights.view.shape[0] != neighbors.view.shape[0]
+            || aliases_inputs(output)
+            || (Reverse && (!scratch.has_shape(output) || aliases_inputs(scratch) || scratch.overlaps(output)))) {
+        PyErr_SetString(PyExc_ValueError, "mesh stencil needs matching disjoint field, derivative, and index buffers");
+        return nullptr;
+    }
+    const auto matching = [&](char format, std::size_t size, std::size_t alignment) {
+        return input.has_type(format, size, alignment) && output.has_type(format, size, alignment)
+               && weights.has_type(format, size, alignment)
+               && (!Reverse || scratch.has_type(format, size, alignment));
+    };
+    const bool f32 = matching('f', sizeof(float), alignof(float));
+    const bool f64 = matching('d', sizeof(double), alignof(double));
+    if ((!f32 && !f64) || !offsets.has_type('i', sizeof(std::int32_t), alignof(std::int32_t))
+            || !neighbors.has_type('i', sizeof(std::int32_t), alignof(std::int32_t))) {
+        PyErr_SetString(PyExc_TypeError, "mesh stencil needs common float32 or float64 values and int32 indices");
+        return nullptr;
+    }
+    const bool valid = f32 ? mesh_stencil<Reverse, float>(input, weights, offsets, neighbors, output, scratch)
+                           : mesh_stencil<Reverse, double>(input, weights, offsets, neighbors, output, scratch);
+    if (!valid) {
+        PyErr_SetString(PyExc_ValueError, "mesh stencil contains an invalid row offset or vertex index");
+        return nullptr;
+    }
+    Py_RETURN_NONE;
+}
+
 PyMethodDef methods[] = {
     {"push", push_python, METH_VARARGS, nullptr},
     {"pull", pull_python, METH_VARARGS, nullptr},
@@ -795,6 +910,8 @@ PyMethodDef methods[] = {
     {"add_edge_endpoints", edge_endpoints_python<false>, METH_VARARGS, nullptr},
     {"sum_edge_endpoints", edge_endpoints_python<true>, METH_VARARGS, nullptr},
     {"scale_tanh_gradient", scale_tanh_gradient_python, METH_VARARGS, nullptr},
+    {"mesh_stencil_forward", mesh_stencil_python<false>, METH_VARARGS, nullptr},
+    {"mesh_stencil_pullback", mesh_stencil_python<true>, METH_VARARGS, nullptr},
 #if defined(__APPLE__) && defined(__aarch64__)
     {"tanh", tanh_python, METH_VARARGS, nullptr},
 #endif

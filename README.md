@@ -74,7 +74,7 @@ Run `nexde device-info --device metal` to check a route. An explicit GPU request
 
 ## What makes it fast
 
-The solver builds a derivative plan from the equations and propagates the required partials through the network. One native reverse pass accumulates the parameter gradients for the weighted residuals. The plan can fuse common derivatives into C++, Metal, and CUDA kernels and batch optimizer updates on compiled routes. L-BFGS reuses the accepted value and gradient in a deterministic fit. JAX/XLA is available for CPU and CUDA, and MLX powers the Apple Metal route.
+The solver builds a derivative plan from the equations and propagates the required partials through the network. One native reverse pass accumulates the parameter gradients for the weighted residuals. The plan can fuse common derivatives into C++, Metal, and CUDA kernels and batch optimizer updates on compiled routes. On CPU, mesh derivatives and their reverse passes traverse sparse rows directly, which reduces intermediate arrays. L-BFGS reuses the accepted value and gradient in a deterministic fit. JAX/XLA is available for CPU and CUDA, and MLX powers the Apple Metal route.
 
 A matched DeepXDE ablation replaced its derivative interface with direct PyTorch. That saved 0.7% of warm fit time on CPU and 1.8% on Metal. Under the same model, points, initialization, and optimizer, NeXDE’s earlier native solver took 42.2% and 76.9% less warm fit time than the direct PyTorch control, respectively. The result supports derivative and training execution as the main source of the measured gap in that experiment. [Ablation](benchmarks/deepxde-ablation.md)
 
@@ -84,16 +84,16 @@ The comparison charges startup, setup, compilation, fitting, and validation to f
 
 ### Released and compiled controls on a 4,981-vertex mesh
 
-Medians from the 0.9.3.dev22 installed-wheel replay, across three paired seeds. Each pair of numbers gives NeXDE / control. See the full report for exact per-seed ratios, the 1,670-vertex case, memory, and results against released PhysicsNeMo and PINA.
+Medians across three paired seeds. Each pair of numbers gives NeXDE / control. The CPU rows use 0.9.3.dev24. The accelerator rows use 0.9.3.dev22. The full reports show both mesh sizes, per-seed ratios, memory, and the time to the independent field target.
 
 | Device | Comparator | Fresh s | Warm fit s | Common loss | Held-out relative L2 |
 |---|---|---:|---:|---:|---:|
-| Apple CPU | Compiled JAX | 2.530 / 2.945 | 2.088 / 1.095 | 0.00165 / 0.00166 | 9.637% / 9.627% |
-| Linux CPU | Released PINA | 6.431 / 5.380 | 5.749 / 2.441 | 0.00166 / 0.00147 | 9.681% / 9.898% |
+| Apple CPU | Compiled JAX | 2.143 / 2.896 | 1.718 / 1.064 | 0.00165 / 0.00166 | 9.637% / 9.627% |
+| Linux CPU | Released PINA | 5.814 / 5.159 | 5.089 / 2.468 | 0.00166 / 0.00147 | 9.681% / 9.898% |
 | Apple Metal | Compiled MLX | 1.087 / 1.010 | 0.498 / 0.498 | 0.00166 / 0.00166 | 9.576% / 9.638% |
 | NVIDIA CUDA | Compiled MLX | 1.679 / 1.594 | 0.454 / 0.380 | 0.00165 / 0.00166 | 9.532% / 9.692% |
 
-The 15% fresh-time gate requires matched accuracy and a gain on **each** workload size. This mesh suite missed that gate on all four devices. [Per-seed results](benchmarks/graph/SCORES.md) · [Frozen protocol](benchmarks/graph/PROTOCOL.md)
+Apple CPU cleared the 15% fresh-time gate on both mesh sizes at matched accuracy. The larger case used 26.0% less fresh time than compiled JAX over the paired seeds. The mesh suite remains open on Linux CPU, Metal, and CUDA. [CPU results](benchmarks/graph/cpu-stencils/RESULTS.md) · [Accelerator results](benchmarks/graph/SCORES.md) · [Frozen protocol](benchmarks/graph/PROTOCOL.md)
 
 <details>
 <summary>Published-library timing and final loss on Poisson and heat</summary>
@@ -145,6 +145,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.3.dev24** fuses sparse mesh differentiation and its reverse pass on CPU. The 4,981-vertex Apple CPU fit took 2.14 s fresh and 0.98 s to a common field-error target. [Matched CPU replay](benchmarks/graph/cpu-stencils/RESULTS.md)
 - **0.9.3.dev23** reuses stationary L-BFGS checks within a fit. A coupled inverse problem went from 1.50 s to 0.25 s on Metal and from 1.77 s to 0.78 s on CUDA MLX. Final losses and held-out errors were identical to dev22. [Paired replay](benchmarks/graph/STATIONARY_RESULTS.md)
 - **0.9.3.dev22** reuses accepted line search evaluations and accelerates the unstructured mesh operator on CPU and Metal. The installed replays report both wins and misses by device. [Paired replay](benchmarks/graph/RELEASE_COMPARISON.md)
 - Read stored checkpoints through the legacy `pinnrun` and `pinnfit` import paths. Resume training with the original problem definition. [Migration guide](docs/migration.md) · [Changelog](CHANGELOG.md)

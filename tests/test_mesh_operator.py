@@ -168,6 +168,32 @@ def test_cpu_graph_endpoint_passes_match_array_operations(dtype, monkeypatch):
         np.testing.assert_array_equal(fast, portable)
 
 
+@pytest.mark.parametrize("dtype", ["float32", "float64"])
+def test_cpu_mesh_stencil_and_transpose_match_array_path(dtype, monkeypatch):
+    if _meshgraph._mesh_stencil_forward is None:
+        pytest.skip("optional CPU mesh stencil is unavailable")
+    mesh = triangles(9, 8, 254)
+    x, y = mesh.vertices.T
+    data = MeshData(mesh, {"f": x*y, "g": x*x+y*y})
+    model = MeshOperator(("x", "y"), ("f", "g"), ("u", "v"), width=7, layers=2, seed=183, dtype=dtype)
+    batch = model.training_points(data)
+    u, v, f, g = map(field, range(4))
+    problem = [Term(batch, (u.d(0, 1) + v.d(1) + u - f.d(0),
+                           v.d(1, 1) + u.d(0, 0) - g))]
+    keys = ((), (1,), (0, 1), (1, 1), (0, 0))
+    primal = model.derivatives(data, keys)
+    loss, gradient = Trainer(model, problem).loss_and_gradient()
+    monkeypatch.setattr(_meshgraph, "_mesh_stencil_forward", None)
+    portable = model.derivatives(data, keys)
+    portable_loss, portable_gradient = Trainer(model, problem).loss_and_gradient()
+    tol = 2e-6 if dtype == "float32" else 1e-13
+    for key in keys:
+        np.testing.assert_allclose(primal[key], portable[key], rtol=tol, atol=tol)
+    assert loss == pytest.approx(portable_loss, rel=tol, abs=tol)
+    for actual, expected in zip(gradient, portable_gradient):
+        np.testing.assert_allclose(actual, expected, rtol=tol, atol=tol)
+
+
 def test_large_metal_mesh_stencil_and_transpose(monkeypatch):
     if not device_info("metal")["available"]:
         pytest.skip("Apple Metal device required")

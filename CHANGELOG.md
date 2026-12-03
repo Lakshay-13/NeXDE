@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.3.dev24
+
+- Fuse the sparse derivative and transpose passes for CPU mesh operators. The optional C++ extension walks the existing derivative stencils directly in float32 or float64 and avoids materializing edge-by-derivative arrays.
+- Record the fresh and warm crossovers, memory and matched accuracy against compiled JAX, released PINA, and released PhysicsNeMo. [CPU mesh replay](benchmarks/graph/cpu-stencils/RESULTS.md)
+
 ## 0.9.3.dev23
 
 - Reuse an exhausted stationary L-BFGS check across unchanged iterations of the same deterministic fit. Keep completed iteration counts, the accepted model and its reported loss, and the evaluations made by individual manual steps. [Beam and inverse replay](benchmarks/graph/STATIONARY_RESULTS.md)

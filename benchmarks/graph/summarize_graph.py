@@ -45,8 +45,9 @@ def to_target(run):
     return None if checkpoint is None else checkpoint["elapsed"]
 
 
-def load_cases(root):
-    for label, path in FILES.items():
+def load_cases(root, devices):
+    for label in devices:
+        path = FILES[label]
         rows = [json.loads(line) for line in (root / path).read_text().splitlines()]
         keys = [(row["case"], row["seed"], row["method"]) for row in rows]
         if len(set(keys)) != len(keys):
@@ -100,6 +101,8 @@ def row(*fields):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--device", action="append", choices=FILES,
+                        help="show only this device (repeat for multiple devices)")
     args = parser.parse_args()
     root = args.directory
     spec = json.loads((root / "suite.json").read_text())
@@ -109,7 +112,7 @@ def main():
     print("Medians across the successful processes. Target time includes preparation, compilation, fit and validation up to the first 30-step check at the shared target. Its count includes all attempted runs. Device memory shows framework allocator peaks when available.\n")
     row("Device", "Vertices", "Method", "Fresh s", "Warm fit s", "Final common loss", "Held-out L2 %", "Final target", "Target s (hits)", "RSS MiB", "Allocator MiB")
     row(*(["---"]*11))
-    for label, path, rows in load_cases(root):
+    for label, path, rows in load_cases(root, args.device or FILES):
         if not rows:
             raise ValueError(f"empty benchmark results in {path}")
         platform = rows[0]["platform"]
