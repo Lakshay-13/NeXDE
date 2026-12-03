@@ -110,6 +110,8 @@ The comparison charges startup, setup, compilation, fitting, and validation to f
 
 ### DeepXDE, NeuroDiffEq, and five other released libraries
 
+The installed 0.9.3.dev27 replay on Apple CPU used 71.5–81.8% less fresh time and 50.3–54.6% less warm fit time than DeepXDE and NeuroDiffEq across Poisson and heat. All 12 pairs passed the accuracy checks. [Latest timings, final losses, and held-out results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev27.md)
+
 These matched runs used NeXDE 0.8.0 on an Apple M3 Max CPU. The networks, float64 points, initial weights, and 1,500 Adam updates match within each pair. Times, final losses, and held-out errors give NeXDE / comparator. Time changes are the median of three paired changes, with a minus sign indicating less time for NeXDE. All 42 pairs passed the accuracy checks. [Versions, protocol, and raw runs](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu.md#published-library-measurements)
 
 | Example | Library | Fresh s | Warm fit s | Fresh / warm change | Final loss | Held-out relative L2 |

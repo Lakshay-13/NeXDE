@@ -17,6 +17,8 @@ Each comparison fixes workloads, devices, precision, seeds, accuracy gates, and 
 
 The direct 0.8.0 comparison used an Apple M3 Max CPU and three seeds on each Poisson and heat problem. It paired the installed NeXDE wheel with released DeepXDE 1.15.1, NeuroDiffEq 0.7.0, PINA 0.3.2.post2611, TorchPhysics 1.1.2, NVIDIA PhysicsNeMo 2.3.0, PINNx 0.0.4, and NeuralPDE.jl 7.5.0. All 42 direct pairs met the frozen accuracy checks. The full report includes per-run measurements and the slower warm TorchPhysics case. [README time and loss table](../README.md#compare-libraries) · [Versions and data](published-cpu.md#published-library-measurements) · [Frozen reproduction protocol](nexde-protocol.md)
 
+The installed 0.9.3.dev27 replay rechecked DeepXDE and NeuroDiffEq on both CPU workloads. All 12 pairs qualified. The same release reran the strict CUDA inverse case and reproduced the fixed-budget coefficient miss against compiled MLX AD. [New timings, losses, and raw results](published-cpu-dev27.md)
+
 ## Installed device checks
 
 The 0.9.3.dev27 coupled heat example passed on nine installed machine and device configurations. Each independently sampled field reached its accuracy bound, with a maximum relative L2 error of 0.642%. This is a correctness check. [Installed errors and losses](data/nexde-093dev27-coupled-heat.json)
