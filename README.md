@@ -221,6 +221,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 - Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
 - Improve fractional and small-system time to target on GPU. Close the CUDA warm-fit gap against PINNx.
 - Extend mesh operators to multiscale and rotation-equivariant models, bring trainable activation scales to operator networks, and investigate distributed fitting of a single field.
+- Add Python hooks for matrix-valued output transforms and array-valued residuals, with coordinate derivatives and custom pullbacks for constraints such as Gram normalization.
 
 ## License and artwork
 

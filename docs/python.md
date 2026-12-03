@@ -505,6 +505,8 @@ print(model.predict([[.25], [.5]]))
 
 `Term` accepts one expression or a sequence. A fixed forcing array supplies one scalar per point. Use `loss="mae"`, `"huber"`, or `"logcosh"` to change the default mean squared error. Use `Loss(name, value_and_gradient)` for a custom scalar loss and derivative with respect to the residual vector. `operation(name, evaluate, partial, *arguments)` adds an elementwise operation with explicit argument partials. Its callbacks receive the selected array runtime. Use stable names that identify custom function settings when resuming a checkpoint.
 
+For a small complex system, define separate real and imaginary fields and write the matrix entries and fixed maps as real expressions. Built-in expression arithmetic supports coordinate derivatives through those expressions. Matrix-valued model heads and coordinate derivatives through custom callbacks remain open. [Complex ODE example](../examples/advanced_workflows.py)
+
 `Trainer.step()` returns the pre-update loss and `Trainer.fit(n)` returns recorded iteration/loss pairs. `loss_and_gradient()` returns host gradients in weight and bias order, with an additional coefficient vector when applicable. `residual_values(model, points, expression)` evaluates the supplied residuals. Use `paired=True` with two equal-sized clouds stacked by side, and `normals=` with one unit vector per row when needed.
 
 ## Weak, integral, and fractional forms
