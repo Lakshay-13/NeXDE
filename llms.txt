@@ -2,6 +2,8 @@
 
 > Fit physics-informed neural networks using a Python API or JSON CLI.
 
+Install the stable package with `python -m pip install nexde`. Use `nexde[mcp]` for the local stdio MCP server.
+
 - [Input JSON Schema, version 1](src/nexde/data/schema.json)
 - [Python API](docs/python.md)
 - [Composable solver and generators](examples/composable_solver.py)

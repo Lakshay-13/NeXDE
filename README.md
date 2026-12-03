@@ -8,14 +8,14 @@ Fit differential equations directly from their residuals, initial and boundary c
 
 ## Install
 
-Install the verified `0.9.3` tag from GitHub while the first PyPI upload is pending.
+Install the stable release from PyPI.
 
 ```sh
-python -m pip install "nexde @ git+https://github.com/Lakshay-13/NeXDE.git@v0.9.3"
+python -m pip install nexde
 python -c "import nexde; print(nexde.__version__)"
 ```
 
-The distribution, import, and CLI are all named `nexde`. The PyPI install command is `python -m pip install nexde` once the first upload is available. A source checkout also supports `python -m pip install ".[test]"` and the device extras below. [PyPI release setup](https://github.com/Lakshay-13/NeXDE/blob/main/docs/releasing.md)
+The distribution, import, and CLI are named `nexde`. PyPI hosts stable version 0.9.3. Install the development version from a source checkout with `python -m pip install .` and add the device extras below as needed. [PyPI package](https://pypi.org/project/nexde/) · [Release workflow](https://github.com/Lakshay-13/NeXDE/blob/main/docs/releasing.md)
 
 ## Define and fit a problem
 
@@ -155,7 +155,7 @@ Apple CPU cleared the 15% fresh-time gate at both mesh sizes. On Linux CPU, the 
 The local MCP server exposes capability discovery, schemas, validation, fitting, and prediction. JSON requests and result fields are shared by Python, CLI, and MCP.
 
 ```sh
-python -m pip install "nexde[mcp] @ git+https://github.com/Lakshay-13/NeXDE.git"
+python -m pip install "nexde[mcp]"
 nexde example inverse > inverse.json
 nexde validate inverse.json
 nexde solve inverse.json --steps 800 --checkpoint inverse.npz
@@ -195,7 +195,6 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 - Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
 - Qualify the strict inverse and fractional workloads at matched accuracy on GPU, including total cost and peak memory.
-- Complete the first PyPI release so `pip install nexde` works from the default index.
 - Extend mesh operators to multiscale and rotation-equivariant models, add trainable activation scaling, and investigate distributed fitting of a single field.
 
 ## License and artwork
