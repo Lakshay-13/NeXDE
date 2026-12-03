@@ -185,6 +185,8 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev10 preview** adds joint refinement of a dense model's output layer and physical coefficients. It holds the hidden layers fixed and solves a damped least-squares system on the selected device. [Inverse PDE example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/readout_refinement.py) · [Matched timing and accuracy](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/joint-readout/README.md)
+
 - **0.9.4.dev9** adds shared and per-layer trainable activation scales for dense PINNs. The periodic PDE example shows learned scales and separate held-out errors for both fields. [Python, JSON, and CLI](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#train-activation-scales) · [Matched timing, loss, and accuracy](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/adaptive-activations/README.md)
 - **0.9.4.dev8** reuses the native CPU derivative stencil for configurable activations. The 4,096-point sine/GELU PDE used 23.1% less fresh time on Apple CPU and 19.7% less on Linux CPU than dev7, with matching held-out accuracy. [Timing, loss, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cpu-activation-stencil/README.md)
 - **0.9.4.dev7** fixes fit synchronization on older supported MLX versions, including Apple Metal with MLX 0.27.1. [Installed verification](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/activations/stream-compatibility.json)

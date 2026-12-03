@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev10
+
+- Add a readout optimizer that jointly refines the final dense layer and physical coefficients on fixed MSE residuals. It uses NeXDE's coordinate derivatives and retains the hidden layers. [Python and CLI](docs/python.md#refine-a-fitted-models-readout)
+
 ## 0.9.4.dev9
 
 - Learn a shared preactivation scale or a scale per hidden layer of a dense PINN. Native coordinate derivatives include the learned scales, and checkpoint resume restores their optimizer state. [Adaptive activation options](docs/python.md#train-activation-scales)

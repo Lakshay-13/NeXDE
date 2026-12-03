@@ -1,0 +1,143 @@
+{
+  "nexde": "0.9.4.dev10",
+  "systems": {
+    "apple": {
+      "tests_passed": 370,
+      "tests_skipped": 79,
+      "live_mcp": "passed"
+    },
+    "linux-nvidia": {
+      "tests_passed": 396,
+      "tests_skipped": 53,
+      "live_mcp": "passed"
+    }
+  },
+  "public_examples": [
+    {
+      "host": "apple",
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "coefficient": 1.9999999998661944,
+      "coefficient_relative_error": 6.690281662002917e-11,
+      "independent_field_relative_l2": 2.8497088335920874e-08,
+      "starting_loss": 0.13985743628876648,
+      "refined_loss": 8.526554876552427e-12,
+      "accepted_steps": 20
+    },
+    {
+      "host": "apple",
+      "device": "cpu",
+      "dtype": "float64",
+      "coefficient": 1.9999999998661944,
+      "coefficient_relative_error": 6.690281662002917e-11,
+      "independent_field_relative_l2": 2.8497088448593955e-08,
+      "starting_loss": 0.1398574362887665,
+      "refined_loss": 8.526554876687802e-12,
+      "accepted_steps": 20
+    },
+    {
+      "host": "apple",
+      "device": "metal",
+      "dtype": "float32",
+      "coefficient": 1.9999988079071045,
+      "coefficient_relative_error": 5.960464477539062e-07,
+      "independent_field_relative_l2": 6.20553424761936e-07,
+      "starting_loss": 0.13985757529735565,
+      "refined_loss": 1.3790971836735721e-11,
+      "accepted_steps": 20
+    },
+    {
+      "host": "apple",
+      "device": "mps",
+      "dtype": "float32",
+      "coefficient": 1.999999761581421,
+      "coefficient_relative_error": 1.1920928955078125e-07,
+      "independent_field_relative_l2": 5.936705267603484e-07,
+      "starting_loss": 0.13985757529735565,
+      "refined_loss": 1.3538946005975383e-11,
+      "accepted_steps": 18
+    },
+    {
+      "host": "linux-nvidia",
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "coefficient": 1.9999999998661955,
+      "coefficient_relative_error": 6.690226150851686e-11,
+      "independent_field_relative_l2": 2.849708848796458e-08,
+      "starting_loss": 0.1398574362887665,
+      "refined_loss": 8.526554876404796e-12,
+      "accepted_steps": 20
+    },
+    {
+      "host": "linux-nvidia",
+      "device": "cpu",
+      "dtype": "float64",
+      "coefficient": 1.999999999866195,
+      "coefficient_relative_error": 6.690248355312178e-11,
+      "independent_field_relative_l2": 2.8497088659330918e-08,
+      "starting_loss": 0.13985743628876648,
+      "refined_loss": 8.52655487567109e-12,
+      "accepted_steps": 20
+    },
+    {
+      "host": "linux-nvidia",
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "coefficient": 2.000000238418579,
+      "coefficient_relative_error": 1.1920928955078125e-07,
+      "independent_field_relative_l2": 6.941530342720116e-07,
+      "starting_loss": 0.13985763490200043,
+      "refined_loss": 1.4061710129631422e-11,
+      "accepted_steps": 17
+    },
+    {
+      "host": "linux-nvidia",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "coefficient": 2.0,
+      "coefficient_relative_error": 0.0,
+      "independent_field_relative_l2": 8.697958124068151e-07,
+      "starting_loss": 0.13985759019851685,
+      "refined_loss": 1.6317634743412412e-11,
+      "accepted_steps": 15
+    },
+    {
+      "host": "linux-nvidia",
+      "device": "cuda",
+      "dtype": "float32",
+      "coefficient": 2.0,
+      "coefficient_relative_error": 0.0,
+      "independent_field_relative_l2": 6.774566927119092e-07,
+      "starting_loss": 0.13985762000083923,
+      "refined_loss": 1.2068618673866105e-11,
+      "accepted_steps": 20
+    }
+  ],
+  "artifacts_sha256": {
+    "nexde-0.9.4.dev10-cp312-cp312-linux_x86_64.whl": "ec5f7e5e2137d87c8eb0ce41a1a84d80430ad09f8c5f837ef7eec5696c8df829",
+    "nexde-0.9.4.dev10-cp313-cp313-macosx_11_0_arm64.whl": "65c94993944b437ea831e130d1997a862c47e7ac5a7726dc95857c7560a368c0",
+    "nexde-0.9.4.dev10.tar.gz": "06e3d69eb3117d4fb2189a9823a94d7fafc6a827d55fbfa83c58d5ab90a673ad"
+  },
+  "additional_verification": {
+    "clean_apple_wheel": {
+      "pip_check": "passed",
+      "readout_tests": 3,
+      "json_cli": "passed"
+    },
+    "clean_linux_wheel": {
+      "pip_check": "passed",
+      "readout_tests": 3,
+      "json_cli": "passed"
+    },
+    "clean_apple_source": {
+      "pip_check": "passed",
+      "readout_tests": 2
+    },
+    "strict_metadata_check": [
+      "Apple wheel",
+      "source distribution"
+    ],
+    "legacy_prediction_max_delta": 0.0,
+    "legacy_resume_prediction_max_delta": 0.0
+  }
+}

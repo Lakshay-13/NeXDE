@@ -457,7 +457,7 @@ class EquationGraph:
                 values[i] = _evaluate(node, tuple(values[j] for j in args), self.xp)
         return values
 
-    def gradients(self, initial, values):
+    def gradients(self, initial, values, *, per_row_coefficients=False):
         adjoints = [None] * len(self.nodes)
         adjoints[self.root] = initial
         for i in range(len(self.nodes) - 1, -1, -1):
@@ -469,7 +469,8 @@ class EquationGraph:
                 yield slot, bar
                 continue
             if i in self.parameter_slots:
-                yield (None, self.parameter_slots[i]), self.xp.sum(bar)
+                coefficient_bar = bar if per_row_coefficients else self.xp.sum(bar)
+                yield (None, self.parameter_slots[i]), coefficient_bar
                 continue
             node, args = self.nodes[i]
             args_values = tuple(values[j] for j in args)

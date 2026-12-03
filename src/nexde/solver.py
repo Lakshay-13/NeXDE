@@ -16,6 +16,7 @@ from ._gpu_jets import gpu_activation
 from ._lbfgs import LBFGS
 from ._meshgraph import MeshJets
 from ._multifidelity import MultiFidelityJets
+from ._readout import ReadoutLeastSquares
 from ._activation import (Activation, ActivationSpec, AdaptiveActivation, activation_name, activation_schedule,
                           adaptive_activation_mode, scaled_affine_pullback, scaled_affines, stage_activations)
 from ._operator import OperatorJets, predict_grid as _operator_grid
@@ -30,6 +31,7 @@ from .mesh import MeshData, _MeshBatch, _pack_mesh_data
 _XLA_BLOCK_UPDATES = 50
 _OBSERVATION_TILE_ROWS = 512
 _MIN_TILED_OBSERVATIONS = 4096
+OPTIMIZERS = ("adam", "lbfgs", "readout")
 
 
 def _point_array(points, backend, dimensions):
@@ -1188,13 +1190,15 @@ def residual_values(model, points, residual, *, normals=None, paired=False):
 
 
 class Trainer:
-    """Minimize full-batch collocation losses with Adam or L-BFGS."""
+    """Minimize full-batch losses with Adam, L-BFGS, or readout refinement."""
 
     def __init__(self, model: FieldModel, terms, *, lr: float | None = None, betas=(.9, .999),
                  epsilon: float = 1e-8, compile: bool | None = None, optimizer: str = "adam",
                  history_size: int = 10, _dynamic_weights: bool = False):
-        if optimizer not in ("adam", "lbfgs"):
-            raise ValueError("optimizer must be adam or lbfgs")
+        if optimizer not in OPTIMIZERS:
+            raise ValueError(f"optimizer must be one of {', '.join(OPTIMIZERS)}")
+        if optimizer == "readout" and (type(model) is not MLP or _dynamic_weights):
+            raise ValueError("the readout optimizer requires a dense MLP and fixed loss weights")
         if type(history_size) is not int or history_size < 1:
             raise ValueError("L-BFGS history_size must be a positive integer")
         if lr is None:
@@ -1218,12 +1222,16 @@ class Trainer:
         self.iteration = 0
         xp = self.backend.xp
         self.compiled = self.backend.kind in ("mlx", "jax") if compile is None else bool(compile)
+        if optimizer == "readout" and self.compiled and self.backend.device in ("cpu", "mps"):
+            raise ValueError(COMPILE_CHOICES)
         self._dynamic_weights = _dynamic_weights
         self._bind_terms(terms)
         with self.backend.scope():
-            self.m = tuple(xp.zeros_like(p) for p in model._state())
-            self.v = tuple(xp.zeros_like(p) for p in model._state())
-            self.backend.evaluate(self.m, self.v)
+            self.m, self.v = (), ()
+            if optimizer != "readout":
+                self.m = tuple(xp.zeros_like(p) for p in model._state())
+                self.v = tuple(xp.zeros_like(p) for p in model._state())
+                self.backend.evaluate(self.m, self.v)
         self._compile_steps()
 
     def _prepare_terms(self, terms):
@@ -1296,9 +1304,15 @@ class Trainer:
         beta1, beta2 = self.betas
         epsilon = self.epsilon
         self._lbfgs = None
+        self._readout = None
         self._training_block = None
         compile_gradient = self.compiled and self.optimizer == "lbfgs"
         self._evaluate_loss_gradient = self.backend.compile(self._loss_and_gradient, compile_gradient)
+        if self.optimizer == "readout":
+            if any(type(group) is not _TermGroup for group in self.groups):
+                raise ValueError("the readout optimizer requires built-in pointwise MSE residuals")
+            self._readout = ReadoutLeastSquares(self.model, self.groups, self.compiled)
+            return
         if self.optimizer == "lbfgs":
             evaluator = self._evaluate_loss_gradient
             if self._dynamic_weights:
@@ -1356,7 +1370,7 @@ class Trainer:
                 self._inspection_corrections = self.backend.array([(0., 1.)] * _XLA_BLOCK_UPDATES)
 
     def replace_terms(self, terms):
-        """Replace the collocation objective, preserving Adam state and resetting L-BFGS history."""
+        """Replace the objective, keeping Adam state and resetting other optimizer state."""
         self._bind_terms(terms)
         self._compile_steps()
 
@@ -1464,6 +1478,13 @@ class Trainer:
 
     def step(self, *, report=True):
         """Take one optimizer step and optionally return its pre-update loss."""
+        if self._readout is not None:
+            with self.backend.scope():
+                parameters, loss = self._readout.advance(self.model._state(), self.lr)
+                self.backend.evaluate(parameters)
+                self.model._set_state(parameters)
+            self.iteration += 1
+            return loss if report else None
         if self._lbfgs is not None:
             loss, _ = self._advance_lbfgs()
             return loss if report else None
@@ -1538,7 +1559,11 @@ class Trainer:
                            "betas": self.betas, "epsilon": self.epsilon, "history_size": self.history_size,
                            "context": self._checkpoint_context, "objective": objective_signature(self.terms)}
         host = self.backend.host
-        if self._lbfgs is None:
+        if self._readout is not None:
+            spec["trainer"]["damping"] = self._readout.damping
+            spec["trainer"]["accepted"] = self._readout.accepted
+            arrays = {}
+        elif self._lbfgs is None:
             arrays = {f"{name}_{i}": host(p) for name in ("m", "v") for i, p in enumerate(getattr(self, name))}
         else:
             head = self._lbfgs.history
@@ -1597,7 +1622,9 @@ class Trainer:
                             raise ValueError(f"invalid checkpoint array {name}_{i}, expected finite values with shape {shape}")
                         return trainer.backend.array(value)
 
-                    if trainer._lbfgs is None:
+                    if trainer._readout is not None:
+                        trainer._readout.restore(state["damping"], state["accepted"], iteration)
+                    elif trainer._lbfgs is None:
                         shapes = tuple(p.shape for p in model._state())
                         trainer.m, trainer.v = (tuple(restore(name, i, shape) for i, shape in enumerate(shapes))
                                                 for name in ("m", "v"))
@@ -1619,7 +1646,7 @@ class Trainer:
             raise ValueError("steps and record_every must be positive integers")
         step = self.step
         default_step = getattr(step, "__func__", None) is Trainer.step
-        use_groups = default_step and self._lbfgs is None
+        use_groups = default_step and self.optimizer == "adam"
         reuse_lbfgs = default_step and self._lbfgs is not None and self._reuse_lbfgs
         group_size, advance = 1, self._advance
         if use_groups and self._training_block is not None:

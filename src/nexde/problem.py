@@ -30,7 +30,7 @@ from .losses import LOSS_NAMES, Loss, normalized_weights
 from .prediction import SolutionSlice, _bind_prediction
 from .repeats import EXECUTORS, RepeatResult, repeat_seeds, run_repeats
 from .sampling import GeneratorInput, PointGenerator, _checked_generator, _draw, _grid_count, _validate_generator
-from .solver import DeepGalerkin, DeepONet, MLP, MultiFidelity, Term, Trainer, load_model, residual_values
+from .solver import OPTIMIZERS, DeepGalerkin, DeepONet, MLP, MultiFidelity, Term, Trainer, load_model, residual_values
 
 if TYPE_CHECKING:
     from .stochastic import _WienerBasis
@@ -552,11 +552,13 @@ def _read_dgm(raw):
                       activation_name(obj.get("output_activation", "identity"), "output_activation"))
 
 
-def _check_network_activations(dgm, operator, multifidelity, settings):
+def _check_network_training(dgm, operator, multifidelity, settings):
     if dgm is not None and settings["activation"] != "tanh" and settings["activation"] != ("tanh",)*len(settings["hidden"]):
         raise ValueError("use dgm gate_activation, candidate_activation, or output_activation instead of training.activation")
     if settings["adaptive_activation"] is not None and any(model is not None for model in (dgm, operator, multifidelity)):
         raise ValueError("training.adaptive_activation requires a dense MLP")
+    if settings["optimizer"] == "readout" and any(model is not None for model in (dgm, operator, multifidelity)):
+        raise ValueError("the readout optimizer requires a dense MLP")
 
 
 @dataclass(frozen=True)
@@ -696,7 +698,7 @@ class Problem:
             if count is not None:
                 raw_training.setdefault(key, count)
         settings = _settings(raw_training)
-        _check_network_activations(dgm, operator, multifidelity, settings)
+        _check_network_training(dgm, operator, multifidelity, settings)
         if settings["accuracy_target"] is not None and reference is None:
             raise ValueError("an accuracy target needs independent reference expressions")
         return cls(axes, tuple(bounds), fields, equations, conditions, reference, settings,
@@ -719,11 +721,13 @@ def _settings(settings):
                          else activation_schedule(activation, len(new["hidden"]), "training.activation"))
     new["adaptive_activation"] = adaptive_activation_mode(
         new["adaptive_activation"], len(new["hidden"]), "training.adaptive_activation")
-    if new["optimizer"] not in ("adam", "lbfgs"):
-        raise ValueError("optimizer must be adam or lbfgs")
+    if new["optimizer"] not in OPTIMIZERS:
+        raise ValueError(f"optimizer must be one of {', '.join(OPTIMIZERS)}")
     if new["sampling"] not in ("random", "latin"):
         raise ValueError("sampling must be random or latin")
     _loss_name(new["loss"])
+    if new["optimizer"] == "readout" and (new["loss"] != "mse" or new["adaptive_every"] is not None):
+        raise ValueError("the readout optimizer requires fixed MSE training terms")
     if new["adaptive_every"] is not None:
         _positive_integer(new["adaptive_every"], "adaptive_every")
     weighting = new["adaptive_weights"]
@@ -965,7 +969,7 @@ def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
                "activation": activation, "adaptive_activation": adaptive_activation}
     overrides.update((name, value) for name, value in options.items() if value is not None)
     cfg = _settings({**problem.training, **overrides})
-    _check_network_activations(problem.dgm, problem.operator, problem.multifidelity, cfg)
+    _check_network_training(problem.dgm, problem.operator, problem.multifidelity, cfg)
     _check_gradient_weighting(problem, cfg)
     if cfg["accuracy_target"] is not None and problem.reference is None:
         raise ValueError("an accuracy target needs independent reference expressions")
@@ -1237,6 +1241,8 @@ def _solve_one(problem, cfg, resume):
                              "accuracy_target": cfg["accuracy_target"], "target_met": target_met}}
     if problem.coefficients:
         report["coefficients"] = model.coefficients
+    if trainer.optimizer == "readout":
+        report["readout"] = {"accepted_steps": trainer._readout.accepted}
     if problem.parameters:
         report["parameter_order"] = problem.parameters
     if operator is not None:

@@ -25,6 +25,7 @@ Install the stable package with `python -m pip install nexde`. Use `nexde[mcp]` 
 - [Time-dependent probability density example](examples/fokker_planck.py)
 - [Inverse SDE from observed moments](examples/stochastic_moments.py)
 - [Adaptive quadrature example](examples/adaptive_quadrature.py)
+- [Joint readout and coefficient refinement](examples/readout_refinement.py)
 - [Feature matrix](docs/feature-matrix.md)
 - [Benchmark protocol](benchmarks/nexde-protocol.md)
 
@@ -92,6 +93,8 @@ Use `mesh_operator_solver` for triangle or tetrahedron data with different mesh 
 Use `--repeats 4 --workers 2` for independent fits. `--seeds 19 27 41 53` sets their order explicitly. Repeat reports contain individual `runs` plus summary statistics. `--checkpoint` creates a directory of per-seed checkpoints in repeat mode. [Repeat API](docs/python.md#repeat-a-fit)
 
 Use `solve(problem, warm_start=fitted_solution)` or `nexde solve target.json --warm-start source.npz` to transfer network weights to a compatible problem. The new solve uses its own optimizer, equations and physical coefficients. [Transfer learning](docs/python.md#reuse-weights-on-a-related-problem)
+
+Set `problem.training.optimizer` to `"readout"` to fit the final dense layer and physical coefficients on fixed pointwise MSE residuals. For a two-stage fit, warm-start from the first solve and copy its fitted coefficients into the second problem's `coefficients`. [Readout refinement](docs/python.md#refine-a-fitted-models-readout)
 
 Exit code 0 denotes a valid request or successful command. Exit code 2 gives a JSON object with `status="error"`, an error type and a message. Exit code 3 gives a completed report with `validation.target_met=false`. `nexde --version` returns the distribution name and version. `--help` prints usage text.
 

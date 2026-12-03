@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The 0.9.4.dev10 preview measures joint readout refinement on the inverse diffusion and coupled inverse field problems. The replay retains the original Adam controls, reports all final losses and independent errors, and charges the staged fit's preparation and refinement. [CPU, Metal, and CUDA readout benchmark](experimental/joint-readout/README.md)
+
 Each comparison fixes workloads, devices, precision, seeds, accuracy gates, and timing rules before scoring. Fresh time includes process startup, preparation, compilation, fitting, and final validation. Warm fitting excludes those setup costs. Time to target charges the work through the first passing check on a held-out field. Final common loss measures the same weighted residual objective. The independent field and coefficient errors qualify the comparison.
 
 ## Newer workflows and compiled controls

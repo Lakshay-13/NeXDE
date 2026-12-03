@@ -1,0 +1,210 @@
+"""Joint least-squares updates of a dense network's final layer and coefficients."""
+
+import math
+
+import numpy as np
+
+from ._activation import scaled_affines
+from .jets import affine, forward, initial_jet
+
+
+_INITIAL_DAMPING = 1e-4
+_MIN_DAMPING = 1e-12
+_MAX_DAMPING = 1e12
+
+
+class _DampedQR:
+    """Solve a column-scaled, damped least-squares system on the fitting device."""
+
+    def __init__(self, backend, rows, columns, compiled):
+        self.backend = backend
+        xp = backend.xp
+        self.identity = backend.array(np.eye(columns))
+        self.zero = xp.zeros_like(self.identity[0])
+        self.portable = backend.kind == "mlx" or backend.device == "mps"
+        if not self.portable:
+            self.solve = backend.compile(self._solve, compiled)
+            return
+        self.rows = backend.array(np.arange(rows + columns))
+        self.columns = backend.array(np.arange(columns + 1))
+        self.positions = self.columns[:-1]
+        self.pivots = (tuple(xp.array(k, dtype=xp.int32) for k in range(columns))
+                       if backend.kind == "mlx" else tuple(range(columns)))
+        enable_compile = compiled and backend.kind == "mlx"
+        self.reflect = backend.compile(self._reflect, enable_compile)
+        self.substitute = backend.compile(self._substitute, enable_compile)
+
+    def _take(self, matrix, pivot, axis):
+        if self.backend.kind == "mlx":
+            return self.backend.xp.take(matrix, pivot, axis=axis)
+        return matrix[pivot] if axis == 0 else matrix[:, pivot]
+
+    def _reflect(self, matrix, pivot):
+        xp = self.backend.xp
+        column = xp.where(self.rows >= pivot, self._take(matrix, pivot, 1), 0)
+        leading = self._take(column, pivot, 0)
+        norm = xp.sqrt(xp.sum(column * column))
+        diagonal = xp.where(leading >= 0, -norm, norm)
+        vector = xp.where(self.rows == pivot, column - diagonal, column)
+        squared_norm = xp.sum(vector * vector)
+        factor = 2 / xp.where(squared_norm > 0, squared_norm, 1)
+        projection = xp.where(self.columns >= pivot, factor * (vector @ matrix), 0)
+        return matrix - vector[:, None] * projection
+
+    def _substitute(self, triangle, rhs, solution, pivot):
+        xp = self.backend.xp
+        row = self._take(triangle, pivot, 0)
+        diagonal = self._take(row, pivot, 0)
+        value = (self._take(rhs, pivot, 0) - row @ solution) / diagonal
+        return xp.where(self.positions == pivot, value, solution)
+
+    def _solve(self, matrix, rhs):
+        backend, xp = self.backend, self.backend.xp
+        if backend.kind == "numpy":
+            return np.linalg.lstsq(matrix, rhs, rcond=None)[0]
+        orthogonal, upper = xp.linalg.qr(matrix, mode="reduced")
+        projected = orthogonal.T @ rhs
+        if backend.kind == "jax":
+            return backend.jax.scipy.linalg.solve_triangular(upper, projected)
+        return xp.linalg.solve_triangular(upper, projected[:, None], upper=True)[:, 0]
+
+    def __call__(self, jacobian, residual, damping):
+        xp = self.backend.xp
+        matrix = xp.concatenate((jacobian, math.sqrt(damping) * self.identity), axis=0)
+        rhs = xp.concatenate((-residual, self.zero))
+        if not self.portable:
+            return self.solve(matrix, rhs)
+
+        augmented = xp.concatenate((matrix, rhs[:, None]), axis=1)
+        for pivot in self.pivots:
+            augmented = self.reflect(augmented, pivot)
+        size = jacobian.shape[1]
+        triangle, reduced = augmented[:size, :size], augmented[:size, -1]
+        solution = self.zero
+        for pivot in reversed(self.pivots):
+            solution = self.substitute(triangle, reduced, solution, pivot)
+        return solution
+
+
+class ReadoutLeastSquares:
+    """Keep the hidden layers fixed and jointly refine the output and PDE coefficients."""
+
+    def __init__(self, model, groups, compiled):
+        self.model = model
+        self.groups = groups
+        self.backend = model.backend
+        self.xp = self.backend.xp
+        self.compiled = compiled
+        self.damping = _INITIAL_DAMPING
+        self.accepted = 0
+        self.readout_start = 2 * (len(model.widths) - 2)
+        self.weight_shape = model.parameters[self.readout_start].shape
+        self.weight_size = math.prod(self.weight_shape)
+        self.bias_end = self.weight_size + self.weight_shape[1]
+        self.coefficient_count = len(model.coefficient_names)
+        self._basis = None
+        self._hidden = None
+        self._qr = None
+        if any(term.loss_function != "mse" or
+               any(graph.maps or any(node.op == "custom" for node, _ in graph.nodes)
+                   for graph in term.graphs)
+               for group in groups for term in group.terms):
+            raise ValueError("the readout optimizer requires built-in pointwise MSE residuals")
+
+    def _prepare(self, parameters):
+        start = self.readout_start
+        hidden = (*parameters[:start], *parameters[start + 2:])
+        if self._hidden is not None and all(a is b for a, b in zip(hidden, self._hidden, strict=True)):
+            return
+        xp = self.xp
+        effective = scaled_affines(parameters, self.model.adaptive_activation)
+        basis = []
+        for group in self.groups:
+            _, tape = forward(effective, group.stack, group.plan, xp, accelerator=group.accelerator,
+                              activations=group.activations)
+            features = tape[-1][0]
+            if features.ndim == 2:
+                features = initial_jet(features, group.plan, xp)
+            basis.extend((term, features[:, a:b]) for term, (a, b) in zip(group.terms, group.ranges))
+        self.backend.evaluate(tuple(features for _, features in basis))
+        self._basis = tuple(basis)
+        self._hidden = hidden
+
+    def _split(self, vector):
+        weights = vector[:self.weight_size].reshape(self.weight_shape)
+        bias = vector[self.weight_size:self.bias_end]
+        coefficients = vector[self.bias_end:] if self.coefficient_count else None
+        return weights, bias, coefficients
+
+    def _columns(self, term, features, jets, graph, values, residual):
+        xp = self.xp
+        parts = dict(graph.gradients(xp.ones_like(residual), values, per_row_coefficients=True))
+        zero = xp.zeros_like(residual)
+        bars = xp.stack([xp.stack([parts.get((slot, output), zero) for output in range(jets.shape[-1])], axis=1)
+                         for slot in range(jets.shape[0])])
+        if term.transform is not None:
+            bars = term.transform.pullback(bars)
+        weights = xp.einsum("snj,snc->njc", features, bars).reshape(residual.shape[0], self.weight_size)
+        columns = (weights, bars[0])
+        if self.coefficient_count:
+            columns += (xp.stack([parts.get((None, k), zero) for k in range(self.coefficient_count)], axis=1),)
+        return xp.concatenate(columns, axis=1)
+
+    def _residual_system(self, vector, linearize):
+        xp = self.xp
+        weights, bias, coefficients = self._split(vector)
+        residuals, matrices = [], []
+        for term, features in self._basis:
+            raw = affine(features, weights, bias, xp)
+            jets = term.transform.forward(raw) if term.transform is not None else raw
+            for graph in term.graphs:
+                values = graph.values(jets, coefficients)
+                residual = values[graph.root]
+                if term.sample_weights is None:
+                    scales = math.sqrt(term.weight / residual.shape[0]) * xp.ones_like(residual)
+                else:
+                    if term.sample_weights.shape != residual.shape:
+                        raise ValueError("sample weights must have one entry per residual row")
+                    scales = xp.sqrt(term.weight * term.sample_weights)
+                residuals.append(scales * residual)
+                if linearize:
+                    columns = self._columns(term, features, jets, graph, values, residual)
+                    matrices.append(scales[:, None] * columns)
+        return xp.concatenate(residuals), xp.concatenate(matrices, axis=0) if linearize else None
+
+    def advance(self, parameters, lr):
+        xp = self.xp
+        count = len(self.model.parameters)
+        self._prepare(parameters[:count])
+        start = self.readout_start
+        columns = (parameters[start].reshape(-1), parameters[start + 1])
+        if self.coefficient_count:
+            columns += (parameters[-1],)
+        vector = xp.concatenate(columns)
+        residual, jacobian = self._residual_system(vector, True)
+        if self._qr is None:
+            self._qr = _DampedQR(self.backend, residual.shape[0], vector.shape[0], self.compiled)
+        norms = xp.sqrt(xp.sum(jacobian * jacobian, axis=0))
+        loss, largest_norm = map(float, self.backend.host(xp.stack((residual @ residual, xp.max(norms)))))
+        if not math.isfinite(loss) or not math.isfinite(largest_norm):
+            raise FloatingPointError("nonfinite residual or Jacobian before readout update")
+        floor = max(1e-8 * largest_norm, 1e-20)
+        scales = xp.where(norms > floor, norms, floor)
+        delta = self._qr(jacobian / scales, residual, self.damping) / scales
+        candidate = vector + lr * delta
+        trial, _ = self._residual_system(candidate, False)
+        candidate_loss = float(self.backend.host(trial @ trial))
+        if not math.isfinite(candidate_loss) or candidate_loss >= loss:
+            self.damping = min(self.damping * 8, _MAX_DAMPING)
+            return parameters, loss
+        weights, bias, coefficients = self._split(candidate)
+        updated = (*parameters[:start], weights, bias, *parameters[start + 2:count])
+        self.accepted += 1
+        self.damping = max(self.damping / 4, _MIN_DAMPING)
+        return updated if coefficients is None else (*updated, coefficients), loss
+
+    def restore(self, damping, accepted, iteration):
+        if (type(damping) not in (float, int) or not _MIN_DAMPING <= damping <= _MAX_DAMPING or
+                type(accepted) is not int or not 0 <= accepted <= iteration):
+            raise ValueError("invalid readout checkpoint state")
+        self.damping, self.accepted = damping, accepted

@@ -196,6 +196,12 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert scaled.structuredContent["report"]["adaptive_activation"] == "layerwise"
             assert len(scaled.structuredContent["report"]["activation_scales"]) == 2
             np.testing.assert_allclose(scaled.structuredContent["values"], [[np.sin(.15), .5*np.cos(.55)]], atol=.015)
+            readout_request = {"problem": example("inverse"), "points": [{"x": .25}, {"x": .75}]}
+            readout_request["problem"]["training"].update(optimizer="readout", lr=1, steps=8)
+            Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(readout_request)
+            readout = await session.call_tool("fit_and_predict", readout_request)
+            assert not readout.isError and readout.structuredContent["report"]["optimizer"] == "readout"
+            np.testing.assert_allclose(readout.structuredContent["values"], [[.5], [1.5]], atol=1e-8)
             from nexde import sample_predict_schema
             sample_request = {"problem": example("inverse"), "points": [[.25], [.5]],
                               "sampling": {"noise": {"residual": .4, "origin": .2, "calibration": .1},

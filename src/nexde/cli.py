@@ -11,7 +11,7 @@ from ._version import __version__
 from .backend import DEVICE_CHOICES, device_info
 from .problem import EXAMPLES, Problem, example, problem_schema, solve, validate_problem
 from .repeats import EXECUTORS
-from .solver import MeshOperator, load_model
+from .solver import OPTIMIZERS, MeshOperator, load_model
 from .tooling import (_mesh_json_values, _mesh_request, capabilities, fit_and_predict, fit_grid_and_predict,
                       fit_grid_predict_schema, fit_mesh_and_predict, fit_mesh_predict_schema,
                       fit_predict_schema, sample_and_predict, sample_predict_schema)
@@ -43,7 +43,7 @@ def _training_arguments(parser):
     parser.add_argument("--repeats", type=int, help="number of independent fits")
     parser.add_argument("--workers", type=int, help="maximum parallel repeat workers")
     parser.add_argument("--executor", choices=EXECUTORS, help="repeat executor")
-    parser.add_argument("--optimizer", choices=("adam", "lbfgs"))
+    parser.add_argument("--optimizer", choices=OPTIMIZERS)
     parser.add_argument("--lr", type=float)
     parser.add_argument("--compile", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--adaptive-activation", choices=ADAPTIVE_ACTIVATIONS,

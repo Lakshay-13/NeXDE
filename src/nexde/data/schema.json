@@ -38,6 +38,15 @@
       }
     },
     {
+      "if": {"required": ["training"], "properties": {"training": {
+        "required": ["optimizer"], "properties": {"optimizer": {"const": "readout"}}
+      }}},
+      "then": {
+        "not": {"anyOf": [{"required": ["operator"]}, {"required": ["multifidelity"]}, {"required": ["dgm"]}]},
+        "properties": {"training": {"properties": {"adaptive_every": {"type": "null"}, "loss": {"const": "mse"}}}}
+      }
+    },
+    {
       "if": {"required": ["sde"]},
       "then": {
         "properties": {"coordinates": {"maxProperties": 1}},
@@ -401,7 +410,7 @@
           "exclusiveMinimum": 0,
           "description": "Defaults to 0.003 for Adam and 1 for L-BFGS."
         },
-        "optimizer": {"enum": ["adam", "lbfgs"], "default": "adam"},
+        "optimizer": {"enum": ["adam", "lbfgs", "readout"], "default": "adam"},
         "history_size": {"type": "integer", "minimum": 1, "default": 10},
         "sampling": {"enum": ["random", "latin"], "default": "random"},
         "loss": {"$ref": "#/$defs/loss"},

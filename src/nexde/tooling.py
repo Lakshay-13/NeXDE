@@ -17,13 +17,14 @@ from .posterior import POSTERIOR_METHODS, sample_posterior
 from .problem import EXAMPLES, Problem, _cloud, problem_schema, solve
 from .repeats import EXECUTORS
 from .sampling import GENERATOR_KINDS
+from .solver import OPTIMIZERS
 
 
 def capabilities() -> dict:
     """List available entry points without loading an optional device runtime."""
     return {"name": "nexde", "version": __version__, "problem_version": 1,
             "examples": list(EXAMPLES), "generators": list(GENERATOR_KINDS), "devices": DEVICE_CHOICES,
-            "executors": list(EXECUTORS),
+            "executors": list(EXECUTORS), "optimizers": list(OPTIMIZERS),
             "activations": list(ACTIVATION_NAMES),
             "adaptive_activations": list(ADAPTIVE_ACTIVATIONS),
             "python_builders": ["solver_1d", "solver_2d", "solver_nd", "bundle_solver", "operator_solver",

@@ -255,6 +255,21 @@ nexde solve target.json --warm-start source.npz --steps 100
 
 Use `resume` to advance an existing optimizer and preserve its sampled objective. Use `warm_start` when the objective changes. [Independent ODE example](../examples/transfer_learning.py)
 
+## Refine a fitted model's readout
+
+Use `optimizer="readout"` to update the final affine layer and trainable physical coefficients together. The optimizer holds hidden parameters fixed and takes damped least-squares steps on the original pointwise MSE residuals. A step is accepted when it lowers the objective on the fixed training cloud. Fixed sample weights and exact output constraints are supported.
+
+```python
+from nexde import solve
+
+warm = solve(problem, steps=200)
+refinement = {**problem, "coefficients": warm.model.coefficients}
+fit = solve(refinement, optimizer="readout", warm_start=warm, steps=20)
+print(fit.report["coefficients"], fit.report["readout"]["accepted_steps"])
+```
+
+The example uses a problem mapping with trainable coefficients. When fitting a forward problem, pass the original mapping to the second call. For a CLI warm start, put the starting coefficients in the new problem JSON and pass `--optimizer readout --warm-start first.npz`. Use `--resume` with a readout checkpoint to restore its damping and accepted-step count. JSON tools select the optimizer through `training.optimizer`. The optimizer uses a dense MLP and built-in pointwise MSE residuals on fixed clouds. [Runnable inverse PDE](../examples/readout_refinement.py)
+
 ## Domains and conditions
 
 Declare coordinate intervals in `coordinates`. Set `geometry` for a box, ball, ellipsoid, polygon, simplex mesh, moving region, or a constructive union, intersection, or difference. `axes` selects the geometry's coordinates. Unselected intervals form a Cartesian product, such as a disk crossed with time. For Python sampling, use `Box`, `Ellipsoid`, `Polygon`, `SimplexMesh`, `MovingGeometry`, `CSG`, `Extrusion`, or supply a `Geometry` subclass with membership and boundary methods.
