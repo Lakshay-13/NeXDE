@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev14
+
+- Add a coupled wave example with auxiliary derivative fields and a learned forcing. The Python, CLI, and MCP workflows use named outputs and first-order compatibility equations. The Python example verifies the original second-order equations on independent points. [Example](examples/derivative_system.py) · [Packaged problem](src/nexde/data/first-order-wave.json)
+
 ## 0.9.4.dev13
 
 - Stop coordinate, Fourier, and mesh fits at a held-out accuracy target through Python, JSON, and MCP. Report the requested and actual update counts for each seed. The low-level trainer also accepts a callback at each recorded loss. [Runnable example](examples/target_stopping.py) · [Python and CLI](docs/python.md#stop-at-a-held-out-target)

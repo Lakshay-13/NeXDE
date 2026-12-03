@@ -127,6 +127,15 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert not coupled.isError and coupled.structuredContent["report"]["validation"]["target_met"]
             assert coupled.structuredContent["fields"] == ["u", "v"]
             np.testing.assert_allclose(coupled.structuredContent["values"], [[.4872, .1193]], atol=.002)
+            wave_problem = await session.call_tool("example_problem", {"name": "first-order-wave"})
+            assert not wave_problem.isError and wave_problem.structuredContent == example("first-order-wave")
+            wave_request = {"problem": wave_problem.structuredContent, "points": [{"x": .5, "t": .5}]}
+            Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(wave_request)
+            wave = await session.call_tool("fit_and_predict", wave_request)
+            assert not wave.isError and wave.structuredContent["report"]["validation"]["target_met"]
+            assert wave.structuredContent["fields"] == ["u", "v", "forcing", "ux", "ut", "vx", "vt"]
+            np.testing.assert_allclose(wave.structuredContent["values"][0],
+                                       [1.625, 0., 1+np.pi**2*1.625, 0., 1.5, -np.pi*1.625, 0.], atol=1e-7)
             operator_request = {"problem": example("operator"), "points": [{"x": .25}, {"x": .5}],
                                 "bind": {"f0": 1., "f1": 1., "f2": 1.}}
             Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(operator_request)

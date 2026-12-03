@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "coordinates": {"x": [0, 1], "t": [0, 1]},
+  "fields": ["u", "v", "forcing", "ux", "ut", "vx", "vt"],
+  "equations": [
+    "D(ut,t) - D(ux,x) - forcing*sin(pi*x)",
+    "D(vt,t) - D(vx,x) - forcing*cos(pi*x)",
+    "u*sin(pi*x) + v*cos(pi*x) - (1+t+t**2/2)",
+    "ux - D(u,x)",
+    "ut - D(u,t)",
+    "vx - D(v,x)",
+    "vt - D(v,t)"
+  ],
+  "conditions": [
+    {
+      "name": "initial_position_and_velocity",
+      "at": {"t": "low"},
+      "residual": ["u-sin(pi*x)", "v-cos(pi*x)", "ut-sin(pi*x)", "vt-cos(pi*x)"],
+      "train_generator": {"type": "grid", "shape": 15}
+    },
+    {
+      "name": "left",
+      "at": {"x": "low"},
+      "residual": ["u", "v-(1+t+t**2/2)"],
+      "train_generator": {"type": "grid", "shape": 13}
+    },
+    {
+      "name": "right",
+      "at": {"x": "high"},
+      "residual": ["u", "v+(1+t+t**2/2)"],
+      "train_generator": {"type": "grid", "shape": 13}
+    }
+  ],
+  "features": [
+    "(1+t+t**2/2)*sin(pi*x)", "(1+t+t**2/2)*cos(pi*x)",
+    "(1+t)*sin(pi*x)", "(1+t)*cos(pi*x)", "1+t+t**2/2"
+  ],
+  "reference": [
+    "(1+t+t**2/2)*sin(pi*x)", "(1+t+t**2/2)*cos(pi*x)", "1+pi**2*(1+t+t**2/2)",
+    "pi*(1+t+t**2/2)*cos(pi*x)", "(1+t)*sin(pi*x)",
+    "-pi*(1+t+t**2/2)*sin(pi*x)", "(1+t)*cos(pi*x)"
+  ],
+  "train_generator": {"type": "gauss_legendre", "shape": [9, 9]},
+  "validation_generator": {"type": "grid", "shape": [15, 13]},
+  "training": {
+    "hidden": [],
+    "optimizer": "readout",
+    "steps": 12,
+    "record_every": 2,
+    "seed": 9533,
+    "accuracy_target": 2e-6,
+    "stop_on_target": true
+  }
+}

@@ -49,6 +49,8 @@ With a held-out reference or operator observations, set `training.accuracy_targe
 
 Use `nexde example coupled-heat` for a PDE system. Declare output names in `fields` and residuals in `equations`. A condition can contain multiple residuals on the same points. For this example, the inputs are `x, t` and the outputs are `u, v`. Send the example and named coordinate rows to `fit_and_predict`, then check each field in `report.validation.field_errors`.
 
+Use `nexde example first-order-wave` for a coupled PDE written with first derivatives. The output includes two physical fields, a learned forcing, and four auxiliary derivative fields. Compatibility equations such as `ut-D(u,t)` link the auxiliary and physical fields. Predictions follow the declared field order. [Worked example](examples/derivative_system.py)
+
 Use `"hammersley"` or `"sobol"` for a seeded collocation design and `{"type":"chebyshev","shape":[12,9]}` for a fixed grid. The shape has one size per unfixed coordinate. Sobol requires the `qmc` installation extra. Read `capabilities.generators` to discover supported names. [Sampler API](docs/python.md#compose-a-solver-from-components)
 
 In `problem.training`, set `adaptive_every` and set `adaptive_weights` to `"residual"`, `"gradient"`, or `"minimax"`. Use `adaptive_sampling=false` to keep the collocation points fixed while changing loss weights. Inspect the final weights in `report.adaptation.final_weights`. [Adaptive fitting](docs/python.md#inverse-fitting-and-optimization)

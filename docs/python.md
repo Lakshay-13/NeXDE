@@ -49,6 +49,14 @@ The solver's generators draw points for global equations and held-out field metr
 
 Generators with a variable count also supply candidates for adaptive collocation, which can request four times the normal interior batch. Fixed-size grids stay fixed while other terms resample. Keep the generator configuration and seeded behavior consistent when resuming. Each `Solver.fit()` starts a fresh fit by default. Pass `resume` to continue saved optimizer state. The returned `Solution` or `RepeatResult` supports prediction, reports, and saving.
 
+### Express a PDE using first-order equations
+
+Declare auxiliary derivative fields alongside the physical fields. For a wave equation, use `D(ut,t)-D(ux,x)-forcing` and add the compatibility equations `ut-D(u,t)` and `ux-D(u,x)`. Conditions can refer to the auxiliary fields, so `ut` can impose the initial velocity. Supply a reference expression for each fitted field to use the validation report. The coupled wave example learns two fields, a common forcing field, and four auxiliary fields. It verifies the original second-order equations on independent points. [Runnable example](../examples/derivative_system.py) · [NeuralPDE formulation](https://docs.sciml.ai/NeuralPDE/stable/tutorials/derivative_neural_network/)
+
+```sh
+nexde demo first-order-wave
+```
+
 ## Choose network activations
 
 Set `activation="sin"` in `Solver`, `solver_1d`, `solver_2d`, `solver_nd`, or `solve` for a shared hidden activation. Pass a sequence with one name per hidden layer for mixed activations. In a problem file use `training.activation`. The defaults are tanh hidden layers and a linear output. [Periodic system in Python](../examples/activation_system.py) · [Packaged JSON](../src/nexde/data/activation-system.json)

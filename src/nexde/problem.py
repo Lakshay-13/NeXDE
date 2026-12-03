@@ -49,7 +49,7 @@ _DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 3
              "repeats": None, "workers": None, "seeds": None, "executor": "auto"}
 EXAMPLES = ("poisson", "heat", "inverse", "beam", "disk", "periodic", "hard-periodic", "interface", "mesh", "moving",
             "bundle", "spherical", "inverse-field", "operator", "stochastic", "stochastic-moments", "fokker-planck",
-            "cubature", "multifidelity", "dgm", "coupled-heat", "activation-system")
+            "cubature", "multifidelity", "dgm", "coupled-heat", "activation-system", "first-order-wave")
 
 
 def _number(value, label):

@@ -71,6 +71,22 @@ def test_nonlocal_examples_return_independent_field_errors():
     assert metrics["fractional_laplacian"] < .012
 
 
+def test_first_order_wave_recovers_physical_and_derivative_fields():
+    workflow = runpy.run_path(str(EXAMPLES / "derivative_system.py"))
+    measured = workflow["run_example"]()
+    assert list(measured["heldout_relative_l2"]) == ["u", "v", "forcing", "ux", "ut", "vx", "vt"]
+    assert max(measured["heldout_relative_l2"].values()) < 1e-5
+    assert max(measured["second_order_residual_relative_l2"].values()) < 1e-5
+    assert measured["report"]["stopped_on_target"]
+    points = [[.19, .32], [.82, .74]]
+    request = {"problem": example("first-order-wave"), "points": [dict(zip(("x", "t"), row)) for row in points]}
+    cli = subprocess.run([sys.executable, "-m", "nexde", "fit-predict", "-"], input=json.dumps(request),
+                         text=True, capture_output=True, timeout=30, check=True)
+    result = json.loads(cli.stdout)
+    assert result["report"]["validation"]["target_met"]
+    np.testing.assert_allclose(result["values"], workflow["exact_fields"](points), rtol=1e-5, atol=1e-7)
+
+
 @pytest.mark.parametrize("device", ["cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx"])
 def test_fractional_inverse_example_recovers_order_and_field(device):
     if not device_info(device)["available"]:
