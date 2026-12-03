@@ -25,7 +25,7 @@ The installed 0.9.3.dev27 replay rechecked DeepXDE and NeuroDiffEq on both CPU w
 
 ## Installed device checks
 
-The full installed 0.9.3.dev35 suite passed 288 tests on macOS and 307 on Linux with live NVIDIA CUDA. The Windows CPU replay passed the Ray inverse and mesh checks. The precision replay used full float32 on Metal and CUDA and records fresh time, warm fit, final loss, and independent error. [MLX precision replay](mlx-precision/RESULTS.md) · [Windows Ray](https://github.com/Lakshay-13/NeXDE/actions/runs/47068115751)
+The full installed 0.9.3.dev35 suite passed 288 tests on macOS and 307 on Linux with live NVIDIA CUDA. A separate CUDA 13 installation passed the precision regression, four native derivative-kernel checks, and the coupled heat example on the workstation's existing CUDA 13 runtime. Two-worker mesh repeats met their accuracy target on Apple and Linux CPU, Metal, CUDA MLX, and Windows Ray. The Windows replay also passed the inverse ODE check with automatic Ray selection. [Installed device records](data/nexde-093dev35-devices.json) · [MLX precision replay](mlx-precision/RESULTS.md) · [Windows Ray](https://github.com/Lakshay-13/NeXDE/actions/runs/47068115751)
 
 The 0.9.3.dev34 Windows run passed all ten native mesh checks and exercised both automatic and explicit Ray selection on Windows x86-64 with CPython 3.12 and Ray 2.60.1. All four inverse ODE seeds reached the field target. The two-seed mesh produced the same predictions in 0.056 s serially and 2.93 s with two Ray workers, including worker setup. [Losses and errors](data/nexde-093dev34-windows-ray.json) · [Windows verification](https://github.com/Lakshay-13/NeXDE/actions/runs/47064606185)
 

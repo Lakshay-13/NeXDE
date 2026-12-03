@@ -1,0 +1,118 @@
+{
+  "version": "0.9.3.dev35",
+  "distributions": {
+    "workflow": "https://github.com/Lakshay-13/NeXDE/actions/runs/47067944046",
+    "wheels": 30,
+    "source_distributions": 1
+  },
+  "windows_ray_workflow": "https://github.com/Lakshay-13/NeXDE/actions/runs/47068115751",
+  "installed_suites": {
+    "macOS": {
+      "passed": 288,
+      "skipped": 66
+    },
+    "Linux": {
+      "passed": 307,
+      "skipped": 47
+    }
+  },
+  "mesh_repeats": {
+    "Apple CPU": {
+      "dtype": "float64",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 0.0,
+      "validation_target_met": true
+    },
+    "Apple Metal": {
+      "dtype": "float32",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 2.980232238769531e-07,
+      "validation_target_met": true
+    },
+    "Linux CPU": {
+      "dtype": "float64",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 0.0,
+      "validation_target_met": true
+    },
+    "NVIDIA CUDA MLX": {
+      "dtype": "float32",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 5.960464477539062e-07,
+      "validation_target_met": true
+    },
+    "Windows CPU": {
+      "dtype": "float64",
+      "executor": "ray",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 0.0,
+      "validation_target_met": true
+    }
+  },
+  "cuda13": {
+    "device": {
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "supported_dtypes": [
+        "float32"
+      ],
+      "available": true,
+      "runtime": "mlx",
+      "native_derivatives": "cuda",
+      "message": null
+    },
+    "packages": {
+      "nexde": "0.9.3.dev35",
+      "mlx": "0.32.5",
+      "mlx-cuda-13": "0.32.5",
+      "nvidia-cuda-runtime": "13.0.96",
+      "nvidia-cublas": "13.1.0.3",
+      "numpy": "2.4.6"
+    },
+    "native_tests_passed": 5,
+    "coupled_heat": {
+      "field_relative_l2": {
+        "u": 0.0009706160131769925,
+        "v": 0.005331773630826865
+      },
+      "final_training_loss": 5.557910117204301e-05,
+      "target_met": true
+    }
+  },
+  "checkpoint_migration": {
+    "wheel_sha256": "c3e11b26b3b10dc4aadf1781fc3d8a6262068b961e546232b535e434135367b2",
+    "nexde": "0.9.3.dev35",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  }
+}
