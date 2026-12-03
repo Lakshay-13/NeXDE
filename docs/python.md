@@ -49,6 +49,31 @@ The solver's generators draw points for global equations and held-out field metr
 
 Generators with a variable count also supply candidates for adaptive collocation, which can request four times the normal interior batch. Fixed-size grids stay fixed while other terms resample. Keep the generator configuration and seeded behavior consistent when resuming. Each `Solver.fit()` starts a fresh fit by default. Pass `resume` to continue saved optimizer state. The returned `Solution` or `RepeatResult` supports prediction, reports, and saving.
 
+## Choose network activations
+
+Set `activation="sin"` in `Solver`, `solver_1d`, `solver_2d`, `solver_nd`, or `solve` for a shared hidden activation. Pass a sequence with one name per hidden layer for mixed activations. In a problem file use `training.activation`. The defaults are tanh hidden layers and a linear output. [Periodic system in Python](../examples/activation_system.py) · [Packaged JSON](../src/nexde/data/activation-system.json)
+
+```python
+from nexde import example, solve
+
+solution = solve(example("activation-system"), activation=("sin", "gelu"))
+print(solution([[0.35, -0.2]]))
+print(solution.model.derivatives([[0.35, -0.2]], [(0, 1), (0, 0, 1, 1)]))
+```
+
+The supported names are `tanh`, `sin`, `sigmoid`, `softplus`, `silu` (`swish`), `relu`, `elu`, `selu`, `gelu`, and `identity` (`linear`). Choose a smooth function for a strong-form equation that uses second or higher derivatives. The piecewise functions use their nonpositive branch at zero. Strong-form derivatives are classical pointwise derivatives on each branch.
+
+| Model | Python options | JSON options |
+|---|---|---|
+| Dense PINN and parameter bundle | `activation` | `training.activation` |
+| DeepONet | `trunk_activation`, `branch_activation` on `operator_solver` | `training.activation`, `operator.branch_activation` |
+| Multi-fidelity | `low_activation`, `correction_activation` on `multifidelity_solver` | `training.activation`, `multifidelity.correction_activation` |
+| Deep Galerkin | `gate_activation`, `candidate_activation`, `output_activation` | The same keys in `dgm` |
+| Fourier operator | `activation` or one name per block | `problem.activation` in a grid request |
+| Mesh operator | One `activation` for all message layers | `problem.activation` in a mesh request |
+
+For multi-fidelity corrections, supply one shared name or one activation specification per correction stage. A stage accepts either a shared name or a name per hidden layer. The Deep Galerkin gate choice also sets the input embedding. Checkpoints store the selected activations, and resume and weight transfer require a matching activation configuration. `nexde capabilities` lists the names for tools.
+
 ## Fit a family of solutions
 
 `bundle_solver(coordinates, parameters, equations, ...)` uses the same condition and generator options as `solver_nd`. It trains one field over parameter ranges. A parameter can represent an initial value, boundary data, a coefficient, or the amplitude of a forcing basis. Call `.bind(**parameters)` on the fitted solution, a single repeat, or the full repeat result to fix inputs. Repeat predictions have shape `(seeds, points, fields)`.
@@ -86,7 +111,7 @@ In JSON, put the sensor names under `parameters`. Set `"operator": {"rank": 3, "
 
 `fourier_operator_solver(coordinates, input_fields, equations, ...)` learns a mapping from complete sampled functions to a solution grid. Each layer combines pointwise mixing and learned Fourier modes across the full domain. Use equation strings, expressions or a callable receiving named symbols, as with `Solver`. Input fields can appear in equations and be differentiated with respect to physical coordinates.
 
-Use `activation="identity"` for a linear Fourier operator, or pass one `"tanh"` or `"identity"` activation name per block. The default uses tanh in all blocks.
+Use `activation="identity"` for a linear Fourier operator, or pass one supported activation name per block. The default uses tanh in all blocks. [Activation names](#choose-network-activations)
 
 ```python
 import numpy as np
@@ -161,7 +186,7 @@ For two-stage training, fit coarse data with `trainable=(True, False)`, then use
 
 ## Fit a Deep Galerkin network
 
-`dgm_solver` selects a tanh coordinate embedding, `layers` gated blocks of the given `width`, and a linear readout for each field. Each block takes the input coordinates or feature map and the preceding hidden state. Native coordinate derivatives pass through both the gates and their products, including mixed and higher derivatives.
+`dgm_solver` selects a coordinate embedding, `layers` gated blocks of the given `width`, and a readout for each field. It defaults to tanh in the embedding, gates and candidates, with a linear readout. Each block takes the input coordinates or feature map and the preceding hidden state. Native coordinate derivatives pass through the gates and their products, including mixed and higher derivatives. [Activation options](#choose-network-activations)
 
 ```python
 from nexde import dgm_solver

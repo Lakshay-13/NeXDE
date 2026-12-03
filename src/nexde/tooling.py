@@ -6,6 +6,7 @@ from dataclasses import replace
 import numpy as np
 from numpy.typing import ArrayLike
 
+from ._activation import ACTIVATION_NAMES
 from ._version import __version__
 from .backend import DEVICE_CHOICES
 from .fourier import FourierData, FourierSolver
@@ -23,6 +24,7 @@ def capabilities() -> dict:
     return {"name": "nexde", "version": __version__, "problem_version": 1,
             "examples": list(EXAMPLES), "generators": list(GENERATOR_KINDS), "devices": DEVICE_CHOICES,
             "executors": list(EXECUTORS),
+            "activations": list(ACTIVATION_NAMES),
             "python_builders": ["solver_1d", "solver_2d", "solver_nd", "bundle_solver", "operator_solver",
                                 "fourier_operator_solver", "mesh_operator_solver", "multifidelity_solver", "dgm_solver", "sde_solver",
                                 "fokker_planck_solver"],
@@ -125,8 +127,8 @@ def fit_grid_predict_schema() -> dict:
         "coefficients": {"type": "object", "additionalProperties": number},
         "modes": {"oneOf": [count, {**vector, "items": index, "contains": count}]}, "width": count, "layers": count,
         "periodic": {"oneOf": [boolean, {**vector, "items": boolean}]}, "positional_encoding": boolean,
-        "activation": {"oneOf": [{"enum": ["tanh", "identity"]},
-                                  {**vector, "items": {"enum": ["tanh", "identity"]}}]},
+        "activation": {"oneOf": [{"enum": list(ACTIVATION_NAMES)},
+                                  {**vector, "items": {"enum": list(ACTIVATION_NAMES)}}]},
         "equation_weight": positive, "observation_weight": positive, "loss": losses, "observation_loss": losses,
         "training": training}, ("coordinates", "input_fields"))
     data = {"inputs": inputs, "observations": by_name, "observation_weights": by_name}
@@ -192,7 +194,7 @@ def fit_mesh_predict_schema() -> dict:
                                               "loss", "observation_loss", "training")},
         "coordinates": {**vector(name, 2, 3), "uniqueItems": True},
         "input_fields": {**vector(name, 0), "uniqueItems": True}, "conditions": vector(condition, 0),
-        "activation": {"enum": ["tanh", "identity"]},
+        "activation": {"enum": list(ACTIVATION_NAMES)},
         "stencil_degree": {"oneOf": [count, {"type": "null"}]}, "stencil_rings": count,
     }, ("coordinates", "input_fields"))
     return {"$schema": grid["$schema"],

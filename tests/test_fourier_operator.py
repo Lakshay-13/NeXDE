@@ -72,11 +72,12 @@ def test_trainable_fourier_mode_has_true_nonlocal_effect_and_new_resolution(acti
     assert abs(model.predict_grid({"f": pulse})[0, 0, 0]) > .10
 
 
-def test_fourier_native_all_weight_and_physical_parameter_gradient():
+@pytest.mark.parametrize("activation", ["tanh", ("gelu", "softplus")])
+def test_fourier_native_all_weight_and_physical_parameter_gradient(activation):
     rng = np.random.default_rng(291)
     x = coordinate(0)
     model = FourierOperator({"x": (0, 1), "y": (0, 2 * math.pi)}, (8, 9), ("f", "k"), ("u", "v"),
-                            modes=(1, 2), layers=2, width=3, periodic=(False, True), seed=78,
+                            modes=(1, 2), layers=2, width=3, periodic=(False, True), seed=78, activation=activation,
                             hard_constraints=(HardConstraint(0, 1-x, x*(1-x)),), coefficients={"alpha": .3})
     points = model.training_points(rng.normal(size=(2, 8, 9, 2)))
     from nexde import coefficient

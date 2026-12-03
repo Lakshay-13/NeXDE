@@ -21,7 +21,12 @@
     },
     {
       "if": {"required": ["dgm"]},
-      "then": {"not": {"anyOf": [{"required": ["operator"]}, {"required": ["multifidelity"]}]}}
+      "then": {
+        "not": {"anyOf": [{"required": ["operator"]}, {"required": ["multifidelity"]}]},
+        "properties": {"training": {"properties": {"activation": {"oneOf": [
+          {"const": "tanh"}, {"type": "array", "items": {"const": "tanh"}}
+        ]}}}}
+      }
     },
     {
       "if": {"required": ["sde"]},
@@ -85,6 +90,8 @@
       "properties": {
         "rank": {"type": "integer", "minimum": 1, "default": 16},
         "branch_hidden": {"type": "array", "items": {"type": "integer", "minimum": 1}, "default": [32, 32]},
+        "branch_activation": {"$ref": "#/$defs/activationSchedule", "default": "tanh",
+                              "description": "Activation shared by the sensor branches. Use training.activation for the trunk."},
         "branches": {
           "type": "array", "minItems": 1,
           "items": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
@@ -109,6 +116,12 @@
           "items": {"type": "array", "items": {"type": "integer", "minimum": 1}},
           "description": "One width array per higher fidelity. Each defaults to [24, 24]."
         },
+        "correction_activation": {
+          "oneOf": [{"$ref": "#/$defs/activation"},
+                    {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/activationSchedule"}}],
+          "default": "tanh",
+          "description": "Activation shared by all correction stages or one specification per stage. Use training.activation for the base."
+        },
         "residual": {"type": "boolean", "default": false,
                      "description": "Add each learned correction to the previous fidelity's prediction."},
         "trainable": {"type": "array", "minItems": 2, "items": {"type": "boolean"},
@@ -118,10 +131,13 @@
     "dgm": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Use the Deep Galerkin architecture with tanh gates and a linear output.",
+      "description": "Use a Deep Galerkin network with configurable gates, candidate updates, and output.",
       "properties": {
         "width": {"type": "integer", "minimum": 1, "default": 32},
-        "layers": {"type": "integer", "minimum": 1, "default": 3}
+        "layers": {"type": "integer", "minimum": 1, "default": 3},
+        "gate_activation": {"$ref": "#/$defs/activation", "default": "tanh"},
+        "candidate_activation": {"$ref": "#/$defs/activation", "default": "tanh"},
+        "output_activation": {"$ref": "#/$defs/activation", "default": "identity"}
       }
     },
     "equations": {
@@ -353,6 +369,8 @@
         "repeats": {"type": ["integer", "null"], "minimum": 1},
         "workers": {"type": ["integer", "null"], "minimum": 1},
         "executor": {"enum": ["auto", "serial", "process", "ray"], "default": "auto"},
+        "activation": {"$ref": "#/$defs/activationSchedule", "default": "tanh",
+                       "description": "Dense hidden activation. For DeepONet this sets the trunk, and for multi-fidelity it sets the base."},
         "hidden": {
           "type": "array",
           "items": {
@@ -418,6 +436,13 @@
     }
   },
   "$defs": {
+    "activation": {
+      "enum": ["tanh", "sin", "sigmoid", "softplus", "silu", "swish", "relu", "elu", "selu", "gelu", "identity", "linear"]
+    },
+    "activationSchedule": {
+      "oneOf": [{"$ref": "#/$defs/activation"}, {"type": "array", "items": {"$ref": "#/$defs/activation"}}],
+      "description": "A shared name or one name per hidden layer. Use smooth activations for higher-order strong-form residuals."
+    },
     "stochastic_moments": {
       "type": "object",
       "required": ["times"],

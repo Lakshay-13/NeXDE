@@ -32,9 +32,11 @@ class MultiFidelityJets:
                           for axes in plan.keys[1:1+plan.first_count]]
                 zero = self.xp.zeros_like(fine_points)
                 self.coordinates = self.xp.stack([fine_points, *slopes, *([zero] * (len(plan.keys)-1-len(slopes)))])
-        self.base_accelerator = _accelerator(backend, kernel_platform, plan, bool(model.low_hidden))
-        self.stage_accelerators = tuple(_accelerator(backend, kernel_platform, plan, bool(hidden))
-                                       for hidden in model.correction_hidden[:len(self.stages)])
+        self.base_activations = model.low_activations
+        self.stage_activations = model.correction_activations[:len(self.stages)]
+        self.base_accelerator = _accelerator(backend, kernel_platform, plan, "tanh" in self.base_activations)
+        self.stage_accelerators = tuple(_accelerator(backend, kernel_platform, plan, "tanh" in activations)
+                                       for activations in self.stage_activations)
         self.zero_bias = backend.array(np.zeros(self.width)) if self.stages else None
         transforms = [[] for _ in range(len(self.stages)+1)]
         for constraint in model.hard_constraints:
@@ -52,17 +54,17 @@ class MultiFidelityJets:
     def forward_levels(self, parameters, *, retain=True):
         xp, plan = self.xp, self.plan
         base, base_tape = forward(parameters[self.base], self.inputs, plan, xp, retain=retain,
-                                  accelerator=self.base_accelerator)
+                                  accelerator=self.base_accelerator, activations=self.base_activations)
         transform = self.transforms[0]
         values = [base if transform is None else transform.forward(base)]
         tapes = []
-        for (linear, nonlinear, gate_index), accelerator, transform, count in zip(
-                self.stages, self.stage_accelerators, self.transforms[1:], self.counts[1:]):
+        for (linear, nonlinear, gate_index), accelerator, activations, transform, count in zip(
+                self.stages, self.stage_accelerators, self.stage_activations, self.transforms[1:], self.counts[1:]):
             previous = values[-1][:, :count]
             inputs = xp.concatenate((self.coordinates[:, :count], previous), axis=-1)
             affine, affine_tape = forward(parameters[linear], inputs, plan, xp, retain=retain)
             correction, correction_tape = forward((*parameters[nonlinear], self.zero_bias), inputs, plan, xp,
-                                                   retain=retain, accelerator=accelerator)
+                                                   retain=retain, accelerator=accelerator, activations=activations)
             gates = xp.tanh(parameters[gate_index])
             if self.residual:
                 value = previous + .1 * (gates[0] * affine + gates[1] * correction)

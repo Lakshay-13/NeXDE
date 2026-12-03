@@ -143,12 +143,13 @@ def test_message_passing_is_permutation_equivariant_and_batch_independent():
     assert np.any(influenced[1:] > 1e-6)
 
 
-def test_native_graph_adjoint_matches_a_finite_difference():
+@pytest.mark.parametrize("activation", ["tanh", "sigmoid"])
+def test_native_graph_adjoint_matches_a_finite_difference(activation):
     rng = np.random.default_rng(845)
     mesh = triangles(5, 6, 94)
     x, y = mesh.vertices.T
     data = MeshData(mesh, {"f": x*y + .3*x})
-    model = MeshOperator(("x", "y"), ("f",), width=5, layers=2, seed=591, coefficients={"k": .42})
+    model = MeshOperator(("x", "y"), ("f",), width=5, layers=2, seed=591, coefficients={"k": .42}, activation=activation)
     batch = model.training_points(data)
     u, f, k = field(), field(1), coefficient("k")
     trainer = Trainer(model, [Term(batch, (k*u.d(0,1)-f.d(0), u.d(1)+u*u), weight=.6),

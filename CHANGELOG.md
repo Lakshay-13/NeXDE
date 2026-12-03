@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.4.dev6
+
+- Select a shared or per-layer activation for dense, DeepONet and multi-fidelity models. Deep Galerkin adds separate gate, candidate and output choices. Fourier blocks and mesh message passing accept the same built-in names. [Activation API](docs/python.md#choose-network-activations)
+- Differentiate the selected activations analytically through mixed partials and training. Save activation settings in checkpoints and expose them to Python, JSON, CLI and MCP. [Coupled periodic PDE](examples/activation_system.py)
+
 ## 0.9.4.dev5
 
 - Share dense matrix products across collocation groups in eligible forward CUDA XLA Adam fits. Preserve sparse readouts and each group's derivative plan and loss weights. [Paired performance and accuracy records](benchmarks/experimental/grouped-xla/README.md)

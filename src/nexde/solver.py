@@ -16,6 +16,7 @@ from ._gpu_jets import gpu_activation
 from ._lbfgs import LBFGS
 from ._meshgraph import MeshJets
 from ._multifidelity import MultiFidelityJets
+from ._activation import Activation, ActivationSpec, activation_name, activation_schedule, stage_activations
 from ._operator import OperatorJets, predict_grid as _operator_grid
 from .backend import Backend, _cuda_xla_combines_affines
 from .constraints import BoundConstraints, FeatureMap, HardConstraint, fixed_graph
@@ -37,12 +38,12 @@ def _point_array(points, backend, dimensions):
     return array
 
 
-@lru_cache(maxsize=1)
-def _jax_value_prediction(jax, xp):
+@lru_cache(maxsize=16)
+def _jax_value_prediction(jax, xp, activations):
     plan = JetPlan.from_derivatives((), 0)
 
     def evaluate(parameters, points):
-        jet, _ = forward(parameters, points, plan, xp, retain=False)
+        jet, _ = forward(parameters, points, plan, xp, retain=False, activations=activations)
         return jet[0]
 
     return jax.jit(evaluate)
@@ -116,7 +117,7 @@ class _FieldModel:
             points = _point_array(points, self.backend, self.input_dimensions)
             if (requested and len(plan.keys) == 1 and self.backend.kind == "jax"
                     and type(self) is MLP and self.feature_map is None and not self.hard_constraints):
-                evaluate = _jax_value_prediction(self.backend.jax, self.backend.xp)
+                evaluate = _jax_value_prediction(self.backend.jax, self.backend.xp, self.activations)
                 return {(): self.backend.host(evaluate(self.parameters, points))}
             stack = self._inputs(points, plan)
             values = self._predict_jets(self.parameters, stack, plan)
@@ -132,7 +133,7 @@ class _FieldModel:
         return self.feature_map.stack(points, plan, self.backend)
 
     def _predict_jets(self, parameters, stack, plan):
-        values, _ = forward(parameters, stack, plan, self.backend.xp, retain=False)
+        values, _ = forward(parameters, stack, plan, self.backend.xp, retain=False, activations=self.activations)
         return values
 
     def _output_transform(self, points, plan, fields=None):
@@ -175,11 +176,11 @@ class _FieldModel:
 
 
 class MLP(_FieldModel):
-    """Dense network with tanh hidden layers and a linear output layer."""
+    """Dense network with configurable hidden layers and a linear output."""
 
     def __init__(self, widths, *, device="cpu", dtype=None, seed=0, parameters=None,
                  coefficients: Mapping[str, float] | None = None, hard_constraints=(),
-                 feature_map: FeatureMap | None = None):
+                 feature_map: FeatureMap | None = None, activation: ActivationSpec = "tanh"):
         self.widths = tuple(widths)
         if len(self.widths) < 2 or any(not isinstance(w, int) or w < 1 for w in self.widths):
             raise ValueError("widths must contain positive input and output dimensions")
@@ -190,10 +191,16 @@ class MLP(_FieldModel):
         self.input_dimensions = self.widths[0] if feature_map is None else feature_map.dimensions
         self.output_dimensions = self.widths[-1]
         self._has_hidden = len(self.widths) > 2
+        self.activations = activation_schedule(activation, len(self.widths)-2)
         self._initialize((self.widths,), device, dtype, seed, parameters, coefficients, hard_constraints)
 
+    def _architecture(self):
+        return {"widths": self.widths, "activation": self.activations}
+
     def _checkpoint_spec(self):
-        return {"format": "pinnfit-1", "widths": self.widths, **self._checkpoint_data()}
+        if all(name == "tanh" for name in self.activations):
+            return {"format": "pinnfit-1", "widths": self.widths, **self._checkpoint_data()}
+        return {"format": "nexde-dense-1", **self._architecture(), **self._checkpoint_data()}
 
     @classmethod
     def _from_checkpoint(cls, file, spec, device, dtype):
@@ -208,7 +215,8 @@ class MLP(_FieldModel):
             count = 2 * (len(widths) - 1)
         except (KeyError, TypeError) as error:
             raise ValueError("checkpoint is missing model widths") from error
-        return cls(widths, **cls._restore_kwargs(file, spec, device, dtype, count, "feature_map"))
+        return cls(widths, activation=spec.get("activation", "tanh"),
+                   **cls._restore_kwargs(file, spec, device, dtype, count, "feature_map"))
 
 
 class DeepONet(_FieldModel):
@@ -221,6 +229,7 @@ class DeepONet(_FieldModel):
     def __init__(self, coordinates: int, sensors: int, outputs: int = 1, *,
                  rank: int = 16, trunk_hidden: Sequence[int] = (32, 32),
                  branch_hidden: Sequence[int] = (32, 32), branches: Sequence[Sequence[int]] | None = None,
+                 trunk_activation: ActivationSpec = "tanh", branch_activation: ActivationSpec = "tanh",
                  trunk_features: FeatureMap | None = None, device: str = "cpu", dtype: str | None = None,
                  seed: int = 0, parameters=None, coefficients: Mapping[str, float] | None = None,
                  hard_constraints: Sequence[HardConstraint] = ()):
@@ -243,14 +252,16 @@ class DeepONet(_FieldModel):
         self.input_dimensions, self.output_dimensions = coordinates + sensors, outputs
         self.branches = tuple(tuple(group) for group in branches)
         self.trunk_hidden, self.branch_hidden = tuple(trunk_hidden), tuple(branch_hidden)
+        self.trunk_activations = activation_schedule(trunk_activation, len(self.trunk_hidden), "trunk_activation")
+        self.branch_activations = activation_schedule(branch_activation, len(self.branch_hidden), "branch_activation")
         self.feature_map = trunk_features
         self._has_hidden = bool(self.trunk_hidden or self.branch_hidden)
         trunk_width = len(trunk_features.features) if trunk_features is not None else coordinates
         self._factors = ((tuple(range(coordinates)), (trunk_width, *self.trunk_hidden, outputs * rank),
-                          trunk_features),
+                          trunk_features, self.trunk_activations),
                          *((tuple(coordinates + i for i in group), (len(group), *self.branch_hidden, outputs * rank),
-                            None) for group in self.branches))
-        self._initialize(tuple(widths for _, widths, _ in self._factors), device, dtype, seed, parameters, coefficients,
+                            None, self.branch_activations) for group in self.branches))
+        self._initialize(tuple(widths for _, widths, _, _ in self._factors), device, dtype, seed, parameters, coefficients,
                          hard_constraints, extras=((self.output_dimensions,),))
 
     def _inputs(self, points, plan):
@@ -284,14 +295,15 @@ class DeepONet(_FieldModel):
     def _architecture(self):
         return {"coordinates": self.coordinates, "sensors": self.sensors, "outputs": self.output_dimensions,
                 "rank": self.rank, "trunk_hidden": self.trunk_hidden, "branch_hidden": self.branch_hidden,
-                "branches": self.branches}
+                "branches": self.branches, "trunk_activation": self.trunk_activations,
+                "branch_activation": self.branch_activations}
 
     def _checkpoint_spec(self):
         return {"format": "nexde-operator-1", "architecture": self._architecture(), **self._checkpoint_data()}
 
     @classmethod
     def _from_checkpoint(cls, file, spec, device, dtype):
-        if spec.get("format") in (None, "pinnfit-1"):
+        if spec.get("format") in (None, "pinnfit-1", "nexde-dense-1"):
             raise ValueError("use MLP.load or load_model for a dense-network checkpoint")
         if spec.get("format") != "nexde-operator-1":
             raise ValueError("use load_model for a checkpoint from another network architecture")
@@ -316,6 +328,8 @@ class MultiFidelity(_FieldModel):
     def __init__(self, dimensions: int, fields_per_level: int = 1, *,
                  low_hidden: Sequence[int] = (32, 32),
                  correction_hidden: Sequence[Sequence[int]] = ((24, 24),),
+                 low_activation: ActivationSpec = "tanh",
+                 correction_activation: Activation | Sequence[ActivationSpec] = "tanh",
                  residual: bool = False, trainable: Sequence[bool] | None = None,
                  device: str = "cpu", dtype: str | None = None, seed: int = 0, parameters=None,
                  coefficients: Mapping[str, float] | None = None,
@@ -343,6 +357,8 @@ class MultiFidelity(_FieldModel):
         self.feature_map = feature_map
         self.low_hidden = tuple(low_hidden)
         self.correction_hidden = tuple(map(tuple, correction_hidden))
+        self.low_activations = activation_schedule(low_activation, len(self.low_hidden), "low_activation")
+        self.correction_activations = stage_activations(correction_activation, self.correction_hidden)
         self.residual, self.trainable = residual, tuple(trainable)
         self._has_hidden = bool(self.low_hidden or any(self.correction_hidden))
         features = dimensions if feature_map is None else len(feature_map.features)
@@ -389,7 +405,8 @@ class MultiFidelity(_FieldModel):
     def _architecture(self):
         return {"dimensions": self.input_dimensions, "fields_per_level": self.fields_per_level,
                 "low_hidden": self.low_hidden, "correction_hidden": self.correction_hidden,
-                "residual": self.residual, "trainable": self.trainable}
+                "residual": self.residual, "trainable": self.trainable, "low_activation": self.low_activations,
+                "correction_activation": self.correction_activations}
 
     def _checkpoint_spec(self):
         return {"format": "nexde-multifidelity-1", "architecture": self._architecture(), **self._checkpoint_data()}
@@ -407,7 +424,7 @@ class MultiFidelity(_FieldModel):
 
 
 class DeepGalerkin(_FieldModel):
-    """Tanh embedding, gated Deep Galerkin layers, and a linear field readout.
+    """Gated Deep Galerkin layers with configurable embedding, gates and readout.
 
     Every gated block takes the same model inputs as well as the preceding
     hidden state. Coordinate derivatives and parameter adjoints are evaluated
@@ -415,6 +432,8 @@ class DeepGalerkin(_FieldModel):
     """
 
     def __init__(self, dimensions: int, outputs: int = 1, *, width: int = 32, layers: int = 3,
+                 gate_activation: Activation = "tanh", candidate_activation: Activation = "tanh",
+                 output_activation: Activation = "identity",
                  device: str = "cpu", dtype: str | None = None, seed: int = 0, parameters=None,
                  coefficients: Mapping[str, float] | None = None, hard_constraints: Sequence[HardConstraint] = (),
                  feature_map: FeatureMap | None = None):
@@ -425,6 +444,9 @@ class DeepGalerkin(_FieldModel):
             raise ValueError("feature map dimensions must match the input dimensions")
         self.input_dimensions, self.output_dimensions = dimensions, outputs
         self.width, self.layers, self.feature_map = width, layers, feature_map
+        self.gate_activation = activation_name(gate_activation, "gate_activation")
+        self.candidate_activation = activation_name(candidate_activation, "candidate_activation")
+        self.output_activation = activation_name(output_activation, "output_activation")
         self._has_hidden = True
         features = dimensions if feature_map is None else len(feature_map.features)
         joined = features + width
@@ -440,7 +462,8 @@ class DeepGalerkin(_FieldModel):
 
     def _architecture(self):
         return {"dimensions": self.input_dimensions, "outputs": self.output_dimensions,
-                "width": self.width, "layers": self.layers}
+                "width": self.width, "layers": self.layers, "gate_activation": self.gate_activation,
+                "candidate_activation": self.candidate_activation, "output_activation": self.output_activation}
 
     def _checkpoint_spec(self):
         return {"format": "nexde-dgm-1", "architecture": self._architecture(), **self._checkpoint_data()}
@@ -475,7 +498,7 @@ class FourierOperator(_FieldModel):
     def __init__(self, coordinates: Mapping[str, Sequence[float]], grid_shape: Sequence[int],
                  input_fields: Sequence[str], fields: Sequence[str] = ("u",), *, modes: int | Sequence[int] = 3,
                  width: int = 16, layers: int = 2, periodic: bool | Sequence[bool] = False,
-                 positional_encoding: bool = True, activation: str | Sequence[str] = "tanh",
+                 positional_encoding: bool = True, activation: ActivationSpec = "tanh",
                  device: str = "cpu", dtype: str | None = None,
                  seed: int = 0, parameters=None, coefficients=None, hard_constraints=()):
         if not isinstance(coordinates, Mapping) or not coordinates:
@@ -505,9 +528,7 @@ class FourierOperator(_FieldModel):
         self._check_resolution(shape)
         if type(width) is not int or width < 1 or type(layers) is not int or layers < 1:
             raise ValueError("width and layers must be positive integers")
-        self.activations = (activation,) * layers if isinstance(activation, str) else tuple(activation)
-        if len(self.activations) != layers or any(name not in ("tanh", "identity") for name in self.activations):
-            raise ValueError("activation needs 'tanh', 'identity', or one such name for each Fourier block")
+        self.activations = activation_schedule(activation, layers, "Fourier activation")
         if type(positional_encoding) is not bool:
             raise ValueError("positional_encoding must be a boolean")
         self.positional_encoding = positional_encoding
@@ -630,7 +651,7 @@ class MeshOperator(_FieldModel):
     """Learn mappings between nodal fields on variable triangular or tetrahedral meshes."""
 
     def __init__(self, coordinates: Sequence[str], input_fields: Sequence[str], fields: Sequence[str] = ("u",), *,
-                 width: int = 32, layers: int = 2, activation: str = "tanh", positional_encoding: bool = True,
+                 width: int = 32, layers: int = 2, activation: Activation = "tanh", positional_encoding: bool = True,
                  stencil_degree: int | None = None, stencil_rings: int = 4, device: str = "cpu",
                  dtype: str | None = None, seed: int = 0, parameters=None, coefficients=None, hard_constraints=()):
         self.coordinate_names = FourierOperator._names(coordinates, "coordinates")
@@ -643,8 +664,8 @@ class MeshOperator(_FieldModel):
         FourierOperator._names((*self.coordinate_names, *self.input_fields, *self.fields), "mesh axes and fields")
         if type(width) is not int or width < 1 or type(layers) is not int or layers < 1:
             raise ValueError("width and layers must be positive integers")
-        if activation not in ("tanh", "identity") or type(positional_encoding) is not bool:
-            raise ValueError("mesh activation must be tanh or identity and positional_encoding must be boolean")
+        if type(positional_encoding) is not bool:
+            raise ValueError("positional_encoding must be a boolean")
         if stencil_degree is not None and (type(stencil_degree) is not int or stencil_degree < 1):
             raise ValueError("stencil_degree must be a positive integer")
         if type(stencil_rings) is not int or stencil_rings < 1:
@@ -652,7 +673,8 @@ class MeshOperator(_FieldModel):
         self.input_dimensions = self.spatial_dimensions + len(self.input_fields)
         self.output_dimensions = len(self.fields)
         self.residual_dimensions = self.output_dimensions + len(self.input_fields)
-        self.width, self.layers, self.activation = width, layers, activation
+        self.width, self.layers = width, layers
+        self.activation = activation_name(activation, "mesh activation")
         self.positional_encoding = positional_encoding
         self.stencil_degree, self.stencil_rings = stencil_degree, stencil_rings
         self.feature_map, self._has_hidden = None, True
@@ -893,10 +915,12 @@ def _group_points(terms, backend):
 
 
 class _TermGroup:
-    def __init__(self, plan, terms, backend, *, kernel_platform=None, operator=None, shared_points=False, bound_operator=None):
+    def __init__(self, plan, terms, backend, *, kernel_platform=None, operator=None, shared_points=False,
+                 bound_operator=None, activations=()):
         self.plan = plan
         self.terms = tuple(terms)
         self.xp = backend.xp
+        self.activations = activations
         self.output_slots = None
         if operator is None and backend.kind in ("numpy", "jax") and all(term.transform is None for term in self.terms):
             used = {axes for term in self.terms for graph in term.graphs for _, axes in graph.fields}
@@ -904,7 +928,7 @@ class _TermGroup:
                 self.output_slots = tuple(k for k, axes in enumerate(plan.keys) if axes in used)
         # Keep large stencils on the general graph to bound shader complexity.
         self.accelerator = (gpu_activation(self.xp, kernel_platform, plan.first_count, plan.pairs, plan.univariate_order)
-                            if operator is None and kernel_platform and 1 < len(plan.keys) <= 16
+                            if operator is None and kernel_platform and "tanh" in activations and 1 < len(plan.keys) <= 16
                             and (not plan.chain or plan.univariate_order) else None)
         self.shared_points = shared_points
         if shared_points:
@@ -929,7 +953,7 @@ class _TermGroup:
     def loss_and_gradient(self, parameters, coefficients=None, weights=None):
         if self.operator is None:
             jet, tape = forward(parameters, self.stack, self.plan, self.xp, accelerator=self.accelerator,
-                                output_slots=self.output_slots)
+                                output_slots=self.output_slots, activations=self.activations)
         else:
             jet, tape = self.operator.forward(parameters)
         loss, adjoint, coefficient_bar = self.loss_and_adjoint(jet, coefficients, weights)
@@ -945,7 +969,8 @@ class _TermGroup:
     def loss(self, parameters, coefficients=None, weights=None):
         if self.operator is None:
             jet, _ = forward(parameters, self.stack, self.plan, self.xp,
-                             retain=False, accelerator=self.accelerator, output_slots=self.output_slots)
+                             retain=False, accelerator=self.accelerator, output_slots=self.output_slots,
+                             activations=self.activations)
         else:
             jet, _ = self.operator.forward(parameters, retain=False)
         total = 0
@@ -1179,6 +1204,7 @@ class Trainer:
             return _prepare_coupled_terms(terms, self.model)
         kernel = self.backend.gpu_kernel if self.compiled and self.model._has_hidden else None
         operator = self.model if isinstance(self.model, (DeepONet, MultiFidelity, DeepGalerkin)) else None
+        activations = self.model.activations if operator is None else ()
         share_fidelities = isinstance(self.model, MultiFidelity) and self.backend.kind == "mlx"
         tile_observations = (isinstance(self.model, MultiFidelity) and self.backend.kind == "numpy"
                              and self.backend.dtype_name == "float64" and sys.platform == "linux")
@@ -1204,7 +1230,8 @@ class Trainer:
                 if share_fidelities and any(term.components != prepared[0].components for term in prepared[1:]):
                     group = _SharedFidelityGroup(plan, prepared, self.model, kernel)
                 else:
-                    group = _TermGroup(plan, prepared, self.backend, kernel_platform=kernel, operator=operator)
+                    group = _TermGroup(plan, prepared, self.backend, kernel_platform=kernel, operator=operator,
+                                       activations=activations)
                 groups.append(group)
         return terms, (*groups, *projected)
 
@@ -1226,6 +1253,7 @@ class Trainer:
         self._grouped_affines = (
             self.compiled and self.optimizer == "adam" and _cuda_xla_combines_affines(self.backend.device)
             and type(self.model) is MLP and self.model._has_hidden
+            and all(name == "tanh" for name in self.model.activations)
             and len(groups) > 1 and not self.model.coefficient_names
             and all(type(group) is _TermGroup and group.operator is None and not group.shared_points for group in groups)
             and any(group.output_slots is not None for group in groups)

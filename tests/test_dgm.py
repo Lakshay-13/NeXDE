@@ -13,13 +13,17 @@ from nexde import (DeepGalerkin, FeatureMap, HardConstraint, Term, Trainer, capa
                    problem_schema, sample_posterior, solve, validate_problem)
 
 
-def test_dgm_gates_and_mixed_derivatives_match_torch():
+@pytest.mark.parametrize("custom", [False, True])
+def test_dgm_gates_and_mixed_derivatives_match_torch(custom):
     torch = pytest.importorskip("torch")
     rng = np.random.default_rng(391)
     sample = rng.uniform(-.7, .7, (9, 2))
     x, y = coordinate(0), coordinate(1)
     a, b = field(0), field(1)
     model = DeepGalerkin(2, outputs=2, width=4, layers=2, coefficients={"k": .57}, seed=15,
+                         gate_activation="sigmoid" if custom else "tanh",
+                         candidate_activation="sin" if custom else "tanh",
+                         output_activation="gelu" if custom else "identity",
                          feature_map=FeatureMap(2, (x-.1*y, x*y, y+.3*x*x)),
                          hard_constraints=(HardConstraint(0, .3*x*y, 1+.17*x*x),))
     mass = np.arange(1., len(sample)+1)
@@ -33,14 +37,16 @@ def test_dgm_gates_and_mixed_derivatives_match_torch():
     inputs = torch.stack((tx-.1*ty, tx*ty, ty+.3*tx*tx), dim=1)
     params = tuple(torch.tensor(v, requires_grad=True) for v in model.host_parameters())
     k = torch.tensor(.57, dtype=source.dtype, requires_grad=True)
-    state = torch.tanh(inputs@params[0]+params[1])
+    gate = torch.sigmoid if custom else torch.tanh
+    candidate_function = torch.sin if custom else torch.tanh
+    state = gate(inputs@params[0]+params[1])
     for i in (2, 6):
         joined = torch.cat((inputs, state), dim=1)
-        update, forget, reset = (torch.tanh(joined@w+off) for w, off in
-                                 zip(params[i].split(4, dim=1), params[i+1].split(4)))
-        candidate = torch.tanh(torch.cat((inputs, state*reset), dim=1)@params[i+2]+params[i+3])
+        update, forget, reset = (gate(joined@w+off) for w, off in zip(params[i].split(4, dim=1), params[i+1].split(4)))
+        candidate = candidate_function(torch.cat((inputs, state*reset), dim=1)@params[i+2]+params[i+3])
         state = (1-forget)*candidate + update*state
-    out0, out1 = (state@params[-2]+params[-1]).T
+    output = state@params[-2]+params[-1]
+    out0, out1 = (torch.nn.functional.gelu(output) if custom else output).T
     out0 = .3*tx*ty + (1.+.17*tx*tx)*out0
 
     def derivative(value, axes):

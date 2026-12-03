@@ -1,0 +1,18 @@
+{
+  "case": {"name": "periodic-two-field-sin-gelu", "points": 4096, "field_error": 0.025},
+  "widths": [4, 32, 32, 2],
+  "seeds": [84131, 84163, 84211],
+  "validation_points": 1024,
+  "steps": 1000,
+  "batch_updates": 50,
+  "validation_every": 100,
+  "learning_rates": [[0, 0.003], [750, 0.001]],
+  "paired_relative_error_multiplier": 1.1,
+  "paired_relative_error_floor": 0.00001,
+  "maximum_total_ratio": 0.85,
+  "devices": {
+    "cpu": {"dtype": "float64", "candidates": ["cpu", "cpu-xla"], "controls": ["jax-hessian", "deepxde"]},
+    "metal": {"dtype": "float32", "candidates": ["metal"], "controls": ["mlx-hessian", "deepxde"]},
+    "cuda": {"dtype": "float32", "candidates": ["cuda-mlx", "cuda-xla"], "controls": ["jax-hessian", "mlx-hessian", "deepxde"]}
+  }
+}

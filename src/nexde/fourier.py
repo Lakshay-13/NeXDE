@@ -10,6 +10,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import ArrayLike
 
+from ._activation import ActivationSpec
 from .expression import field
 from .formulation import Condition, Residual
 from .losses import Loss, normalized_weights
@@ -156,7 +157,7 @@ class FourierSolver:
                  conditions: Sequence[Condition | Mapping] = (), hard_constraints: Mapping | None = None,
                  coefficients: Mapping[str, float] | None = None, modes: int | Sequence[int] = 3,
                  width: int = 16, layers: int = 2, periodic: bool | Sequence[bool] = False,
-                 positional_encoding: bool = True, activation: str | Sequence[str] = "tanh",
+                 positional_encoding: bool = True, activation: ActivationSpec = "tanh",
                  equation_weight: float = 1., observation_weight: float = 1.,
                  loss: str | Loss = "mse", observation_loss: str | Loss = "mse", training: Mapping | None = None):
         coordinates = _mapping(coordinates, "coordinates")

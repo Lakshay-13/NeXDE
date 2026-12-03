@@ -7,6 +7,7 @@ import sys
 
 import numpy as np
 
+from ._activation import activation_derivatives
 from ._gpu_mesh import launch_mesh_kernel, mesh_kernel
 from .constraints import BoundConstraints
 from .jets import JetPlan, _CPU_TANH, _cpu_compatible, _cpu_jets
@@ -228,7 +229,7 @@ class _MessagePassing:
     def __init__(self, model, nodes, positions, edges, degree):
         backend, self.width = model.backend, model.width
         self.xp, self.layers = backend.xp, model.layers
-        self.activation = model.activation == "tanh"
+        self.activation = model.activation
         self.receiver = _RowSum(edges[:, 0], len(nodes), backend)
         self.sender = _RowSum(edges[:, 1], len(nodes), backend)
         self.mean_scale = backend.array(1 / degree[:, None])
@@ -238,23 +239,29 @@ class _MessagePassing:
         self.edges = self.xp.concatenate((offsets, length), axis=1)
         backend.evaluate(self.nodes, self.edges, self.mean_scale)
 
-    def _activate(self, update):
-        if not self.activation:
-            return update
+    def _activate(self, update, retain):
+        if self.activation == "identity":
+            return update, None
+        if self.activation != "tanh":
+            values = activation_derivatives(self.activation, update, int(retain), self.xp)
+            return values[0], values[1] if retain else None
         if self.xp is np and _CPU_TANH is not None and _cpu_compatible(update):
             result = np.empty_like(update)
             _CPU_TANH(update, result)
-            return result
-        return self.xp.tanh(update)
+        else:
+            result = self.xp.tanh(update)
+        return result, result
 
-    def _activation_transpose(self, value, adjoint):
-        if not self.activation:
+    def _activation_transpose(self, cache, adjoint):
+        if self.activation == "identity":
             return adjoint
-        if self.xp is np and _scale_tanh_gradient is not None and _cpu_compatible(value) and _cpu_compatible(adjoint):
+        if self.activation != "tanh":
+            return adjoint * cache
+        if self.xp is np and _scale_tanh_gradient is not None and _cpu_compatible(cache) and _cpu_compatible(adjoint):
             result = np.empty_like(adjoint)
-            _scale_tanh_gradient(value, adjoint, result)
+            _scale_tanh_gradient(cache, adjoint, result)
             return result
-        return adjoint * (1 - value*value)
+        return adjoint * (1 - cache*cache)
 
     def forward(self, parameters, retain):
         nodes = self.nodes @ parameters[0] + parameters[1]
@@ -274,13 +281,13 @@ class _MessagePassing:
                     update += ends[:, self.width:][target]
             else:
                 update = update + edge_bias + ends[:, :self.width][source] + ends[:, self.width:][target]
-            edge_update = self._activate(update)
+            edge_update, edge_cache = self._activate(update, retain)
             next_edges = edges + edge_update
             messages = self.receiver(next_edges) * self.mean_scale
             update = nodes @ local + messages @ message + node_bias
-            node_update = self._activate(update)
+            node_update, node_cache = self._activate(update, retain)
             if retain:
-                tape.append((nodes, edges, messages, node_update, edge_update, link, edge, local, message))
+                tape.append((nodes, edges, messages, node_cache, edge_cache, link, edge, local, message))
             nodes, edges = nodes + node_update, next_edges
         weight, bias = parameters[-2:]
         output = nodes @ weight + bias
@@ -292,8 +299,8 @@ class _MessagePassing:
         gradient = [(nodes.T @ output_bar, xp.sum(output_bar, axis=0))]
         node_bar = output_bar @ read.T
         edge_bar = xp.zeros_like(edges)
-        for nodes, edges, messages, node_update, edge_update, link, edge, local, message in reversed(layers):
-            node_step = self._activation_transpose(node_update, node_bar)
+        for nodes, edges, messages, node_cache, edge_cache, link, edge, local, message in reversed(layers):
+            node_step = self._activation_transpose(node_cache, node_bar)
             local_bar, message_bar = nodes.T @ node_step, messages.T @ node_step
             node_bias = xp.sum(node_step, axis=0)
             incoming = ((node_step @ message.T) * self.mean_scale)[self.receiver.groups]
@@ -301,7 +308,7 @@ class _MessagePassing:
                 edge_bar += incoming
             else:
                 edge_bar = edge_bar + incoming
-            edge_step = self._activation_transpose(edge_update, edge_bar)
+            edge_step = self._activation_transpose(edge_cache, edge_bar)
             if xp is np and _sum_edge_endpoints is not None:
                 link_step = np.empty((len(nodes), 2*self.width), dtype=edge_step.dtype)
                 _sum_edge_endpoints(link_step, edge_step, self.sender.groups, self.receiver.groups)

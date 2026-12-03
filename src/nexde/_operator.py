@@ -52,6 +52,7 @@ class _Factor:
     sources: tuple[tuple[int, ...], ...]
     parameters: slice
     accelerator: object
+    activations: tuple
     index: object
     order: object
     copies: int
@@ -89,7 +90,7 @@ class OperatorJets:
         inverses = []
         cursor = 0
         host_points = backend.host(points) if reuse_rows else None
-        for axes, widths, feature_map in model._factors:
+        for axes, widths, feature_map, activations in model._factors:
             local_axes = {axis: index for index, axis in enumerate(axes)}
             keys = tuple(tuple(sorted(local_axes[axis] for axis in key if axis in local_axes))
                          for key in plan.keys)
@@ -108,9 +109,9 @@ class OperatorJets:
             if feature_map is not None:
                 inputs = feature_map.stack(inputs, local, backend)
             stop = cursor + 2 * (len(widths) - 1)
-            accelerator = _accelerator(backend, kernel_platform, local, len(widths) > 2)
+            accelerator = _accelerator(backend, kernel_platform, local, "tanh" in activations)
             self.factors.append(_Factor(inputs, local, projected, sources, slice(cursor, stop), accelerator,
-                                        index, order, copies))
+                                        activations, index, order, copies))
             cursor = stop
         self.factors = tuple(self.factors)
         self.cartesian = None
@@ -124,7 +125,8 @@ class OperatorJets:
 
     def forward(self, parameters, *, retain=True):
         evaluations = tuple(forward(parameters[f.parameters], f.inputs, f.plan, self.xp,
-                                    retain=retain, accelerator=f.accelerator) for f in self.factors)
+                                    retain=retain, accelerator=f.accelerator, activations=f.activations)
+                            for f in self.factors)
         stored, tapes = zip(*evaluations)
         if self.cartesian is not None:
             return self._cartesian_forward(stored, parameters[-1]), (stored, tapes) if retain else None
@@ -197,19 +199,19 @@ class OperatorJets:
 def predict_grid(model, coordinates, sensors):
     """Evaluate both sides once before contracting the feature rank."""
     backend, xp = model.backend, model.backend.xp
-    trunk, *branches = model._factors
+    (_, trunk_widths, trunk_features, trunk_activations), *branches = model._factors
     plan = JetPlan.from_derivatives((), model.coordinates)
-    inputs = (coordinates if trunk[2] is None else trunk[2].stack(coordinates, plan, backend))
-    cursor = 2 * (len(trunk[1]) - 1)
-    values, _ = forward(model.parameters[:cursor], inputs, plan, xp, retain=False)
+    inputs = coordinates if trunk_features is None else trunk_features.stack(coordinates, plan, backend)
+    cursor = 2 * (len(trunk_widths) - 1)
+    values, _ = forward(model.parameters[:cursor], inputs, plan, xp, retain=False, activations=trunk_activations)
     trunk_values = values.reshape(-1, model.output_dimensions, model.rank)
     branch_values = []
-    for axes, widths, _ in branches:
+    for axes, widths, _, activations in branches:
         local = tuple(axis - model.coordinates for axis in axes)
         inputs = _columns(sensors, local, xp)
         plan = JetPlan.from_derivatives((), len(local))
         stop = cursor + 2 * (len(widths) - 1)
-        values, _ = forward(model.parameters[cursor:stop], inputs, plan, xp, retain=False)
+        values, _ = forward(model.parameters[cursor:stop], inputs, plan, xp, retain=False, activations=activations)
         branch_values.append(values.reshape(-1, model.output_dimensions, model.rank))
         cursor = stop
     readout = xp.swapaxes(_product(branch_values), 0, 1) @ xp.moveaxis(trunk_values, 0, -1)

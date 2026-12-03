@@ -112,6 +112,8 @@ The comparison charges startup, setup, compilation, fitting, and validation to f
 
 The 0.9.3.dev35 representative replay used 35.3% less fresh time on Apple CPU and 33.6% less on Apple Metal. Each qualified all 39 paired fits. CUDA qualified 38 of 39 fixed-budget pairs and missed its suite gates. PINNx led the CUDA warm clock on all 39 pairs. [Per-case timing, losses, memory, and raw records](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev35.md)
 
+On a 4,096-point coupled PDE with sine and GELU layers, NeXDE took 39.5% less paired fresh time than compiled JAX on Apple CPU, 39.8% less on Linux CPU, and 39.7% less than compiled MLX on NVIDIA CUDA. On Metal the fresh advantage over compiled MLX was 10.3%, below the 15% target. Each comparison matched the held-out accuracy across three seeds. [DeepXDE and compiled controls, with loss, error, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/activations/README.md)
+
 ### DeepXDE, NeuroDiffEq, and five other released libraries
 
 The installed 0.9.3.dev27 replay on Apple CPU used 71.5–81.8% less fresh time and 50.3–54.6% less warm fit time than DeepXDE and NeuroDiffEq across Poisson and heat. All 12 pairs passed the accuracy checks. [Latest timings, final losses, and held-out results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev27.md)
@@ -174,6 +176,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev6** adds configurable activations across dense PINNs and neural operators, with analytic coordinate derivatives and checkpoint support. The new two-field periodic PDE example uses sine and GELU layers and checks both fields independently. [Activation API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#choose-network-activations) · [Runnable PDE example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/activation_system.py)
 - **0.9.4.dev5** shares matrix products across collocation groups with sparse readouts in CUDA XLA forward fits. At 8,192 Poisson points, the installed preview used 18.9% less fresh time than the previous XLA wheel and 34.8% less warm time than PINNx across two matched seeds. Compiled MLX still led fresh time. [Timings, final loss, and held-out errors](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/grouped-xla/README.md)
 - **0.9.3** fuses the scalar readout and tanh pullback for large CPU fits. At matched accuracy, four large Poisson and heat workloads took 8.2% less warm time on Apple CPU and 18.4% less on Linux CPU than the previous NeXDE wheel. Compiled JAX still led on the full training budget. [Paired timings, loss, and accuracy](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/scalar-readout/README.md) · [Verified release artifacts](https://github.com/Lakshay-13/NeXDE/actions/runs/47077527884)
 - **0.9.3.dev35** uses full float32 matrix multiplication in MLX fits and predictions. The coupled heat example reaches its independent accuracy target with the default CUDA launch settings. [Precision checks and matched timings](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/mlx-precision/RESULTS.md)
@@ -191,7 +194,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 - Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
 - Qualify the strict inverse and fractional workloads at matched accuracy on GPU, including total cost and peak memory.
 - Complete the first PyPI release so `pip install nexde` works from the default index.
-- Extend mesh operators to multiscale and rotation-equivariant models and investigate distributed fitting of a single field.
+- Extend mesh operators to multiscale and rotation-equivariant models, add trainable activation scaling, and investigate distributed fitting of a single field.
 
 ## License and artwork
 

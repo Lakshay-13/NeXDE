@@ -183,6 +183,12 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert not cubature.isError and cubature.structuredContent["report"]["validation"]["target_met"]
             last = cubature.structuredContent["report"]["adaptation"]["quadrature"]["last_refresh"]
             assert last["regions"]["residual"]["target_met"] and last["regions"]["residual"]["cells"] > 1
+            activation_request = {"problem": example("activation-system"), "points": [{"x": .35, "y": -.2}]}
+            Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(activation_request)
+            activation = await session.call_tool("fit_and_predict", activation_request)
+            assert not activation.isError and activation.structuredContent["report"]["validation"]["target_met"]
+            assert activation.structuredContent["report"]["activation"] == ["sin", "gelu"]
+            np.testing.assert_allclose(activation.structuredContent["values"], [[np.sin(.15), .5*np.cos(.55)]], atol=.015)
             from nexde import sample_predict_schema
             sample_request = {"problem": example("inverse"), "points": [[.25], [.5]],
                               "sampling": {"noise": {"residual": .4, "origin": .2, "calibration": .1},

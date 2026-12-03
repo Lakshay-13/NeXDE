@@ -1,12 +1,15 @@
-"""Exact input derivatives and their parameter pullback through dense tanh layers."""
+"""Exact input derivatives and their parameter pullback through dense layers."""
 
 from collections import Counter
 from dataclasses import dataclass
+from functools import lru_cache
 from itertools import product
 from math import comb, prod
 from numbers import Integral
 
 import numpy as np
+
+from ._activation import activation_derivatives
 
 try:
     from . import _cpu_jets
@@ -38,6 +41,25 @@ def derivative_products(axes):
         left = tuple(axis for (axis, _), order in zip(counts, orders) for _ in range(order))
         right = tuple(axis for (axis, count), order in zip(counts, orders) for _ in range(count - order))
         yield left, right, prod(comb(count, order) for (_, count), order in zip(counts, orders))
+
+
+@lru_cache(maxsize=64)
+def _product_rules(keys):
+    indices = {axes: slot for slot, axes in enumerate(keys)}
+    rules = tuple(tuple((indices[a], indices[b], c) for a, b, c in derivative_products(axes))
+                  for axes in keys)
+    reverse = [[] for _ in keys]
+    for out, rule in enumerate(rules):
+        for a, b, scale in rule:
+            reverse[a].append((out, b, scale))
+    return rules, tuple(map(tuple, reverse))
+
+
+@lru_cache(maxsize=64)
+def _composition_rules(keys):
+    slots = {key: i for i, key in enumerate(keys)}
+    return tuple(tuple((slots[a], slots[b + axes[-1:]], c)
+                       for a, b, c in derivative_products(axes[:-1])) for axes in keys[1:])
 
 
 @dataclass(frozen=True)
@@ -75,9 +97,7 @@ class JetPlan:
         if len(ordered[-1]) <= 2:
             return cls(ordered, first_count, pairs)
         # For h = tanh(z), differentiate (1 - h²) times the first partial of z.
-        chain = tuple(tuple((slots[a], slots[b + axes[-1:]], coefficient)
-                            for a, b, coefficient in derivative_products(axes[:-1]))
-                      for axes in ordered[1:])
+        chain = _composition_rules(ordered)
         last_slope = max(a for rule in chain for a, _, _ in rule)
         products = tuple(tuple((slots[a], slots[b], coefficient)
                                for a, b, coefficient in derivative_products(axes))
@@ -155,6 +175,14 @@ class _GPUCoordinateActivation:
     kernel: object
 
 
+@dataclass(frozen=True)
+class _ActivationSlopes:
+    jets: tuple | None
+
+
+_IDENTITY_SLOPES = _ActivationSlopes(None)
+
+
 def _coordinate_hidden(points, weight, bias, plan):
     preactivation = points @ weight
     preactivation += bias
@@ -178,7 +206,11 @@ def _coordinate_hidden_gradient(points, activation, adjoint, plan):
     return gradient, np.sum(primal, axis=0)
 
 
-def hidden(stack, plan, xp):
+def hidden(stack, plan, xp, name="tanh", *, retain=True):
+    if name == "identity":
+        return stack, _IDENTITY_SLOPES
+    if name != "tanh":
+        return _composed_hidden(stack, plan, xp, name, retain)
     preactivation = stack[0]
     if (xp is np and _CPU_TANH is not None and preactivation.size >= 256
             and _cpu_compatible(preactivation)):
@@ -208,7 +240,30 @@ def hidden(stack, plan, xp):
     return xp.stack(fields, axis=0), (value, first)
 
 
+def _composed_hidden(stack, plan, xp, name, retain):
+    order = len(plan.keys[-1]) + retain
+    rows = [[value] for value in activation_derivatives(name, stack[0], order, xp)]
+    # Compute ∂^axes g^(k)(z) from lower partials of g^(k+1)(z) and z.
+    rules = plan.chain or _composition_rules(plan.keys)
+    for axes, rule in zip(plan.keys[1:], rules):
+        for k in range(order - len(axes) + 1):
+            slopes = rows[k+1]
+            rows[k].append(sum(c * slopes[a] * stack[b] for a, b, c in rule))
+    values = rows[0][0][None, ...] if len(rows[0]) == 1 else xp.stack(rows[0], axis=0)
+    return values, _ActivationSlopes(tuple(rows[1])) if retain else None
+
+
 def hidden_pullback(stack, activation, adjoint, plan, xp):
+    if isinstance(activation, _ActivationSlopes):
+        slopes = activation.jets
+        if slopes is None:
+            return adjoint
+        if len(slopes) == 1:
+            return adjoint * slopes[0]
+        # The linearization is the jet product of g'(z) and the change in z.
+        _, reverse = _product_rules(plan.keys)
+        return xp.stack([sum(c * adjoint[out] * slopes[b] for out, b, c in rule)
+                         for rule in reverse], axis=0)
     if plan.chain:
         if isinstance(activation, np.ndarray):
             if _cpu_compatible(adjoint) and adjoint.dtype == stack.dtype:
@@ -303,13 +358,14 @@ def _sparse_readout(stack, weight, bias, slots, xp):
     return xp.stack([projected.get(slot, zero) for slot in range(stack.shape[0])])
 
 
-def forward(parameters, stack, plan, xp, *, retain=True, accelerator=None, output_slots=None):
+def forward(parameters, stack, plan, xp, *, retain=True, accelerator=None, output_slots=None, activations=()):
     tape = []
     for i in range(0, len(parameters), 2):
         weight, bias = parameters[i:i + 2]
         layer_input = stack
         last = i + 2 == len(parameters)
-        fused = accelerator is not None and not last
+        name = activations[i//2] if activations and not last else "tanh"
+        fused = accelerator is not None and not last and name == "tanh"
         if (fused and accelerator.coordinate is not None and stack.ndim == 2
                 and stack.shape[0] * weight.shape[1] >= 65536):
             axes = tuple(i for (i,) in plan.keys[1:plan.first_count+1])
@@ -317,7 +373,7 @@ def forward(parameters, stack, plan, xp, *, retain=True, accelerator=None, outpu
             stack = coordinate.forward(stack @ weight, weight, bias)
             linear, activation = None, _GPUCoordinateActivation(stack, coordinate)
         elif (xp is np and _cpu_jets is not None and _CPU_COORDINATE_PUSH is not None
-                and not last and stack.ndim == 2 and not plan.chain and 1 <= plan.first_count <= 2
+                and not last and name == "tanh" and stack.ndim == 2 and not plan.chain and 1 <= plan.first_count <= 2
                 and stack.shape[0] * weight.shape[1] >= 65536 and _cpu_compatible(stack)):
             linear = None
             stack, activation = _coordinate_hidden(stack, weight, bias, plan)
@@ -333,7 +389,7 @@ def forward(parameters, stack, plan, xp, *, retain=True, accelerator=None, outpu
             elif fused:
                 stack = activation = accelerator.forward(linear, bias)
             else:
-                stack, activation = hidden(linear, plan, xp)
+                stack, activation = hidden(linear, plan, xp, name, retain=retain)
         if retain:
             tape.append((layer_input, linear, activation, weight))
     return stack, tape
@@ -451,7 +507,8 @@ def pullback(start, tape, plan, xp, *, accelerator=None, output_slots=None, inpu
         if isinstance(activation, _GPUCoordinateActivation):
             adjoint = activation.kernel.pullback(weight, activation.field, adjoint)
         elif activation is not None and not (readout_pulled and i == len(tape)-2):
-            adjoint = (hidden_pullback(linear, activation, adjoint, plan, xp) if accelerator is None
+            adjoint = (hidden_pullback(linear, activation, adjoint, plan, xp)
+                       if accelerator is None or isinstance(activation, _ActivationSlopes)
                        else accelerator.pullback(linear, activation, adjoint))
         if i > 0 and i == len(tape)-1 and output_slots is not None:
             # An unused readout derivative has zero cotangent. Its matrix

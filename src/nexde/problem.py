@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from numpy.typing import ArrayLike
 
+from ._activation import ActivationSpec, activation_name, activation_schedule, stage_activations
 from .adaptive_quadrature import AdaptiveQuadrature, _refine_box
 from .backend import Backend, COMPILE_CHOICES, check_precision, normalize_device
 from ._checkpoint import objective_signature
@@ -37,7 +38,7 @@ if TYPE_CHECKING:
 _FUNCTIONS = {"cos": cos, "exp": exp, "log": log, "sin": sin, "tanh": tanh}
 _NUMBERS = {"pi": math.pi, "e": math.e}
 _RESERVED = {*_FUNCTIONS, *_NUMBERS, "D"}
-_DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 32],
+_DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 32], "activation": "tanh",
              "lr": None, "seed": 0, "device": "cpu", "dtype": None, "record_every": 100,
              "compile": None, "accuracy_target": None, "optimizer": "adam", "history_size": 10,
              "sampling": "random", "loss": "mse", "adaptive_every": None, "adaptive_weights": False,
@@ -45,7 +46,7 @@ _DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 3
              "repeats": None, "workers": None, "seeds": None, "executor": "auto"}
 EXAMPLES = ("poisson", "heat", "inverse", "beam", "disk", "periodic", "hard-periodic", "interface", "mesh", "moving",
             "bundle", "spherical", "inverse-field", "operator", "stochastic", "stochastic-moments", "fokker-planck",
-            "cubature", "multifidelity", "dgm", "coupled-heat")
+            "cubature", "multifidelity", "dgm", "coupled-heat", "activation-system")
 
 
 def _number(value, label):
@@ -452,22 +453,27 @@ class _OperatorConfig:
     rank: int
     branch_hidden: tuple[int, ...]
     branches: tuple[tuple[int, ...], ...]
+    branch_activation: tuple[str, ...]
 
     def report(self, parameters):
-        return {"type": "deeponet", "rank": self.rank,
-                "branches": [[parameters[i] for i in group] for group in self.branches]}
+        report = {"type": "deeponet", "rank": self.rank,
+                  "branches": [[parameters[i] for i in group] for group in self.branches]}
+        if any(name != "tanh" for name in self.branch_activation):
+            report["branch_activation"] = self.branch_activation
+        return report
 
 
 def _read_operator(raw, parameters):
     if not parameters:
         raise ValueError("an operator needs at least one declared sensor parameter")
     description = _mapping(raw, "operator")
-    _known_keys(description, {"rank", "branch_hidden", "branches"}, "operator")
+    _known_keys(description, {"rank", "branch_hidden", "branches", "branch_activation"}, "operator")
     rank = _positive_integer(description.get("rank", 16), "operator rank")
     hidden = description.get("branch_hidden", [32, 32])
     if not isinstance(hidden, (list, tuple)):
         raise ValueError("operator branch_hidden must be an array of layer widths")
     hidden = tuple(_positive_integer(n, "operator branch width") for n in hidden)
+    activation = activation_schedule(description.get("branch_activation", "tanh"), len(hidden), "branch_activation")
     groups = description.get("branches", (parameters,))
     if (not isinstance(groups, (list, tuple)) or not groups
             or any(not isinstance(group, (list, tuple)) or not group
@@ -476,7 +482,8 @@ def _read_operator(raw, parameters):
     names = [name for group in groups for name in group]
     if len(names) != len(parameters) or set(names) != set(parameters):
         raise ValueError("operator branches must include every declared sensor parameter exactly once")
-    return _OperatorConfig(rank, hidden, tuple(tuple(parameters.index(name) for name in group) for group in groups))
+    return _OperatorConfig(rank, hidden, tuple(tuple(parameters.index(name) for name in group) for group in groups),
+                           activation)
 
 
 @dataclass(frozen=True)
@@ -485,15 +492,19 @@ class _MultiFidelityConfig:
     correction_hidden: tuple[tuple[int, ...], ...]
     residual: bool
     trainable: tuple[bool, ...]
+    correction_activation: tuple[tuple[str, ...], ...]
 
     def report(self):
-        return {"levels": self.levels, "correction_hidden": self.correction_hidden,
-                "residual": self.residual, "trainable": self.trainable}
+        report = {"levels": self.levels, "correction_hidden": self.correction_hidden,
+                  "residual": self.residual, "trainable": self.trainable}
+        if any(name != "tanh" for stage in self.correction_activation for name in stage):
+            report["correction_activation"] = self.correction_activation
+        return report
 
 
 def _read_multifidelity(raw):
     obj = _mapping(raw, "multifidelity")
-    _known_keys(obj, {"levels", "correction_hidden", "residual", "trainable"}, "multifidelity")
+    _known_keys(obj, {"levels", "correction_hidden", "residual", "trainable", "correction_activation"}, "multifidelity")
     levels = obj.get("levels")
     if (not isinstance(levels, (list, tuple)) or len(levels) < 2
             or any(not isinstance(group, (list, tuple)) or not group for group in levels)
@@ -504,6 +515,7 @@ def _read_multifidelity(raw):
             or any(not isinstance(group, (list, tuple)) for group in corrections)):
         raise ValueError("multifidelity correction_hidden needs one width array per higher fidelity")
     hidden = tuple(tuple(_positive_integer(n, "correction width") for n in group) for group in corrections)
+    activations = stage_activations(obj.get("correction_activation", "tanh"), hidden)
     residual = obj.get("residual", False)
     if type(residual) is not bool:
         raise ValueError("multifidelity residual must be boolean")
@@ -511,20 +523,36 @@ def _read_multifidelity(raw):
     if (not isinstance(trainable, (list, tuple)) or len(trainable) != len(levels)
             or any(type(flag) is not bool for flag in trainable)):
         raise ValueError("multifidelity trainable needs one boolean per fidelity")
-    return _MultiFidelityConfig(tuple(map(tuple, levels)), hidden, residual, tuple(trainable))
+    return _MultiFidelityConfig(tuple(map(tuple, levels)), hidden, residual, tuple(trainable), activations)
 
 
 @dataclass(frozen=True)
 class _DGMConfig:
     width: int
     layers: int
+    gate_activation: str = "tanh"
+    candidate_activation: str = "tanh"
+    output_activation: str = "identity"
+
+    def report(self):
+        defaults = _DGMConfig(self.width, self.layers)
+        return {key: value for key, value in asdict(self).items()
+                if key in ("width", "layers") or value != getattr(defaults, key)}
 
 
 def _read_dgm(raw):
     obj = _mapping(raw, "dgm")
-    _known_keys(obj, {"width", "layers"}, "dgm")
+    _known_keys(obj, {"width", "layers", "gate_activation", "candidate_activation", "output_activation"}, "dgm")
     return _DGMConfig(_positive_integer(obj.get("width", 32), "dgm width"),
-                      _positive_integer(obj.get("layers", 3), "dgm layers"))
+                      _positive_integer(obj.get("layers", 3), "dgm layers"),
+                      activation_name(obj.get("gate_activation", "tanh"), "gate_activation"),
+                      activation_name(obj.get("candidate_activation", "tanh"), "candidate_activation"),
+                      activation_name(obj.get("output_activation", "identity"), "output_activation"))
+
+
+def _check_dgm_training_activation(dgm, settings):
+    if dgm is not None and settings["activation"] != "tanh" and settings["activation"] != ("tanh",)*len(settings["hidden"]):
+        raise ValueError("use dgm gate_activation, candidate_activation, or output_activation instead of training.activation")
 
 
 @dataclass(frozen=True)
@@ -664,6 +692,7 @@ class Problem:
             if count is not None:
                 raw_training.setdefault(key, count)
         settings = _settings(raw_training)
+        _check_dgm_training_activation(dgm, settings)
         if settings["accuracy_target"] is not None and reference is None:
             raise ValueError("an accuracy target needs independent reference expressions")
         return cls(axes, tuple(bounds), fields, equations, conditions, reference, settings,
@@ -681,6 +710,9 @@ def _settings(settings):
     if not isinstance(new["hidden"], (list, tuple)):
         raise ValueError("hidden must be an array of layer widths")
     new["hidden"] = tuple(_positive_integer(d, "width") for d in new["hidden"])
+    activation = new["activation"]
+    new["activation"] = (activation_name(activation, "training.activation") if isinstance(activation, str)
+                         else activation_schedule(activation, len(new["hidden"]), "training.activation"))
     if new["optimizer"] not in ("adam", "lbfgs"):
         raise ValueError("optimizer must be adam or lbfgs")
     if new["sampling"] not in ("random", "latin"):
@@ -918,13 +950,14 @@ def _adaptive_fit(trainer, cfg, interior_regions, initial_terms):
 def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
           warm_start: str | Path | MLP | DeepONet | MultiFidelity | DeepGalerkin | Solution | None = None,
           repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
-          executor: str | None = None, **overrides) -> Solution | RepeatResult:
+          executor: str | None = None, activation: ActivationSpec | None = None, **overrides) -> Solution | RepeatResult:
     """Fit once or by seed, optionally starting with existing network weights."""
     if not isinstance(problem, Problem):
         problem = Problem.from_dict(problem)
-    repeats_config = {"repeats": repeats, "workers": workers, "seeds": seeds, "executor": executor}
-    overrides.update((name, value) for name, value in repeats_config.items() if value is not None)
+    options = {"repeats": repeats, "workers": workers, "seeds": seeds, "executor": executor, "activation": activation}
+    overrides.update((name, value) for name, value in options.items() if value is not None)
     cfg = _settings({**problem.training, **overrides})
+    _check_dgm_training_activation(problem.dgm, cfg)
     _check_gradient_weighting(problem, cfg)
     if cfg["accuracy_target"] is not None and problem.reference is None:
         raise ValueError("an accuracy target needs independent reference expressions")
@@ -935,8 +968,7 @@ def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
                   warm_start.model if isinstance(warm_start, Solution) else warm_start)
         if not isinstance(source, (MLP, DeepONet, MultiFidelity, DeepGalerkin)):
             raise TypeError("warm_start needs a checkpoint path, field model, or Solution")
-        architecture = source.widths if isinstance(source, MLP) else source._architecture()
-        cfg["_initial_weights"] = architecture, tuple(np.array(w, copy=True) for w in source.host_parameters())
+        cfg["_initial_weights"] = source._architecture(), tuple(np.array(w, copy=True) for w in source.host_parameters())
     count = cfg["repeats"] or (len(cfg["seeds"]) if cfg["seeds"] is not None else 1)
     seeds = repeat_seeds(count, cfg["seed"], cfg["seeds"])
     if count > 1:
@@ -955,10 +987,12 @@ class Solver:
                  observations: Sequence[Observation | Mapping] = (),
                  geometry: Geometry | Mapping | None = None, regions: Sequence[Region | Mapping] = (),
                  hard_constraints: Mapping | None = None, features: Residual | None = None,
-                 reference: Residual | None = None, training: Mapping | None = None,
+                 reference: Residual | None = None, training: Mapping | None = None, activation: ActivationSpec | None = None,
                  train_generator: GeneratorInput | None = None, validation_generator: GeneratorInput | None = None,
                  operator: Mapping | None = None, fokker_planck: Mapping | None = None,
                  multifidelity: Mapping | None = None, dgm: Mapping | None = None):
+        if activation is not None:
+            training = {**({} if training is None else _mapping(training, "training")), "activation": activation}
         description = {"coordinates": coordinates, "conditions": tuple(conditions),
                        "observations": tuple(observations), "regions": tuple(regions), "geometry": geometry,
                        "reference": reference}
@@ -1027,7 +1061,10 @@ def validate_problem(problem: Problem | Mapping) -> dict:
     if parsed.multifidelity is not None:
         report["multifidelity"] = parsed.multifidelity.report()
     if parsed.dgm is not None:
-        report["dgm"] = asdict(parsed.dgm)
+        report["dgm"] = parsed.dgm.report()
+    activation = activation_schedule(parsed.training["activation"], len(parsed.training["hidden"]))
+    if any(name != "tanh" for name in activation):
+        report["activation"] = activation
     if parsed.sde is not None:
         report["stochastic"] = parsed.sde.describe()
     quadrature = parsed.training.get("adaptive_quadrature")
@@ -1060,20 +1097,23 @@ def _solve_one(problem, cfg, resume):
     operator = problem.operator
     multifidelity = problem.multifidelity
     model_type = MLP
-    architecture = widths
-    definition = {"widths": widths, "feature_map": problem.feature_map}
+    activation = activation_schedule(cfg["activation"], len(cfg["hidden"]))
+    architecture = {"widths": widths, "activation": activation}
+    definition = {**architecture, "feature_map": problem.feature_map}
     if operator is not None:
         sensors = len(problem.parameters)
         model_type = DeepONet
         architecture = {"coordinates": dimensions - sensors, "sensors": sensors, "outputs": len(problem.fields),
                         "rank": operator.rank, "trunk_hidden": cfg["hidden"], "branch_hidden": operator.branch_hidden,
-                        "branches": operator.branches}
+                        "branches": operator.branches, "trunk_activation": activation,
+                        "branch_activation": operator.branch_activation}
         definition = {**architecture, "trunk_features": problem.feature_map}
     if multifidelity is not None:
         model_type = MultiFidelity
         architecture = {"dimensions": dimensions, "fields_per_level": len(multifidelity.levels[0]),
                         "low_hidden": cfg["hidden"], "correction_hidden": multifidelity.correction_hidden,
-                        "residual": multifidelity.residual, "trainable": multifidelity.trainable}
+                        "residual": multifidelity.residual, "trainable": multifidelity.trainable,
+                        "low_activation": activation, "correction_activation": multifidelity.correction_activation}
         definition = {**architecture, "feature_map": problem.feature_map}
     if problem.dgm is not None:
         model_type = DeepGalerkin
@@ -1112,8 +1152,7 @@ def _solve_one(problem, cfg, resume):
         trainer = Trainer.load(resume, terms, device=cfg["device"], dtype=cfg["dtype"], compile=cfg["compile"],
                                restore_samples=cfg["adaptive_every"] is not None, _dynamic_weights=dynamic_weights)
         model = trainer.model
-        matches = isinstance(model, model_type) and (
-            model.widths == architecture if model_type is MLP else model._architecture() == architecture)
+        matches = isinstance(model, model_type) and model._architecture() == architecture
         if not matches or model.coefficient_names != tuple(name for name, _ in problem.coefficients):
             raise ValueError("checkpoint model architecture or coefficients differ from the problem")
         if ([item.to_spec(dimensions) for item in model.hard_constraints]
@@ -1190,7 +1229,9 @@ def _solve_one(problem, cfg, resume):
     if multifidelity is not None:
         report["multifidelity"] = multifidelity.report()
     if problem.dgm is not None:
-        report["dgm"] = asdict(problem.dgm)
+        report["dgm"] = problem.dgm.report()
+    if any(name != "tanh" for name in activation):
+        report["activation"] = activation
     if problem.sde is not None:
         report["stochastic"] = problem.sde.describe()
     if "_initial_weights" in cfg:

@@ -1,0 +1,14 @@
+{
+  "coordinates": {"x": [-3.141592653589793, 3.141592653589793], "y": [-3.141592653589793, 3.141592653589793]},
+  "fields": ["u", "v"],
+  "equations": [
+    "-D(u,x,x)-D(u,y,y)+0.5*D(u,x,y)+0.25*v-1.5*sin(x+y)-0.125*cos(x-y)",
+    "-D(v,x,x)-D(v,y,y)-0.5*D(v,x,y)+0.25*u-0.75*cos(x-y)-0.25*sin(x+y)"
+  ],
+  "features": ["sin(x)", "cos(x)", "sin(y)", "cos(y)"],
+  "reference": ["sin(x+y)", "0.5*cos(x-y)"],
+  "training": {
+    "activation": ["sin", "gelu"], "hidden": [20, 20], "interior": 144, "validation": 169,
+    "seed": 16, "steps": 200, "record_every": 50, "optimizer": "lbfgs", "accuracy_target": 0.03
+  }
+}

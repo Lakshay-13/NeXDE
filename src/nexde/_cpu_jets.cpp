@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -1008,6 +1009,35 @@ PyObject* mesh_stencil_python(PyObject*, PyObject* args) {
     Py_RETURN_NONE;
 }
 
+template <class T>
+bool run_erf(char format, const Buffer& input, const Buffer& output) {
+    if (!input.has_type(format, sizeof(T), alignof(T))
+            || !output.has_type(format, sizeof(T), alignof(T))) return false;
+    const auto size = static_cast<std::size_t>(input.view.len) / sizeof(T);
+    const auto* source = input.data<T>();
+    auto* result = output.data<T>();
+    Py_BEGIN_ALLOW_THREADS
+    for (std::size_t i = 0; i < size; ++i) result[i] = std::erf(source[i]);
+    Py_END_ALLOW_THREADS
+    return true;
+}
+
+PyObject* erf_python(PyObject*, PyObject* args) {
+    PyObject *input_obj, *output_obj;
+    if (!PyArg_ParseTuple(args, "OO", &input_obj, &output_obj)) return nullptr;
+    Buffer input, output;
+    if (!input.get(input_obj) || !output.get(output_obj, true)) return nullptr;
+    if (!input.has_shape(output) || input.overlaps(output)) {
+        PyErr_SetString(PyExc_ValueError, "erf needs matching disjoint input and output buffers");
+        return nullptr;
+    }
+    if (!run_erf<float>('f', input, output) && !run_erf<double>('d', input, output)) {
+        PyErr_SetString(PyExc_TypeError, "erf needs matching float32 or float64 buffers");
+        return nullptr;
+    }
+    Py_RETURN_NONE;
+}
+
 PyMethodDef methods[] = {
     {"push", push_python, METH_VARARGS, nullptr},
     {"pull", pull_python, METH_VARARGS, nullptr},
@@ -1022,6 +1052,7 @@ PyMethodDef methods[] = {
     {"scale_tanh_gradient", scale_tanh_gradient_python, METH_VARARGS, nullptr},
     {"mesh_stencil_forward", mesh_stencil_python<false>, METH_VARARGS, nullptr},
     {"mesh_stencil_pullback", mesh_stencil_python<true>, METH_VARARGS, nullptr},
+    {"erf", erf_python, METH_VARARGS, nullptr},
 #if defined(__APPLE__) && defined(__aarch64__)
     {"tanh", tanh_python, METH_VARARGS, nullptr},
 #endif

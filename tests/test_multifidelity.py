@@ -14,10 +14,13 @@ from nexde import (FeatureMap, HardConstraint, MultiFidelity, Term, Trainer, cap
 
 
 @pytest.mark.parametrize("residual", [False, True])
-def test_stacked_mixed_jet_and_parameter_gradient_match_autograd(residual):
+@pytest.mark.parametrize("custom", [False, True])
+def test_stacked_mixed_jet_and_parameter_gradient_match_autograd(residual, custom):
     torch = pytest.importorskip("torch")
     x, y = coordinate(0), coordinate(1)
     model = MultiFidelity(2, fields_per_level=2, low_hidden=(4,), correction_hidden=((3,), (5,)), seed=19,
+                          low_activation="sin" if custom else "tanh",
+                          correction_activation=("gelu", ["sigmoid"]) if custom else "tanh",
                           residual=residual, coefficients={"k": .73}, feature_map=FeatureMap(2, (x+.2*y, x*y)),
                           hard_constraints=(HardConstraint(0, x+.2*y, 1.+.1*x*y),
                                             HardConstraint(3, .3*y, 1.+.1*x),
@@ -40,20 +43,20 @@ def test_stacked_mixed_jet_and_parameter_gradient_match_autograd(residual):
     k = torch.tensor(.73, dtype=inputs.dtype, requires_grad=True)
     tx, ty = inputs.T
     features = torch.stack((tx+.2*ty, tx*ty), dim=-1)
-    coarse = torch.tanh(features@p[0]+p[1])@p[2]+p[3]
+    coarse = (torch.sin if custom else torch.tanh)(features@p[0]+p[1])@p[2]+p[3]
     coarse = torch.stack((tx+.2*ty+(1.+.1*tx*ty)*coarse[:, 0], coarse[:, 1]), dim=-1)
 
-    def higher(previous, weights, gate):
+    def higher(previous, weights, gate, activation):
         linear, bias, hidden, offset, output = weights
         joined = torch.cat((features, previous), dim=-1)
         affine = joined@linear+bias
-        nonlinear = torch.tanh(joined@hidden+offset)@output
+        nonlinear = activation(joined@hidden+offset)@output
         gain = torch.tanh(gate)
         return previous+.1*(gain[0]*affine+gain[1]*nonlinear) if residual else affine+gain[0]*nonlinear
 
-    middle = higher(coarse, p[4:9], p[-2])
+    middle = higher(coarse, p[4:9], p[-2], torch.nn.functional.gelu if custom else torch.tanh)
     middle = torch.stack((middle[:, 0], .3*ty+(1.+.1*tx)*middle[:, 1]), dim=-1)
-    fine = higher(middle, p[9:14], p[-1])
+    fine = higher(middle, p[9:14], p[-1], torch.sigmoid if custom else torch.tanh)
     fine = torch.stack((-.2*tx+(1.+.2*ty)*fine[:, 0], fine[:, 1]), dim=-1)
     fields = torch.cat((coarse, middle, fine), dim=-1)
 

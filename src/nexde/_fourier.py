@@ -9,6 +9,7 @@ from numbers import Integral
 
 import numpy as np
 
+from ._activation import activation_derivatives
 from .constraints import BoundConstraints
 from .jets import JetPlan
 
@@ -298,10 +299,15 @@ class FourierJets:
             local, bias, dc, real, imag = parameters[index:index + 5]
             nonlocal_value, spectral_cache = self.spectral.forward(value, dc, real, imag)
             output = value @ local + bias + nonlocal_value
+            slope = None
             if activation == "tanh":
                 output = self.xp.tanh(output)
+            elif activation != "identity":
+                output, *derivatives = activation_derivatives(activation, output, int(retain), self.xp)
+                if retain:
+                    slope = derivatives[0]
             if retain:
-                tape.append((value, output, local, dc, spectral_cache, activation))
+                tape.append((value, output, local, dc, spectral_cache, activation, slope))
             value = output
         result = (value @ parameters[-2] + parameters[-1]).reshape(-1, self.outputs)
         if self.boundary is not None:
@@ -327,9 +333,11 @@ class FourierJets:
             direction = self.boundary.pullback(direction[None])[0]
         gradients = [self._linear_gradient(value, direction)]
         direction = (direction @ read.T).reshape(value.shape)
-        for source, output, local, dc, spectral_cache, activation in reversed(blocks):
+        for source, output, local, dc, spectral_cache, activation, slope in reversed(blocks):
             if activation == "tanh":
                 direction = direction * (1 - output * output)
+            elif slope is not None:
+                direction = direction * slope
             propagated, spectral_gradients = self.spectral.pullback(direction, dc, spectral_cache)
             gradients.append((*self._linear_gradient(source, direction), *spectral_gradients))
             direction = direction @ local.T + propagated

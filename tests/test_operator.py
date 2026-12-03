@@ -36,7 +36,8 @@ def test_linear_factors_have_exact_sparse_mixed_partials():
 
 
 @pytest.mark.parametrize("balanced", [False, True])
-def test_factor_pullback_matches_independent_autograd(balanced):
+@pytest.mark.parametrize("custom", [False, True])
+def test_factor_pullback_matches_independent_autograd(balanced, custom):
     torch = pytest.importorskip("torch")
     coordinates = np.array([[.11], [.28], [-.61], [.73]])
     sensors = np.random.default_rng(611).uniform(-1., 1., (5, 3))
@@ -47,6 +48,7 @@ def test_factor_pullback_matches_independent_autograd(balanced):
     x, a, b, c = (coordinate(i) for i in range(4))
     u, v = field(), field(1)
     model = DeepONet(1, 3, outputs=2, rank=2, trunk_hidden=(4,), branch_hidden=(3,), branches=((2, 0), (1,)),
+                     trunk_activation="sin" if custom else "tanh", branch_activation="gelu" if custom else "tanh",
                      seed=11, coefficients={"k": .74}, trunk_features=FeatureMap(1, (x, x*x)),
                      hard_constraints=(HardConstraint(0, x+.2*c, 1.+.1*a*b),))
     mass = np.arange(1., len(queries)+1.)
@@ -59,14 +61,15 @@ def test_factor_pullback_matches_independent_autograd(balanced):
     inputs = torch.tensor(queries, requires_grad=True)
     k = torch.tensor(.74, dtype=inputs.dtype, requires_grad=True)
 
-    def factor(value, weights):
+    def factor(value, weights, activation):
         w0, b0, w1, b1 = weights
-        return (torch.tanh(value @ w0 + b0) @ w1 + b1).reshape(-1, 2, 2)
+        return (activation(value @ w0 + b0) @ w1 + b1).reshape(-1, 2, 2)
 
     tx, ta, tb, tc = inputs.T
-    trunk = factor(torch.stack((tx, tx*tx), dim=1), parameters[:4])
-    first = factor(inputs[:, (3, 1)], parameters[4:8])
-    second = factor(inputs[:, 2:3], parameters[8:12])
+    branch = torch.nn.functional.gelu if custom else torch.tanh
+    trunk = factor(torch.stack((tx, tx*tx), dim=1), parameters[:4], torch.sin if custom else torch.tanh)
+    first = factor(inputs[:, (3, 1)], parameters[4:8], branch)
+    second = factor(inputs[:, 2:3], parameters[8:12], branch)
     tu, tv = ((trunk*first*second).sum(dim=-1) + parameters[-1]).T
     tu = tx+.2*tc+(1.+.1*ta*tb)*tu
 
@@ -82,6 +85,9 @@ def test_factor_pullback_matches_independent_autograd(balanced):
     np.testing.assert_allclose(loss, expected_loss.detach().numpy(), atol=2e-13, rtol=2e-13)
     for part, expected in zip(gradient, expected_gradient):
         np.testing.assert_allclose(part, expected.detach().numpy().reshape(part.shape), atol=3e-13, rtol=2e-13)
+    ordered = _grid(coordinates, sensors)
+    np.testing.assert_allclose(model.predict_grid(coordinates, sensors).reshape(-1, 2), model.predict(ordered),
+                               atol=5e-15, rtol=1e-12)
 
 
 def test_operator_learns_from_observations_without_an_equation():
