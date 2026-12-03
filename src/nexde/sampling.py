@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 from math import isfinite, isqrt, prod
 from numbers import Real
 from typing import TypeAlias
@@ -9,7 +10,8 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import ArrayLike
 
-from .geometry import Box, Extrusion, Geometry, Sampling, _rejection
+from ._quadrature_geometry import _quadrature_mapping
+from .geometry import Box, Geometry, Sampling, _rejection
 from .losses import normalized_weights
 
 
@@ -266,9 +268,17 @@ def _grid_points(coordinates):
     return np.stack(np.meshgrid(*coordinates, indexing="ij"), axis=-1).reshape(-1, len(coordinates))
 
 
+@lru_cache(maxsize=32)
+def _unit_gauss(order):
+    nodes, weights = np.polynomial.legendre.leggauss(order)
+    nodes, weights = .5*(nodes + 1), .5*weights
+    nodes.flags.writeable = weights.flags.writeable = False
+    return nodes, weights
+
+
 @dataclass(frozen=True)
 class GaussLegendre:
-    """Tensor-product Gauss–Legendre quadrature for boxes and coordinate slices."""
+    """Tensor-product Gauss–Legendre quadrature for boxes, ellipsoids and concentric shells."""
 
     shape: tuple[int, ...] | int
 
@@ -276,18 +286,24 @@ class GaussLegendre:
         object.__setattr__(self, "shape", _grid_shape(self.shape))
 
     def __call__(self, request: SampleRequest) -> SampleBatch:
-        _check_gauss(request.geometry)
+        mapping = _check_gauss(request.geometry, request.fixed)
         axes, factors = [], []
         for lo, hi, order in _grid_axes(request, self.shape):
             if order is None:
-                axes.append([lo])
+                axes.append([lo] if mapping is None else [0.])
                 factors.append([1.])
             else:
-                nodes, weights = np.polynomial.legendre.leggauss(order)
-                axes.append(lo + .5*(nodes + 1)*(hi - lo))
-                factors.append(.5 * weights)
+                nodes, weights = _unit_gauss(order)
+                axes.append(lo + nodes*(hi - lo) if mapping is None else nodes)
+                factors.append(weights)
         weights = np.prod(_grid_points(factors), axis=1)
-        return SampleBatch(_grid_points(axes), weights=weights)
+        points = _grid_points(axes)
+        if mapping is not None:
+            points, density = mapping.points_and_density(points)
+            weights *= density
+            for axis, value in request.fixed:
+                points[:, axis] = value
+        return SampleBatch(points, weights=weights)
 
 
 @dataclass(frozen=True)
@@ -373,10 +389,14 @@ def _grid_count(generator):
     return prod(generator.shape) if isinstance(generator, (Grid, Chebyshev, GaussLegendre)) else None
 
 
-def _check_gauss(geometry):
-    base = geometry.geometry if isinstance(geometry, Extrusion) else geometry
-    if not isinstance(base, Box):
-        raise ValueError("GaussLegendre requires a box geometry")
+def _check_gauss(geometry, fixed):
+    try:
+        mapping = _quadrature_mapping(geometry)
+    except ValueError as error:
+        raise ValueError(f"GaussLegendre {error}") from error
+    if mapping is not None and any(axis in mapping.axes for axis, _ in fixed):
+        raise ValueError("GaussLegendre coordinate slices must fix only box axes of a curved extrusion")
+    return mapping
 
 
 def _validate_generator(generator, geometry, count, label, *, fixed=(), boundary=False):
@@ -386,7 +406,7 @@ def _validate_generator(generator, geometry, count, label, *, fixed=(), boundary
         if isinstance(generator, (Grid, Chebyshev, GaussLegendre)):
             _check_grid(generator.shape, len(geometry.bounds) - len(fixed), count, boundary)
             if isinstance(generator, GaussLegendre):
-                _check_gauss(geometry)
+                _check_gauss(geometry, fixed)
         if isinstance(generator, PointCloud):
             if generator.points.shape[1] != len(geometry.bounds):
                 raise ValueError(f"PointCloud needs {len(geometry.bounds)} columns")

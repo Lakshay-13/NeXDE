@@ -20,6 +20,7 @@ from ._activation import (ActivationSpec, AdaptiveActivation, activation_name, a
 from .adaptive_quadrature import AdaptiveQuadrature, _refine_box
 from .backend import Backend, COMPILE_CHOICES, check_precision, normalize_device
 from ._checkpoint import objective_signature
+from ._quadrature_geometry import _quadrature_mapping
 from .constraints import FeatureMap, HardConstraint, fixed_graph
 from .expression import (_ROW_OPERATORS, EquationGraph, Expr, TensorExpr, coefficient, coordinate, cos, exp, expression, field,
                          left, log, normal_derivative, right, sin, spherical_laplacian, tanh)
@@ -49,7 +50,8 @@ _DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 3
              "repeats": None, "workers": None, "seeds": None, "executor": "auto"}
 EXAMPLES = ("poisson", "heat", "inverse", "beam", "disk", "periodic", "hard-periodic", "interface", "mesh", "moving",
             "bundle", "spherical", "inverse-field", "operator", "stochastic", "stochastic-moments", "fokker-planck",
-            "cubature", "multifidelity", "dgm", "coupled-heat", "activation-system", "first-order-wave")
+            "cubature", "ellipsoid-poisson", "multifidelity", "dgm", "coupled-heat", "activation-system",
+            "first-order-wave")
 
 
 def _number(value, label):
@@ -889,9 +891,10 @@ def _check_adaptive_quadrature(problem, cfg, geometry):
     if not equations:
         raise ValueError("adaptive quadrature needs an interior or regional equation")
     for name, domain, residuals in equations:
-        base = domain.geometry if isinstance(domain, Extrusion) else domain
-        if not isinstance(base, Box):
-            raise ValueError(f"adaptive quadrature requires a box for {name!r}")
+        try:
+            _quadrature_mapping(domain)
+        except ValueError as error:
+            raise ValueError(f"adaptive quadrature for {name!r} {error}") from error
         quadrature._fine_count(len(domain.bounds))
         for residual in residuals:
             graph = EquationGraph(residual)
@@ -900,19 +903,21 @@ def _check_adaptive_quadrature(problem, cfg, geometry):
                 raise ValueError(f"adaptive quadrature requires pointwise equations in {name!r} with scalar constants")
 
 
-def _quadrature_term(model, term, bounds, settings):
+def _quadrature_term(model, term, bounds, settings, mapping):
     def integrate(points):
         residuals = residual_values(model, points, term.residual)
         with np.errstate(over="ignore"):
             return np.square(np.column_stack(residuals).astype(np.float64))
 
-    batch, report = _refine_box(bounds, integrate, settings)
+    batch, report = _refine_box(bounds, integrate, settings, mapping)
+    if mapping is not None:
+        report["geometry"] = mapping.geometry
     if np.array_equal(term.points, batch.points) and np.array_equal(term.sample_weights, batch.weights):
         return term, report
     return replace(term, points=batch.points, sample_weights=batch.weights, normals=None), report
 
 
-def _adaptive_fit(trainer, cfg, interior_regions, initial_terms, target=None):
+def _adaptive_fit(trainer, cfg, interior_regions, initial_terms, target=None, *, quadrature_mappings=()):
     interval = cfg["adaptive_every"]
     quadrature = cfg["adaptive_quadrature"]
     end = trainer.iteration + cfg["steps"]
@@ -928,7 +933,7 @@ def _adaptive_fit(trainer, cfg, interior_regions, initial_terms, target=None):
         for i, region in enumerate(interior_regions if cfg["adaptive_sampling"] else ()):
             if quadrature is not None:
                 terms[i], quadrature_reports[region.name] = _quadrature_term(
-                    trainer.model, terms[i], region.geometry.bounds, quadrature)
+                    trainer.model, terms[i], region.geometry.bounds, quadrature, quadrature_mappings[i])
                 continue
             if terms[i].sample_weights is not None or _grid_count(region.train_generator) is not None:
                 continue
@@ -1184,11 +1189,17 @@ def _solve_one(problem, cfg, resume):
     if cfg["adaptive_weights"] == "minimax":
         context["adaptive_rate"] = cfg["adaptive_rate"] or .2
     quadrature = cfg["adaptive_quadrature"]
+    quadrature_mappings = ()
     if quadrature is not None:
         context["adaptive_quadrature"] = asdict(quadrature)
         if quadrature.min_cells == 1:
             # This is the original single-cell policy stored in dev9 checkpoints.
             context["adaptive_quadrature"].pop("min_cells")
+        quadrature_mappings = tuple(_quadrature_mapping(region.geometry) for region in regions)
+        curved_geometry = {region.name: mapping.geometry for region, mapping in zip(regions, quadrature_mappings)
+                           if mapping is not None}
+        if curved_geometry:
+            context["quadrature_geometry"] = curved_geometry
     dynamic_weights = not cfg["adaptive_sampling"] and bool(cfg["adaptive_weights"])
     if resume is None:
         settings = {"device": cfg["device"], "dtype": cfg["dtype"], "seed": cfg["seed"],
@@ -1241,7 +1252,7 @@ def _solve_one(problem, cfg, resume):
         target = _FitTarget(lambda: _reference_report(model, validation, problem, cfg["accuracy_target"]))
     if cfg["adaptive_every"] is not None:
         trainer._checkpoint_base_objective = objective_signature(terms)
-        history = _adaptive_fit(trainer, cfg, regions, terms, target)
+        history = _adaptive_fit(trainer, cfg, regions, terms, target, quadrature_mappings=quadrature_mappings)
     else:
         history = trainer.fit(cfg["steps"], record_every=cfg["record_every"], callback=target)
     seconds = perf_counter() - start

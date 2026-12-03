@@ -1,4 +1,4 @@
-"""Refine tensor Gauss–Legendre rules for box-averaged residual objectives."""
+"""Refine tensor Gauss–Legendre rules for volume-averaged residual objectives."""
 
 from collections import deque
 from dataclasses import dataclass
@@ -7,12 +7,12 @@ from numbers import Real
 
 import numpy as np
 
-from .sampling import SampleBatch, _grid_points
+from .sampling import SampleBatch, _grid_points, _unit_gauss
 
 
 @dataclass(frozen=True)
 class AdaptiveQuadrature:
-    """Estimate the error of each equation's mean squared residual over a box.
+    """Estimate the error of each equation's volume-averaged squared residual.
 
     The two tensor rules use `order` and `order + 2` nodes per axis. The
     accepted high-order rules use at most `max_points` nodes per equation region.
@@ -48,9 +48,8 @@ class AdaptiveQuadrature:
 
 
 def _tensor_rule(order, dimensions):
-    nodes, weights = np.polynomial.legendre.leggauss(order)
-    return (_grid_points([.5*(nodes + 1)] * dimensions),
-            np.prod(_grid_points([.5*weights] * dimensions), axis=1))
+    nodes, weights = _unit_gauss(order)
+    return (_grid_points([nodes] * dimensions), np.prod(_grid_points([weights] * dimensions), axis=1))
 
 
 @dataclass(frozen=True)
@@ -60,7 +59,8 @@ class _Cell:
     points: np.ndarray
     weights: np.ndarray
     estimate: np.ndarray
-    error: np.ndarray
+    difference: np.ndarray
+    mass_difference: float
 
 
 def _bisect(lo, hi):
@@ -71,7 +71,7 @@ def _bisect(lo, hi):
     return (lo, upper), (lower, hi)
 
 
-def _refine_box(bounds, integrand, settings):
+def _refine_box(bounds, integrand, settings, mapping=None):
     dimensions = len(bounds)
     fine_count = settings._fine_count(dimensions)
     coarse_nodes, coarse_weights = _tensor_rule(settings.order, dimensions)
@@ -81,8 +81,13 @@ def _refine_box(bounds, integrand, settings):
     low, high = bounds.T
 
     def evaluate(cells):
-        unit_points = [lo + (hi - lo)*nodes for lo, hi in cells]
-        points = low + (high - low)*np.concatenate(unit_points)
+        unit_points = np.concatenate([lo + (hi - lo)*nodes for lo, hi in cells])
+        if mapping is None:
+            points = low + (high - low)*unit_points
+            densities = (None,) * len(cells)
+        else:
+            points, density = mapping.points_and_density(unit_points)
+            densities = np.split(density, len(cells))
         values = np.asarray(integrand(points), dtype=np.float64)
         if values.ndim != 2 or len(values) != len(points) or not values.shape[1]:
             raise ValueError("adaptive quadrature needs one integrand row per point")
@@ -91,13 +96,19 @@ def _refine_box(bounds, integrand, settings):
         chunks = np.split(values, len(cells), axis=0)
         point_chunks = np.split(points, len(cells), axis=0)
         result = []
-        for (lo, hi), data, coordinates in zip(cells, chunks, point_chunks):
+        for (lo, hi), data, coordinates, density in zip(cells, chunks, point_chunks, densities):
             volume = np.prod(hi - lo)
             count = len(coarse_nodes)
-            low_rule = (volume*coarse_weights) @ data[:count]
+            lower = volume*coarse_weights
             weights = volume*fine_weights
+            mass_difference = 0.
+            if density is not None:
+                lower *= density[:count]
+                weights *= density[count:]
+                mass_difference = weights.sum() - lower.sum()
+            low_rule = lower @ data[:count]
             high_rule = weights @ data[count:]
-            result.append(_Cell(lo, hi, coordinates[count:], weights, high_rule, np.abs(high_rule-low_rule)))
+            result.append(_Cell(lo, hi, coordinates[count:], weights, high_rule, high_rule-low_rule, mass_difference))
         return result
 
     initial_cells = settings.min_cells or min(4, limit)
@@ -107,14 +118,27 @@ def _refine_box(bounds, integrand, settings):
     leaves = evaluate(initial)
     while True:
         estimate = np.sum([cell.estimate for cell in leaves], axis=0)
-        error = np.sum([cell.error for cell in leaves], axis=0)
+        if mapping is None:
+            cell_errors = np.abs([cell.difference for cell in leaves])
+        else:
+            mass = sum(cell.weights.sum() for cell in leaves)
+            deltas = np.array([cell.mass_difference for cell in leaves])
+            coarse_mass = mass - deltas
+            if (not np.isfinite(mass) or mass <= 0
+                    or not np.isfinite(coarse_mass).all() or np.any(coarse_mass <= 0)):
+                raise FloatingPointError("nonfinite or zero volume estimate while refining adaptive quadrature")
+            estimate /= mass
+            # Change in the normalized mean when one leaf uses its coarse rule.
+            difference = np.array([cell.difference for cell in leaves])
+            cell_errors = np.abs(difference - deltas[:, None] * estimate) / coarse_mass[:, None]
+        error = np.sum(cell_errors, axis=0)
         tolerance = settings.atol + settings.rtol*np.abs(estimate)
         if not np.isfinite([estimate, error, tolerance]).all():
             raise FloatingPointError("nonfinite error estimate while refining adaptive quadrature")
         converged = bool((error <= tolerance).all())
         if converged or len(leaves) >= limit:
             break
-        index = max(range(len(leaves)), key=lambda i: np.max(leaves[i].error/tolerance))
+        index = max(range(len(leaves)), key=lambda i: np.max(cell_errors[i]/tolerance))
         cell = leaves[index]
         leaves[index:index+1] = evaluate(_bisect(cell.lo, cell.hi))
     batch = SampleBatch(np.concatenate([c.points for c in leaves]),

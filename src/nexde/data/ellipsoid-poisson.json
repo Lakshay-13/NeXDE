@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "coordinates": {"x": [-1.25, 1.25], "y": [-0.75, 0.75]},
+  "geometry": {"type": "ellipsoid", "center": [0, 0], "radii": [1.25, 0.75]},
+  "equations": "D(u,x,x)+D(u,y,y)+(.7+.6*(x*x/1.5625+y*y/.5625))*(2/1.5625+2/.5625)+2.4*(x*x/1.5625**2+y*y/.5625**2)",
+  "features": ["x*x/1.5625+y*y/.5625"],
+  "hard_constraints": {"u": {"factor": "1-x*x/1.5625-y*y/.5625"}},
+  "reference": "(1-x*x/1.5625-y*y/.5625)*(1+.3*(x*x/1.5625+y*y/.5625))",
+  "train_generator": {"type": "gauss_legendre", "shape": [5, 7]},
+  "validation_generator": {"type": "gauss_legendre", "shape": [15, 21]},
+  "training": {
+    "hidden": [], "optimizer": "lbfgs", "steps": 18, "adaptive_every": 6,
+    "adaptive_quadrature": {"rtol": 0.001, "max_points": 600},
+    "accuracy_target": 0.00005, "seed": 271
+  }
+}

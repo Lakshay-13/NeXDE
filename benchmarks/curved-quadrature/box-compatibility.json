@@ -1,0 +1,7 @@
+{
+  "source": "0.9.4.dev24",
+  "resumed": "0.9.4.dev25",
+  "identical_predictions": 101,
+  "identical_quadrature_rows": 675,
+  "checkpoint_sha256": "571aae3ab1441ce31e57472d7e033f7c136b4563a96b32f89f36e200be4f539f"
+}

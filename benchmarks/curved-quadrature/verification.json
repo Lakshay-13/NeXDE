@@ -1,0 +1,29 @@
+{
+  "version": "0.9.4.dev25",
+  "artifacts_sha256": {
+    "nexde-0.9.4.dev25-cp313-cp313-macosx_11_0_arm64.whl": "ecb9ccfc63973305c85d188b4fb7743266746a59057922b039759b93a36d518a",
+    "nexde-0.9.4.dev25.tar.gz": "fa9e3179044159fb4bcf8f4610f56e7d0ec36004aab1ebd785868e5fff372206"
+  },
+  "measured_wheel_sha256": "1ea90e4ac65d2e95fce5703ad1c8f0bae4ec5604a0d55c2a4d3bf116b4cc3219",
+  "identical_package_entries_in_final_and_measured_wheels": 107,
+  "packaging_check": {
+    "twine_strict_passed": 2
+  },
+  "installed_apple_suite": {
+    "passed": 446,
+    "skipped": 103,
+    "elapsed_s": 189.06
+  },
+  "clean_source_cpu": {
+    "relative_l2_error": 0.0,
+    "legacy_imports": true
+  },
+  "metal_cli": {
+    "problem": "ellipsoid-poisson",
+    "held_out_relative_l2": 1.2781203358535726e-08
+  },
+  "benchmarks": {
+    "fresh_trials": 162,
+    "execution_errors": 0
+  }
+}

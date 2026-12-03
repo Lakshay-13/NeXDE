@@ -196,6 +196,15 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert not cubature.isError and cubature.structuredContent["report"]["validation"]["target_met"]
             last = cubature.structuredContent["report"]["adaptation"]["quadrature"]["last_refresh"]
             assert last["regions"]["residual"]["target_met"] and last["regions"]["residual"]["cells"] > 1
+            assert advertised.structuredContent["adaptive_quadrature"]["example"] == "ellipsoid-poisson"
+            curved_request = {"problem": example("ellipsoid-poisson"), "points": [{"x": .25, "y": .15}]}
+            Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(curved_request)
+            curved = await session.call_tool("fit_and_predict", curved_request)
+            assert not curved.isError and curved.structuredContent["report"]["validation"]["target_met"]
+            last = curved.structuredContent["report"]["adaptation"]["quadrature"]["last_refresh"]
+            assert last["regions"]["residual"]["geometry"]["type"] == "ellipsoid"
+            q = (.25/1.25)**2 + (.15/.75)**2
+            np.testing.assert_allclose(curved.structuredContent["values"], [[(1-q)*(1+.3*q)]], atol=1e-6)
             activation_request = {"problem": example("activation-system"), "points": [{"x": .35, "y": -.2}]}
             Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(activation_request)
             activation = await session.call_tool("fit_and_predict", activation_request)

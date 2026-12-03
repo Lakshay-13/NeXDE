@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev25 curved quadrature replay ran 162 installed-wheel trials on Apple CPU, CPU-XLA, and Metal. Adaptive quadrature met every independent accuracy target. The best tested fixed rule reached the narrow-annulus target sooner on all three routes. [Timings, losses, memory, and device verification](curved-quadrature/README.md)
+
 The dev24 eager Metal replay ran 105 fresh processes. All 21 pairs matched the previous eager wheel bit for bit. Median warm time fell 20.1% and median paired peak GPU allocation fell 54.1%. The fresh and target clocks missed the 15% confidence gate. [Workloads, external controls, losses, and CUDA preflight](experimental/eager-derivatives/README.md)
 
 The dev23 warm-fit experiments tested fixed affine residuals, readout layout, and optimizer loop changes on Apple CPU and Metal. A custom Metal kernel reduced warm fit time by 32.1% on the clamped beam and increased time to the same held-out target by 28.7%. [Results, misses, and reproducible runs](experimental/apple-warm-fit/README.md)

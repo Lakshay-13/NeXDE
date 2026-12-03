@@ -6,8 +6,8 @@ from jsonschema import Draft202012Validator
 import numpy as np
 import pytest
 
-from nexde import (AdaptiveQuadrature, device_info, example, field, fit_and_predict, fit_predict_schema,
-                   problem_schema, select, solve, validate_problem)
+from nexde import (AdaptiveQuadrature, CSG, Ellipsoid, Extrusion, GaussLegendre, device_info, example, field,
+                   fit_and_predict, fit_predict_schema, problem_schema, sample_points, select, solve, validate_problem)
 
 
 @pytest.mark.parametrize("device", ("cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx", "cuda-xla"))
@@ -98,8 +98,9 @@ def test_cubature_budget_exhaustion_is_reported_and_json_schemas_agree():
 
 def test_adaptive_quadrature_validates_geometry_budget_loss_and_pointwise_equations():
     case = example("cubature")
-    with pytest.raises(ValueError, match="adaptive quadrature requires a box"):
-        validate_problem({**case, "geometry": {"type": "ellipsoid", "center": [.5, .5], "radii": [.5, .5]}})
+    polygon = {"type": "polygon", "vertices": [[0, 0], [1, 0], [0, 1]]}
+    with pytest.raises(ValueError, match="adaptive quadrature .*requires a box, ellipsoid"):
+        validate_problem({**case, "geometry": polygon})
     with pytest.raises(ValueError, match="at least 25 points"):
         solve(case, adaptive_quadrature=AdaptiveQuadrature(max_points=20))
     with pytest.raises(ValueError, match="at least 50 points"):
@@ -110,3 +111,114 @@ def test_adaptive_quadrature_validates_geometry_budget_loss_and_pointwise_equati
         validate_problem({**case, "equations": select(field(), 0, 2)})
     with pytest.raises(ValueError, match="scalar constants"):
         validate_problem({**case, "equations": field() - [2., 1.]})
+
+
+@pytest.mark.parametrize("dimensions", [2, 3, 4])
+def test_mapped_gauss_weights_match_independent_shell_moments(dimensions):
+    center = np.arange(dimensions) * .25 - .4
+    radii = np.linspace(.4, 1.2, dimensions)
+    inner = .55
+    shell = CSG(Ellipsoid(center, radii), Ellipsoid(center, inner*radii), "difference")
+    rule = GaussLegendre((16,) * dimensions)
+    sample = sample_points(shell, generator=rule)
+    assert shell.contains(sample.points).all()
+    assert sample.weights.sum() == pytest.approx(1.)
+    np.testing.assert_allclose(sample.weights @ sample.points, center, atol=1e-11)
+    second = (1 - inner**(dimensions+2)) / ((dimensions+2)*(1 - inner**dimensions))
+    np.testing.assert_allclose(sample.weights @ np.square(sample.points - center), radii*radii*second,
+                               rtol=1e-11)
+
+
+def test_mapped_gauss_allows_time_slices_and_validates_curved_slices():
+    ellipse = Ellipsoid([.2, -.1], [.5, .75])
+    domain = Extrusion(ellipse, (2, 0), [(-1, 1), (0, 2), (-1, 1)])
+    sample = sample_points(domain, generator=GaussLegendre((9, 15)), fixed={1: .7})
+    assert domain.contains(sample.points).all()
+    np.testing.assert_array_equal(sample.points[:, 1], np.full(len(sample.points), .7))
+    np.testing.assert_allclose(sample.weights @ sample.points, [-.1, .7, .2], atol=2e-12)
+    with pytest.raises(ValueError, match="fix only box axes"):
+        sample_points(domain, generator=GaussLegendre((7, 9)), fixed={2: .2})
+
+
+def test_adaptive_cubature_normalizes_three_dimensional_volume():
+    from nexde._quadrature_geometry import _quadrature_mapping
+    from nexde.adaptive_quadrature import _refine_box
+
+    center, radii = np.array([.2, -.5, 1.]), np.array([.9, .7, .5])
+    region = Ellipsoid(center, radii)
+    mapping = _quadrature_mapping(region)
+
+    def integrand(points):
+        x = (points[:, 0] - center[0]) / radii[0]
+        return np.column_stack((np.ones(len(x)), x**4))
+
+    rule = AdaptiveQuadrature(order=3, rtol=.002, max_points=10_000)
+    batch, report = _refine_box(region.bounds, integrand, rule, mapping)
+    assert region.contains(batch.points).all()
+    assert report["target_met"]
+    assert report["mean_squared_residual"] == pytest.approx([1., 3./35], rel=.0005)
+    weighted = (batch.weights / batch.weights.sum()) @ integrand(batch.points)
+    np.testing.assert_allclose(weighted, report["mean_squared_residual"], atol=1e-13, rtol=0.)
+
+
+@pytest.mark.parametrize("device", ("cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx", "cuda-xla"))
+def test_curved_cubature_poisson_public_example(device):
+    if not device_info(device)["available"]:
+        pytest.skip(f"{device} unavailable")
+    case = example("ellipsoid-poisson")
+    Draft202012Validator(problem_schema()).validate(case)
+    fit = solve(case, device=device)
+    assert fit.report["device"] == device
+    assert fit.report["validation"]["target_met"]
+    assert fit.report["final_training_loss"] < 2e-7
+    result = fit.report["adaptation"]["quadrature"]["last_refresh"]["regions"]["residual"]
+    assert result["target_met"] and result["geometry"]["type"] == "ellipsoid"
+    assert result["points"] <= 600
+    angles = np.linspace(0, 2*np.pi, 79, endpoint=False)
+    boundary = np.column_stack((1.25*np.cos(angles), .75*np.sin(angles)))
+    np.testing.assert_allclose(fit.predict(boundary), 0., atol=8e-7)
+
+
+def test_curved_cubature_shell_projection_matches_physical_loss_and_resume(tmp_path):
+    inner = .45
+    shell = {"type": "difference", "left": {"type": "ball", "center": [0, 0], "radius": 1.},
+             "right": {"type": "ball", "center": [0, 0], "radius": inner}}
+    coordinates = {"x": [-1, 1], "y": [-1, 1]}
+    generator = {"type": "gauss_legendre", "shape": [6, 12]}
+    # The normalized squared radius is uniform on [inner**2, 1] in two dimensions.
+    mean = (1 + inner**2 + inner**4) / 3
+    moment = (1 - inner**10) / (5*(1 - inner**2))
+    case = {"version": 1, "coordinates": coordinates, "geometry": shell,
+            "equations": "u-.3*x-(x*x+y*y)**2", "reference": f"{mean}+.3*x",
+            "train_generator": generator, "validation_generator": generator,
+            "training": {"hidden": [], "optimizer": "lbfgs", "steps": 20, "adaptive_every": 5,
+                         "seed": 481, "accuracy_target": 3e-5,
+                         "adaptive_quadrature": {"max_points": 1800, "rtol": 1e-5}}}
+    full = solve(case)
+    report = full.report["adaptation"]["quadrature"]["last_refresh"]["regions"]["residual"]
+    assert report["target_met"] and report["geometry"]["type"] == "ellipsoidal_shell"
+    assert report["cells"] > 4 and report["points"] <= 1800
+    assert full.report["validation"]["target_met"]
+    assert full.report["final_training_loss"] == pytest.approx(moment - mean**2, rel=2e-5)
+    assert report["mean_squared_residual"] == pytest.approx([moment - mean**2], rel=2e-5)
+    part = solve(case, steps=12)
+    checkpoint = tmp_path / "shell.npz"
+    part.save(checkpoint)
+    resumed = solve(case, resume=checkpoint, steps=8)
+    np.testing.assert_array_equal(full.model.host_parameters()[0], resumed.model.host_parameters()[0])
+    np.testing.assert_array_equal(full.trainer.terms[0].points, resumed.trainer.terms[0].points)
+    np.testing.assert_array_equal(full.trainer.terms[0].sample_weights, resumed.trainer.terms[0].sample_weights)
+    assert full.report["adaptation"] == resumed.report["adaptation"]
+
+
+def test_curved_checkpoint_rejects_a_changed_map_with_the_same_initial_rows(tmp_path):
+    options = {"steps": 6, "adaptive_every": 3, "hidden": [], "interior": 4, "seed": 612,
+               "adaptive_quadrature": {"max_points": 225}}
+    case = {"version": 1, "coordinates": {"x": [-1, 1], "y": [-1, 1]}, "equations": "u-x*x",
+            "geometry": {"type": "ball", "center": [0, 0], "radius": .75},
+            "train_generator": {"type": "point_cloud", "points": [[.2, .1], [.1, .2], [-.2, .1], [0, -.2]]},
+            "training": options}
+    saved = tmp_path / "geometry.npz"
+    solve(case).save(saved)
+    with pytest.raises(ValueError, match="adaptation settings differ"):
+        solve({**case, "geometry": {**case["geometry"], "radius": .65}}, resume=saved)
