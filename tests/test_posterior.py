@@ -76,16 +76,17 @@ def test_dense_posterior_predictions_preserve_chain_draw_and_field_order(device,
     sizes = ((2, 3), (3,), (3, 2), (2,), (1,))
     samples = tuple(rng.normal(0, .4, (2, 129, *shape)).astype(info["dtype"]) for shape in sizes)
     posterior = Posterior(samples, (1., 1.), (0., 0.), model, compiled)
-    points = np.array([0, .17, .59, 1], dtype=info["dtype"])
-    inputs = np.column_stack((points, points*points))
     w1, b1, w2, b2, _ = samples
-    hidden = np.tanh(np.einsum("ni,cdif->cdnf", inputs, w1) + b1[:, :, None, :])
-    expected = np.einsum("cdnf,cdfo->cdno", hidden, w2) + b2[:, :, None, :]
-    expected[..., 0] = 1 + points * expected[..., 0]
-    actual = posterior.predict(points[:, None])
-    assert actual.shape == (2, 129, 4, 2)
-    np.testing.assert_array_equal(actual[:, :, 0, 0], 1.)
-    np.testing.assert_allclose(actual, expected, rtol=4e-6, atol=4e-7)
+    for values in ([0, .17, .59, 1], [0, .82, .24, .53]):
+        points = np.array(values, dtype=info["dtype"])
+        inputs = np.column_stack((points, points*points))
+        hidden = np.tanh(np.einsum("ni,cdif->cdnf", inputs, w1) + b1[:, :, None, :])
+        expected = np.einsum("cdnf,cdfo->cdno", hidden, w2) + b2[:, :, None, :]
+        expected[..., 0] = 1 + points * expected[..., 0]
+        actual = posterior.predict(points[:, None])
+        assert actual.shape == (2, 129, 4, 2)
+        np.testing.assert_array_equal(actual[:, :, 0, 0], 1.)
+        np.testing.assert_allclose(actual, expected, rtol=4e-6, atol=4e-7)
     np.testing.assert_array_equal(posterior.coefficient_samples["k"], samples[-1][..., 0])
 
 

@@ -127,6 +127,14 @@ class BoundConstraints:
             backend.evaluate(lift, factor)
             self.constraints[constraint.component] = (lift, factor, outputs)
 
+    def value_coefficients(self, width):
+        """Expose the bound value-only coefficients as arrays for compiled prediction."""
+        coefficients = []
+        for component in range(width):
+            lift, factor, outputs = self.constraints.get(component, (None, None, ()))
+            coefficients.append((lift, factor) if 0 in outputs else None)
+        return tuple(coefficients)
+
     def forward(self, jet):
         columns = []
         for component in range(jet.shape[-1]):

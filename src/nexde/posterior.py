@@ -12,7 +12,7 @@ from numpy.typing import ArrayLike
 from ._nuts import make_nuts_transition
 from .jets import JetPlan
 from .problem import Solution
-from .solver import DeepGalerkin, DeepONet, MLP, MultiFidelity, Trainer, _point_array
+from .solver import DeepGalerkin, DeepONet, MLP, MultiFidelity, Trainer, _jax_value_prediction, _point_array
 
 
 POSTERIOR_METHODS = ("hmc", "nuts")
@@ -61,19 +61,32 @@ class Posterior:
 
             if isinstance(model, MLP) and backend.kind in ("jax", "mlx") and chains * draws > 1:
                 # Limit the per-layer activations and parameter arrays for a prediction batch.
+                count = chains * draws
                 elements = max(points.shape[0] * max(model.widths),
                                sum(block[0, 0].size for block in network_samples))
-                batch = min(128, max(1, 262144 // elements))
+                batch = min(count, 128, max(1, 262144 // elements))
                 if batch > 1:
                     vectorize = backend.jax.vmap if backend.kind == "jax" else backend.xp.vmap
-                    predict_batch = backend.compile(vectorize(evaluate), self._compiled)
-                    count = chains * draws
+                    cache_prediction = backend.kind == "jax" and self._compiled and type(model) is MLP
+                    if cache_prediction:
+                        predict = _jax_value_prediction(backend.jax, backend.xp, model.activations,
+                                                        model.adaptive_activation, batched=True)
+                        bound = () if constraint is None else constraint.value_coefficients(model.output_dimensions)
+                        predict_batch = lambda parameters: predict(parameters, stack, bound)
+                    else:
+                        predict_batch = backend.compile(vectorize(evaluate), self._compiled)
                     states = tuple(block.reshape((count, *block.shape[2:])) for block in network_samples)
                     output = prediction.reshape((count, points.shape[0], model.output_dimensions))
                     for start in range(0, count, batch):
                         stop = min(start + batch, count)
-                        parameters = tuple(backend.array(block[start:stop]) for block in states)
-                        output[start:stop] = backend.host(predict_batch(parameters))
+                        chunks = tuple(block[start:stop] for block in states)
+                        if cache_prediction and stop - start < batch:
+                            # Keep one compiled batch shape by repeating the last valid draw.
+                            pad = batch - (stop - start)
+                            chunks = tuple(np.concatenate((chunk, np.repeat(chunk[-1:], pad, axis=0)))
+                                           for chunk in chunks)
+                        values = predict_batch(tuple(backend.array(chunk) for chunk in chunks))
+                        output[start:stop] = backend.host(values[:stop - start])
                     return prediction
 
             evaluate = backend.compile(evaluate, self._compiled)

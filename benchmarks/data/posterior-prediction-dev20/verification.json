@@ -1,0 +1,76 @@
+{
+  "version": "0.9.4.dev20",
+  "installed_suites": {
+    "apple_silicon": {
+      "tests": "full",
+      "passed": 419,
+      "skipped": 93,
+      "wheel_sha256": "f33e1d901fcf7c6d80afa1dc53f341f47892196068a0c0ef3cedb9a0daa44fa1"
+    },
+    "linux_nvidia": {
+      "tests": "tests/test_posterior.py",
+      "passed": 21,
+      "skipped": 6,
+      "wheel_sha256": "7c873e6b0b2cf2f6366f747fb661e5a409976e4a2da3765746b22e34012f7e2c"
+    }
+  },
+  "timed_and_distributable_wheel_payload": {
+    "identical_python_and_runtime_data_files_per_wheel": 100
+  },
+  "clean_installs": {
+    "apple_wheel": {
+      "artifact": "nexde-0.9.4.dev20-cp313-cp313-macosx_11_0_arm64.whl",
+      "sha256": "f6336950a3797043362b962bdc0e3bd90650c71935d3a6cffc180f136d2686ed",
+      "version": "0.9.4.dev20",
+      "python": "3.13.8",
+      "numpy": "2.5.5",
+      "coupled_heat_heldout_relative_l2": [
+        0.000926333846109836,
+        0.004603817557060879
+      ],
+      "cli_version_schema_and_bayesian_schema": true,
+      "legacy_import_aliases": true,
+      "cli_coupled_heat_checkpoint": true
+    },
+    "apple_source_distribution": {
+      "artifact": "nexde-0.9.4.dev20.tar.gz",
+      "sha256": "3c4e46e9d9712b9b354a95f68367370b86470cd2a5964235c3fdd783712c353d",
+      "version": "0.9.4.dev20",
+      "python": "3.13.8",
+      "numpy": "2.5.5",
+      "coupled_heat_heldout_relative_l2": [
+        0.000926333846109836,
+        0.004603817557060879
+      ],
+      "cli_version_schema_and_bayesian_schema": true,
+      "legacy_import_aliases": true,
+      "cli_coupled_heat_checkpoint": true
+    },
+    "linux_wheel": {
+      "artifact": "nexde-0.9.4.dev20-cp312-cp312-linux_x86_64.whl",
+      "sha256": "9d669cfc1548e6890d7dcea0d3fdddcac60995c50dabb5d920d864da27d62a1b",
+      "version": "0.9.4.dev20",
+      "python": "3.12.3",
+      "numpy": "2.5.5",
+      "coupled_heat_heldout_relative_l2": [
+        0.0009597722333786759,
+        0.004638549601110826
+      ],
+      "cli_version_schema_and_bayesian_schema": true,
+      "legacy_import_aliases": true,
+      "cli_coupled_heat_checkpoint": true
+    }
+  },
+  "legacy_checkpoint_migration": {
+    "wheel_sha256": "f6336950a3797043362b962bdc0e3bd90650c71935d3a6cffc180f136d2686ed",
+    "nexde": "0.9.4.dev20",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  }
+}

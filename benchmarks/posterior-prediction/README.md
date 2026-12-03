@@ -17,6 +17,21 @@ Values are median paired dev19-to-dev17 ratios over three seeds. Fresh process t
 
 The raw records include per-run prediction error, host peak memory, allocator peaks where exposed, and wheel hashes. CUDA ran on an RTX PRO 5000 Blackwell with driver 580.95.05.
 
+## Reusing the XLA prediction graph
+
+The 0.9.4.dev20 replay compares installed dev20 and dev19 wheels on the same two workloads, three seeds, JAX 0.10.2, and precision. The compiled graph receives the query points and the bound hard-constraint coefficients as inputs. It evaluates the constraints with the network and handles the last partial draw batch using the same compiled shape. The regression test also changes the query points while preserving their shape. [Regression test](../../tests/test_posterior.py) · [Raw runs and wheel hashes](../data/posterior-prediction-dev20/)
+
+All 12 pairs passed the same independent tolerance and exact boundary checks as dev19. The largest observed absolute error was `6.67e-16` on Apple CPU XLA in float64 and `3.32e-7` on NVIDIA CUDA XLA in float32. Fresh process, first call, and repeated-call columns give the paired median dev20-to-dev19 ratios. Peak host RSS gives dev19 / dev20 medians. The CUDA allocator reported 130.0 MiB for both wheels on the coupled field and 0.0 MiB for both on the inverse ODE.
+
+| Device | Workload | Qualified | Fresh process | Cold prediction | Warm prediction | Peak host MiB |
+|---|---|---:|---:|---:|---:|---:|
+| Apple CPU XLA | Inverse ODE | 3/3 | 0.873 | 0.916 | 0.029 | 179.3 / 179.7 |
+| Apple CPU XLA | Coupled field | 3/3 | 0.659 | 0.745 | 0.057 | 258.5 / 257.3 |
+| NVIDIA CUDA XLA | Inverse ODE | 3/3 | 0.793 | 0.588 | 0.045 | 722.5 / 716.1 |
+| NVIDIA CUDA XLA | Coupled field | 3/3 | 0.584 | 0.514 | 0.019 | 1241.7 / 1154.6 |
+
+The installed dev20 suites passed 419 tests on Apple silicon and 21 posterior tests on Linux with a live CUDA device. Fresh environments installed both native wheels and the source archive on Apple. The CLI verified its lowercase version and schemas and saved the coupled heat checkpoint. Both fields reached the independent error bound. The `pinnrun` 0.1.6 weights and the `pinnfit` 0.6.0 optimizer checkpoint reproduced their original predictions exactly. [Tests, per-field errors, and distribution hashes](../data/posterior-prediction-dev20/verification.json)
+
 ## Reproduce
 
 Install each wheel in an environment with matching Python and array runtime versions. On NVIDIA, select a single GPU via its UUID in `CUDA_VISIBLE_DEVICES` before running the replay.

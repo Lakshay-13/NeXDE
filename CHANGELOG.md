@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev20
+
+- Reuse the compiled dense posterior evaluator on XLA across query batches of the same shape. Evaluate hard constraints in the same graph as the network. [Prediction timings and accuracy](benchmarks/posterior-prediction/README.md#reusing-the-xla-prediction-graph)
+
 ## 0.9.4.dev19
 
 - Batch dense posterior predictions on XLA and MLX while preserving chain, draw, point, and field order. [Bayesian prediction API](docs/python.md#sample-a-bayesian-posterior)

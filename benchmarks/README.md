@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev20 posterior replay timed the reusable XLA prediction graph on Apple CPU and NVIDIA CUDA. All 12 pairs matched the independent NumPy result and exact boundary values. [First-call and repeated prediction results](posterior-prediction/README.md#reusing-the-xla-prediction-graph)
+
 The dev19 posterior replay checks batched field prediction against NumPy on CPU-XLA, Metal, CUDA MLX, and CUDA XLA. The results record first-call costs and steady prediction time. [Posterior timing and accuracy](posterior-prediction/README.md)
 
 The dev17 CUDA replay tested both MLX launch policies in 318 fresh processes. The direct-launch policy cleared the fixed-work fresh-time gate using the expanded control pool. The warm-fit and time-to-target gates remained open. [All workloads, losses, and memory](representative-dev17-cuda.md)
@@ -15,6 +17,8 @@ The dev14 first-order wave example verified all seven learned fields and the ori
 A CUDA startup study profiled the installed dev13 wheel and tested 360 process-fresh fits. The raw records include gradient compilation, readout initialization, batched objective preparation, preassembled Blackwell activation kernels, and a native Adam update. [CUDA experiments and accuracy checks](experimental/cuda-target/README.md)
 
 A follow-up ran 117 CUDA fits with two alternative early Adam schedules. Both reached the target in every paired run. Neither passed the combined final-accuracy and time criteria. [Schedule results, all 13 workloads, and raw records](experimental/cuda-target/README.md#early-adam-schedules)
+
+The CUDA L-BFGS screen ran 117 fresh fits. Pure L-BFGS used 6.3% less median time among the 35 pairs that reached the common target and passed the final accuracy gate on 25 of 39 pairs. [Per-workload accuracy, times, and losses](experimental/cuda-target/README.md#quasi-newton-schedules)
 
 The 0.9.4.dev13 target-stopping example reached the independent field target in 2 of 20 allowed updates on nine installed device routes. Two-worker fits agreed exactly with serial predictions on five CPU, Metal, and CUDA configurations. [Installed tests, errors, and artifact hashes](data/nexde-094dev13-target-stopping.json)
 

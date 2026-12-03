@@ -45,14 +45,26 @@ def _point_array(points, backend, dimensions):
 
 
 @lru_cache(maxsize=16)
-def _jax_value_prediction(jax, xp, activations, adaptive_activation):
+def _jax_value_prediction(jax, xp, activations, adaptive_activation, *, batched=False):
     plan = JetPlan.from_derivatives((), 0)
 
-    def evaluate(parameters, points):
+    def evaluate(parameters, points, constraints=()):
         weights = scaled_affines(parameters, adaptive_activation)
         jet, _ = forward(weights, points, plan, xp, retain=False, activations=activations)
-        return jet[0]
+        values = jet[0]
+        if not constraints:
+            return values
+        columns = []
+        for component, fixed in enumerate(constraints):
+            value = values[:, component]
+            if fixed is not None:
+                lift, factor = fixed
+                value = lift[0] + factor[0] * value
+            columns.append(value)
+        return xp.stack(columns, axis=-1)
 
+    if batched:
+        evaluate = jax.vmap(evaluate, in_axes=(0, None, None))
     return jax.jit(evaluate)
 
 

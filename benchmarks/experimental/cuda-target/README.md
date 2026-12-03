@@ -67,6 +67,31 @@ The double-rate schedule used 0.006 for the first 400 updates. The pulse used 0.
 
 Both schedules missed the development gate. The inverse-field pulse reached its target 23.2% sooner in this internal screen. The inverse-diffusion pulse reached its target 20.8% sooner. The independent external timing result remains the dev12 replay. [Full external timings and accuracy gates](../../representative-dev12.md#suite-results)
 
+## Quasi-Newton schedules
+
+The dev17 CUDA MLX wheel ran 117 fresh fits on an RTX PRO 5000 Blackwell. Each of the 13 representative workloads used three new development seeds. Both candidate policies ran 150 updates with the same float32 initial state, equations, training points, and independent validation as the reference. Pure L-BFGS used all 150 updates. The staged candidate used 50 Adam updates followed by 100 L-BFGS updates. The reference kept 1,500 Adam updates, or 200 Adam and 20 readout updates for the two inverse problems. All arms used the direct CUDA launch setting. [Driver](cuda_optimizers_screen.py) · [Raw losses, timing clocks, and peak memory](../../data/cuda-lbfgs-dev17/schedules.jsonl)
+
+The development gate required every final accuracy pair, every held-out target, and a paired median target time ratio at most 0.94. The clock includes a fresh process, setup, compilation, device synchronization, and validation. The target ratios below include only pairs where both arms reached the common target. The budgets differ across arms, so compare fresh and warm fit durations with the update counts in the raw records.
+
+| Workload | L-BFGS final pairs | L-BFGS target pairs · ratio | Adam then L-BFGS final pairs | Adam then L-BFGS target pairs · ratio |
+|---|---:|---|---:|---|
+| Poisson ODE | 3/3 | 3/3 · 0.896 | 0/3 | 3/3 · 0.923 |
+| Poisson PDE, 4,096 points | 0/3 | 1/3 · 0.836 | 0/3 | 0/3 · — |
+| Poisson PDE, 8,192 points | 0/3 | 1/3 · 1.126 | 0/3 | 0/3 · — |
+| Heat, 4,096 points | 2/3 | 3/3 · 0.937 | 0/3 | 3/3 · 0.968 |
+| Heat, 8,192 points | 2/3 | 3/3 · 0.949 | 0/3 | 3/3 · 1.051 |
+| Inverse diffusion | 0/3 | 3/3 · 0.807 | 0/3 | 3/3 · 0.861 |
+| Damped oscillator | 3/3 | 3/3 · 1.140 | 3/3 | 3/3 · 1.053 |
+| Clamped beam | 3/3 | 3/3 · 1.134 | 3/3 | 3/3 · 1.172 |
+| Caputo | 3/3 | 3/3 · 0.992 | 3/3 | 3/3 · 1.021 |
+| Condition bundle | 3/3 | 3/3 · 0.958 | 3/3 | 3/3 · 0.866 |
+| Spherical shell | 3/3 | 3/3 · 0.932 | 3/3 | 3/3 · 0.952 |
+| Inverse field | 0/3 | 3/3 · 0.837 | 0/3 | 3/3 · 0.806 |
+| Index-1 DAE | 3/3 | 3/3 · 0.866 | 3/3 | 3/3 · 0.844 |
+| Pooled | 25/39 | 35/39 · 0.937 | 18/39 | 33/39 · 0.961 |
+
+Both policies missed the development gate. The two inverse workloads reached the common target on all three seeds but needed better final field or coefficient accuracy to match the joint readout reference.
+
 ## Thin QR reuse for affine readout
 
 The dev15 wheel ran 36 fresh fits on the RTX PRO 5000 Blackwell. Each fit used 20 readout updates, with either zero or 200 preceding Adam updates. The candidate factors the scaled affine residual Jacobian once as `J=QR`. Later steps project the residual with `Q.T` and solve the smaller augmented system with `R` and the current damping. The factorization, initialization and validation are included in the process clocks. [Driver](cuda_readout_qr_cache.py) · [Raw records and checksum](../../data/cuda-qr-cache-dev15/)
@@ -104,6 +129,7 @@ python benchmarks/experimental/cuda-target/cuda_readout_warm_start.py --wheel "$
 python benchmarks/experimental/cuda-target/cuda_preparation_screen.py --wheel "$WHEEL"
 python benchmarks/experimental/cuda-target/schedule_screen.py --wheel "$DEV14_WHEEL"
 python benchmarks/experimental/cuda-target/cuda_readout_qr_cache.py --wheel "$DEV15_WHEEL"
+python benchmarks/experimental/cuda-target/cuda_optimizers_screen.py --wheel "$DEV17_WHEEL" > cuda-lbfgs.jsonl
 ```
 
 For the Blackwell trial, assemble the installed wheel's original portable PTX files using the recorded CUDA 13 toolkit and pass the resulting binaries to the same MLX launch API. The driver checks compute capability 12.0.
