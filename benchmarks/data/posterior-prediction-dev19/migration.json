@@ -1,0 +1,1 @@
+{"wheel_sha256": "098d70fc5b174ad9f7663e878a9fff0ce65c9525c2da9427c531679bdbaad084", "nexde": "0.9.4.dev19", "status": "passed", "weights_from": "pinnrun 0.1.6", "weight_rows": 33, "weight_max_delta": 0.0, "optimizer_from": "pinnfit 0.6.0", "optimizer_iterations": 24, "resumed_rows": 29, "resumed_max_delta": 0.0}

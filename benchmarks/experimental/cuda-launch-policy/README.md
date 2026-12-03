@@ -33,6 +33,8 @@ Each ratio is a median across separately started pairs. The eager arm missed the
 
 ## Frozen launch replay
 
+The completed NVIDIA replay covers 318 fresh processes. [Launch-policy scores and per-workload results](../../representative-dev17-cuda.md)
+
 The replay retains the three frozen seeds, 13 workloads, and original Adam and staged inverse schedules. It checks the same independent field and coefficient targets every 100 updates and at fit completion. It times both launch settings for NeXDE's staged policy and for each of the two compiled MLX controls. The standard PINNx and NeXDE PyTorch CUDA routes are also measured. The scorer reports the original staged score and scores each NeXDE launch policy against the pool of both compiled MLX launch settings and PINNx. It selects the fastest eligible comparator independently for every workload, seed, and clock. The 15% gate requires all 39 pairs and a one-sided 95% upper ratio of at most 0.85. [Frozen protocol](../../nexde-protocol.md#representative-fixed-budget-and-time-to-target-suite) · [Replay and scorer](replay_launch.py)
 
 ## Reproduce

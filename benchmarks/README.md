@@ -1,5 +1,9 @@
 # NeXDE benchmarks
 
+The dev19 posterior replay checks batched field prediction against NumPy on CPU-XLA, Metal, CUDA MLX, and CUDA XLA. The results record first-call costs and steady prediction time. [Posterior timing and accuracy](posterior-prediction/README.md)
+
+The dev17 CUDA replay tested both MLX launch policies in 318 fresh processes. The direct-launch policy cleared the fixed-work fresh-time gate using the expanded control pool. The warm-fit and time-to-target gates remained open. [All workloads, losses, and memory](representative-dev17-cuda.md)
+
 The dev17 Bayesian inverse ODE replay matched released NeuralPDE's posterior against an analytic reference. CPU-XLA took 92.7% less fresh time across the three pairs. NeuralPDE was 1.88× as fast warm. Both results include common loss and posterior accuracy. [Native Bayesian solver comparison](bayesian-bnnode/README.md)
 
 The dev16 matrix-residual benchmark compares a complex isometry fit with scalar expansion, compiled JAX, and compiled MLX on Apple CPU, Metal, and NVIDIA CUDA. It records both fresh and warm results, final common loss, and held-out field error. [Matched matrix results](structured-matrix-dev16.md)

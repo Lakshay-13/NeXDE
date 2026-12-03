@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev19
+
+- Batch dense posterior predictions on XLA and MLX while preserving chain, draw, point, and field order. [Bayesian prediction API](docs/python.md#sample-a-bayesian-posterior)
+
 ## 0.9.4.dev17
 
 - Resolve locally imported residual and sampling callbacks in process and Ray repeat workers using the caller's Python paths. [Regression test](tests/test_repeats.py)

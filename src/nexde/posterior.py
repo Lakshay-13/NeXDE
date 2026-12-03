@@ -59,6 +59,23 @@ class Posterior:
                           else graph.forward(parameters, retain=False)[0])
                 return (constraint.forward(values) if constraint is not None else values)[0]
 
+            if isinstance(model, MLP) and backend.kind in ("jax", "mlx") and chains * draws > 1:
+                # Limit the per-layer activations and parameter arrays for a prediction batch.
+                elements = max(points.shape[0] * max(model.widths),
+                               sum(block[0, 0].size for block in network_samples))
+                batch = min(128, max(1, 262144 // elements))
+                if batch > 1:
+                    vectorize = backend.jax.vmap if backend.kind == "jax" else backend.xp.vmap
+                    predict_batch = backend.compile(vectorize(evaluate), self._compiled)
+                    count = chains * draws
+                    states = tuple(block.reshape((count, *block.shape[2:])) for block in network_samples)
+                    output = prediction.reshape((count, points.shape[0], model.output_dimensions))
+                    for start in range(0, count, batch):
+                        stop = min(start + batch, count)
+                        parameters = tuple(backend.array(block[start:stop]) for block in states)
+                        output[start:stop] = backend.host(predict_batch(parameters))
+                    return prediction
+
             evaluate = backend.compile(evaluate, self._compiled)
             for chain in range(chains):
                 for draw in range(draws):

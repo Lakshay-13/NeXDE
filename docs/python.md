@@ -414,6 +414,8 @@ print(posterior.predict([[0.25], [0.50]]).shape)
 
 The prediction shape is `(chains, draws, points, fields)`. Each parameter block also has a leading chain and draw axis. Priors are independent normal distributions specified as `(mean, standard_deviation)`, with standard normal defaults. These arrays represent latent field uncertainty. Add the observation-noise model to obtain predictive draws for future noisy measurements. [Analytic posterior example](../examples/bayesian_inverse.py)
 
+Dense MLP predictions on XLA and MLX evaluate posterior draws in bounded batches. The batch size depends on the number of points and the size of the model.
+
 `method="nuts"` grows a slice-based Hamiltonian trajectory until it turns back, diverges, or reaches `max_tree_depth` (default 8). It uses an identity mass matrix. The posterior exposes read-only `trajectory_steps`, `divergences`, and `depth_limit_hits` arrays in chain and draw order. The default `method="hmc"` uses a fixed `leapfrog_steps` and a Metropolis acceptance check. Both methods jitter the nominal step size per draw. The reported chain acceptance rate is the fraction of draws that moved. [Hoffman and Gelman](https://jmlr.org/papers/v15/hoffman14a.html)
 
 Set `target_acceptance` to adapt the step size with dual averaging during positive warmup. NUTS defaults to 0.8 during warmup. Use `warmup=0` to retain a fixed step size. Read the final step sizes from `posterior.step_sizes`.

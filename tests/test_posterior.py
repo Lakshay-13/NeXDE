@@ -8,7 +8,7 @@ import sys
 import numpy as np
 import pytest
 
-from nexde import (HardConstraint, MLP, Term, Trainer, coefficient, coordinate, device_info, field,
+from nexde import (FeatureMap, HardConstraint, MLP, Posterior, Term, Trainer, coefficient, coordinate, device_info, field,
                    sample_and_predict, sample_posterior, sample_predict_schema)
 
 
@@ -61,6 +61,32 @@ def test_normal_posterior_with_hard_constraint_and_unchanged_fit(device, method)
     assert model.coefficients == starting
     for before, after in zip(original, model.host_parameters()):
         np.testing.assert_array_equal(before, after)
+
+
+@pytest.mark.parametrize("device", ("cpu-xla", "metal", "cuda-mlx", "cuda-xla"))
+@pytest.mark.parametrize("compiled", (False, True))
+def test_dense_posterior_predictions_preserve_chain_draw_and_field_order(device, compiled):
+    info = device_info(device)
+    if not info["available"]:
+        pytest.skip(f"{device} unavailable")
+    x = coordinate(0)
+    model = MLP((2, 3, 2), device=device, feature_map=FeatureMap(1, (x, x*x)),
+                hard_constraints=(HardConstraint(0, 1, x),), coefficients={"k": .2})
+    rng = np.random.default_rng(722)
+    sizes = ((2, 3), (3,), (3, 2), (2,), (1,))
+    samples = tuple(rng.normal(0, .4, (2, 129, *shape)).astype(info["dtype"]) for shape in sizes)
+    posterior = Posterior(samples, (1., 1.), (0., 0.), model, compiled)
+    points = np.array([0, .17, .59, 1], dtype=info["dtype"])
+    inputs = np.column_stack((points, points*points))
+    w1, b1, w2, b2, _ = samples
+    hidden = np.tanh(np.einsum("ni,cdif->cdnf", inputs, w1) + b1[:, :, None, :])
+    expected = np.einsum("cdnf,cdfo->cdno", hidden, w2) + b2[:, :, None, :]
+    expected[..., 0] = 1 + points * expected[..., 0]
+    actual = posterior.predict(points[:, None])
+    assert actual.shape == (2, 129, 4, 2)
+    np.testing.assert_array_equal(actual[:, :, 0, 0], 1.)
+    np.testing.assert_allclose(actual, expected, rtol=4e-6, atol=4e-7)
+    np.testing.assert_array_equal(posterior.coefficient_samples["k"], samples[-1][..., 0])
 
 
 def test_sampling_validation_and_reproducibility():
