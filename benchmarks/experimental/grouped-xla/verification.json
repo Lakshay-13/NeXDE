@@ -1,0 +1,218 @@
+{
+  "version": "0.9.4.dev5",
+  "compiled_devices": {
+    "macOS": "Apple M3 Max",
+    "linux": "Intel Xeon w7-2475X",
+    "cuda": "NVIDIA RTX PRO 5000 Blackwell"
+  },
+  "installed_pytest": {
+    "mac_arm64": {
+      "passed": 299,
+      "skipped": 70
+    },
+    "linux_x86_64": {
+      "passed": 322,
+      "skipped": 47
+    }
+  },
+  "artifacts_sha256": {
+    "nexde-0.9.4.dev5-cp312-cp312-linux_x86_64.whl": "cab4710910fdd157805df1dae5503bf0e60a21c85375579412f2ab10968e88c9",
+    "nexde-0.9.4.dev5-cp313-cp313-macosx_11_0_arm64.whl": "9d332ece4cda4291825c15959cd7473670beccaee53d6a9b3db51c3fc4298625",
+    "nexde-0.9.4.dev5.tar.gz": "60658120064362b2274819763d4873e32881087dc65bc5dbe329ca52875f3f5e",
+    "safe-source.tar.gz": "904547f556344a8b1f73deb25894671593da4395a3b084739c28598466b40ef4"
+  },
+  "cuda_xla_public_poisson": {
+    "version": "0.9.4.dev5",
+    "device": "cuda-xla",
+    "seed": 101,
+    "dtype": "float32",
+    "heldout_points": 201,
+    "heldout_relative_l2": 0.00016165061185564926
+  },
+  "metal_coupled_heat": {
+    "u": 0.0009904531468795214,
+    "v": 0.005198018131783329
+  },
+  "legacy_migration": {
+    "wheel_sha256": "9d332ece4cda4291825c15959cd7473670beccaee53d6a9b3db51c3fc4298625",
+    "nexde": "0.9.4.dev5",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  },
+  "cuda_xla_inverse_control": {
+    "seed": 80329,
+    "qualified_pair": true,
+    "coefficient_relative_error": [
+      {
+        "kappa": 5.638599395751953e-05
+      },
+      {
+        "kappa": 5.638599395751953e-05
+      }
+    ]
+  },
+  "cuda_xla_process_repeats": {
+    "convergence_target": 0.02,
+    "default": {
+      "matching_run": [
+        {
+          "version": "0.9.4.dev4",
+          "device": "cuda-xla",
+          "seeds": [
+            101,
+            108
+          ],
+          "serial_workers": 1,
+          "parallel_workers": 2,
+          "max_abs_serial_difference": 0.0,
+          "per_seed_difference": [
+            0.0,
+            0.0
+          ],
+          "heldout_relative_l2": [
+            0.00016166050477800753,
+            0.0002480382292289958
+          ],
+          "threshold": 2e-05
+        },
+        {
+          "version": "0.9.3",
+          "device": "cuda-xla",
+          "seeds": [
+            101,
+            108
+          ],
+          "serial_workers": 1,
+          "parallel_workers": 2,
+          "max_abs_serial_difference": 0.0,
+          "per_seed_difference": [
+            0.0,
+            0.0
+          ],
+          "heldout_relative_l2": [
+            0.004371957273043967,
+            9.615431807874997e-05
+          ],
+          "threshold": 2e-05
+        }
+      ],
+      "nonmatching_run": [
+        {
+          "version": "0.9.4.dev4",
+          "device": "cuda-xla",
+          "seeds": [
+            101,
+            108
+          ],
+          "serial_workers": 1,
+          "parallel_workers": 2,
+          "max_abs_serial_difference": 0.0043853819370269775,
+          "per_seed_difference": [
+            0.0043853819370269775,
+            0.0
+          ],
+          "heldout_relative_l2": [
+            0.004314289774648133,
+            0.0002480382292289958
+          ],
+          "threshold": 2e-05
+        },
+        {
+          "version": "0.9.3",
+          "device": "cuda-xla",
+          "seeds": [
+            101,
+            108
+          ],
+          "serial_workers": 1,
+          "parallel_workers": 2,
+          "max_abs_serial_difference": 0.006229177117347717,
+          "per_seed_difference": [
+            0.004362642765045166,
+            0.006229177117347717
+          ],
+          "heldout_relative_l2": [
+            0.004371957273043967,
+            9.615431807874997e-05
+          ],
+          "threshold": 2e-05
+        }
+      ]
+    },
+    "deterministic_flags": "--xla_gpu_autotune_level=0 --xla_gpu_deterministic_ops=true",
+    "deterministic_preview": {
+      "version": "0.9.4.dev5",
+      "device": "cuda-xla",
+      "seeds": [
+        101,
+        108
+      ],
+      "serial_workers": 1,
+      "parallel_workers": 2,
+      "max_abs_serial_difference": 0.0,
+      "per_seed_difference": [
+        0.0,
+        0.0
+      ],
+      "heldout_relative_l2": [
+        0.004371957273043967,
+        9.615431807874997e-05
+      ],
+      "serial_heldout_relative_l2": [
+        0.004371957273043967,
+        9.615431807874997e-05
+      ],
+      "target_checks": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "threshold": 2e-05
+    },
+    "before_guard_deterministic": {
+      "version": "0.9.4.dev4",
+      "device": "cuda-xla",
+      "seeds": [
+        101,
+        108
+      ],
+      "serial_workers": 1,
+      "parallel_workers": 2,
+      "max_abs_serial_difference": 0.0,
+      "per_seed_difference": [
+        0.0,
+        0.0
+      ],
+      "heldout_relative_l2": [
+        0.03544454944005525,
+        8.515050824313869e-05
+      ],
+      "serial_heldout_relative_l2": [
+        0.03544454944005525,
+        8.515050824313869e-05
+      ],
+      "target_checks": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "threshold": 2e-05
+    }
+  }
+}

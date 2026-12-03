@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager, nullcontext
 import os
+import shlex
 from typing import TypedDict
 
 import numpy as np
@@ -12,6 +13,17 @@ from .jets import cpu_acceleration_available
 DEVICE_CHOICES = "cpu, cpu-xla, metal, mps, cuda[:index], cuda-mlx[:index], or cuda-xla[:index]"
 COMPILE_CHOICES = "Compilation is available through cpu-xla, metal, cuda, cuda-mlx, and cuda-xla"
 _FLOAT32_ONLY = ("metal", "mps", "cuda-mlx")
+
+
+def _cuda_xla_combines_affines(device):
+    if device.partition(":")[0] != "cuda-xla":
+        return False
+    flags = {}
+    for flag in shlex.split(os.environ.get("XLA_FLAGS", "")):
+        name, _, value = flag.partition("=")
+        flags[name] = value.casefold()
+    deterministic = flags.get("--xla_gpu_deterministic_ops", "false") in ("", "true", "1")
+    return not deterministic and flags.get("--xla_gpu_autotune_level") != "0"
 
 
 class DeviceInfo(TypedDict):

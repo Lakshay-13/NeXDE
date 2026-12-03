@@ -4,6 +4,7 @@ Each comparison fixes workloads, devices, precision, seeds, accuracy gates, and 
 
 ## Newer workflows and compiled controls
 
+- **Sparse CUDA XLA grouping.** Six matched development fits took 19.5% less median fresh time than the installed CUDA XLA wheel and 33.7% less warm time than PINNx. The final 0.9.4.dev5 preview reproduced the gain on large Poisson and passed the deterministic two-worker check. Compiled MLX led the fresh clocks. [Time, loss, and memory records](experimental/grouped-xla/README.md)
 - **Fused CPU scalar readout, 0.9.3.** Large Poisson and heat fits used 8.2% less median warm time on Apple CPU and 18.4% less on Linux CPU than the previous wheel at identical field error and loss. Compiled JAX still led the fixed-budget clocks. [Case timings and raw runs](experimental/scalar-readout/README.md)
 - **Grouped CUDA matrix products.** A prototype reduced XLA fresh time by 17.5% across six matched development pairs. Two variants on CUDA MLX both increased fresh time compared with the installed MLX route. [Case timings, loss, and memory](experimental/packed-derivatives/README.md)
 - **CUDA inverse coefficient precision.** Compensated reduction passed an exact cancellation probe and preserved paired accuracy. It yielded effectively the same fitted coefficients and increased fresh time against released NeXDE. [Inverse experiment](inverse-compensation/RESULTS.md)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.4.dev5
+
+- Share dense matrix products across collocation groups in eligible forward CUDA XLA Adam fits. Preserve sparse readouts and each group's derivative plan and loss weights. [Paired performance and accuracy records](benchmarks/experimental/grouped-xla/README.md)
+- Use separate matrix products for CUDA XLA fits under deterministic or autotuning-disabled compiler settings. [Repeat verification](benchmarks/experimental/grouped-xla/README.md#installed-wheel-verification)
+
 ## 0.9.3
 
 - Fuse the scalar output projection with the second-order tanh pullback for eligible large CPU collocation batches. This saves a hidden-width gradient allocation and preserves the existing parameter updates. [Matched CPU timings and accuracy](benchmarks/experimental/scalar-readout/README.md)

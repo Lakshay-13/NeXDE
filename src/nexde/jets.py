@@ -91,17 +91,23 @@ def _affine_product(stack, weight):
 
 
 def affine(stack, weight, bias, xp):
-    result = _affine_product(stack, weight)
+    return _affine_bias(_affine_product(stack, weight), bias, xp)
+
+
+def _affine_bias(result, bias, xp):
     if xp is np and bias.dtype == result.dtype:
         result[0] += bias
         return result
-    if stack.shape[0] == 1:
+    if result.shape[0] == 1:
         return result + bias
     return xp.concatenate(((result[0] + bias)[None, ...], result[1:]), axis=0)
 
 
 def _coordinate_affine(points, weight, bias, plan, xp):
-    value = points @ weight
+    return _coordinate_jet(points @ weight, weight, bias, plan, xp)
+
+
+def _coordinate_jet(value, weight, bias, plan, xp):
     if bias is not None:
         value = value + bias
     if len(plan.keys) == 1:
@@ -120,6 +126,20 @@ def _coordinate_weight_gradient(points, adjoint, plan, xp):
     slopes = xp.sum(adjoint[1:plan.first_count+1], axis=1)
     by_axis = {axes[0]: index for index, axes in enumerate(plan.keys[1:plan.first_count+1])}
     return xp.stack([row + slopes[by_axis[i]] if i in by_axis else row
+                     for i, row in enumerate(gradient)])
+
+
+def _add_coordinate_slopes(gradient, adjoints, plans, xp):
+    by_axis = {}
+    for adjoint, plan in zip(adjoints, plans):
+        if plan.first_count:
+            end = plan.first_count + 1
+            slopes = xp.sum(adjoint[1:end], axis=1)
+            for k, (axis,) in enumerate(plan.keys[1:end]):
+                by_axis.setdefault(axis, []).append(slopes[k])
+    if not by_axis:
+        return gradient
+    return xp.stack([row + sum(by_axis[i][1:], by_axis[i][0]) if i in by_axis else row
                      for i, row in enumerate(gradient)])
 
 
@@ -317,6 +337,83 @@ def forward(parameters, stack, plan, xp, *, retain=True, accelerator=None, outpu
         if retain:
             tape.append((layer_input, linear, activation, weight))
     return stack, tape
+
+
+def _join_rows(stacks, xp):
+    return xp.concatenate([stack.reshape(-1, stack.shape[-1]) for stack in stacks], axis=0)
+
+
+def _split_rows(joined, shapes):
+    start = 0
+    for shape in shapes:
+        end = start + prod(shape[:-1])
+        yield joined[start:end].reshape((*shape[:-1], joined.shape[-1]))
+        start = end
+
+
+def _select_grouped_slots(stacks, slots, xp):
+    return tuple(stack if active is None else xp.stack([stack[k] for k in active])
+                 for stack, active in zip(stacks, slots))
+
+
+def _restore_grouped_slots(stacks, slots, plans, xp):
+    restored = []
+    for stack, active, plan in zip(stacks, slots, plans):
+        if active is not None:
+            planes = dict(zip(active, stack))
+            zero = xp.zeros_like(stack[0])
+            stack = xp.stack([planes.get(k, zero) for k in range(len(plan.keys))])
+        restored.append(stack)
+    return tuple(restored)
+
+
+def grouped_forward(parameters, stacks, plans, xp, *, output_slots):
+    """Share dense products across groups with different local jet plans."""
+    tape = []
+    for i in range(0, len(parameters), 2):
+        weight, bias = parameters[i:i+2]
+        last = i+2 == len(parameters)
+        inputs = _select_grouped_slots(stacks, output_slots, xp) if last else stacks
+        shapes = tuple(stack.shape for stack in inputs)
+        packed = _join_rows(inputs, xp)
+        projected = _split_rows(packed @ weight, shapes)
+        if len(shapes[0]) == 2:
+            linear = tuple(_coordinate_jet(value, weight, bias, plan, xp) for value, plan in zip(projected, plans))
+        elif last:
+            linear = tuple(_affine_bias(value, bias, xp) if active is None or 0 in active else value
+                           for value, active in zip(projected, output_slots))
+        else:
+            linear = tuple(_affine_bias(value, bias, xp) for value in projected)
+        if last:
+            stacks, activation = _restore_grouped_slots(linear, output_slots, plans, xp), None
+        else:
+            stacks, activation = zip(*(hidden(value, plan, xp) for value, plan in zip(linear, plans)))
+        tape.append((shapes, packed, linear, activation, weight))
+    return stacks, tape
+
+
+def grouped_pullback(adjoints, tape, plans, xp, *, output_slots):
+    gradients = []
+    for i in range(len(tape)-1, -1, -1):
+        shapes, packed, linear, activation, weight = tape[i]
+        last = i == len(tape)-1
+        if activation is not None:
+            adjoints = tuple(hidden_pullback(value, active, adjoint, plan, xp)
+                             for value, active, adjoint, plan in zip(linear, activation, adjoints, plans))
+        values = xp.concatenate([adjoint[0] for adjoint in adjoints], axis=0)
+        bias_gradient = xp.sum(values, axis=0)
+        if len(shapes[0]) == 2:
+            weight_gradient = _add_coordinate_slopes(packed.T @ values, adjoints, plans, xp)
+        else:
+            active = _select_grouped_slots(adjoints, output_slots, xp) if last else adjoints
+            packed_bar = _join_rows(active, xp)
+            weight_gradient = packed.T @ packed_bar
+            if i:
+                adjoints = tuple(_split_rows(packed_bar @ weight.T, shapes))
+                if last:
+                    adjoints = _restore_grouped_slots(adjoints, output_slots, plans, xp)
+        gradients.extend((bias_gradient, weight_gradient))
+    return tuple(reversed(gradients))
 
 
 def _scalar_readout_pullback(adjoint, weight, previous, plan, slots):

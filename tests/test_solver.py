@@ -345,6 +345,86 @@ def test_xla_diagnostics_rebind_replaced_term_arrays():
         np.testing.assert_allclose(value, reference, atol=1e-13, rtol=1e-12)
 
 
+@pytest.mark.parametrize("flags, expected", [
+    ("", True),
+    ("--xla_gpu_deterministic_ops", False),
+    ("--xla_gpu_deterministic_ops=true", False),
+    ("--xla_gpu_deterministic_ops=false", True),
+    ("--xla_gpu_autotune_level=0", False),
+    ("--xla_gpu_autotune_level=2", True),
+])
+def test_cuda_xla_grouping_respects_kernel_selection(monkeypatch, flags, expected):
+    from nexde.backend import _cuda_xla_combines_affines
+
+    monkeypatch.setenv("XLA_FLAGS", flags)
+    assert _cuda_xla_combines_affines("cuda-xla:1") is expected
+    assert not _cuda_xla_combines_affines("cpu-xla")
+
+
+@pytest.mark.parametrize("device,dtype", (("cpu-xla", "float64"), ("cuda-xla", "float32"), ("cuda-xla", "float64")))
+@pytest.mark.parametrize("feature_map", (False, True))
+def test_grouped_xla_gradients_and_resume_match_separate_groups(device, dtype, feature_map, tmp_path):
+    from nexde import FeatureMap, HardConstraint, coefficient
+    from nexde.backend import _cuda_xla_combines_affines
+
+    if not device_info(device, dtype=dtype)["available"]:
+        pytest.skip(f"{device}/{dtype} unavailable")
+    points = np.random.default_rng(383).uniform(.05, .95, (46, 2))
+    x, y, u, v = coordinate(0), coordinate(1), field(0), field(1)
+    terms = [
+        Term(points[:19], (u.d(0, 1) + .4*v - x, v.d(1) - y + u), weight=1.3),
+        Term(points[19:32], u.d(0, 0, 0) - .4*x + y, weight=.7),
+        Term(points[32:], v - x + y, weight=.4, sample_weights=np.linspace(1., 3., 14)),
+    ]
+    features = FeatureMap(2, (x, y, x*y)) if feature_map else None
+    constraints = (HardConstraint(1, .2*x, y),) if feature_map else ()
+
+    def new_model(coefficients=None):
+        return MLP((3 if feature_map else 2, 9, 7, 2), seed=384, device=device, dtype=dtype,
+                   coefficients=coefficients, feature_map=features, hard_constraints=constraints)
+
+    grouped, separate = (Trainer(new_model(), terms, _dynamic_weights=True) for _ in range(2))
+    eligible = _cuda_xla_combines_affines(device)
+    tolerance = 128*np.finfo(dtype).eps
+    assert grouped._grouped_affines == eligible and len(grouped.groups) == 3
+    assert grouped.groups[1].output_slots == (3,)
+    inverse = Trainer(new_model({"alpha": .4}), [*terms, Term(points[:9], coefficient("alpha")*u - x)])
+    assert len(inverse.groups) == 3 and not inverse._grouped_affines
+    values = inverse.model.predict(points[:9])[:, 0]
+    _, inverse_gradients = inverse.loss_and_gradient()
+    expected = 2*np.mean((.4*values - points[:9, 0])*values)
+    np.testing.assert_allclose(inverse_gradients[-1], [expected], atol=tolerance, rtol=tolerance)
+    # Exercise the arithmetic on CPU XLA when an NVIDIA device is unavailable.
+    grouped._grouped_affines = True
+    separate._grouped_affines = False
+    for trainer in (grouped, separate):
+        trainer._update_fixed_weights((.8, 1.2, .3))
+    got_loss, got_gradients = grouped.loss_and_gradient()
+    want_loss, want_gradients = separate.loss_and_gradient()
+    np.testing.assert_allclose(got_loss, want_loss, atol=tolerance, rtol=tolerance)
+    for got, want in zip(got_gradients, want_gradients):
+        np.testing.assert_allclose(got, want, atol=tolerance, rtol=tolerance)
+
+    grouped.fit(4, record_every=2)
+    checkpoint = tmp_path/"grouped.npz"
+    grouped.save(checkpoint)
+    resumed = Trainer.load(checkpoint, grouped.terms, device=device, dtype=dtype, _dynamic_weights=True)
+    assert resumed._grouped_affines == eligible and resumed.iteration == 4
+    resumed._grouped_affines = True
+    grouped.fit(3)
+    resumed.fit(3)
+    separate.fit(7)
+    assert resumed.iteration == grouped.iteration == separate.iteration == 7
+    for actual, expected in zip(resumed.model.host_parameters(), grouped.model.host_parameters()):
+        np.testing.assert_allclose(actual, expected, atol=tolerance, rtol=tolerance)
+    for actual, expected in zip(resumed.model.host_parameters(), separate.model.host_parameters()):
+        np.testing.assert_allclose(actual, expected, atol=tolerance, rtol=tolerance)
+    np.testing.assert_allclose(resumed.model.predict(points[::-1]), separate.model.predict(points[::-1]),
+                               atol=tolerance, rtol=tolerance)
+    resumed.replace_terms((Term(points[:19], u.d(0) + u), Term(points[19:], v)))
+    assert len(resumed.groups) == 2 and not resumed._grouped_affines
+
+
 @pytest.mark.parametrize("dtype", ["float32", "float64"])
 def test_native_cpu_tanh_matches_numpy_across_scales(dtype):
     kernel = jets._CPU_TANH

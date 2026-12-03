@@ -263,6 +263,8 @@ Alternatively, `seed=19` keeps 19 for the first fit and derives the other seeds 
 
 Specify the desired maximum with `workers`. Explicit GPU workers use the selected accelerator concurrently. Each worker has its own model, runtime and optimizer state. [Python multiprocessing](https://docs.python.org/3.11/library/multiprocessing.html) · [Ray accelerator scheduling](https://docs.ray.io/en/latest/ray-core/scheduling/accelerators.html)
 
+Separate CUDA XLA processes can select different kernels for the same seed. For the verified deterministic configuration, start Python with `XLA_FLAGS="--xla_gpu_autotune_level=0 --xla_gpu_deterministic_ops=true"`. Serial and two-worker predictions matched exactly on both checked seeds. [CUDA XLA compiler behavior](https://openxla.org/xla/determinism) · [Repeat verification](../benchmarks/experimental/grouped-xla/README.md#installed-wheel-verification)
+
 The Windows CPU check uses two Ray workers for the inverse ODE example and a repeated mesh fit. The mesh predictions agree exactly with serial execution. [Seeds, loss, and held-out results](../benchmarks/data/nexde-093dev34-windows-ray.json)
 
 `fits.save("repeats")` creates a new directory containing a report and a checkpoint named `seed-<seed>.npz` for each run. Resume the batch with `solve(spec, seeds=fits.seeds, steps=200, resume="repeats")`. Use a single seed checkpoint to resume or predict one fitted model. The CLI accepts the same flags and uses a checkpoint directory for multiple seeds.

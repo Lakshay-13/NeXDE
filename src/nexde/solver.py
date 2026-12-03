@@ -17,10 +17,10 @@ from ._lbfgs import LBFGS
 from ._meshgraph import MeshJets
 from ._multifidelity import MultiFidelityJets
 from ._operator import OperatorJets, predict_grid as _operator_grid
-from .backend import Backend
+from .backend import Backend, _cuda_xla_combines_affines
 from .constraints import BoundConstraints, FeatureMap, HardConstraint, fixed_graph
 from .expression import EquationGraph, Expr
-from .jets import JetPlan, forward, pullback
+from .jets import JetPlan, forward, grouped_forward, grouped_pullback, pullback
 from .losses import LOSS_NAMES, Loss, normalized_weights, value_and_gradient
 from .mesh import MeshData, _MeshBatch, _pack_mesh_data
 
@@ -915,12 +915,7 @@ class _TermGroup:
         self.operator = (operator._bind_jets(self.stack, plan, kernel_platform, self.terms[0].components)
                          if operator is not None and bound_operator is None else bound_operator)
 
-    def loss_and_gradient(self, parameters, coefficients=None, weights=None):
-        if self.operator is None:
-            jet, tape = forward(parameters, self.stack, self.plan, self.xp, accelerator=self.accelerator,
-                                output_slots=self.output_slots)
-        else:
-            jet, tape = self.operator.forward(parameters)
+    def loss_and_adjoint(self, jet, coefficients, weights):
         parts = [term.loss_and_adjoint(jet[:, a:b], coefficients,
                                        None if weights is None else weights[term.weight_index])
                  for term, (a, b) in zip(self.terms, self.ranges)]
@@ -929,14 +924,23 @@ class _TermGroup:
             adjoint = sum(adjoints)
         else:
             adjoint = adjoints[0] if len(adjoints) == 1 else self.xp.concatenate(adjoints, axis=1)
+        return sum(losses), adjoint, sum(coefficient_bars) if coefficients is not None else None
+
+    def loss_and_gradient(self, parameters, coefficients=None, weights=None):
+        if self.operator is None:
+            jet, tape = forward(parameters, self.stack, self.plan, self.xp, accelerator=self.accelerator,
+                                output_slots=self.output_slots)
+        else:
+            jet, tape = self.operator.forward(parameters)
+        loss, adjoint, coefficient_bar = self.loss_and_adjoint(jet, coefficients, weights)
         if self.operator is None:
             gradients = pullback(adjoint, tape, self.plan, self.xp, accelerator=self.accelerator,
                                  output_slots=self.output_slots)
         else:
             gradients = self.operator.pullback(adjoint, tape)
         if coefficients is not None:
-            gradients = (*gradients, sum(coefficient_bars))
-        return sum(losses), gradients
+            gradients = (*gradients, coefficient_bar)
+        return loss, gradients
 
     def loss(self, parameters, coefficients=None, weights=None):
         if self.operator is None:
@@ -1218,6 +1222,15 @@ class Trainer:
         terms, groups = self._prepare_terms(terms)
         weights = self._weight_arguments(terms) if self._dynamic_weights else ()
         self.terms, self.groups, self._weight_inputs = terms, groups, weights
+        # Changing GEMM shapes affects float32 coefficient recovery at tight tolerances.
+        self._grouped_affines = (
+            self.compiled and self.optimizer == "adam" and _cuda_xla_combines_affines(self.backend.device)
+            and type(self.model) is MLP and self.model._has_hidden
+            and len(groups) > 1 and not self.model.coefficient_names
+            and all(type(group) is _TermGroup and group.operator is None and not group.shared_points for group in groups)
+            and any(group.output_slots is not None for group in groups)
+            and len({group.stack.ndim for group in groups}) == 1
+        )
         self._term_measurement_graphs = {}
 
     def _compile_steps(self):
@@ -1336,6 +1349,16 @@ class Trainer:
             parameters, coefficients = parameters[:-1], parameters[-1]
         else:
             coefficients = None
+        if self._grouped_affines:
+            xp = self.backend.xp
+            plans = tuple(group.plan for group in self.groups)
+            points = tuple(group.stack for group in self.groups)
+            slots = tuple(group.output_slots for group in self.groups)
+            jets, tape = grouped_forward(parameters, points, plans, xp, output_slots=slots)
+            losses, adjoints, _ = zip(*(group.loss_and_adjoint(jet, None, weights)
+                                        for group, jet in zip(self.groups, jets)))
+            gradients = grouped_pullback(adjoints, tape, plans, xp, output_slots=slots)
+            return sum(losses), gradients
         result = [group.loss_and_gradient(parameters, coefficients, weights) for group in self.groups]
         losses, gradients = zip(*result)
         return sum(losses), tuple(sum(block) for block in zip(*gradients))
