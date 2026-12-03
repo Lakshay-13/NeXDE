@@ -29,7 +29,10 @@ python benchmarks/compare_neuralpde.py --julia julia --project benchmarks/neural
 
 Run without `--library` to score the 13 workloads in the published target suite with the 0.8 plan's seeds and Adam budget. The workload roster fixes the primary device route in advance. Four large CPU PDEs use CPU-XLA as the primary route and also report default CPU. The report chooses the fastest qualifying control for each case and clock, including independent JAX or MLX controls and PINNx on available routes. The one-sided 95% upper bound on median paired time ratio must be at most 0.85 for the 15% gate. [Workloads and routes](target_suite.json) · [Summary code](summarize_nexde.py)
 
+The maintained checksum manifest pins the current scorer with clock-specific qualification and memory reporting. The archived 0.8 direct comparison includes its own runner, scorer, and checksum manifest. [Current checksums](nexde_compare.sha256) · [Historical archive](data/nexde-080-frozen-inputs.tar.gz)
+
 ```sh
+shasum -a 256 -c benchmarks/nexde_compare.sha256
 python benchmarks/compare_nexde.py --device cpu --wheel "$WHEEL" > nexde-cpu.jsonl
 python benchmarks/compare_nexde.py --device metal --wheel "$WHEEL" > nexde-metal.jsonl
 python benchmarks/summarize_nexde.py nexde-cpu.jsonl nexde-metal.jsonl
