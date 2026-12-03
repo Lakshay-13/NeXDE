@@ -23,6 +23,8 @@ The installed 0.9.3.dev27 replay rechecked DeepXDE and NeuroDiffEq on both CPU w
 
 ## Installed device checks
 
+The full installed 0.9.3.dev35 suite passed 288 tests on macOS and 307 on Linux with live NVIDIA CUDA. The Windows CPU replay passed the Ray inverse and mesh checks. The precision replay used full float32 on Metal and CUDA and records fresh time, warm fit, final loss, and independent error. [MLX precision replay](mlx-precision/RESULTS.md) · [Windows Ray](https://github.com/Lakshay-13/NeXDE/actions/runs/47068115751)
+
 The 0.9.3.dev34 Windows run passed all ten native mesh checks and exercised both automatic and explicit Ray selection on Windows x86-64 with CPython 3.12 and Ray 2.60.1. All four inverse ODE seeds reached the field target. The two-seed mesh produced the same predictions in 0.056 s serially and 2.93 s with two Ray workers, including worker setup. [Losses and errors](data/nexde-093dev34-windows-ray.json) · [Windows verification](https://github.com/Lakshay-13/NeXDE/actions/runs/47064606185)
 
 The 0.9.3.dev31 Poisson example ran both Hammersley and Sobol collocation with Chebyshev validation on nine installed machine and device configurations. All 18 fits passed the independent field check, with a maximum absolute error of `3.17e-9`. The installed suites passed 283 tests on macOS and 302 on Linux. Sobol also passed clean CPython 3.10 and 3.15 installs using the `qmc` extra. [Per-route losses and errors](data/nexde-093dev31-collocation.json)

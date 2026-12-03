@@ -172,7 +172,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
-- **0.9.3.dev35** uses full float32 matrix multiplication in MLX fits and predictions. The coupled heat example reaches its independent accuracy target with the default CUDA launch settings. [Precision regression test](https://github.com/Lakshay-13/NeXDE/blob/main/tests/test_solver.py)
+- **0.9.3.dev35** uses full float32 matrix multiplication in MLX fits and predictions. The coupled heat example reaches its independent accuracy target with the default CUDA launch settings. [Precision checks and matched timings](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/mlx-precision/RESULTS.md)
 - **0.9.3.dev34** fixes the native Windows mesh kernels. Two Ray workers passed the inverse ODE check, and the repeated mesh predictions matched the serial fit exactly. [Windows verification](https://github.com/Lakshay-13/NeXDE/actions/runs/47064606185)
 - **0.9.3.dev31** adds Hammersley and Sobol collocation and Chebyshev grids in Python, JSON, and MCP. [Generator example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/collocation_generators.py)
 - **0.9.3.dev27** adds the coupled heat example and seven-library speed and loss comparisons. The source distribution and 30 native wheels passed build and install checks, including a two-worker Windows repeat and resume test. [Distribution checks](https://github.com/Lakshay-13/NeXDE/actions/runs/47057060974) · [Experimental accelerator L-BFGS results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/optimizer-host/RESULTS.md)
