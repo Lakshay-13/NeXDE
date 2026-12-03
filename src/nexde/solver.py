@@ -15,7 +15,7 @@ from ._checkpoint import encode_npz, objective_signature, read_spec, save_npz
 from ._dgm import DGMJets
 from ._fourier import FourierJets, GridLayout, grid_plan
 from ._fractional_affine import compact as compact_fractional
-from ._gpu_jets import gpu_activation
+from ._gpu_jets import eager_metal_activation, gpu_activation
 from ._lbfgs import LBFGS
 from ._meshgraph import MeshJets
 from ._multifidelity import MultiFidelityJets
@@ -985,7 +985,7 @@ def _group_points(terms, backend):
 
 class _TermGroup:
     def __init__(self, plan, terms, backend, *, kernel_platform=None, operator=None, shared_points=False,
-                 bound_operator=None, activations=()):
+                 bound_operator=None, activations=(), eager_metal=False):
         self.plan = plan
         self.terms = tuple(terms)
         self.xp = backend.xp
@@ -996,10 +996,14 @@ class _TermGroup:
             used = {axes for term in self.terms for graph in term.graphs for _, axes in graph.fields}
             if 0 < len(used) < len(plan.keys):
                 self.output_slots = tuple(k for k, axes in enumerate(plan.keys) if axes in used)
-        # Keep large stencils on the general graph to bound shader complexity.
-        self.accelerator = (gpu_activation(self.xp, kernel_platform, plan.first_count, plan.pairs, plan.univariate_order)
-                            if operator is None and kernel_platform and "tanh" in activations and 1 < len(plan.keys) <= 16
-                            and (not plan.chain or plan.univariate_order) else None)
+        self.accelerator = None
+        if operator is None and "tanh" in activations and 1 < len(plan.keys) <= 16:
+            # Amortize the eager shader startup on second- and higher-order plans.
+            if eager_metal and 2 <= len(plan.keys[-1]) <= 4:
+                self.accelerator = eager_metal_activation(self.xp, plan)
+            elif kernel_platform and (not plan.chain or plan.univariate_order):
+                self.accelerator = gpu_activation(self.xp, kernel_platform, plan.first_count, plan.pairs,
+                                                  plan.univariate_order)
         self.shared_points = shared_points
         if shared_points:
             self.stack = self.terms[0].stack
@@ -1355,6 +1359,8 @@ class Trainer:
         kernel = self.backend.gpu_kernel if self.compiled and self.model._has_hidden else None
         operator = self.model if isinstance(self.model, (DeepONet, MultiFidelity, DeepGalerkin)) else None
         activations = self.model.activations if operator is None else ()
+        eager_metal = (not self.compiled and self.backend.gpu_kernel == "metal" and type(self.model) is MLP
+                       and self.optimizer == "adam")
         cuda_affine = ((kernel == "cuda" or self._cuda_eager_adam)
                        and self.optimizer == "adam" and type(self.model) is MLP
                        and not self.model.coefficient_names and not self._dynamic_weights)
@@ -1386,7 +1392,7 @@ class Trainer:
                     group = _SharedFidelityGroup(plan, prepared, self.model, kernel)
                 else:
                     group = _TermGroup(plan, prepared, self.backend, kernel_platform=kernel, operator=operator,
-                                       activations=activations)
+                                       activations=activations, eager_metal=eager_metal)
                     if cuda_affine:
                         group.affine_mse = bind_affine_mse(group.terms, group.ranges, self.backend)
                 groups.append(group)

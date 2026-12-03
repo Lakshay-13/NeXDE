@@ -3,9 +3,9 @@ import math
 import numpy as np
 import pytest
 
-from nexde import (Condition, Ellipsoid, GaussLegendre, MLP, Problem, Solver, Term, Trainer, coefficient, coordinate,
-                     device_info, example, exp, field, fractional_laplacian, residual_values, solve,
-                     spherical_laplacian, spherical_to_cartesian)
+from nexde import (Condition, Ellipsoid, FeatureMap, GaussLegendre, HardConstraint, MLP, Problem, Solver, Term,
+                   Trainer, coefficient, coordinate, device_info, example, exp, field, fractional_laplacian,
+                   residual_values, solve, spherical_laplacian, spherical_to_cartesian)
 
 
 def test_bundle_conditions_and_bound_solution(tmp_path):
@@ -138,6 +138,58 @@ def test_compiled_high_derivative_kernel_matches_cpu(device):
     candidate.fit(4)
     expected.fit(4)
     np.testing.assert_allclose(model.predict([[.22], [.74]]), expected_model.predict([[.22], [.74]]), atol=2e-6)
+
+
+@pytest.mark.parametrize("axes", [(0, 1), (0, 0, 1, 1)])
+def test_eager_metal_derivatives_preserve_array_fit_and_resume(tmp_path, monkeypatch, axes):
+    if not device_info("metal")["available"]:
+        pytest.skip("Apple Metal unavailable")
+    u, v = field(), field(1)
+    x, y = coordinate(0), coordinate(1)
+    scale = coefficient("scale")
+    points = np.random.default_rng(621).uniform(-.8, .8, (17, 2))
+    terms = [Term(points, (u.d(*axes) - scale * v + y, v.d(1) + .3*u),
+                  weight=1.2, sample_weights=np.linspace(.3, 1.3, len(points)))]
+    options = {"device": "metal", "seed": 17, "coefficients": {"scale": .8},
+               "activation": ("tanh", "sin"), "feature_map": FeatureMap(2, (x+.2*x*y, y)),
+               "hard_constraints": (HardConstraint(0, y, 1-x*x),)}
+    candidate = Trainer(MLP((2, 9, 7, 2), **options), terms, compile=False)
+    assert candidate.groups[0].accelerator is not None
+    with monkeypatch.context() as control:
+        control.setattr("nexde.solver.eager_metal_activation", lambda xp, plan: None)
+        array = Trainer(MLP(candidate.model.widths, **options), terms, compile=False)
+    measured, gradients = candidate.loss_and_gradient()
+    reference, reference_gradients = array.loss_and_gradient()
+    assert measured == reference
+    for gradient, expected in zip(gradients, reference_gradients, strict=True):
+        np.testing.assert_array_equal(gradient.view(np.uint32), expected.view(np.uint32))
+
+    candidate.fit(4, record_every=2)
+    checkpoint = tmp_path / "ordered-metal.npz"
+    candidate.save(checkpoint)
+    restored = Trainer.load(checkpoint, terms, device="metal", compile=False)
+    assert restored.groups[0].accelerator is not None
+    restored.fit(3)
+    array.fit(7)
+    assert restored.iteration == array.iteration == 7
+    assert restored.model.coefficients == array.model.coefficients
+    for a, b in zip(restored.model.host_parameters(), array.model.host_parameters(), strict=True):
+        np.testing.assert_array_equal(a.view(np.uint32), b.view(np.uint32))
+    for state in ("m", "v"):
+        for a, b in zip(getattr(restored, state), getattr(array, state), strict=True):
+            np.testing.assert_array_equal(restored.backend.host(a).view(np.uint32), array.backend.host(b).view(np.uint32))
+    queries = np.random.default_rng(622).uniform(-1., 1., (11, 2))
+    np.testing.assert_array_equal(restored.model.predict(queries), array.model.predict(queries))
+
+
+@pytest.mark.parametrize("order", [1, 5])
+def test_eager_metal_array_route_handles_other_derivative_orders(order):
+    if not device_info("metal")["available"]:
+        pytest.skip("Apple Metal unavailable")
+    term = Term(np.linspace(-.8, .8, 9)[:, None], field().d(*(0,) * order) - .7)
+    trainer = Trainer(MLP((1, 5, 1), device="metal", seed=27), [term], compile=False)
+    assert trainer.groups[0].accelerator is None
+    assert math.isfinite(trainer.fit(3)[-1][1])
 
 
 def test_wide_metal_first_layer_preserves_sparse_coordinate_derivatives(monkeypatch):

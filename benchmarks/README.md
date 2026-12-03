@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev24 eager Metal replay ran 105 fresh processes. All 21 pairs matched the previous eager wheel bit for bit. Median warm time fell 20.1% and median paired peak GPU allocation fell 54.1%. The fresh and target clocks missed the 15% confidence gate. [Workloads, external controls, losses, and CUDA preflight](experimental/eager-derivatives/README.md)
+
 The dev23 warm-fit experiments tested fixed affine residuals, readout layout, and optimizer loop changes on Apple CPU and Metal. A custom Metal kernel reduced warm fit time by 32.1% on the clamped beam and increased time to the same held-out target by 28.7%. [Results, misses, and reproducible runs](experimental/apple-warm-fit/README.md)
 
 The installed dev23 diagonal NUTS replay matched the exact posterior on all six CPU and Metal pairs. It used 56.1% less median paired fresh time on Apple CPU and 54.9% less on Apple Metal than the same wheel's unit-metric sampler. [Posterior errors, losses, timings, and memory](bayesian-mass/README.md)

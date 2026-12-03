@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev24
+
+- Fuse eligible second- through fourth-order tanh derivatives in eager Metal Adam fits. The installed replay used 20.1% less median warm fit time with identical model and optimizer state. [Timings, loss, memory, and accuracy](benchmarks/experimental/eager-derivatives/README.md)
+
 ## 0.9.4.dev23
 
 - Adapt a diagonal inverse mass during HMC and NUTS warmup. Return its final values by chain in Python and report the range in JSON and MCP. [Bayesian sampling API](docs/python.md#sample-a-bayesian-posterior)

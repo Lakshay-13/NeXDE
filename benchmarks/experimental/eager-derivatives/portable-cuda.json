@@ -1,0 +1,199 @@
+{
+  "target": "compute_75",
+  "version": "8.4",
+  "separate_rounding": true,
+  "nvrtc_sha256": "06f7af741249641bb9088b5317b262bbe43a12d27b84641e37a4dfc5dac746cd",
+  "programs": {
+    "nexde_ordered_forward_271efa6b7dd00306": {
+      "names": [
+        "nexde_ordered_forward_271efa6b7dd00306",
+        "nexde_ordered_pullback_271efa6b7dd00306"
+      ],
+      "source": "nexde_ordered_forward_271efa6b7dd00306.cu",
+      "source_sha256": "2d2b64d27a15cdf3531b2677ef7ae112f9ecc29f316c79dcfbce9fe6f70e3445",
+      "plane_count": 2,
+      "uses": [
+        "first",
+        "damped-oscillator",
+        "caputo",
+        "condition-bundle",
+        "inverse-field",
+        "index1-dae"
+      ],
+      "ptx_sha256": "43f487a4e6f209f9d4f162ee1dd3ea220d2426880410d4111b2dae459386d41c",
+      "ptx_bytes": 3657,
+      "entrypoints": [
+        "nexde_ordered_forward_271efa6b7dd00306",
+        "nexde_ordered_pullback_271efa6b7dd00306"
+      ]
+    },
+    "nexde_ordered_forward_b07f913ddc44f3a3": {
+      "names": [
+        "nexde_ordered_forward_b07f913ddc44f3a3",
+        "nexde_ordered_pullback_b07f913ddc44f3a3"
+      ],
+      "source": "nexde_ordered_forward_b07f913ddc44f3a3.cu",
+      "source_sha256": "7eaf3f2aba2d00f7201e5160e4090e71226d6d27f613418228638f9865f7c539",
+      "plane_count": 3,
+      "uses": [
+        "poisson",
+        "poisson1d",
+        "inverse-diffusion"
+      ],
+      "ptx_sha256": "8e1591c5f3728698b9e247ce52b7bcdeb8daef8a7eed130f6bba9db8565a6975",
+      "ptx_bytes": 4729,
+      "entrypoints": [
+        "nexde_ordered_forward_b07f913ddc44f3a3",
+        "nexde_ordered_pullback_b07f913ddc44f3a3"
+      ]
+    },
+    "nexde_ordered_forward_65ed01e966677e1b": {
+      "names": [
+        "nexde_ordered_forward_65ed01e966677e1b",
+        "nexde_ordered_pullback_65ed01e966677e1b"
+      ],
+      "source": "nexde_ordered_forward_65ed01e966677e1b.cu",
+      "source_sha256": "4f8f08e642416f922c111fc6e820c6643272ef6d60ef37c327c02c8786d47d5a",
+      "plane_count": 4,
+      "uses": [
+        "time_space",
+        "heat1d-4096",
+        "heat1d-8192"
+      ],
+      "ptx_sha256": "a532e312f7156fbcae9d8e495df34bb5232869f31f115302ecf84b15d073718c",
+      "ptx_bytes": 5296,
+      "entrypoints": [
+        "nexde_ordered_forward_65ed01e966677e1b",
+        "nexde_ordered_pullback_65ed01e966677e1b"
+      ]
+    },
+    "nexde_ordered_forward_85b5641125f23493": {
+      "names": [
+        "nexde_ordered_forward_85b5641125f23493",
+        "nexde_ordered_pullback_85b5641125f23493"
+      ],
+      "source": "nexde_ordered_forward_85b5641125f23493.cu",
+      "source_sha256": "f84bf8a41ce4cdf40c7edebcdba510e1874c14e43c587f87cfc854a75d9da5e2",
+      "plane_count": 6,
+      "uses": [
+        "mixed_second"
+      ],
+      "ptx_sha256": "ddbb2fbaa31f1e1c69b6c5b8aede8f4e1f24e107ef46151d94bdb56ba842f0e5",
+      "ptx_bytes": 7299,
+      "entrypoints": [
+        "nexde_ordered_forward_85b5641125f23493",
+        "nexde_ordered_pullback_85b5641125f23493"
+      ]
+    },
+    "nexde_ordered_forward_49545a361532a70b": {
+      "names": [
+        "nexde_ordered_forward_49545a361532a70b",
+        "nexde_ordered_pullback_49545a361532a70b"
+      ],
+      "source": "nexde_ordered_forward_49545a361532a70b.cu",
+      "source_sha256": "869a5bbf516d00dcbfb5b4e7268df1058253817993afa346d914aaf8ab1df054",
+      "plane_count": 4,
+      "uses": [
+        "third"
+      ],
+      "ptx_sha256": "ca6a438c9f20d7b1a300bf0b2c9fea0a82fe8673361986ddc3bbbe974f2a73fb",
+      "ptx_bytes": 6786,
+      "entrypoints": [
+        "nexde_ordered_forward_49545a361532a70b",
+        "nexde_ordered_pullback_49545a361532a70b"
+      ]
+    },
+    "nexde_ordered_forward_829623e8a73d0639": {
+      "names": [
+        "nexde_ordered_forward_829623e8a73d0639",
+        "nexde_ordered_pullback_829623e8a73d0639"
+      ],
+      "source": "nexde_ordered_forward_829623e8a73d0639.cu",
+      "source_sha256": "af5c44e9de2ff9d5bed1121e6487800ad4f31e719b43a626e160e152ff8b5fd9",
+      "plane_count": 5,
+      "uses": [
+        "beam",
+        "clamped-beam"
+      ],
+      "ptx_sha256": "2dcba38d8083a9823127fe1df1bf409b787b1cee34c4c9a78931626763a348cf",
+      "ptx_bytes": 9145,
+      "entrypoints": [
+        "nexde_ordered_forward_829623e8a73d0639",
+        "nexde_ordered_pullback_829623e8a73d0639"
+      ]
+    },
+    "nexde_ordered_forward_cb98c94f24d918c8": {
+      "names": [
+        "nexde_ordered_forward_cb98c94f24d918c8",
+        "nexde_ordered_pullback_cb98c94f24d918c8"
+      ],
+      "source": "nexde_ordered_forward_cb98c94f24d918c8.cu",
+      "source_sha256": "4cf2888a86e28122c4db2a95685e3f322dfbbe4821917bd63e46ef31bb26dca5",
+      "plane_count": 8,
+      "uses": [
+        "mixed_third"
+      ],
+      "ptx_sha256": "4c9e12c34abe57bde1975d41afd6bdc1025e492f1d3dae8bf808fa6d2c0197b3",
+      "ptx_bytes": 11525,
+      "entrypoints": [
+        "nexde_ordered_forward_cb98c94f24d918c8",
+        "nexde_ordered_pullback_cb98c94f24d918c8"
+      ]
+    },
+    "nexde_ordered_forward_882b3076ba5758a3": {
+      "names": [
+        "nexde_ordered_forward_882b3076ba5758a3",
+        "nexde_ordered_pullback_882b3076ba5758a3"
+      ],
+      "source": "nexde_ordered_forward_882b3076ba5758a3.cu",
+      "source_sha256": "8ddea4698dbac639da167f89a12b099470f63221d88b92bbfb4f1339f3a1703d",
+      "plane_count": 9,
+      "uses": [
+        "mixed_fourth"
+      ],
+      "ptx_sha256": "1020afacf5ea7faa8bfd0bbaf3ba566d24621099d2fc6bb597f24c09c1cdce62",
+      "ptx_bytes": 14995,
+      "entrypoints": [
+        "nexde_ordered_forward_882b3076ba5758a3",
+        "nexde_ordered_pullback_882b3076ba5758a3"
+      ]
+    },
+    "nexde_ordered_forward_ff36bc24eff03112": {
+      "names": [
+        "nexde_ordered_forward_ff36bc24eff03112",
+        "nexde_ordered_pullback_ff36bc24eff03112"
+      ],
+      "source": "nexde_ordered_forward_ff36bc24eff03112.cu",
+      "source_sha256": "c7e02d35af19febc3cec3e6bd036fbb5fc08989cc2da4ace2ed07920ad4a09df",
+      "plane_count": 5,
+      "uses": [
+        "poisson2d-4096",
+        "poisson2d-8192"
+      ],
+      "ptx_sha256": "053bdd3a3c729496050f45624f1f8c978d5da55e08f3eaa84c4fefc25c09e599",
+      "ptx_bytes": 6235,
+      "entrypoints": [
+        "nexde_ordered_forward_ff36bc24eff03112",
+        "nexde_ordered_pullback_ff36bc24eff03112"
+      ]
+    },
+    "nexde_ordered_forward_e51e5200a62f744c": {
+      "names": [
+        "nexde_ordered_forward_e51e5200a62f744c",
+        "nexde_ordered_pullback_e51e5200a62f744c"
+      ],
+      "source": "nexde_ordered_forward_e51e5200a62f744c.cu",
+      "source_sha256": "d4e876cf2b4e036032a66a692363a388e9bd70dc538b9925950e5f380133e3cc",
+      "plane_count": 7,
+      "uses": [
+        "spherical-shell"
+      ],
+      "ptx_sha256": "8fa6d3433a4dcca104c06d3c8c5d087277376d7538c07cee7cb0ed1518aed26e",
+      "ptx_bytes": 7749,
+      "entrypoints": [
+        "nexde_ordered_forward_e51e5200a62f744c",
+        "nexde_ordered_pullback_e51e5200a62f744c"
+      ]
+    }
+  }
+}

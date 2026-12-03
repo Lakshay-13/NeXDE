@@ -1,0 +1,37 @@
+{
+  "version": "0.9.4.dev24",
+  "artifacts_sha256": {
+    "nexde-0.9.4.dev24-cp313-cp313-macosx_11_0_arm64.whl": "974fb30f0b6c0d3daaaace2cabcda58aec7e98e686401fc4d4480d07995b55fe",
+    "nexde-0.9.4.dev24.tar.gz": "0fcf345682121ed18c6ddffc2ae96a358d002f1080712fd5f9b0c6b14117ef0a"
+  },
+  "measured_wheel_sha256": "93cac599d05810605339f2de4753c9e45cb24175022dfd8ebf5b3ec81e7b7797",
+  "identical_package_entries_in_final_and_measured_wheels": 105,
+  "installed_apple_suite": {
+    "passed": 435,
+    "skipped": 100,
+    "elapsed_s": 151.17
+  },
+  "packaging_check": {
+    "twine_strict_passed": 2
+  },
+  "metal_cli_poisson_seed_27": {
+    "relative_l2_error": 0.0002374672767354497,
+    "accuracy_target": 0.02
+  },
+  "metal_MLX_0_27_1": {
+    "targeted_eager_derivative_checks_passed": 4
+  },
+  "clean_source_cpu": {
+    "device": "cpu",
+    "dtype": "float64",
+    "relative_l2_error": 1.1476072015401479e-08,
+    "coefficients": {
+      "rate": 2.000000031506935
+    }
+  },
+  "cuda_offline": {
+    "experimental_PTX_modules": 10,
+    "entrypoints": 20,
+    "default_PTX_identical": 26
+  }
+}

@@ -54,12 +54,13 @@ class NVRTC:
         if status:
             raise RuntimeError(self.lib.nvrtcGetErrorString(status).decode())
 
-    def compile(self, source, name):
+    def compile(self, source, name, *, extra_options=()):
         handle, size = ct.c_void_p(), ct.c_size_t()
         self.require(self.lib.nvrtcCreateProgram(ct.byref(handle), source.encode(), f'{name}.cu'.encode(),
                                                 0, None, None))
         try:
-            options = (ct.c_char_p*2)(b'--std=c++11', b'--gpu-architecture=compute_75')
+            flags = (b'--std=c++11', b'--gpu-architecture=compute_75', *extra_options)
+            options = (ct.c_char_p * len(flags))(*flags)
             status = self.lib.nvrtcCompileProgram(handle, len(options), options)
             if status:
                 self.require(self.lib.nvrtcGetProgramLogSize(handle, ct.byref(size)))

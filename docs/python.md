@@ -263,6 +263,14 @@ nexde solve target.json --warm-start source.npz --steps 100
 
 Use `resume` to advance an existing optimizer and preserve its sampled objective. Use `warm_start` when the objective changes. [Independent ODE example](../examples/transfer_learning.py)
 
+## Choose Metal compilation
+
+The `metal` device compiles the training graph by default. Set `compile=False` for eager updates. In dense tanh Adam fits, eager training uses device kernels for eligible second- through fourth-order derivatives. Those kernels use the same float32 operation order as the eager array solver. First-order-only plans use the array path.
+
+```sh
+nexde demo poisson --device metal --no-compile
+```
+
 ## Choose CUDA compilation
 
 The `cuda-mlx` device uses MLX graph compilation by default. A dense fit with `compile=False` differentiates the model through eager MLX array operations and uses the packaged CUDA kernel for eligible affine residuals. The CLI uses the same option through `--no-compile`.

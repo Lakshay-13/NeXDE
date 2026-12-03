@@ -41,6 +41,16 @@ class _GPUActivation:
         return _launch(self._transpose, linear, activation, adjoint)
 
 
+class _GPUActivationWithPrimal(_GPUActivation):
+    def __init__(self, xp, forward, transpose):
+        super().__init__(forward, transpose)
+        self._xp = xp
+
+    def forward(self, linear, bias):
+        value = self._xp.tanh(linear[0] + bias)
+        return _launch(self._forward, linear, value)
+
+
 class _CoordinateMetal:
     def __init__(self, forward, transpose, slots, first_count):
         self._forward, self._transpose = forward, transpose
@@ -67,7 +77,7 @@ def _kernel_preamble(platform, precompiled):
     return _layout(platform, "linear_shape", 1)
 
 
-def _activation_source(platform, first_count, pairs, *, precompiled=False, coordinate_axes=None):
+def _activation_source(platform, first_count, pairs, *, precompiled=False, coordinate_axes=None, primal_input=False):
     # Each lane writes all derivative slots for one point and hidden feature.
     # The chain rules match jets.hidden and jets.hidden_pullback.
     forward_lane = reverse_lane = _kernel_preamble(platform, precompiled)
@@ -82,9 +92,10 @@ def _activation_source(platform, first_count, pairs, *, precompiled=False, coord
             return f"weight[{coordinate_axes[i-1]}*width + lane%width]"
         return "0.f"
 
+    value = "values[lane]" if primal_input else f"{_TANH[platform]}(linear[lane] + bias[lane % width])"
     forward = [
         forward_lane,
-        f"const float h = {_TANH[platform]}(linear[lane] + bias[lane % width]);",
+        f"const float h = {value};",
         "const float d1 = 1.f - h*h;",
         "const float d2 = -2.f*h*d1;",
         "out[lane] = h;",
@@ -120,6 +131,60 @@ def _activation_source(platform, first_count, pairs, *, precompiled=False, coord
             transpose.append(f"out[{slot}] = d1*q{k};")
     transpose.extend(f"out[lane + {i}*stride] = bar{i};" for i in range(first_count + 1))
     return "\n".join(forward), "\n".join(transpose)
+
+
+def _sum_products(rule, left, right):
+    return "0.f + " + " + ".join(f"({scale}.f * {left}{a}) * {right}{b}" for a, b, scale in rule)
+
+
+def _ordered_higher_source(platform, plan, precompiled):
+    # Emit JetPlan's recurrence and transpose in the same operation order as jets.py.
+    lane = _kernel_preamble(platform, precompiled)
+    count = len(plan.keys)
+    inputs = [f"const float z{i} = linear[lane + {i}*stride];" for i in range(1, count)]
+    forward = [lane, *inputs, "const float h0 = values[lane];", "const float d0 = 1.f - h0*h0;"]
+    for slot, rule in enumerate(plan.chain, 1):
+        forward.append(f"const float h{slot} = {_sum_products(rule, 'd', 'z')};")
+        if slot <= plan.last_slope:
+            forward.append(f"const float d{slot} = -({_sum_products(plan.products[slot], 'h', 'h')});")
+    forward.extend(f"out[lane + {slot}*stride] = h{slot};" for slot in range(count))
+
+    reverse = [lane, *inputs, *(f"const float h{i} = activation[lane + {i}*stride];" for i in range(count)),
+               "const float d0 = 1.f - h0*h0;"]
+    reverse.extend(f"const float d{i} = -({_sum_products(plan.products[i], 'h', 'h')});"
+                   for i in range(1, plan.last_slope + 1))
+    reverse.extend(f"float bh{i} = adjoint[lane + {i}*stride];" for i in range(count))
+    reverse.extend(f"float bd{i} = 0.f;" for i in range(plan.last_slope + 1))
+    reverse.extend(f"float bz{i} = 0.f;" for i in range(1, count))
+    for slot in range(count - 1, 0, -1):
+        if slot <= plan.last_slope:
+            for a, b, scale in plan.products[slot]:
+                direction = f"(-{scale}.f * bd{slot})"
+                reverse.extend((f"bh{a} += {direction} * h{b};", f"bh{b} += {direction} * h{a};"))
+        for a, b, scale in plan.chain[slot - 1]:
+            direction = f"({scale}.f * bh{slot})"
+            reverse.extend((f"bd{a} += {direction} * z{b};", f"bz{b} += {direction} * d{a};"))
+    reverse.append("out[lane] = d0 * (bh0 - (2.f * h0) * bd0);")
+    reverse.extend(f"out[lane + {slot}*stride] = bz{slot};" for slot in range(1, count))
+    return "\n".join(forward), "\n".join(reverse)
+
+
+def _ordered_activation_source(platform, plan, *, precompiled=False):
+    if plan.chain:
+        return _ordered_higher_source(platform, plan, precompiled)
+    return _activation_source(platform, plan.first_count, plan.pairs, precompiled=precompiled, primal_input=True)
+
+
+@lru_cache(maxsize=32)
+def eager_metal_activation(mx, plan):
+    forward, transpose = _ordered_activation_source("metal", plan)
+    tag = "_".join("x".join(map(str, axes)) for axes in plan.keys[1:])
+    # Eager MLX rounds each array operation before the next one reads it.
+    rounded = "#pragma clang fp contract(off)\n"
+    direct = mx.fast.metal_kernel(f"nexde_eager_forward_{tag}", ("linear", "values"), ("out",), rounded + forward)
+    reverse = mx.fast.metal_kernel(f"nexde_eager_pullback_{tag}", ("linear", "activation", "adjoint"),
+                                   ("out",), rounded + transpose)
+    return _GPUActivationWithPrimal(mx, direct, reverse)
 
 
 def _univariate_source(platform, order, *, precompiled=False):
