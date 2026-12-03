@@ -67,6 +67,21 @@ The double-rate schedule used 0.006 for the first 400 updates. The pulse used 0.
 
 Both schedules missed the development gate. The inverse-field pulse reached its target 23.2% sooner in this internal screen. The inverse-diffusion pulse reached its target 20.8% sooner. The independent external timing result remains the dev12 replay. [Full external timings and accuracy gates](../../representative-dev12.md#suite-results)
 
+## Thin QR reuse for affine readout
+
+The dev15 wheel ran 36 fresh fits on the RTX PRO 5000 Blackwell. Each fit used 20 readout updates, with either zero or 200 preceding Adam updates. The candidate factors the scaled affine residual Jacobian once as `J=QR`. Later steps project the residual with `Q.T` and solve the smaller augmented system with `R` and the current damping. The factorization, initialization and validation are included in the process clocks. [Driver](cuda_readout_qr_cache.py) · [Raw records and checksum](../../data/cuda-qr-cache-dev15/)
+
+| Workload | Adam prefix | Final and target pairs | Fresh ratio | Warm ratio | Target ratio |
+|---|---:|---:|---:|---:|---:|
+| Condition bundle | 0 | 3/3 | 1.108 | 0.934 | 1.108 |
+| Condition bundle | 200 | 3/3 | 1.011 | 1.127 | 1.011 |
+| Inverse field | 0 | 3/3 | 0.944 | 0.940 | 0.944 |
+| Inverse field | 200 | 3/3 | 0.998 | 0.943 | 0.998 |
+| Index-1 DAE | 0 | 3/3 | 1.006 | 1.031 | 1.006 |
+| Index-1 DAE | 200 | 3/3 | 0.987 | 0.958 | 0.987 |
+
+All 18 pairs passed the final-accuracy and held-out target checks. The pooled median target ratio was 1.002 against a development gate of 0.95. The zero-prefix inverse-field case used 5.6% less target time. The zero-prefix condition bundle used 10.8% more. This experiment retains the installed optimizer as the reference implementation.
+
 ## Reproduce
 
 Use the pinned NeXDE Linux wheel, MLX 0.32.5, and one visible NVIDIA device. These commands use the same runtime precision and disable CUDA driver cache reuse. The installed MLX runtime can reuse its standard compiled kernels. [Driver checksums](SHA256SUMS) · [MLX compiled kernel API](https://ml-explore.github.io/mlx/build/html/python/fast.html) · [NVIDIA binary compatibility](https://docs.nvidia.com/cuda/blackwell-compatibility-guide/index.html)
@@ -80,6 +95,7 @@ python benchmarks/experimental/cuda-target/cuda_inspection_screen.py --wheel "$W
 python benchmarks/experimental/cuda-target/cuda_readout_warm_start.py --wheel "$WHEEL"
 python benchmarks/experimental/cuda-target/cuda_preparation_screen.py --wheel "$WHEEL"
 python benchmarks/experimental/cuda-target/schedule_screen.py --wheel "$DEV14_WHEEL"
+python benchmarks/experimental/cuda-target/cuda_readout_qr_cache.py --wheel "$DEV15_WHEEL"
 ```
 
 For the Blackwell trial, assemble the installed wheel's original portable PTX files using the recorded CUDA 13 toolkit and pass the resulting binaries to the same MLX launch API. The driver checks compute capability 12.0.
