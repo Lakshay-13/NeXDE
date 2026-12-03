@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev23 warm-fit experiments tested fixed affine residuals, readout layout, and optimizer loop changes on Apple CPU and Metal. A custom Metal kernel reduced warm fit time by 32.1% on the clamped beam and increased time to the same held-out target by 28.7%. [Results, misses, and reproducible runs](experimental/apple-warm-fit/README.md)
+
 The installed dev23 diagonal NUTS replay matched the exact posterior on all six CPU and Metal pairs. It used 56.1% less median paired fresh time on Apple CPU and 54.9% less on Apple Metal than the same wheel's unit-metric sampler. [Posterior errors, losses, timings, and memory](bayesian-mass/README.md)
 
 The dev22 public eager CUDA path passed all 28 paired final and target accuracy checks. It used 70.3% less median cold-cache time to target than the dev21 graph route and 17.2% less warm fit time than the previous eager route. [Seven workloads, inverse readout pilot, losses, and memory](experimental/cuda-affine-mse/eager-dev22.md)

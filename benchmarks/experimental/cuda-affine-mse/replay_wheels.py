@@ -106,7 +106,9 @@ def worker():
     if method in (STOCK, *CANDIDATES[:2]):
         if method == "affine-eager":
             _enable_eager()
-        sys.argv[argument] = READOUT_METHOD if case in READOUT_CASES else "nexde"
+        steps = int(sys.argv[sys.argv.index("--dev-steps") + 1]) if "--dev-steps" in sys.argv else None
+        staged = case in READOUT_CASES and steps == WARMUP + REFINEMENT
+        sys.argv[argument] = READOUT_METHOD if staged else "nexde"
         return scheduled_worker()
     if method in (*XLA[:2], *INVERSE_CONTROLS):
         _configure_independent_controls()
@@ -124,10 +126,10 @@ def _roster(case):
     return methods
 
 
-def _steps(method, name):
+def _steps(method, name, inverse_adam=False):
     if method in INVERSE_CONTROLS:
         return 150
-    if name in READOUT_CASES and method in (STOCK, *CANDIDATES[:2]):
+    if not inverse_adam and name in READOUT_CASES and method in (STOCK, *CANDIDATES[:2]):
         return WARMUP + REFINEMENT
     return None
 
@@ -144,6 +146,8 @@ def run(args):
             raise RuntimeError(f"{method} must match the frozen version {expected}")
     specs = {case["name"]: case for case in json.loads(target.read_text())["cases"]}
     seeds, names = (tuple(plan["seeds"]), tuple(specs)) if args.frozen else (DEVELOPMENT_SEEDS, DEVELOPMENT_CASES)
+    if args.inverse_adam:
+        names = tuple(name for name in names if name in READOUT_CASES)
     source = Path(__file__).resolve()
     paired_wheels = matched.HERE / "experimental/joint-readout/compare_cache_wheels.py"
     tools = runpy.run_path(str(paired_wheels))
@@ -157,7 +161,8 @@ def run(args):
                *(matched.HERE / name for name in ("compare_cuda_xla.py", "compare_representative_schedules.py",
                                                   "experimental/joint-readout/compare.py", "target_cases.py",
                                                   "matched_cases.py", "matched_adapters.py", "pinnx_control.py")))
-    matched.emit({"kind": "metadata", "frozen_run": args.frozen, "device": "cuda",
+    matched.emit({"kind": "metadata", "frozen_run": args.frozen and not args.inverse_adam,
+                  "inverse_adam_only": args.inverse_adam, "device": "cuda",
                   "gpu": runpy.run_path(str(GPU_DRIVER))["physical_gpu"](), "cases": names, "seeds": seeds,
                   "environments": environments, "candidates": CANDIDATES, "stock": STOCK,
                   "primary": args.primary,
@@ -179,7 +184,7 @@ def run(args):
                     cache = Path(tmp) / (method + "-ptx")
                     cache.mkdir()
                     os.environ["MLX_PTX_CACHE_DIR"] = str(cache)
-                    request = Run("cuda", wheel, args.timeout, dev_steps=_steps(method, name))
+                    request = Run("cuda", wheel, args.timeout, dev_steps=_steps(method, name, args.inverse_adam))
                     file = Path(tmp) / (method + ".npy")
                     row = tools["installed_trial"](python, request, method, name, seed, file)
                     if row["status"] == "ok":
@@ -197,6 +202,14 @@ def run(args):
     return int(bool(errors))
 
 
+def _optimizer_budget(trial):
+    if trial["method"] in INVERSE_CONTROLS:
+        return (("lbfgs", trial["steps"]),)
+    if "readout_first_s" in trial:
+        return (("adam", WARMUP), ("readout", trial["steps"] - WARMUP))
+    return (("adam", trial["steps"]),)
+
+
 def summarize(path):
     from summarize_targets import _suite
 
@@ -208,17 +221,19 @@ def summarize(path):
     trials = {(r["case"], r["seed"], r["method"]):r for r in rows if r["kind"] == "result"}
     if len(trials) != completion["trials"]:
         raise ValueError("the replay contains missing or duplicate trials")
-    pairs = {}
-    for row in rows:
-        if row["kind"] == "pair" and row["comparator"] != metadata["stock"]:
-            pairs.setdefault((row["case"], row["seed"], row["candidate"]), []).append(row)
     names, seeds = metadata["cases"], metadata["seeds"]
     expected_trials = {(name, seed, method) for name in names for seed in seeds
                        for method in (*methods, *metadata["controls"][name])}
     if set(trials) != expected_trials:
         raise ValueError("the replay does not contain the full declared workload and control roster")
+    external_pairs = [row for row in rows if row["kind"] == "pair" and row["comparator"] != metadata["stock"]]
+    pairs = {(row["case"], row["seed"], row["candidate"], row["comparator"]): row for row in external_pairs}
+    expected_pairs = {(name, seed, method, control) for name in names for seed in seeds
+                      for method in methods for control in metadata["controls"][name]}
+    if len(external_pairs) != len(pairs) or set(pairs) != expected_pairs:
+        raise ValueError("the replay has missing, unexpected, or duplicate external pairs")
     expected = len(names) * len(seeds)
-    summary, per_case = {}, []
+    summary, per_case, missing = {}, [], []
     for method in methods:
         summary[method] = {}
         for clock, ratio in (("fixed_total", "total_ratio"), ("warm", "warm_ratio"), ("target", "target_ratio")):
@@ -226,12 +241,22 @@ def summarize(path):
             for name in names:
                 details = []
                 for seed in seeds:
-                    matched_pairs = pairs[name, seed, method]
-                    eligible = [p for p in matched_pairs if p.get("initial_matched") and
-                                (p["target_qualified"] if clock == "target" else
-                                 p["comparator_within_accuracy"] and p["comparator"] not in INVERSE_CONTROLS)]
+                    eligible = []
+                    for control in metadata["controls"][name]:
+                        pair = pairs[name, seed, method, control]
+                        if not pair.get("initial_matched") or pair.get(ratio) is None:
+                            continue
+                        if clock == "target":
+                            if pair["target_qualified"]:
+                                eligible.append(pair)
+                        elif (pair["comparator_within_accuracy"] and
+                              _optimizer_budget(trials[name, seed, method]) ==
+                              _optimizer_budget(trials[name, seed, control])):
+                            eligible.append(pair)
                     if not eligible:
                         details.append({})
+                        reason = "no shared target" if clock == "target" else "no eligible equal-budget control"
+                        missing.append({"case": name, "seed": seed, "method": method, "clock": clock, "reason": reason})
                         continue
                     # A common numerator makes the largest ratio the fastest eligible reference.
                     best = max(eligible, key=lambda r: r[ratio])
@@ -243,7 +268,7 @@ def summarize(path):
             full = metadata["frozen_run"] and completion["errors"] == 0
             summary[method][clock] = _suite(groups, expected, clock, full, .85)
     print(json.dumps({"frozen": metadata["frozen_run"], "primary": metadata["primary"],
-                      "summary": summary, "per_case": per_case}, indent=2))
+                      "summary": summary, "per_case": per_case, "missing_comparisons": missing}, indent=2))
     return 0
 
 
@@ -259,6 +284,8 @@ def main():
         parser.add_argument(f"--{name}", type=Path, nargs=2, metavar=("PYTHON", "WHEEL"))
     parser.add_argument("--summary", type=Path)
     parser.add_argument("--frozen", action="store_true")
+    parser.add_argument("--inverse-adam", action="store_true",
+                        help="repeat only the frozen inverse cases with the common Adam budget")
     parser.add_argument("--primary", choices=CANDIDATES)
     parser.add_argument("--timeout", type=float, default=180.)
     args = parser.parse_args()
@@ -269,6 +296,8 @@ def main():
         parser.error("supply both absolute wheel and interpreter paths and a positive timeout")
     if args.frozen and args.primary is None:
         parser.error("select the primary fitted route before the frozen replay")
+    if args.inverse_adam and not args.frozen:
+        parser.error("--inverse-adam requires --frozen")
     return run(args)
 
 

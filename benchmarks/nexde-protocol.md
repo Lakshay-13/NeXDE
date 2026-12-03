@@ -108,7 +108,7 @@ The affine-residual CUDA screen uses the same 13 workloads and three separate de
 
 The dev22 replay fixes `compile=False` for the primary CUDA MLX arm. The two inverse workloads use 200 eager Adam updates and 20 eager readout updates. The other 11 workloads keep the frozen Adam schedule. The run uses the existing 13 workloads, original three seeds, full float32, and the published held-out field and coefficient checks. It also measures the dev22 graph and CUDA XLA routes and the prior dev21 wheel. [Public-route development evidence](experimental/cuda-affine-mse/eager-dev22.md) · [Frozen workload manifest](target_suite.json)
 
-Each arm uses a fresh process with an empty MLX PTX cache and NVIDIA driver and JAX compilation caches disabled. The external controls include both MLX launch modes, compiled JAX JVP and jet derivatives, released PINNx, and released DeepXDE and NeuroDiffEq where the equation adapter is eligible. The inverse L-BFGS controls retain their shorter budget for the common-target clock. Select the fastest qualifying reference separately for each case, seed, and clock. The warm clock excludes the first synchronized block of each optimizer phase. The 15% threshold uses the same one-sided 95% upper ratio of 0.85 and requires the complete 39-pair roster. [Cached CUDA comparator replay](representative-dev17-cuda.md) · [Cold CUDA replay driver](experimental/cuda-affine-mse/replay_public_eager.py)
+Each arm uses a fresh process with an empty MLX PTX cache and NVIDIA driver and JAX compilation caches disabled. The external controls include both MLX launch modes, compiled JAX JVP and jet derivatives, released PINNx, and released DeepXDE and NeuroDiffEq where the equation adapter is eligible. Select the fastest qualifying reference separately for each case, seed, and clock. Fresh and warm fixed-work scores require the same sequence of optimizers and update counts. The warm clock excludes the first synchronized block of each optimizer phase. Time to the common held-out target can compare Adam, staged Adam and readout, and L-BFGS. The 15% threshold uses the one-sided 95% upper ratio of 0.85 and requires the complete 39-pair roster. [Cached CUDA comparator replay](representative-dev17-cuda.md) · [Cold CUDA replay driver](experimental/cuda-affine-mse/replay_public_eager.py)
 
 ```sh
 export CUDA_VISIBLE_DEVICES="$GPU_UUID"
@@ -117,6 +117,14 @@ driver=benchmarks/experimental/cuda-affine-mse/replay_public_eager.py
 "$DEV22_PYTHON" "$driver" --reference "$DEV21_PYTHON" "$DEV21_WHEEL" \
   --candidate "$DEV22_PYTHON" "$DEV22_WHEEL" --frozen --primary affine-eager > cuda-eager-frozen.jsonl
 "$DEV22_PYTHON" "$driver" --summary cuda-eager-frozen.jsonl
+```
+
+Add `--inverse-adam` to run the two inverse cases separately with 1,500 Adam updates on each NeXDE route. The companion run retains the same three seeds, external controls, precision, and tolerances. It supplies equal-budget trials for the staged routes. Score it separately from the 39-pair time-to-target run.
+
+```sh
+"$DEV22_PYTHON" "$driver" --reference "$DEV21_PYTHON" "$DEV21_WHEEL" \
+  --candidate "$DEV22_PYTHON" "$DEV22_WHEEL" --frozen --inverse-adam --primary affine-eager > cuda-inverse-adam.jsonl
+"$DEV22_PYTHON" "$driver" --summary cuda-inverse-adam.jsonl
 ```
 
 ## CUDA XLA route comparison
