@@ -18,7 +18,8 @@ def _problem():
             "equations": "D(u,t)-rate", "features": "rate",
             "hard_constraints": {"u": {"lift": 1, "factor": "t"}}, "reference": "1+rate*t",
             "train_generator": "halton", "validation_generator": {"type": "grid", "shape": [4, 8]},
-            "training": {"interior": 30, "hidden": [], "optimizer": "lbfgs", "accuracy_target": 1e-5}}
+            "training": {"interior": 30, "hidden": [], "optimizer": "lbfgs", "accuracy_target": 1e-5,
+                         "stop_on_target": True, "record_every": 2}}
 
 
 def _request():
@@ -80,6 +81,7 @@ def test_python_json_tool_and_cli_named_seeded_bundle():
     assert "bundle_solver" in capabilities()["python_builders"]
     result = fit_and_predict(**request)
     assert result["report"]["validation"]["target_met"]
+    assert all(run["stopped_on_target"] for run in result["report"]["runs"])
     assert result["coordinate_order"] == ["t"]
     exact = [[[1.25], [2.]], [[1.25], [2.]]]
     np.testing.assert_allclose(result["values"], exact, atol=1e-5)
@@ -112,6 +114,7 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             result = await session.call_tool("fit_and_predict", {**_request(), "workers": 2, "executor": "process"})
             assert not result.isError and result.structuredContent["report"]["validation"]["target_met"]
             assert result.structuredContent["report"]["workers"] == 2
+            assert all(run["stopped_on_target"] for run in result.structuredContent["report"]["runs"])
             np.testing.assert_allclose(result.structuredContent["values"], [[[1.25], [2.]], [[1.25], [2.]]], atol=1e-5)
             advertised = await session.call_tool("capabilities", {})
             assert {"hammersley", "sobol", "chebyshev"} <= set(advertised.structuredContent["generators"])

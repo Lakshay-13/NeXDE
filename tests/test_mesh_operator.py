@@ -348,7 +348,8 @@ def _mesh_request():
     return {"problem": {"coordinates": ["x","y"], "input_fields": ["f"], "equations": "u-f", "width": 4,
                         "layers":1, "activation":"identity", "positional_encoding": False},
             "train": train, "inputs": [new, other], "validation": [new, other],
-            "training": {"optimizer":"lbfgs", "steps":100, "accuracy_target":1e-4, "seed": 882}}
+            "training": {"optimizer":"lbfgs", "steps":100, "accuracy_target":1e-4, "seed": 882,
+                         "stop_on_target": True, "record_every": 5}}
 
 
 def test_mesh_python_cli_schema_and_process_repeats(tmp_path):
@@ -362,6 +363,7 @@ def test_mesh_python_cli_schema_and_process_repeats(tmp_path):
     path.write_text(json.dumps(request))
     direct = fit_mesh_and_predict(**request)
     assert direct["report"]["validation"]["target_met"]
+    assert direct["report"]["stopped_on_target"] is True
     result = subprocess.run([sys.executable, "-m", "nexde", "fit-mesh-predict", str(path)],
                             capture_output=True, text=True, check=True)
     assert json.loads(result.stdout)["values"] == direct["values"]
@@ -373,6 +375,7 @@ def test_mesh_python_cli_schema_and_process_repeats(tmp_path):
     assert repeated["report"]["workers"] == 2
     assert [np.shape(v) for v in repeated["values"]] == [(2,4,1),(2,3,1)]
     assert repeated["report"]["validation"]["target_met"]
+    assert all(run["stopped_on_target"] for run in repeated["report"]["runs"])
 
 
 def test_mesh_weights_and_boundary_tag_validation():

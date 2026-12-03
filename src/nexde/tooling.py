@@ -35,6 +35,7 @@ def capabilities() -> dict:
             "mesh_operator": {"cli": "fit-mesh-predict", "mcp": "fit_mesh_and_predict",
                               "schema": "fit-mesh-predict-schema"},
             "warm_start": {"python": "warm_start", "cli": "--warm-start"},
+            "stop_on_target": {"python": "stop_on_target", "training": "stop_on_target", "cli": "--stop-on-target"},
             "adaptive_quadrature": {"python": "AdaptiveQuadrature", "training": "adaptive_quadrature"},
             "posterior": {"python": "sample_posterior", "cli": "sample-predict", "mcp": "sample_and_predict",
                           "methods": list(POSTERIOR_METHODS)}}
@@ -113,8 +114,13 @@ def fit_grid_predict_schema() -> dict:
     training = record({"steps": count, "record_every": count, "device": {"type": "string", "description": DEVICE_CHOICES},
                        "dtype": {"enum": ["float32", "float64"]}, "compile": boolean, "seed": index, "lr": positive,
                        "optimizer": {"enum": ["adam", "lbfgs"]}, "history_size": count, "accuracy_target": positive,
+                       "stop_on_target": {**boolean, "default": False,
+                                          "description": "Stop when the held-out fields reach accuracy_target"},
                        "repeats": count, "workers": count, "seeds": {**vector, "items": index, "uniqueItems": True},
                        "executor": {"enum": list(EXECUTORS)}})
+    problem_training = {**training,
+                        "if": {"required": ["stop_on_target"], "properties": {"stop_on_target": {"const": True}}},
+                        "then": {"required": ["accuracy_target"]}}
     condition = record({"residual": residual, "name": name, "weight": positive, "loss": losses,
                         "at": {"type": "object", "minProperties": 1,
                                "additionalProperties": {"oneOf": [number, {"enum": ["low", "high"]}]}},
@@ -132,7 +138,7 @@ def fit_grid_predict_schema() -> dict:
         "activation": {"oneOf": [{"enum": list(ACTIVATION_NAMES)},
                                   {**vector, "items": {"enum": list(ACTIVATION_NAMES)}}]},
         "equation_weight": positive, "observation_weight": positive, "loss": losses, "observation_loss": losses,
-        "training": training}, ("coordinates", "input_fields"))
+        "training": problem_training}, ("coordinates", "input_fields"))
     data = {"inputs": inputs, "observations": by_name, "observation_weights": by_name}
     train = record(data, ("inputs",))
     train["dependentRequired"] = {"observation_weights": ["observations"]}

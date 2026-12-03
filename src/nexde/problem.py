@@ -30,7 +30,8 @@ from .losses import LOSS_NAMES, Loss, normalized_weights
 from .prediction import SolutionSlice, _bind_prediction
 from .repeats import EXECUTORS, RepeatResult, repeat_seeds, run_repeats
 from .sampling import GeneratorInput, PointGenerator, _checked_generator, _draw, _grid_count, _validate_generator
-from .solver import OPTIMIZERS, DeepGalerkin, DeepONet, MLP, MultiFidelity, Term, Trainer, load_model, residual_values
+from .solver import (OPTIMIZERS, DeepGalerkin, DeepONet, MLP, MultiFidelity, Term, Trainer, _FitTarget, load_model,
+                     residual_values)
 
 if TYPE_CHECKING:
     from .stochastic import _WienerBasis
@@ -42,7 +43,7 @@ _RESERVED = {*_FUNCTIONS, *_NUMBERS, "D"}
 _DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 32], "activation": "tanh",
              "adaptive_activation": None,
              "lr": None, "seed": 0, "device": "cpu", "dtype": None, "record_every": 100,
-             "compile": None, "accuracy_target": None, "optimizer": "adam", "history_size": 10,
+             "compile": None, "accuracy_target": None, "stop_on_target": False, "optimizer": "adam", "history_size": 10,
              "sampling": "random", "loss": "mse", "adaptive_every": None, "adaptive_weights": False,
              "adaptive_sampling": True, "adaptive_rate": None, "adaptive_quadrature": None,
              "repeats": None, "workers": None, "seeds": None, "executor": "auto"}
@@ -777,6 +778,10 @@ def _settings(settings):
         raise ValueError("lr must be positive")
     if new["accuracy_target"] is not None and _number(new["accuracy_target"], "accuracy_target") <= 0:
         raise ValueError("accuracy_target must be positive")
+    if type(new["stop_on_target"]) is not bool:
+        raise ValueError("stop_on_target must be a boolean")
+    if new["stop_on_target"] and new["accuracy_target"] is None:
+        raise ValueError("stop_on_target requires an accuracy_target")
     if new["dtype"] not in (None, "float32", "float64"):
         raise ValueError("dtype must be float32 or float64")
     if new["compile"] is not None and type(new["compile"]) is not bool:
@@ -902,15 +907,14 @@ def _quadrature_term(model, term, bounds, settings):
     return replace(term, points=batch.points, sample_weights=batch.weights, normals=None), report
 
 
-def _adaptive_fit(trainer, cfg, interior_regions, initial_terms):
+def _adaptive_fit(trainer, cfg, interior_regions, initial_terms, target=None):
     interval = cfg["adaptive_every"]
     quadrature = cfg["adaptive_quadrature"]
-    remaining = cfg["steps"]
+    end = trainer.iteration + cfg["steps"]
     history = []
-    while remaining:
-        updates = min(remaining, interval - trainer.iteration % interval)
-        history.extend(trainer.fit(updates, record_every=cfg["record_every"]))
-        remaining -= updates
+    while trainer.iteration < end and (target is None or not target.met):
+        updates = min(end - trainer.iteration, interval - trainer.iteration % interval)
+        history.extend(trainer.fit(updates, record_every=cfg["record_every"], callback=target))
         if trainer.iteration % interval:
             continue
         rng = np.random.default_rng(np.random.SeedSequence([cfg["seed"], 37337, trainer.iteration]))
@@ -961,12 +965,13 @@ def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
           warm_start: str | Path | MLP | DeepONet | MultiFidelity | DeepGalerkin | Solution | None = None,
           repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
           executor: str | None = None, activation: ActivationSpec | None = None,
-          adaptive_activation: AdaptiveActivation | None = None, **overrides) -> Solution | RepeatResult:
+          adaptive_activation: AdaptiveActivation | None = None, stop_on_target: bool | None = None,
+          **overrides) -> Solution | RepeatResult:
     """Fit once or by seed, optionally starting with existing network weights."""
     if not isinstance(problem, Problem):
         problem = Problem.from_dict(problem)
     options = {"repeats": repeats, "workers": workers, "seeds": seeds, "executor": executor,
-               "activation": activation, "adaptive_activation": adaptive_activation}
+               "activation": activation, "adaptive_activation": adaptive_activation, "stop_on_target": stop_on_target}
     overrides.update((name, value) for name, value in options.items() if value is not None)
     cfg = _settings({**problem.training, **overrides})
     _check_network_training(problem.dgm, problem.operator, problem.multifidelity, cfg)
@@ -1024,12 +1029,12 @@ class Solver:
     def fit(self, steps: int | None = None, *, resume: str | Path | None = None,
             warm_start: str | Path | MLP | DeepONet | MultiFidelity | DeepGalerkin | Solution | None = None,
             repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
-            executor: str | None = None, **overrides) -> Solution | RepeatResult:
+            executor: str | None = None, stop_on_target: bool | None = None, **overrides) -> Solution | RepeatResult:
         """Fit with new or pretrained weights, or continue an earlier fit."""
         if steps is not None:
             overrides["steps"] = steps
         return solve(self.problem, resume=resume, warm_start=warm_start, repeats=repeats, workers=workers, seeds=seeds,
-                     executor=executor, **overrides)
+                     executor=executor, stop_on_target=stop_on_target, **overrides)
 
     def describe(self) -> dict:
         """Check sample sizes and return the input layout and sampling counts."""
@@ -1088,6 +1093,35 @@ def validate_problem(problem: Problem | Mapping) -> dict:
     if quadrature is not None:
         report["adaptive_quadrature"] = asdict(quadrature)
     return report
+
+
+def _reference_report(model, validation, problem, target):
+    rel = None
+    rms = None
+    fields = None
+    if problem.reference is not None:
+        points = validation.points
+        error = residual_values(model, points, tuple(field(i) - value for i, value in enumerate(problem.reference)))
+        estimate = model.predict(points).astype(np.float64)
+        delta = np.stack(error, axis=-1).astype(np.float64)
+        if validation.weights is not None:
+            scale = np.sqrt(len(points) * validation.weights)[:, None]
+            estimate *= scale
+            delta *= scale
+        difference = float(np.linalg.norm(delta))
+        exact = estimate - delta
+        norm = float(np.linalg.norm(exact))
+        rms = difference / math.sqrt(delta.size)
+        if norm:
+            rel = difference / norm
+        fields = {}
+        for i, label in enumerate(problem.fields):
+            field_error = float(np.linalg.norm(delta[:, i]))
+            field_norm = float(np.linalg.norm(exact[:, i]))
+            fields[label] = {"rms": field_error / math.sqrt(len(estimate)),
+                             "relative_l2": field_error / field_norm if field_norm else None}
+    return {"field_errors": fields, "absolute_field_rms": rms, "relative_l2_error": rel, "accuracy_target": target,
+            "target_met": None if target is None else rel is not None and rel <= target}
 
 
 def _solve_one(problem, cfg, resume):
@@ -1187,14 +1221,24 @@ def _solve_one(problem, cfg, resume):
         if cfg["lr"] is not None:
             trainer.lr = cfg["lr"]
     trainer._checkpoint_context = context
+    initial_iteration = trainer.iteration
+
+    def validation_batch():
+        return _draw(problem.validation_generator, geometry, cfg["validation"], validating,
+                     method=cfg["sampling"], label="validation_generator")
+
+    validation = target = None
+    if cfg["stop_on_target"]:
+        validation = validation_batch()
+        target = _FitTarget(lambda: _reference_report(model, validation, problem, cfg["accuracy_target"]))
     if cfg["adaptive_every"] is not None:
         trainer._checkpoint_base_objective = objective_signature(terms)
-        history = _adaptive_fit(trainer, cfg, regions, terms)
+        history = _adaptive_fit(trainer, cfg, regions, terms, target)
     else:
-        history = trainer.fit(cfg["steps"], record_every=cfg["record_every"])
+        history = trainer.fit(cfg["steps"], record_every=cfg["record_every"], callback=target)
     seconds = perf_counter() - start
-    validation = _draw(problem.validation_generator, geometry, cfg["validation"], validating,
-                       method=cfg["sampling"], label="validation_generator")
+    if validation is None:
+        validation = validation_batch()
     xv = validation.points
     rms = _rms(residual_values(model, xv, problem.equations), validation.weights) if problem.equations else []
     region_rms = {}
@@ -1204,41 +1248,18 @@ def _solve_one(problem, cfg, resume):
     validation_terms = [c.term(geometry, sampling["conditions"][c.name]["validation"], validating, cfg["sampling"], validation=True)
                         for c in problem.conditions]
     boundary = {t.name: _term_rms(model, t) for t in validation_terms}
-    rel = None
-    target_met = None
-    if problem.reference is not None:
-        error = residual_values(model, xv, tuple(field(i) - v for i, v in enumerate(problem.reference)))
-        y = model.predict(xv).astype(np.float64)
-        delta = np.stack(error, axis=-1).astype(np.float64)
-        if validation.weights is not None:
-            scale = np.sqrt(len(xv) * validation.weights)[:, None]
-            y *= scale
-            delta *= scale
-        truth_norm = float(np.linalg.norm(y - delta))
-        absolute_field_rms = float(np.linalg.norm(delta) / math.sqrt(delta.size))
-        errors_by_field = {}
-        for j, label in enumerate(problem.fields):
-            error_norm = float(np.linalg.norm(delta[:, j]))
-            field_norm = float(np.linalg.norm(y[:, j] - delta[:, j]))
-            errors_by_field[label] = {"rms": error_norm / math.sqrt(len(y)),
-                                      "relative_l2": error_norm / field_norm if field_norm else None}
-        if truth_norm:
-            rel = float(np.linalg.norm(delta) / truth_norm)
-        if cfg["accuracy_target"] is not None:
-            target_met = rel is not None and rel <= cfg["accuracy_target"]
-    else:
-        absolute_field_rms = None
-        errors_by_field = None
+    fields = (target.result if target is not None
+              else _reference_report(model, validation, problem, cfg["accuracy_target"]))
+    updates = trainer.iteration - initial_iteration
     report = {"version": 1, "status": "completed", "device": model.backend.device, "dtype": model.backend.dtype_name,
               "coordinate_order": problem.coordinates, "fields": problem.fields,
-              "compile": trainer.compiled, "steps": cfg["steps"], "seed": cfg["seed"], "training_seconds": seconds,
+              "compile": trainer.compiled, "steps": updates, "seed": cfg["seed"], "training_seconds": seconds,
               "optimizer": trainer.optimizer, "iterations": trainer.iteration,
               "final_training_loss": trainer.loss(),
               "validation": {"points_per_term": cfg["validation"], "sample_counts": sampling,
-                             "interior_rms": rms, "condition_rms": boundary,
-                             "field_errors": errors_by_field,
-                             "absolute_field_rms": absolute_field_rms, "relative_l2_error": rel,
-                             "accuracy_target": cfg["accuracy_target"], "target_met": target_met}}
+                             "interior_rms": rms, "condition_rms": boundary, **fields}}
+    if target is not None:
+        report.update(target.summary(cfg["steps"], updates))
     if problem.coefficients:
         report["coefficients"] = model.coefficients
     if trainer.optimizer == "readout":

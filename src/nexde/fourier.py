@@ -17,12 +17,12 @@ from .losses import Loss, normalized_weights
 from .problem import (_expressions, _hard_constraints, _known_keys, _loss_name, _mapping, _name, _number,
                       _positions, _settings)
 from .repeats import RepeatResult, repeat_seeds, run_repeats
-from .solver import FourierOperator, Term, Trainer, _real_grid_array
+from .solver import FourierOperator, Term, Trainer, _FitTarget, _real_grid_array
 
 
 GridInputs: TypeAlias = Mapping[str, ArrayLike] | ArrayLike
 _FIT_OPTIONS = ("steps", "device", "dtype", "compile", "seed", "lr", "optimizer", "history_size", "record_every",
-                "repeats", "workers", "seeds", "executor", "accuracy_target")
+                "repeats", "workers", "seeds", "executor", "accuracy_target", "stop_on_target")
 
 
 @dataclass(frozen=True)
@@ -203,7 +203,8 @@ class FourierSolver:
             observation_weights: Mapping[str, ArrayLike] | None = None,
             interior_weights: ArrayLike | None = None, validation: FourierData | None = None,
             resume: str | Path | None = None, repeats: int | None = None, workers: int | None = None,
-            seeds: Sequence[int] | None = None, executor: str | None = None, **overrides) -> FourierSolution | RepeatResult:
+            seeds: Sequence[int] | None = None, executor: str | None = None, stop_on_target: bool | None = None,
+            **overrides) -> FourierSolution | RepeatResult:
         """Fit one or more seeds, optionally continuing a saved optimizer state."""
         if isinstance(train, FourierData):
             if observations is not None or observation_weights is not None:
@@ -214,7 +215,7 @@ class FourierSolver:
             raise ValueError("validation must be a FourierData with held-out input functions")
         options = {**overrides, **{name: value for name, value in
                    (("repeats", repeats), ("workers", workers), ("seeds", seeds), ("executor", executor),
-                    ("steps", steps)) if value is not None}}
+                    ("steps", steps), ("stop_on_target", stop_on_target)) if value is not None}}
         _known_keys(options, _FIT_OPTIONS, "Fourier training")
         cfg = _settings({**self.training, **options})
         if cfg["accuracy_target"] is not None and (validation is None or validation.observations is None):
@@ -299,11 +300,14 @@ def _fit_one(request, cfg, resume):
             raise ValueError("checkpoint Fourier architecture differs from the requested architecture")
         model = trainer.model
     initial = trainer.loss()
+    initial_iteration = trainer.iteration
+    target = (_FitTarget(lambda: _held_out(model, validation, cfg["accuracy_target"]))
+              if cfg["stop_on_target"] else None)
     setup = perf_counter() - start
-    history = trainer.fit(cfg["steps"], record_every=cfg["record_every"])
+    history = trainer.fit(cfg["steps"], record_every=cfg["record_every"], callback=target)
     fit_time = perf_counter() - start - setup
     final = trainer.loss()
-    validation_report = _held_out(model, validation, cfg["accuracy_target"])
+    validation_report = target.result if target is not None else _held_out(model, validation, cfg["accuracy_target"])
     report = {"version": 1, "status": "completed", "device": model.backend.device, "dtype": model.backend.dtype_name,
               "compile": trainer.compiled, "optimizer": trainer.optimizer, "seed": cfg["seed"],
               "coordinate_order": model.coordinate_names, "input_fields": model.input_fields, "fields": model.fields,
@@ -311,6 +315,8 @@ def _fit_one(request, cfg, resume):
               "steps": trainer.iteration, "initial_training_loss": initial, "final_training_loss": final,
               "validation": validation_report, "time_seconds": {"prepare": setup, "fit": fit_time,
                                                                  "total": perf_counter() - start}}
+    if target is not None:
+        report.update(target.summary(cfg["steps"], trainer.iteration - initial_iteration))
     return FourierSolution(model, report, tuple(history), trainer)
 
 

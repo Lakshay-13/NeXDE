@@ -43,6 +43,8 @@ result = {"report": run.report, "values": run([[.25], [.5]]).tolist()}
 
 Prediction columns follow `report.coordinate_order` for input and `report.fields` for output. `report.validation.target_met` is null when no independent accuracy target was requested. Inspect `report.validation.field_errors` and `report.coefficients` when present.
 
+With a held-out reference or operator observations, set `training.accuracy_target` and `training.stop_on_target: true` to end a fit when its relative L2 error reaches the target. Set `training.record_every` for the check interval. Inspect `requested_steps`, `updates`, and `stopped_on_target` in each fit report. [Python, JSON, and CLI options](docs/python.md#stop-at-a-held-out-target)
+
 `Solver` accepts Python equations, `Condition` objects, observations and train or validation generators. `solver.fit(repeats=4, workers=2)` returns a `RepeatResult` that can predict all fits in seed order. [Python components and generators](docs/python.md#compose-a-solver-from-components)
 
 Use `nexde example coupled-heat` for a PDE system. Declare output names in `fields` and residuals in `equations`. A condition can contain multiple residuals on the same points. For this example, the inputs are `x, t` and the outputs are `u, v`. Send the example and named coordinate rows to `fit_and_predict`, then check each field in `report.validation.field_errors`.

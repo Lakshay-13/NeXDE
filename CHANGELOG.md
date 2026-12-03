@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev13
+
+- Stop coordinate, Fourier, and mesh fits at a held-out accuracy target through Python, JSON, and MCP. Report the requested and actual update counts for each seed. The low-level trainer also accepts a callback at each recorded loss. [Runnable example](examples/target_stopping.py) · [Python and CLI](docs/python.md#stop-at-a-held-out-target)
+
 ## 0.9.4.dev12
 
 - Reuse the scaled readout Jacobian across updates when the residual is affine in the readout weights and coefficients. Rebuild the columns when the hidden weights change. [Readout API](docs/python.md#refine-a-fitted-models-readout)

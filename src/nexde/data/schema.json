@@ -328,12 +328,20 @@
     "training": {
       "type": "object",
       "additionalProperties": false,
-      "if": {"required": ["adaptive_quadrature"], "properties": {"adaptive_quadrature": {"type": "object"}}},
-      "then": {"required": ["adaptive_every"], "properties": {
-        "adaptive_every": {"type": "integer", "minimum": 1},
-        "adaptive_sampling": {"const": true},
-        "loss": {"const": "mse"}
-      }},
+      "allOf": [
+        {
+          "if": {"required": ["adaptive_quadrature"], "properties": {"adaptive_quadrature": {"type": "object"}}},
+          "then": {"required": ["adaptive_every"], "properties": {
+            "adaptive_every": {"type": "integer", "minimum": 1},
+            "adaptive_sampling": {"const": true},
+            "loss": {"const": "mse"}
+          }}
+        },
+        {
+          "if": {"required": ["stop_on_target"], "properties": {"stop_on_target": {"const": true}}},
+          "then": {"required": ["accuracy_target"], "properties": {"accuracy_target": {"type": "number"}}}
+        }
+      ],
       "properties": {
         "device": {
           "type": "string",
@@ -454,6 +462,11 @@
           ],
           "exclusiveMinimum": 0,
           "default": null
+        },
+        "stop_on_target": {
+          "type": "boolean",
+          "default": false,
+          "description": "Stop when the held-out field reaches accuracy_target."
         }
       }
     }

@@ -16,11 +16,11 @@ from .mesh import MeshData, _real_array
 from .problem import (_expressions, _hard_constraints, _known_keys, _loss_name, _mapping, _name,
                       _number, _settings)
 from .repeats import RepeatResult, repeat_seeds, run_repeats
-from .solver import FourierOperator, MeshOperator, Term, Trainer
+from .solver import FourierOperator, MeshOperator, Term, Trainer, _FitTarget
 
 
 _FIT_OPTIONS = ("steps", "device", "dtype", "compile", "seed", "lr", "optimizer", "history_size", "record_every",
-                "repeats", "workers", "seeds", "executor", "accuracy_target")
+                "repeats", "workers", "seeds", "executor", "accuracy_target", "stop_on_target")
 
 
 @dataclass(frozen=True)
@@ -215,11 +215,11 @@ class MeshSolver:
     def fit(self, train: MeshData | Sequence[MeshData], steps: int | None = None, *,
             validation: MeshData | Sequence[MeshData] | None = None, resume: str | Path | None = None,
             repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
-            executor: str | None = None, **overrides) -> MeshSolution | RepeatResult:
+            executor: str | None = None, stop_on_target: bool | None = None, **overrides) -> MeshSolution | RepeatResult:
         """Fit complete training meshes and optionally score independent meshes."""
         options = {**overrides, **{name: value for name, value in
                     (("steps", steps), ("repeats", repeats), ("workers", workers), ("seeds", seeds),
-                     ("executor", executor)) if value is not None}}
+                     ("executor", executor), ("stop_on_target", stop_on_target)) if value is not None}}
         _known_keys(options, _FIT_OPTIONS, "mesh operator training")
         cfg = _settings({**self.training, **options})
         if cfg["accuracy_target"] is not None and validation is None:
@@ -280,11 +280,16 @@ def _fit_one(request, cfg, resume):
             raise ValueError("checkpoint mesh architecture differs from the requested architecture")
         model = trainer.model
     initial = trainer.loss()
+    initial_iteration = trainer.iteration
+    target = None
+    if cfg["stop_on_target"]:
+        held_out = model.training_points(validation)
+        target = _FitTarget(lambda: _held_out(model, held_out, cfg["accuracy_target"]))
     setup = perf_counter() - start
-    history = trainer.fit(cfg["steps"], record_every=cfg["record_every"])
+    history = trainer.fit(cfg["steps"], record_every=cfg["record_every"], callback=target)
     fit_time = perf_counter() - start - setup
     final = trainer.loss()
-    validated = _held_out(model, validation, cfg["accuracy_target"])
+    validated = target.result if target is not None else _held_out(model, validation, cfg["accuracy_target"])
     report = {"version": 1, "status": "completed", "device": model.backend.device, "dtype": model.backend.dtype_name,
               "compile": trainer.compiled, "optimizer": trainer.optimizer, "seed": cfg["seed"],
               "coordinate_order": model.coordinate_names, "input_fields": model.input_fields, "fields": model.fields,
@@ -292,6 +297,8 @@ def _fit_one(request, cfg, resume):
               "steps": trainer.iteration, "initial_training_loss": initial, "final_training_loss": final,
               "validation": validated, "time_seconds": {"prepare": setup, "fit": fit_time,
                                                         "total": perf_counter()-start}}
+    if target is not None:
+        report.update(target.summary(cfg["steps"], trainer.iteration - initial_iteration))
     return MeshSolution(model, report, tuple(history), trainer)
 
 

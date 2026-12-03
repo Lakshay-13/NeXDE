@@ -255,6 +255,23 @@ nexde solve target.json --warm-start source.npz --steps 100
 
 Use `resume` to advance an existing optimizer and preserve its sampled objective. Use `warm_start` when the objective changes. [Independent ODE example](../examples/transfer_learning.py)
 
+## Stop at a held-out target
+
+Pass `stop_on_target=True` with a positive `accuracy_target` to `solve` or `Solver.fit`. The target uses the reported relative L2 error over the independent reference field. Each fit checks its fixed validation sample at `record_every` updates and at the end of a training block. Adaptive fitting also checks at the end of each refresh interval. Resuming continues from the stored update count and optimizer state. [Runnable ODE example](../examples/target_stopping.py)
+
+```python
+fit = solver.fit(500, accuracy_target=1e-3, record_every=25, stop_on_target=True)
+print(fit.report["updates"], fit.report["validation"]["relative_l2_error"])
+```
+
+For Fourier and mesh operators, provide independent output observations with `validation=`. Each repeat checks its own held-out data and reports `requested_steps`, `updates`, and `stopped_on_target`. A fit that uses the full budget reports `stopped_on_target=False`, with `validation.target_met` giving the last accuracy check.
+
+Set `training.stop_on_target` to `true` in problem JSON or a CLI or MCP tool request. The low-level `Trainer.fit` also accepts a Python `callback(iteration, loss)` at each report. Return `True` to stop after the recorded update.
+
+```sh
+nexde demo periodic --stop-on-target --record-every 25
+```
+
 ## Refine a fitted model's readout
 
 Use `optimizer="readout"` to update the final affine layer and trainable physical coefficients together. The optimizer holds hidden parameters fixed and takes damped least-squares steps on the original MSE residuals. A step is accepted when it lowers the objective on the fixed training cloud. Fixed sample weights and exact output constraints are supported.

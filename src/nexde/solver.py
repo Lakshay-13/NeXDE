@@ -1,6 +1,6 @@
 """Build a network and minimize collocation losses on a chosen device."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 import math
@@ -1189,6 +1189,26 @@ def residual_values(model, points, residual, *, normals=None, paired=False):
         return tuple(model.backend.host(x) for x in values)
 
 
+class _FitTarget:
+    """Keep the last independent validation result from a training callback."""
+
+    def __init__(self, validate):
+        self.validate = validate
+        self.result = None
+
+    @property
+    def met(self):
+        return self.result is not None and self.result["target_met"]
+
+    def __call__(self, _iteration, _loss):
+        self.result = self.validate()
+        return self.met
+
+    def summary(self, requested, updates):
+        return {"requested_steps": requested, "updates": updates,
+                "stopped_on_target": self.met and updates < requested}
+
+
 class Trainer:
     """Minimize full-batch losses with Adam, L-BFGS, or readout refinement."""
 
@@ -1642,10 +1662,12 @@ class Trainer:
                 raise ValueError("checkpoint contains incomplete optimizer state") from error
         return trainer
 
-    def fit(self, steps, *, record_every=100):
-        """Train for the specified steps and return (iteration, loss) pairs."""
+    def fit(self, steps, *, record_every=100, callback: Callable[[int, float], bool | None] | None = None):
+        """Train and return (iteration, loss) pairs. A report callback can stop the fit."""
         if not isinstance(steps, int) or steps < 1 or not isinstance(record_every, int) or record_every < 1:
             raise ValueError("steps and record_every must be positive integers")
+        if callback is not None and not callable(callback):
+            raise TypeError("callback must be callable")
         step = self.step
         default_step = getattr(step, "__func__", None) is Trainer.step
         use_groups = default_step and self.optimizer == "adam"
@@ -1675,6 +1697,8 @@ class Trainer:
                 loss = advance(count, report=report) if count > 1 else step(report=report)
             if report:
                 history.append((self.iteration, loss))
+                if callback is not None and callback(self.iteration, loss):
+                    break
                 next_report = min(next_report + record_every, steps)
         self.backend.synchronize()
         return history

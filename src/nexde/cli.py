@@ -38,6 +38,10 @@ def _training_arguments(parser):
     parser.add_argument("--device", help=DEVICE_CHOICES)
     parser.add_argument("--dtype", choices=("float32", "float64"))
     parser.add_argument("--steps", type=int)
+    parser.add_argument("--accuracy-target", type=float, help="held-out relative L2 threshold")
+    parser.add_argument("--record-every", type=int, help="updates between reports and stopping checks")
+    parser.add_argument("--stop-on-target", action=argparse.BooleanOptionalAction, default=None,
+                        help="stop when the held-out field reaches the accuracy target")
     parser.add_argument("--seed", type=int)
     parser.add_argument("--seeds", type=int, nargs="+", help="explicit seeds in repeat order")
     parser.add_argument("--repeats", type=int, help="number of independent fits")
@@ -154,7 +158,8 @@ def main(argv=None):
             if not args.checkpoint.parent.is_dir():
                 raise FileNotFoundError(f"no checkpoint directory: {args.checkpoint.parent}")
         names = ("device", "dtype", "steps", "seed", "compile", "optimizer", "lr", "seeds", "repeats", "workers",
-                 "executor", "adaptive_activation", "adaptive_every", "adaptive_weights", "adaptive_sampling", "adaptive_rate")
+                 "executor", "adaptive_activation", "adaptive_every", "adaptive_weights", "adaptive_sampling",
+                 "adaptive_rate", "accuracy_target", "record_every", "stop_on_target")
         overrides = {key: getattr(args, key) for key in names if getattr(args, key) is not None}
         result = solve(problem, resume=args.resume, warm_start=args.warm_start, **overrides)
         report = result.report.copy()

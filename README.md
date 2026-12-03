@@ -193,7 +193,8 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
-- **0.9.4.dev12 preview** reuses the scaled Jacobian across readout updates for affine residuals. [Python API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#refine-a-fitted-models-readout)
+- **0.9.4.dev13 preview** stops coordinate, Fourier, and mesh fits once they reach a specified held-out field error. Python, JSON, and MCP report actual updates per seed. [Runnable target-stopping example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/target_stopping.py) · [Python and CLI](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#stop-at-a-held-out-target)
+- **0.9.4.dev12** reuses the scaled Jacobian across readout updates for affine residuals. [Matched timing and accuracy](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/joint-readout/affine-cache.md)
 - **0.9.4.dev11** extends readout refinement to weak forms, integral and fractional equations, paired conditions, and stochastic moments. Native differentiation carries the readout Jacobian through the same row operators used to evaluate the equations. [Runnable nonlocal examples](https://github.com/Lakshay-13/NeXDE/blob/main/examples/nonlocal_equations.py) · [Python API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#refine-a-fitted-models-readout)
 - **0.9.4.dev10** adds joint refinement of a dense model's output layer and physical coefficients. It holds the hidden layers fixed and solves a damped least-squares system on the selected device. [Inverse PDE example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/readout_refinement.py) · [Matched timing and accuracy](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/joint-readout/README.md)
 
