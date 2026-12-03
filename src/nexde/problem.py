@@ -50,7 +50,7 @@ _DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 3
              "repeats": None, "workers": None, "seeds": None, "executor": "auto"}
 EXAMPLES = ("poisson", "heat", "inverse", "beam", "disk", "periodic", "hard-periodic", "interface", "mesh", "moving",
             "bundle", "spherical", "inverse-field", "operator", "stochastic", "stochastic-moments", "fokker-planck",
-            "cubature", "ellipsoid-poisson", "multifidelity", "dgm", "coupled-heat", "activation-system",
+            "cubature", "ellipsoid-poisson", "adaptive-readout", "multifidelity", "dgm", "coupled-heat", "activation-system",
             "first-order-wave")
 
 
@@ -733,8 +733,8 @@ def _settings(settings):
     if new["sampling"] not in ("random", "latin"):
         raise ValueError("sampling must be random or latin")
     _loss_name(new["loss"])
-    if new["optimizer"] == "readout" and (new["loss"] != "mse" or new["adaptive_every"] is not None):
-        raise ValueError("the readout optimizer requires fixed MSE training terms")
+    if new["optimizer"] == "readout" and new["loss"] != "mse":
+        raise ValueError("the readout optimizer requires MSE training terms")
     if new["adaptive_every"] is not None:
         _positive_integer(new["adaptive_every"], "adaptive_every")
     weighting = new["adaptive_weights"]
@@ -1200,7 +1200,8 @@ def _solve_one(problem, cfg, resume):
                            if mapping is not None}
         if curved_geometry:
             context["quadrature_geometry"] = curved_geometry
-    dynamic_weights = not cfg["adaptive_sampling"] and bool(cfg["adaptive_weights"])
+    dynamic_weights = (cfg["optimizer"] != "readout" and not cfg["adaptive_sampling"]
+                       and bool(cfg["adaptive_weights"]))
     if resume is None:
         settings = {"device": cfg["device"], "dtype": cfg["dtype"], "seed": cfg["seed"],
                     "coefficients": dict(problem.coefficients), "hard_constraints": problem.hard_constraints}

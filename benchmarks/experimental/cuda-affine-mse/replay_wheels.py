@@ -211,8 +211,10 @@ def _optimizer_budget(trial):
 
 
 def summarize(path):
+    from summarize_matched import _matched_final_loss, _same_updates
     from summarize_targets import _suite
 
+    frozen = json.loads(matched.FROZEN.read_text())
     rows = [json.loads(line) for line in path.read_text().splitlines()]
     metadata, completion = rows[0], rows[-1]
     if metadata["kind"] != "metadata" or completion["kind"] != "complete":
@@ -242,16 +244,17 @@ def summarize(path):
                 details = []
                 for seed in seeds:
                     eligible = []
+                    candidate = trials[name, seed, method]
                     for control in metadata["controls"][name]:
                         pair = pairs[name, seed, method, control]
+                        reference = trials[name, seed, control]
                         if not pair.get("initial_matched") or pair.get(ratio) is None:
                             continue
                         if clock == "target":
                             if pair["target_qualified"]:
                                 eligible.append(pair)
-                        elif (pair["comparator_within_accuracy"] and
-                              _optimizer_budget(trials[name, seed, method]) ==
-                              _optimizer_budget(trials[name, seed, control])):
+                        elif (pair["comparator_within_accuracy"] and _same_updates(candidate, reference)
+                              and _optimizer_budget(candidate) == _optimizer_budget(reference)):
                             eligible.append(pair)
                     if not eligible:
                         details.append({})
@@ -260,8 +263,11 @@ def summarize(path):
                         continue
                     # A common numerator makes the largest ratio the fastest eligible reference.
                     best = max(eligible, key=lambda r: r[ratio])
-                    qualify = best["qualified"] or clock == "target"
-                    result = {"ratio": best[ratio], "qualifies": qualify, "comparator": best["comparator"]}
+                    reference = trials[name, seed, best["comparator"]]
+                    matched_loss = _matched_final_loss(candidate, reference, frozen)
+                    qualify = clock == "target" or (best["qualified"] and matched_loss)
+                    result = {"ratio": best[ratio], "qualifies": qualify, "comparator": best["comparator"],
+                              "matched_final_loss": matched_loss}
                     details.append({clock: result, "fixed_qualified": True} if qualify else {})
                     per_case.append({"case": name, "seed": seed, "method": method, "clock": clock, **result})
                 groups.append(details)

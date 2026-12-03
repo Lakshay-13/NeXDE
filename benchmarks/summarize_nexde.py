@@ -7,6 +7,7 @@ from pathlib import Path
 from statistics import median
 
 from matched_targets import roster
+from summarize_matched import _matched_final_loss, _same_updates
 from summarize_targets import _suite
 
 
@@ -37,11 +38,12 @@ def published(records):
     meta = records[0]
     library = meta["library"]
     case_order = meta["cases"]
+    frozen = json.loads((HERE/"nexde_compare.json").read_text())
     by_case = defaultdict(dict)
     for row in records:
         if row["kind"] == "result" and row["status"] == "ok":
             by_case[row["case"]][(row["seed"], row["method"])] = row
-    pairs = [(r["case"], r["seed"], r["qualified"]) for r in records if r["kind"] == "pair"]
+    pairs = {(r["case"], r["seed"]): r for r in records if r["kind"] == "pair"}
     results = []
     for case in case_order:
         samples = by_case[case]
@@ -49,11 +51,16 @@ def published(records):
         if complete:
             theirs = _metrics([samples[seed, library] for seed in complete])
             ours = _metrics([samples[seed, "nexde"] for seed in complete])
-            qualified = sum(accepted for name, _, accepted in pairs if name == case)
-            results.append({"case": case, "library": library, "qualified": qualified, "runs": len(complete),
+            eligible = []
+            for seed in complete:
+                test, control = samples[seed, "nexde"], samples[seed, library]
+                if (pairs.get((case, seed), {}).get("qualified") and test["steps"] == frozen["steps"]
+                        and _same_updates(test, control) and _matched_final_loss(test, control, frozen)):
+                    eligible.append(seed)
+            results.append({"case": case, "library": library, "qualified": len(eligible), "runs": len(complete),
                             "planned": len(meta["seeds"]), "candidate": ours, "comparator": theirs,
                             "total_ratio": median(samples[seed, "nexde"]["total_s"]/samples[seed, library]["total_s"]
-                                                  for seed in complete)})
+                                                  for seed in eligible) if eligible else None})
         else:
             results.append({"case": case, "library": library, "qualified": 0, "runs": 0,
                             "planned": len(meta["seeds"])})
@@ -88,10 +95,12 @@ def suite(records, *, base=None, frozen=None, roster_for=None):
                 test = trials[name, seed, method]
                 result = {"case": name, "seed": seed, "method": method, "fixed_qualified": False}
                 eligible = [p for p in pairs[name, seed, method] if p.get("initial_matched")]
-                accuracy = [p for p in eligible if p["comparator_within_accuracy"]]
+                accuracy = [p for p in eligible if p["comparator_within_accuracy"] and test["steps"] == frozen["steps"]
+                            and _same_updates(test, trials[name, seed, p["comparator"]])]
                 if accuracy:
                     selected = min(accuracy, key=lambda r: trials[name, seed, r["comparator"]]["total_s"])
-                    result["fixed_qualified"] = selected["qualified"]
+                    fixed_control = trials[name, seed, selected["comparator"]]
+                    result["fixed_qualified"] = selected["qualified"] and _matched_final_loss(test, fixed_control, frozen)
                 for label, ratios in (("fixed_total", accuracy), ("warm", accuracy),
                                       ("target", [p for p in eligible if p["target_qualified"]])):
                     if ratios:
@@ -104,7 +113,9 @@ def suite(records, *, base=None, frozen=None, roster_for=None):
                             fastest = min(ratios, key=lambda r: trials[name, seed, r["comparator"]][key])
                             ratio = fastest["total_ratio" if label == "fixed_total" else "warm_ratio"]
                         ref = trials[name, seed, fastest["comparator"]]
-                        result[label] = {"ratio": ratio, "qualifies": fastest["qualified"] or label == "target",
+                        matched_loss = _matched_final_loss(test, ref, frozen)
+                        qualifies = label == "target" or (fastest["qualified"] and matched_loss)
+                        result[label] = {"ratio": ratio, "qualifies": qualifies, "matched_final_loss": matched_loss,
                                          "comparator": ref["method"], "candidate_loss": test["final_loss"],
                                          "comparator_loss": ref["final_loss"],
                                          "field_l2": [arm["validation"][-1]["field_relative_l2"] for arm in (test, ref)],
@@ -188,6 +199,7 @@ def suite_markdown(data):
 
 def scoped_cuda(records):
     meta = records[0]
+    frozen = json.loads((HERE/"nexde_compare.json").read_text())
     pairs = {(r["case"], r["comparator"], r["seed"]): r for r in records if r["kind"] == "pair"}
     trials = {(r["case"], r["method"], r["seed"]): r for r in records if r["kind"] == "result"}
     results = []
@@ -196,8 +208,14 @@ def scoped_cuda(records):
             rows = [trials[case, method, seed] for seed in meta["seeds"]
                     if trials[case, method, seed]["status"] == "ok"]
             matches = [pairs[case, method, seed] for seed in meta["seeds"] if (case, method, seed) in pairs]
+            qualified = 0
+            for pair in matches:
+                candidate = trials[case, pair["candidate"], pair["seed"]]
+                control = trials[case, method, pair["seed"]]
+                if pair["qualified"] and _same_updates(candidate, control) and _matched_final_loss(candidate, control, frozen):
+                    qualified += 1
             summary = {"case": case, "method": method, "runs": len(rows), "planned": len(meta["seeds"]),
-                       "qualified": sum(r["qualified"] for r in matches) if matches else None,
+                       "qualified": qualified if matches else None,
                        "target_qualified": sum(r["target_qualified"] for r in matches) if matches else None,
                        "median": _metrics(rows) if rows else None,
                        "median_paired_ratios": {key: median(r[key] for r in matches if r.get(key) is not None)

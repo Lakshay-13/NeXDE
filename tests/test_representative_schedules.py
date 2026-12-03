@@ -33,11 +33,12 @@ def fixture():
         for seed in seed_list:
             for method in (*methods, *references):
                 total = times[method]
+                steps = 220 if method == "nexde-readout" else config["steps"]
                 rows.append({
                     "kind": "result", "case": case, "seed": seed, "method": method, "status": "ok",
-                    "steps": 220 if method == "nexde-readout" else config["steps"],
+                    "steps": steps, "dtype": "float32",
                     "total_s": total, "warm_s": .6*total, "time_to_target": {"elapsed_s": .8*total},
-                    "validation": [{"field_relative_l2": .01}], "final_loss": .001,
+                    "validation": [{"field_relative_l2": .01, "updates": steps}], "final_loss": .001,
                     "host_peak_rss_bytes": 2000, "device_peak_allocated_bytes": 1000,
                 })
             for method in methods:
@@ -72,8 +73,37 @@ def test_representative_scores_preserve_the_original_adam_failure(tmp_path, diff
     staged = result["staged_inverse"]["summary"]["fixed_total"]
     assert original["qualified"] == 38
     assert original["passes_15_percent"] is False
-    assert staged["qualified"] == 39
-    assert staged["passes_15_percent"] is True
+    assert staged["qualified"] == 33
+    assert staged["passes_15_percent"] is False
+    assert result["staged_inverse"]["summary"]["target"]["qualified"] == 39
     for case in ("inverse-diffusion", "inverse-field"):
         methods = [r["method"] for r in result["staged_inverse"]["pairs"] if r["case"] == case]
         assert methods[:3] == ["nexde-readout"] * 3
+
+
+def test_equal_update_score_requires_matched_loss_and_completed_updates(tmp_path):
+    rows = fixture()
+    seeds = rows[0]["seeds"]
+    for row in rows:
+        if row.get("method") != "nexde" or row.get("seed") != seeds[0]:
+            continue
+        if row["case"] == "clamped-beam":
+            row["final_loss"] = .001051
+        elif row["case"] == "heat1d-8192":
+            row["validation"][-1]["updates"] -= 1
+        elif row["case"] == "caputo":
+            row["final_loss"] = .001049
+    raw = tmp_path / "equal-updates.jsonl"
+    raw.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    score = subprocess.run([sys.executable, str(DRIVER), "--summary", str(raw)],
+                           check=True, text=True, capture_output=True, timeout=30)
+    result = json.loads(score.stdout)["original_adam"]
+    assert result["summary"]["fixed_total"]["qualified"] == 36
+    assert result["summary"]["warm"]["qualified"] == 36
+    assert result["summary"]["target"]["qualified"] == 39
+    pairs = {r["case"]: r for r in result["pairs"] if r["method"] == "nexde" and r["seed"] == seeds[0]}
+    assert not pairs["clamped-beam"]["fixed_total"]["matched_final_loss"]
+    assert not pairs["clamped-beam"]["fixed_total"]["qualifies"]
+    assert "fixed_total" not in pairs["heat1d-8192"]
+    assert pairs["caputo"]["fixed_total"]["matched_final_loss"]
+    assert pairs["caputo"]["fixed_total"]["qualifies"]

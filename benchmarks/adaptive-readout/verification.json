@@ -1,0 +1,82 @@
+{
+  "version": "0.9.4.dev27",
+  "verified_artifacts_sha256": {
+    "nexde-0.9.4.dev27-cp313-cp313-macosx_11_0_arm64.whl": "10f14f742f037ca1f457d64f2d7d960a492c853e41d3cd61eab6a3ebb4ba26b8",
+    "nexde-0.9.4.dev27.tar.gz": "41cabee21a784795685cb83128d49137a2e43e9c89850c97088ed71c878e7f81"
+  },
+  "measured_wheel_sha256": "65ea0e011b2bd3567d8c1eb83460a795f410b234118f40a42daf062fdb9a66e4",
+  "identical_package_entries": 107,
+  "identical_native_sections_in_rebuilt_artifacts": {
+    "nexde/_cpu_jets.cpython-313-darwin.so": 10
+  },
+  "full_installed_suite": {
+    "passed": 454,
+    "skipped": 106,
+    "elapsed_s": 190.86
+  },
+  "final_focused_suite": {
+    "passed": 34,
+    "skipped": 9,
+    "elapsed_s": 35.51
+  },
+  "twine_strict_passed": 2,
+  "apple_public_example_routes": {
+    "cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "relative_l2_error": 7.289688655107129e-07,
+      "loss": 0.035210156429322854,
+      "analytic_loss": 0.0352101527341242,
+      "nodes": 400,
+      "accepted_steps": 4
+    },
+    "cpu-xla": {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "relative_l2_error": 7.264920563297915e-07,
+      "loss": 0.03521015642932285,
+      "analytic_loss": 0.0352101527341242,
+      "nodes": 400,
+      "accepted_steps": 3
+    },
+    "metal": {
+      "device": "metal",
+      "dtype": "float32",
+      "relative_l2_error": 9.889703505905345e-05,
+      "loss": 0.035210125148296356,
+      "analytic_loss": 0.0352101527341242,
+      "nodes": 400,
+      "accepted_steps": 2
+    },
+    "mps": {
+      "device": "mps",
+      "dtype": "float32",
+      "relative_l2_error": 0.0,
+      "loss": 0.03521011769771576,
+      "analytic_loss": 0.0352101527341242,
+      "nodes": 400,
+      "accepted_steps": 3
+    }
+  },
+  "mcp_and_cli_schema_verified": true,
+  "metal_cli_held_out_relative_l2": 9.889593652007356e-05,
+  "source_install": {
+    "version": "0.9.4.dev27",
+    "legacy_imports": true,
+    "native_cpu_extension": true,
+    "held_out_relative_l2": 7.289688655089446e-07,
+    "accepted_steps": 4
+  },
+  "fixed_readout_checkpoint_migration": {
+    "from_version": "0.9.4.dev26",
+    "to_version": "0.9.4.dev27",
+    "bit_identical_predictions": 41,
+    "parameters_identical": true,
+    "accepted_steps": 8
+  },
+  "timed_trials": {
+    "cpu": 108,
+    "metal": 108,
+    "execution_errors": 0
+  }
+}

@@ -101,13 +101,13 @@ def summarize(path, markdown=False):
         raise ValueError("the records use a different staged schedule")
     original, staged = suite(records), suite(records, roster_for=staged_roster)
     if markdown:
-        print("## Original primary Adam routes")
+        print("## Equal-update Adam comparison")
         print()
         print(suite_markdown(original))
         print()
-        print("## Staged inverse routes")
+        print("## Time to target with staged inverse fits")
         print()
-        print(suite_markdown(staged).replace("Fixed-budget total", "Fresh total"))
+        print(suite_markdown(staged))
     else:
         print(json.dumps({"original_adam": original, "staged_inverse": staged}, indent=2))
     return 0

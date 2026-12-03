@@ -1,0 +1,25 @@
+# Equal-update speed and loss audit
+
+The primary score pairs the same seed, data, model, precision, and optimizer budget. Both arms must finish the same number of planned updates and meet the independent field and coefficient checks. For each pair, NeXDE's final common loss may exceed the reference loss by at most the greater of 5% or the numerical floor of `1e-12` in float64 and `1e-8` in float32. The scorer applies these rules per pair before aggregating the times. [Protocol](nexde-protocol.md) · [Scoring code](summarize_nexde.py)
+
+All 42 published-library pairs passed at 1,500 Adam updates. The largest absolute relative difference in final common loss was 0.198%, in a Poisson pair. NeXDE used less fresh time against all seven tested libraries on both equations. TorchPhysics led one of the 14 warm comparisons, on the 4,096-point heat equation, by 0.2%. [Every library's times, losses, and errors](published-cpu-dev8.md)
+
+The 13-workload dev12 representative replay has 39 qualified equal-update pairs on each platform. Each timing ratio is the median NeXDE time divided by the fastest eligible comparator time for that seed and clock. The 15% gate needs the one-sided 95% upper ratio to be at most 0.85.
+
+| Device | Fresh ratio / upper | Warm ratio / upper | Target ratio / upper |
+|---|---:|---:|---:|
+| Apple CPU | **0.644 / 0.659** | 0.927 / 0.935 | **0.316 / 0.340** |
+| Apple Metal | **0.659 / 0.706** | **0.613 / 0.627** | **0.787 / 0.789** |
+| NVIDIA CUDA | **0.757 / 0.769** | 2.744 / 2.755 | 0.859 / 0.861 |
+
+The current scorer gives the two staged inverse fits in dev12 a target-time result. Their 220-update budgets leave six of the 39 staged-policy pairs without an equal-update score on each device. CPU and CUDA warm fitting remain above the 15% goal in the original 1,500-update suite. [Representative raw data](data/representative-dev12/) · [Earlier staged experiment](representative-dev12.md)
+
+## Reproduce
+
+```sh
+python benchmarks/summarize_nexde.py --markdown benchmarks/data/published-dev8/*.jsonl \
+  benchmarks/data/representative-dev12/cpu.jsonl benchmarks/data/representative-dev12/metal.jsonl \
+  benchmarks/data/representative-dev12/cuda.jsonl
+python benchmarks/compare_representative_schedules.py \
+  --summary benchmarks/data/representative-dev12/cuda.jsonl --markdown
+```

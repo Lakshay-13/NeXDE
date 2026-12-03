@@ -205,6 +205,12 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert last["regions"]["residual"]["geometry"]["type"] == "ellipsoid"
             q = (.25/1.25)**2 + (.15/.75)**2
             np.testing.assert_allclose(curved.structuredContent["values"], [[(1-q)*(1+.3*q)]], atol=1e-6)
+            example_name = advertised.structuredContent["adaptive_quadrature"]["readout_example"]
+            adaptive_request = {"problem": example(example_name), "points": [{"x": .7, "y": .15}]}
+            Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(adaptive_request)
+            adaptive = await session.call_tool("fit_and_predict", adaptive_request)
+            assert not adaptive.isError and adaptive.structuredContent["report"]["validation"]["target_met"]
+            assert adaptive.structuredContent["report"]["readout"]["accepted_steps"] >= 2
             activation_request = {"problem": example("activation-system"), "points": [{"x": .35, "y": -.2}]}
             Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(activation_request)
             activation = await session.call_tool("fit_and_predict", activation_request)

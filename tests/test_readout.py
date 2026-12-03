@@ -180,7 +180,7 @@ def test_readout_handles_rank_deficient_features_and_keeps_hidden_scales():
 
 def test_readout_is_available_in_json_and_cli(tmp_path, capsys):
     problem = example("inverse")
-    problem["training"].update(optimizer="readout", lr=1, steps=8)
+    problem["training"].update(optimizer="readout", lr=1, steps=8, adaptive_every=2)
     request = {"problem": problem, "points": [{"x": .2}, {"x": .8}]}
     schema = Draft202012Validator(fit_predict_schema())
     schema.validate(request)
@@ -188,16 +188,69 @@ def test_readout_is_available_in_json_and_cli(tmp_path, capsys):
     result = fit_and_predict(**request)
     np.testing.assert_allclose(result["values"], [[.4], [1.6]], atol=1e-8)
     assert result["report"]["readout"]["accepted_steps"] > 0
+    assert result["report"]["adaptation"]["resampling"]
     path = tmp_path / "inverse.json"
     path.write_text(json.dumps(problem))
     assert main(["solve", str(path), "--optimizer", "readout"]) == 0
     assert json.loads(capsys.readouterr().out)["optimizer"] == "readout"
-    problem["training"]["adaptive_every"] = 2
+    problem["training"]["loss"] = "mae"
     assert not schema.is_valid(request)
-    with pytest.raises(ValueError, match="fixed MSE"):
+    with pytest.raises(ValueError, match="requires MSE"):
         solve(problem)
     with pytest.raises(ValueError, match="requires MSE"):
         Trainer(MLP((1, 1)), (Term([[0]], field(), loss="mae"),), optimizer="readout")
+
+
+def test_readout_rebuilds_weighted_objective_and_resumes(tmp_path):
+    one_dimensional = {
+        "version": 1, "coordinates": {"x": [0, 1]}, "features": ["0"], "equations": "u",
+        "conditions": [{"name": "left", "at": {"x": "low"}, "residual": "u-2"}],
+        "training": {"hidden": [], "optimizer": "readout", "adaptive_every": 1, "adaptive_weights": "gradient",
+                     "adaptive_sampling": False, "steps": 2, "interior": 13, "validation": 17, "seed": 281},
+    }
+    first = solve(one_dimensional, steps=1)
+    weight = first.report["adaptation"]["final_weights"]["left"]
+    assert weight > 1.05 and first.report["readout"]["accepted_steps"] == 1
+    checkpoint = tmp_path/"readout-weighted.npz"
+    first.save(checkpoint)
+    second = solve(one_dimensional, steps=1, resume=checkpoint)
+    full = solve(one_dimensional)
+    x = [[.2], [.8]]
+    # Column scaling makes this constant-field update a damped move to the weighted minimum.
+    initial = first(x[:1]).item()
+    minimum = 2*weight/(1+weight)
+    expected = initial + (minimum-initial)/(1+1e-4)
+    np.testing.assert_allclose(second(x), expected, atol=1e-12, rtol=0.)
+    np.testing.assert_array_equal(second(x), full(x))
+    assert second.report["adaptation"] == full.report["adaptation"]
+    assert second.report["readout"] == full.report["readout"] == {"accepted_steps": 2}
+
+
+@pytest.mark.parametrize("device", ("cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx", "cuda-xla"))
+def test_readout_refines_curved_quadrature_on_the_selected_device(device):
+    info = device_info(device)
+    if not info["available"]:
+        pytest.skip(info["message"])
+    script = Path(__file__).resolve().parents[1] / "examples" / "adaptive_readout.py"
+    result = runpy.run_path(str(script))["run"](device)
+    assert result["device"] == device
+    assert result["accepted_steps"] >= 2
+    assert 100 < result["nodes"] <= 600
+
+
+def test_readout_resumes_after_a_quadrature_refresh(tmp_path):
+    problem = example("adaptive-readout")
+    full = solve(problem)
+    first = solve(problem, steps=1)
+    checkpoint = tmp_path/"readout-quadrature.npz"
+    first.save(checkpoint)
+    resumed = solve(problem, steps=3, resume=checkpoint)
+    points = [[.8, .1], [-.25, -.7], [.2, .65]]
+    np.testing.assert_array_equal(full(points), resumed(points))
+    np.testing.assert_array_equal(full.trainer.terms[0].points, resumed.trainer.terms[0].points)
+    np.testing.assert_array_equal(full.trainer.terms[0].sample_weights, resumed.trainer.terms[0].sample_weights)
+    for name in ("readout", "adaptation"):
+        assert full.report[name] == resumed.report[name]
 
 
 def test_readout_fits_periodic_pde_from_json(tmp_path, capsys):

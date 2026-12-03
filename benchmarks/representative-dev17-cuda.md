@@ -10,7 +10,7 @@ The replay measures standard graph launches and direct launches for the two comp
 | Default | Both MLX launch policies | **0.705 / 0.718** | 2.481 / 2.563 | 0.897 / 0.907 |
 | Direct | Both MLX launch policies | **0.683 / 0.694** | 2.394 / 2.397 | 0.887 / 0.905 |
 
-Against the extended pool, the direct-launch fit used 31.7% less fresh time for the fixed work and reached the common target 11.3% sooner. PINNx led all 39 warm comparisons. Direct-launch medians reached the target 29.8% sooner for Poisson at 8,192 points and 28.7% sooner for the clamped beam. Caputo reached it 1.8% sooner and inverse diffusion 1.5% sooner. The default-launch inverse diffusion fit reached the target 5.3% later than its fastest eligible control.
+Against the extended pool, the direct-launch policy used 31.7% less fresh time across the historical staged workload mix and reached the common target 11.3% sooner. PINNx led all 39 warm comparisons. Direct-launch medians reached the target 29.8% sooner for Poisson at 8,192 points and 28.7% sooner for the clamped beam. Caputo reached it 1.8% sooner and inverse diffusion 1.5% sooner. The default-launch inverse diffusion fit reached the target 5.3% later than its fastest eligible control. [Current equal-update comparison](../README.md#representative-equal-update-benchmarks)
 
 ## Per-workload results
 

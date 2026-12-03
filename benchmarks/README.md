@@ -1,5 +1,11 @@
 # NeXDE benchmarks
 
+The equal-update score checks actual completed updates and final common loss for each seed. In the 1,500-update representative replay, all 39 pairs qualified on each device. CPU, Metal, and CUDA used 35.6%, 34.1%, and 24.3% less fresh time against the fastest eligible controls. CUDA still took 2.74 times the warm fit time. [Equal-update results and loss qualification](equal-updates.md)
+
+The dev27 adaptive readout comparison completed 216 runs across four workflows. Fixed rules were faster at four equal updates on both CPU and Metal. Adaptive readout used fewer nodes on the localized cases and reached the Metal elliptic Poisson target earlier than adaptive L-BFGS. [Timings, losses, and independent errors](adaptive-readout/README.md)
+
+The tanh output-jet replay tested 90 fits with a reverse stencil that reads computed activation planes. The small CPU-XLA Poisson gains did not extend to Metal Caputo or the beam. [Measurements and prototype](experimental/tanh-output-adjoint/README.md)
+
 The dev26 directional replay reached the integration tolerance on both annulus problems with 400–475 nodes. The previous adaptive rule reached its 1,800-node cap. The tables include faster fixed rules and an independent loss miss at the Poisson stopping point. [Paired results](curved-quadrature/directional/README.md)
 
 The dev25 curved quadrature replay ran 162 installed-wheel trials on Apple CPU, CPU-XLA, and Metal. Adaptive quadrature met every independent accuracy target. The best tested fixed rule reached the narrow-annulus target sooner on all three routes. [Timings, losses, memory, and device verification](curved-quadrature/README.md)

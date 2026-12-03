@@ -2,6 +2,8 @@
 
 The installed preview ran 501 fresh processes across 13 ODE, PDE, and DAE workloads with seeds 80311, 80317, and 80329. The original score uses 1,500 Adam updates per arm. The staged score uses 200 Adam updates followed by 20 readout updates on the two inverse problems. The remaining NeXDE routes and all external controls retain the original schedule. All arms use the frozen models, seed-specific initial weights and points, common residual loss, and independent field and coefficient checks. [Frozen protocol](nexde-protocol.md#predeclared-inverse-refinement)
 
+The current equal-update gate uses the Adam rows below and checks the final common loss of each matched seed. All 39 pairs on each device passed that loss check. The staged rows preserve the earlier target-time experiment, where two inverse cases use 220 updates. [Current equal-update comparison](../README.md#representative-equal-update-benchmarks)
+
 ## Suite results
 
 Each cell shows the median paired NeXDE-to-control time ratio and its one-sided 95% upper bound. A ratio below one favors NeXDE. Bold cells cleared the 15% gate, which requires all 39 pairs and an upper bound at or below 0.85. The scorer selects the fastest eligible external control independently for each case, seed, and clock.

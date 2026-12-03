@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 import json
+from math import isfinite
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +39,28 @@ def _paired_ok(candidate, comparator, manifest):
     a_coefficients, b_coefficients = a["coefficient_relative_error"], b["coefficient_relative_error"]
     return a_coefficients.keys() == b_coefficients.keys() and all(
         error <= factor*b_coefficients[k] + floor for k, error in a_coefficients.items())
+
+
+def _same_updates(candidate, comparator):
+    steps = candidate.get("steps")
+    if (type(steps) is not int or steps < 1 or steps != comparator.get("steps")
+            or candidate["seed"] != comparator["seed"] or candidate["case"] != comparator["case"]
+            or candidate.get("dtype") != comparator.get("dtype")):
+        return False
+    if ("readout_accepted_steps" in candidate) != ("readout_accepted_steps" in comparator):
+        return False
+    return all(row["validation"][-1].get("updates") == steps for row in (candidate, comparator))
+
+
+def _matched_final_loss(candidate, comparator, manifest):
+    dtype = candidate.get("dtype")
+    floor = manifest["final_loss_absolute_tolerance"].get(dtype)
+    loss, reference = candidate.get("final_loss"), comparator.get("final_loss")
+    if (floor is None or dtype != comparator.get("dtype") or loss is None or reference is None
+            or not (isfinite(loss) and isfinite(reference)) or min(loss, reference) < 0):
+        return False
+    tolerance = max(floor, manifest["final_loss_relative_tolerance"] * reference)
+    return loss <= reference + tolerance
 
 
 def _median(values):

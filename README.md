@@ -140,21 +140,21 @@ The installed NeXDE 0.9.4.dev8 preview was compared with all seven released libr
 | PINNx 0.0.4 | 3.618 / 11.123 | 3.394 / 3.716 | −67.5% / −8.6% | 0.00423312 / 0.00423312 | 1.011% / 1.011% |
 | NeuralPDE.jl 7.5.0 | 3.549 / 113.855 | 3.323 / 32.896 | −96.9% / −90.1% | 0.00423312 / 0.00423312 | 1.011% / 1.011% |
 
-Median fresh time was lower against each library on both cases. On the 4,096-point heat fit, TorchPhysics finished warm training 0.2% sooner. The NeuralPDE.jl fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen timing and accuracy rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison)
+Median fresh time was lower against each library on both cases. On the 4,096-point heat fit, TorchPhysics finished warm training 0.2% sooner. Across all 42 same-seed pairs, the largest final common loss difference was 0.20%. The NeuralPDE.jl fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen timing and accuracy rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison)
 
-### Representative cross-device benchmarks
+### Representative equal-update benchmarks
 
-The installed 0.9.4.dev12 preview ran 13 ODE, PDE, and DAE workloads per device with three paired seeds. The staged policy used readout refinement on two inverse problems. Each clock uses the fastest eligible external control. All 39 primary pairs per device qualified. Bold values cleared the 15% suite gate.
+The installed 0.9.4.dev12 preview ran 13 ODE, PDE, and DAE workloads per device with three paired seeds. Each fit below used the same 1,500 Adam updates as its comparison. All 39 pairs per device passed the held-out accuracy checks and the same-seed final common loss gate. Bold values cleared the 15% suite gate against the fastest eligible external control for each clock.
 
 | Device | Fresh time change | Warm fit change | Time to common target change |
 |---|---:|---:|---:|
-| Apple CPU | **−37.1%** | **−17.5%** | **−75.5%** |
-| Apple Metal | **−34.6%** | **−39.6%** | **−22.1%** |
-| NVIDIA CUDA | **−30.4%** | +150.1% | −13.1% |
+| Apple CPU | **−35.6%** | −7.3% | **−68.4%** |
+| Apple Metal | **−34.1%** | **−38.7%** | **−21.3%** |
+| NVIDIA CUDA | **−24.3%** | +174.4% | −14.1% |
 
-On the strict CUDA inverse-diffusion seed, readout refinement lowered coefficient error from 34.87 ppm to 1.07 ppm. The dev12 report includes the original 1,500-step Adam comparison, each case's timings and losses, peak memory, and missed gates. [Cross-device replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev12.md) · [Previous replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev10.md)
+The dev12 report includes each case's timings, final common losses, peak memory, and missed gates. On the strict CUDA inverse-diffusion seed, a separate staged readout fit reached a coefficient error of 1.07 ppm after 220 updates. [Cross-device replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev12.md) · [Equal-update scoring](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md)
 
-The dev17 CUDA follow-up tested both MLX launch policies for NeXDE and eligible controls. Direct launches used 31.7% less fresh time for fixed work and reached the same held-out target 11.3% sooner. All 39 pairs qualified for accuracy. PINNx led each warm comparison, and the 15% CUDA target-time gate remains open. [318-run CUDA replay with losses and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev17-cuda.md)
+The dev17 CUDA follow-up tested both MLX launch policies and staged readout on the two inverse problems. It reached common held-out targets 11.3% sooner with direct launches, below the 15% target-time gate. PINNx led each warm comparison. [318-run CUDA replay with losses and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev17-cuda.md)
 
 With empty compiler caches, the dev21 eager CUDA experiment reached the common target sooner on three of four development cases. Compiled JAX led warm training and reached the inverse diffusion target sooner. The full replay reports the competing solvers' final losses and held-out errors. [50-run development comparison](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-affine-mse/strict-cold-dev21.md)
 
@@ -199,6 +199,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev27 preview** combines readout optimization with adaptive sampling, quadrature, and loss weighting. Run `nexde demo adaptive-readout` to fit a localized annulus problem. [Runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/adaptive_readout.py)
 - **0.9.4.dev26 preview** refines curved quadrature along the coordinate with the strongest residual variation. [Paired accuracy, loss, and timing results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/curved-quadrature/directional/README.md)
 - **0.9.4.dev25 preview** adds fixed and adaptive volume quadrature on ellipsoids, concentric shells, and space-time extrusions. Run `nexde demo ellipsoid-poisson` to fit a PDE with an exact curved boundary. [Python examples](https://github.com/Lakshay-13/NeXDE/blob/main/examples/curved_quadrature.py)
 - **0.9.4.dev24 preview** fuses higher-order tanh derivatives for eager Metal fits. Across 21 matched pairs, warm fit time fell 20.1% at the median with identical model and Adam state. [Installed timings, losses, and misses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/eager-derivatives/README.md)

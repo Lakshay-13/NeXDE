@@ -16,7 +16,7 @@ from zipfile import ZipFile
 
 from matched import emit
 from matched_targets import LIMITS, host_peak, roster, within_target
-from summarize_matched import _paired_ok
+from summarize_matched import _matched_final_loss, _paired_ok, _same_updates
 
 
 HERE = Path(__file__).resolve().parent
@@ -175,11 +175,15 @@ def _pair(test, control, directions, spec, cfg):
     test_accuracy = within_target(test["validation"][-1], spec)
     control_accuracy = within_target(control["validation"][-1], spec)
     paired_accuracy = _paired_ok(test, control, cfg)
+    same_updates = _same_updates(test, control)
+    matched_loss = _matched_final_loss(test, control, cfg)
     matched_target = initial and test["time_to_target"] is not None and control["time_to_target"] is not None
     return {**result, "initial_loss_delta": loss_delta, "initial_gradient_delta": grad_delta, "initial_matched": initial,
             "candidate_within_accuracy": bool(test_accuracy), "comparator_within_accuracy": bool(control_accuracy),
             "paired_accuracy": bool(paired_accuracy),
-            "qualified": bool(initial and test_accuracy and control_accuracy and paired_accuracy),
+            "same_updates": same_updates, "matched_final_loss": matched_loss,
+            "qualified": bool(initial and test_accuracy and control_accuracy and paired_accuracy
+                              and same_updates and matched_loss),
             "target_qualified": matched_target,
             "total_ratio": test["total_s"]/control["total_s"],
             "warm_ratio": test["warm_s"]/control["warm_s"] if control["warm_s"] else None,

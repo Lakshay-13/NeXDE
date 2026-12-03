@@ -307,9 +307,9 @@ nexde demo periodic --stop-on-target --record-every 25
 
 ## Refine a fitted model's readout
 
-Use `optimizer="readout"` to update the final affine layer and trainable physical coefficients together. The optimizer holds hidden parameters fixed and takes damped least-squares steps on the original MSE residuals. A step is accepted when it lowers the objective on the fixed training cloud. Fixed sample weights and exact output constraints are supported.
+Use `optimizer="readout"` to update the final affine layer and trainable physical coefficients together. The optimizer holds hidden parameters fixed and takes damped least-squares steps on the current MSE residuals. A step is accepted when it lowers the objective on the current training cloud. Sample weights and exact output constraints are supported.
 
-For residuals that are affine in the fitted parameters, NeXDE prepares the column-scaled Jacobian once per hidden representation. Each update evaluates the residual at the current readout and coefficient values.
+For residuals that are affine in the fitted parameters, NeXDE reuses the column-scaled Jacobian while the hidden representation, points, and weights are fixed. Set `adaptive_every` to combine readout with residual-guided resampling, adaptive quadrature, or loss reweighting. Each objective refresh rebuilds the Jacobian and resets the damping. Checkpoints store the adopted samples and weights, damping, and cumulative accepted steps. Run `nexde demo adaptive-readout` to fit an annular projection with integration error control. [Adaptive readout example](../examples/adaptive_readout.py)
 
 ```python
 from nexde import solve
@@ -322,7 +322,7 @@ print(fit.report["coefficients"], fit.report["readout"]["accepted_steps"])
 
 The example uses a problem mapping with trainable coefficients. When fitting a forward problem, pass the original mapping to the second call. For a CLI warm start, put the starting coefficients in the new problem JSON and pass `--optimizer readout --warm-start first.npz`. Use `--resume` with a readout checkpoint to restore its damping and accepted-step count. JSON tools select the optimizer through `training.optimizer`. [Runnable inverse PDE](../examples/readout_refinement.py)
 
-The dev11 preview also differentiates residuals that combine multiple collocation rows. Use the same dense MLP and fixed MSE with paired conditions, weighted weak-form residuals, Volterra integrals, Caputo derivatives, spatial fractional equations, or observations of stochastic moments. Python expressions can include a custom elementwise operation with declared input partials. Warm-start a nonlinear inverse fit from suitable model weights and fitted coefficients. The stochastic-moment example uses 100 Adam steps at a learning rate of `0.015` before readout refinement. [Weak, integral, and fractional example](../examples/nonlocal_equations.py) · [Stochastic-moment test](../tests/test_readout.py)
+Readout differentiates MSE residuals that combine multiple collocation rows, including paired conditions, weighted weak forms, Volterra integrals, Caputo derivatives, spatial fractional equations, and observations of stochastic moments. Python expressions can include a custom elementwise operation with declared input partials. Warm-start a nonlinear inverse fit from suitable model weights and fitted coefficients. The stochastic-moment example uses 100 Adam steps at a learning rate of `0.015` before readout refinement. [Weak, integral, and fractional example](../examples/nonlocal_equations.py) · [Stochastic-moment test](../tests/test_readout.py)
 
 ```sh
 python examples/nonlocal_equations.py --optimizer readout

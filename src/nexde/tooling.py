@@ -39,7 +39,7 @@ def capabilities() -> dict:
             "stop_on_target": {"python": "stop_on_target", "training": "stop_on_target", "cli": "--stop-on-target"},
             "adaptive_quadrature": {"python": "AdaptiveQuadrature", "training": "adaptive_quadrature",
                                     "geometries": ["box", "ball", "ellipsoid", "concentric ellipsoidal shell"],
-                                    "example": "ellipsoid-poisson"},
+                                    "example": "ellipsoid-poisson", "readout_example": "adaptive-readout"},
             "tensor_residuals": {"python": ["tensor", "tensor_operation"]},
             "posterior": {"python": "sample_posterior", "cli": "sample-predict", "mcp": "sample_and_predict",
                           "methods": list(POSTERIOR_METHODS), "diagonal_mass_adaptation": "adapt_mass"}}

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "coordinates": {"x": [-1, 1], "y": [-1, 1]},
+  "geometry": {
+    "type": "difference",
+    "left": {"type": "ball", "center": [0, 0], "radius": 1},
+    "right": {"type": "ball", "center": [0, 0], "radius": 0.45}
+  },
+  "equations": "u-exp(-1700*(x*x+y*y-.64)**2)",
+  "reference": "0.05390384985296861",
+  "train_generator": {"type": "gauss_legendre", "shape": [7, 13]},
+  "validation_generator": {"type": "gauss_legendre", "shape": [19, 23]},
+  "training": {
+    "hidden": [], "optimizer": "readout", "steps": 4, "record_every": 1, "seed": 108453,
+    "adaptive_every": 1, "adaptive_quadrature": {"rtol": 0.001, "max_points": 600},
+    "accuracy_target": 0.001
+  }
+}

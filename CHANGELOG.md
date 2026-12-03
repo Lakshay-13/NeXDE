@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev27
+
+- Combine dense readout refinement with adaptive resampling, volume quadrature, and loss reweighting. Rebind the least-squares problem after each objective change and preserve cumulative accepted updates across checkpoint resume. [Annulus example](examples/adaptive_readout.py)
+
 ## 0.9.4.dev26
 
 - Choose curved adaptive quadrature splits from the directional variation of the equation that needs refinement. Reuse the fine-rule evaluations and keep the same embedded Gauss rules, volume weighting, and error tolerance. [Paired release replay](benchmarks/curved-quadrature/directional/README.md)

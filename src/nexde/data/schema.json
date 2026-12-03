@@ -43,7 +43,7 @@
       }}},
       "then": {
         "not": {"anyOf": [{"required": ["operator"]}, {"required": ["multifidelity"]}, {"required": ["dgm"]}]},
-        "properties": {"training": {"properties": {"adaptive_every": {"type": "null"}, "loss": {"const": "mse"}}}}
+        "properties": {"training": {"properties": {"loss": {"const": "mse"}}}}
       }
     },
     {

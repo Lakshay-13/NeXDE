@@ -1497,9 +1497,12 @@ class Trainer:
                 self._inspection_corrections = self.backend.array([(0., 1.)] * _XLA_BLOCK_UPDATES)
 
     def replace_terms(self, terms):
-        """Replace the objective, keeping Adam state and resetting other optimizer state."""
+        """Rebind the objective and rebuild its optimizer caches."""
+        accepted = self._readout.accepted if self._readout is not None else 0
         self._bind_terms(terms)
         self._compile_steps()
+        if self._readout is not None:
+            self._readout.accepted = accepted
 
     def _update_fixed_weights(self, values):
         values = tuple(values)
