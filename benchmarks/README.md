@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The 0.9.4.dev13 target-stopping example reached the independent field target in 2 of 20 allowed updates on nine installed device routes. Two-worker fits agreed exactly with serial predictions on five CPU, Metal, and CUDA configurations. [Installed tests, errors, and artifact hashes](data/nexde-094dev13-target-stopping.json)
+
 The 0.9.4.dev12 representative replay completed 501 fresh processes. The staged schedule cleared the 15% fresh-time gate on Apple CPU, Apple Metal, and NVIDIA CUDA, and the warm and time-to-target gates on Apple CPU and Metal. CUDA reached the common target 13.1% sooner and PINNx led the warm comparisons. [All workloads, timings, losses, and memory](representative-dev12.md)
 
 The 0.9.4.dev12 preview reuses affine readout Jacobians. Installed wheel comparisons include five matched workloads on Apple CPU, Linux CPU, Metal, and CUDA. Each pair reports final loss, independent field and coefficient checks, and fresh and warm timings. [Paired readout results](experimental/joint-readout/affine-cache.md)

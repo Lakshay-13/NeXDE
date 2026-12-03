@@ -1,0 +1,448 @@
+{
+  "version": "0.9.4.dev13",
+  "build_source_commit": "48dff6b85b62ba567c887a96189f9cf08c9ccb7b",
+  "build_source_tree": "fb2c42b0428ccafc739cac61a65ba381af841a2b",
+  "artifacts_sha256": {
+    "nexde-0.9.4.dev13-cp312-cp312-linux_x86_64.whl": "f5f2c5d5277ede3caf35fe249ace6a3c80273c4f61ca8815d030456aeb9c67ca",
+    "nexde-0.9.4.dev13-cp313-cp313-macosx_11_0_arm64.whl": "56144de86a82ad81c0b72ff73b117ad7b67ad2d6226db2b779c7b3a7a9294282",
+    "nexde-0.9.4.dev13.tar.gz": "3f2b25271a42c87601ebf66f68423db99b9ce03afc0c182b2864a0a8712f328b"
+  },
+  "twine_strict_check": "passed",
+  "public_pypi_clean_install_version": "0.9.3",
+  "installed_tests": {
+    "apple": {
+      "passed": 386,
+      "skipped": 82,
+      "failed": 0,
+      "full_run_seconds": 155.63
+    },
+    "linux": {
+      "passed": 413,
+      "skipped": 55,
+      "failed_after_recheck": 0,
+      "first_passes": 410,
+      "fixture_recheck_passes": 3,
+      "full_run_seconds": 351.48,
+      "warnings": 14,
+      "recheck_context": "The three CUDA scorer cases passed after restoring the benchmark scripts in their checkout."
+    },
+    "focused_cli_checkpoint_operator_and_mcp": {
+      "apple": 11,
+      "linux": 11
+    }
+  },
+  "clean_installs": {
+    "apple_wheel": {
+      "device": "cpu",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "requested_steps": 20,
+      "updates": 2,
+      "stopped_on_target": true,
+      "final_training_loss": 8.421150089075389e-15,
+      "max_absolute_error": 4.716333013021767e-08,
+      "field_relative_l2": 1.6675719591181983e-08
+    },
+    "apple_sdist": {
+      "device": "cpu",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "requested_steps": 20,
+      "updates": 2,
+      "stopped_on_target": true,
+      "final_training_loss": 8.421150089075389e-15,
+      "max_absolute_error": 4.716333013021767e-08,
+      "field_relative_l2": 1.6675719591181983e-08
+    },
+    "linux_wheel": {
+      "device": "cpu",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "requested_steps": 20,
+      "updates": 2,
+      "stopped_on_target": true,
+      "final_training_loss": 8.421150085800712e-15,
+      "max_absolute_error": 4.716333013021767e-08,
+      "field_relative_l2": 1.66757196024469e-08
+    }
+  },
+  "live_held_out_ode_examples": {
+    "apple-cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "requested_steps": 20,
+      "updates": 2,
+      "stopped_on_target": true,
+      "final_training_loss": 8.421150089075389e-15,
+      "max_absolute_error": 4.716333013021767e-08,
+      "field_relative_l2": 1.6675719591181983e-08
+    },
+    "apple-cpu-xla": {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "requested_steps": 20,
+      "updates": 2,
+      "stopped_on_target": true,
+      "final_training_loss": 8.421150108681309e-15,
+      "max_absolute_error": 4.716333035226228e-08,
+      "field_relative_l2": 1.6675719635561255e-08
+    },
+    "apple-metal": {
+      "device": "metal",
+      "dtype": "float32",
+      "optimizer": "readout",
+      "requested_steps": 20,
+      "updates": 2,
+      "stopped_on_target": true,
+      "final_training_loss": 2.2681329877411935e-14,
+      "max_absolute_error": 6.675720198856538e-08,
+      "field_relative_l2": 5.619579827375161e-08
+    },
+    "apple-mps": {
+      "device": "mps",
+      "dtype": "float32",
+      "optimizer": "readout",
+      "requested_steps": 20,
+      "updates": 2,
+      "stopped_on_target": true,
+      "final_training_loss": 1.9084470535466434e-14,
+      "max_absolute_error": 6.675720198856538e-08,
+      "field_relative_l2": 4.58836771530224e-08
+    },
+    "linux-cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "requested_steps": 20,
+      "updates": 2,
+      "stopped_on_target": true,
+      "final_training_loss": 8.421150085800712e-15,
+      "max_absolute_error": 4.716333013021767e-08,
+      "field_relative_l2": 1.66757196024469e-08
+    },
+    "linux-cpu-xla": {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "optimizer": "readout",
+      "requested_steps": 20,
+      "updates": 2,
+      "stopped_on_target": true,
+      "final_training_loss": 8.421150089075398e-15,
+      "max_absolute_error": 4.716333013021767e-08,
+      "field_relative_l2": 1.66757196024469e-08
+    },
+    "linux-cuda": {
+      "device": "cuda",
+      "dtype": "float32",
+      "optimizer": "readout",
+      "requested_steps": 20,
+      "updates": 2,
+      "stopped_on_target": true,
+      "final_training_loss": 2.1340524155753424e-14,
+      "max_absolute_error": 6.675720198856538e-08,
+      "field_relative_l2": 6.069839949203671e-08
+    },
+    "linux-cuda-mlx": {
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "optimizer": "readout",
+      "requested_steps": 20,
+      "updates": 2,
+      "stopped_on_target": true,
+      "final_training_loss": 2.2681329877411935e-14,
+      "max_absolute_error": 6.675720198856538e-08,
+      "field_relative_l2": 5.619579827375161e-08
+    },
+    "linux-cuda-xla": {
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "optimizer": "readout",
+      "requested_steps": 20,
+      "updates": 2,
+      "stopped_on_target": true,
+      "final_training_loss": 2.1340525849819318e-14,
+      "max_absolute_error": 6.675720198856538e-08,
+      "field_relative_l2": 6.488931852135281e-08
+    }
+  },
+  "cuda_device": "NVIDIA RTX PRO 5000 Blackwell",
+  "two_process_repeat_checks": {
+    "apple-cpu": {
+      "status": "passed",
+      "device": {
+        "device": "cpu",
+        "dtype": "float64",
+        "supported_dtypes": [
+          "float32",
+          "float64"
+        ],
+        "available": true,
+        "runtime": "numpy",
+        "native_derivatives": "cpu",
+        "message": null
+      },
+      "seeds": [
+        19,
+        27,
+        41
+      ],
+      "max_serial_process_delta": 0.0,
+      "runs": {
+        "serial": {
+          "workers": 1,
+          "seconds": 0.008635417558252811,
+          "updates": [
+            2,
+            2,
+            2
+          ],
+          "final_losses": [
+            3.6701184300624494e-15,
+            1.0104276763593636e-14,
+            1.8894141866323608e-14
+          ],
+          "maximum_held_out_absolute_error": 7.025212900302336e-08
+        },
+        "process": {
+          "workers": 2,
+          "seconds": 0.2551138335838914,
+          "updates": [
+            2,
+            2,
+            2
+          ],
+          "final_losses": [
+            3.6701184300624494e-15,
+            1.0104276763593636e-14,
+            1.8894141866323608e-14
+          ],
+          "maximum_held_out_absolute_error": 7.025212900302336e-08
+        }
+      }
+    },
+    "apple-metal": {
+      "status": "passed",
+      "device": {
+        "device": "metal",
+        "dtype": "float32",
+        "supported_dtypes": [
+          "float32"
+        ],
+        "available": true,
+        "runtime": "mlx",
+        "native_derivatives": "metal",
+        "message": null
+      },
+      "seeds": [
+        19,
+        27,
+        41
+      ],
+      "max_serial_process_delta": 0.0,
+      "runs": {
+        "serial": {
+          "workers": 1,
+          "seconds": 1.0335942497476935,
+          "updates": [
+            2,
+            2,
+            2
+          ],
+          "final_losses": [
+            1.0534787628292859e-14,
+            1.9084470535466434e-14,
+            2.3634170792305453e-14
+          ],
+          "maximum_held_out_absolute_error": 6.675720198856538e-08
+        },
+        "process": {
+          "workers": 2,
+          "seconds": 1.3985403757542372,
+          "updates": [
+            2,
+            2,
+            2
+          ],
+          "final_losses": [
+            1.0534787628292859e-14,
+            1.9084470535466434e-14,
+            2.3634170792305453e-14
+          ],
+          "maximum_held_out_absolute_error": 6.675720198856538e-08
+        }
+      }
+    },
+    "linux-cpu": {
+      "status": "passed",
+      "device": {
+        "device": "cpu",
+        "dtype": "float64",
+        "supported_dtypes": [
+          "float32",
+          "float64"
+        ],
+        "available": true,
+        "runtime": "numpy",
+        "native_derivatives": "cpu",
+        "message": null
+      },
+      "seeds": [
+        19,
+        27,
+        41
+      ],
+      "max_serial_process_delta": 0.0,
+      "runs": {
+        "serial": {
+          "workers": 1,
+          "seconds": 0.01185103040188551,
+          "updates": [
+            2,
+            2,
+            2
+          ],
+          "final_losses": [
+            3.6701184317619146e-15,
+            1.0104276766032373e-14,
+            1.8894141846434818e-14
+          ],
+          "maximum_held_out_absolute_error": 7.025212900302336e-08
+        },
+        "process": {
+          "workers": 2,
+          "seconds": 0.41200612485408783,
+          "updates": [
+            2,
+            2,
+            2
+          ],
+          "final_losses": [
+            3.6701184317619146e-15,
+            1.0104276766032373e-14,
+            1.8894141846434818e-14
+          ],
+          "maximum_held_out_absolute_error": 7.025212900302336e-08
+        }
+      }
+    },
+    "linux-cuda": {
+      "status": "passed",
+      "device": {
+        "device": "cuda",
+        "dtype": "float32",
+        "supported_dtypes": [
+          "float32",
+          "float64"
+        ],
+        "available": true,
+        "runtime": "torch",
+        "native_derivatives": null,
+        "message": null
+      },
+      "seeds": [
+        19,
+        27,
+        41
+      ],
+      "max_serial_process_delta": 0.0,
+      "runs": {
+        "serial": {
+          "workers": 1,
+          "seconds": 1.3582576280459762,
+          "updates": [
+            2,
+            2,
+            2
+          ],
+          "final_losses": [
+            1.0534787628292859e-14,
+            2.2681326489280146e-14,
+            2.2681326489280146e-14
+          ],
+          "maximum_held_out_absolute_error": 6.675720198856538e-08
+        },
+        "process": {
+          "workers": 2,
+          "seconds": 2.241135605610907,
+          "updates": [
+            2,
+            2,
+            2
+          ],
+          "final_losses": [
+            1.0534787628292859e-14,
+            2.2681326489280146e-14,
+            2.2681326489280146e-14
+          ],
+          "maximum_held_out_absolute_error": 6.675720198856538e-08
+        }
+      }
+    },
+    "linux-cuda-mlx": {
+      "status": "passed",
+      "device": {
+        "device": "cuda-mlx",
+        "dtype": "float32",
+        "supported_dtypes": [
+          "float32"
+        ],
+        "available": true,
+        "runtime": "mlx",
+        "native_derivatives": "cuda",
+        "message": null
+      },
+      "seeds": [
+        19,
+        27,
+        41
+      ],
+      "max_serial_process_delta": 0.0,
+      "runs": {
+        "serial": {
+          "workers": 1,
+          "seconds": 0.6024934565648437,
+          "updates": [
+            2,
+            2,
+            2
+          ],
+          "final_losses": [
+            8.875723676263648e-15,
+            1.9084470535466434e-14,
+            2.3634170792305453e-14
+          ],
+          "maximum_held_out_absolute_error": 6.675720198856538e-08
+        },
+        "process": {
+          "workers": 2,
+          "seconds": 1.1457251710817218,
+          "updates": [
+            2,
+            2,
+            2
+          ],
+          "final_losses": [
+            8.875723676263648e-15,
+            1.9084470535466434e-14,
+            2.3634170792305453e-14
+          ],
+          "maximum_held_out_absolute_error": 6.675720198856538e-08
+        }
+      }
+    }
+  },
+  "legacy_checkpoint_migration": {
+    "wheel_sha256": "56144de86a82ad81c0b72ff73b117ad7b67ad2d6226db2b779c7b3a7a9294282",
+    "nexde": "0.9.4.dev13",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  }
+}
