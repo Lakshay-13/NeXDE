@@ -44,6 +44,20 @@ All 84 fresh fits across the two frozen multi-fidelity cases met both field targ
 
 A separate Metal prototype evaluated the coarse stage once for observations with matching derivative requirements, then evaluated finer stages only where needed. It reduced warm times by 18.1% and 21.1% across the two workloads and passed the accuracy checks on all ten development pairs. Its fresh medians remained about 17% slower than compiled MLX, and the prototype remains separate from dev15.
 
+## Installed dev15 scheduled optimizer steps
+
+The scheduled ODE used 80 Adam updates, saved its state, then resumed for 370 updates across two rate changes. The maximum relative L2 error on separate analytic points was 1.39 parts per million across the nine installed device routes. Two-worker fits on Apple CPU, Metal, Linux CPU, and CUDA MLX agreed exactly with serial predictions for both seeds. The installed Apple test suite passed 406 tests and skipped 85. The Linux suite passed 434 tests and skipped 57. The CLI schemas matched the Python contracts, and an MCP session fit and predicted with a scheduled step size. [Runnable ODE](../examples/learning_rate_schedule.py) · [Device coverage, migration, and artifact hashes](data/schedule-dev15/verification.json)
+
+In 36 fresh processes, the installed wheel ran the frozen 1,500-update Adam schedule through either `Trainer.lr_schedule` or the original manual rate changes. Both arms used the same collocation, initialization, precision, and validation cadence. All 18 pairs had identical initial gradients, final losses, and held-out errors at each recorded check. The times below give the median ratio of the public schedule to manual updates. Fresh time charges startup, preparation, compilation, fitting, and validation. Warm fit excludes the first synchronized block.
+
+| Device and workloads | Exact pairs | Fresh ratio | Warm ratio | Target ratio |
+|---|---:|---:|---:|---:|
+| Apple CPU, Poisson ODE and clamped beam | 6/6 | 1.0001 | 0.9994 | 1.0005 |
+| Apple Metal, 4,096-point heat and Caputo | 6/6 | 0.9964 | 0.9975 | 0.9959 |
+| NVIDIA CUDA MLX, 4,096-point heat and Caputo | 6/6 | 0.9866 | 0.9960 | 0.9938 |
+
+Run `python benchmarks/verify_schedule_replay.py --wheel "$WHEEL" --device cpu --device metal` against the installed macOS wheel, or use `--device cuda` with the installed Linux wheel and one explicitly visible NVIDIA GPU. Apply the original full-precision and cache settings before launching. The raw records preserve individual clocks, final losses, and allocator peaks. [Frozen protocol](nexde-protocol.md#representative-fixed-budget-and-time-to-target-suite) · [Replay driver](verify_schedule_replay.py) · [Apple raw runs](data/schedule-dev15/apple.jsonl) · [CUDA raw runs](data/schedule-dev15/cuda.jsonl) · [Checksums](data/schedule-dev15/SHA256SUMS)
+
 ## Installed dev14 no-U-turn posterior sampling
 
 The dev14 wheel adds `sample_posterior(..., method="nuts")` through Python, JSON, and MCP. Slice-based trajectories use the native posterior gradient and stop at a U-turn, divergence, or the requested tree depth. The sampler adapts the step size during warmup and reports per-draw path lengths, divergences and depth-limit hits. [Sampling API](../docs/python.md#sample-a-bayesian-posterior) · [Runnable JSON request](../examples/bayesian_nuts.json) · [Original algorithm](https://jmlr.org/papers/v15/hoffman14a.html)

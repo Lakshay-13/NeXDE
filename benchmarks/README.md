@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev15 wheel verifies checkpointed step-size schedules on all nine installed routes. In 18 matched Apple CPU, Metal, and NVIDIA CUDA pairs, the Python schedule and manual rates produced identical held-out errors, initial gradients, and final common losses. [Protocol, timings, and artifact hashes](development.md#installed-dev15-scheduled-optimizer-steps)
+
 The dev14 first-order wave example verified all seven learned fields and the original second-order equations on nine installed device routes. Two-worker fits matched serial predictions exactly on four routes. The installed CLI and MCP checks exercised the packaged problem. [Independent errors and wheel verification](data/nexde-094dev14-first-order-wave.json)
 
 A CUDA startup study profiled the installed dev13 wheel and tested 360 process-fresh fits. The raw records include gradient compilation, readout initialization, batched objective preparation, preassembled Blackwell activation kernels, and a native Adam update. [CUDA experiments and accuracy checks](experimental/cuda-target/README.md)

@@ -1,0 +1,349 @@
+{
+  "version": "0.9.4.dev15",
+  "source_commit": "c592aac3921e9c42df8663a255246155cba40a65",
+  "source_tree": "81e351aab96b6ad58067a35143c79789482bfb83",
+  "source_archive_sha256": "642b393695e24a47d5a3579d167c80c4d030e6a15351cbe222920cb204c65ac5",
+  "wheel_and_sdist_sha256": {
+    "nexde-0.9.4.dev15-cp312-cp312-linux_x86_64.whl": "e53ac8e8fe70fde252c607e77b58ab278cffa77b576955995293d951c8409e7d",
+    "nexde-0.9.4.dev15-cp313-cp313-macosx_11_0_arm64.whl": "689438ba88710b86fe3121e0dfe3fe7ca4153fa6aca3f2a03c3a1de60a405aeb",
+    "nexde-0.9.4.dev15.tar.gz": "1828e8144c5bcd284a23675b9da654741041ac1c2d05b76f8ab444db735702e4"
+  },
+  "twine_strict": "passed",
+  "tested_hardware": {
+    "apple": "Apple M3 Max",
+    "cuda": "NVIDIA RTX PRO 5000 Blackwell"
+  },
+  "installed_tests": {
+    "apple": {
+      "passed": 406,
+      "skipped": 85,
+      "dependency_warnings": 0,
+      "seconds": 142.26
+    },
+    "linux": {
+      "passed": 434,
+      "skipped": 57,
+      "dependency_warnings": 14,
+      "seconds": 345.02
+    }
+  },
+  "core_only_wheel_install": {
+    "apple": {
+      "version": "0.9.4.dev15",
+      "dtype": "float64",
+      "heldout_relative_l2": 1.2242027403099781e-06
+    },
+    "linux": {
+      "version": "0.9.4.dev15",
+      "dtype": "float64",
+      "heldout_relative_l2": 1.2242027403011194e-06
+    }
+  },
+  "installed_example_and_worker_checks": {
+    "apple": {
+      "version": "0.9.4.dev15",
+      "python": "3.13.8",
+      "routes": {
+        "cpu": {
+          "dtype": "float64",
+          "compile": false,
+          "runtime": "numpy",
+          "updates": 450,
+          "next_lr": 0.005,
+          "schedule": [
+            [
+              0,
+              0.05
+            ],
+            [
+              120,
+              0.02
+            ],
+            [
+              260,
+              0.005
+            ]
+          ],
+          "final_loss": 2.3727067086138494e-11,
+          "heldout_relative_l2": 1.2242027403099781e-06
+        },
+        "cpu-xla": {
+          "dtype": "float64",
+          "compile": true,
+          "runtime": "jax",
+          "updates": 450,
+          "next_lr": 0.005,
+          "schedule": [
+            [
+              0,
+              0.05
+            ],
+            [
+              120,
+              0.02
+            ],
+            [
+              260,
+              0.005
+            ]
+          ],
+          "final_loss": 2.3727067086138494e-11,
+          "heldout_relative_l2": 1.2242027403099781e-06
+        },
+        "metal": {
+          "dtype": "float32",
+          "compile": true,
+          "runtime": "mlx",
+          "updates": 450,
+          "next_lr": 0.005,
+          "schedule": [
+            [
+              0,
+              0.05
+            ],
+            [
+              120,
+              0.02
+            ],
+            [
+              260,
+              0.005
+            ]
+          ],
+          "final_loss": 2.6751934001367772e-11,
+          "heldout_relative_l2": 1.3864115755132517e-06
+        },
+        "mps": {
+          "dtype": "float32",
+          "compile": false,
+          "runtime": "torch",
+          "updates": 450,
+          "next_lr": 0.005,
+          "schedule": [
+            [
+              0,
+              0.05
+            ],
+            [
+              120,
+              0.02
+            ],
+            [
+              260,
+              0.005
+            ]
+          ],
+          "final_loss": 2.6751934001367772e-11,
+          "heldout_relative_l2": 1.3864115755132517e-06
+        }
+      },
+      "workers": {
+        "cpu": {
+          "maximum_serial_resume_difference": 0.0,
+          "validation_relative_l2": [
+            1.1699868917133392e-06,
+            2.569215834482979e-06
+          ],
+          "seeds": [
+            21,
+            77
+          ],
+          "workers": 2
+        },
+        "metal": {
+          "maximum_serial_resume_difference": 0.0,
+          "validation_relative_l2": [
+            1.3309063021579956e-06,
+            2.8971939041333686e-06
+          ],
+          "seeds": [
+            21,
+            77
+          ],
+          "workers": 2
+        }
+      }
+    },
+    "linux": {
+      "version": "0.9.4.dev15",
+      "python": "3.12.3",
+      "routes": {
+        "cpu": {
+          "dtype": "float64",
+          "compile": false,
+          "runtime": "numpy",
+          "updates": 450,
+          "next_lr": 0.005,
+          "schedule": [
+            [
+              0,
+              0.05
+            ],
+            [
+              120,
+              0.02
+            ],
+            [
+              260,
+              0.005
+            ]
+          ],
+          "final_loss": 2.3727067086138494e-11,
+          "heldout_relative_l2": 1.2242027403011194e-06
+        },
+        "cpu-xla": {
+          "dtype": "float64",
+          "compile": true,
+          "runtime": "jax",
+          "updates": 450,
+          "next_lr": 0.005,
+          "schedule": [
+            [
+              0,
+              0.05
+            ],
+            [
+              120,
+              0.02
+            ],
+            [
+              260,
+              0.005
+            ]
+          ],
+          "final_loss": 2.3727067086138494e-11,
+          "heldout_relative_l2": 1.2242027403030507e-06
+        },
+        "cuda": {
+          "dtype": "float32",
+          "compile": false,
+          "runtime": "torch",
+          "updates": 450,
+          "next_lr": 0.005,
+          "schedule": [
+            [
+              0,
+              0.05
+            ],
+            [
+              120,
+              0.02
+            ],
+            [
+              260,
+              0.005
+            ]
+          ],
+          "final_loss": 2.6751934001367772e-11,
+          "heldout_relative_l2": 1.38641157549491e-06
+        },
+        "cuda-mlx": {
+          "dtype": "float32",
+          "compile": true,
+          "runtime": "mlx",
+          "updates": 450,
+          "next_lr": 0.005,
+          "schedule": [
+            [
+              0,
+              0.05
+            ],
+            [
+              120,
+              0.02
+            ],
+            [
+              260,
+              0.005
+            ]
+          ],
+          "final_loss": 2.6751934001367772e-11,
+          "heldout_relative_l2": 1.38641157549491e-06
+        },
+        "cuda-xla": {
+          "dtype": "float32",
+          "compile": true,
+          "runtime": "jax",
+          "updates": 450,
+          "next_lr": 0.005,
+          "schedule": [
+            [
+              0,
+              0.05
+            ],
+            [
+              120,
+              0.02
+            ],
+            [
+              260,
+              0.005
+            ]
+          ],
+          "final_loss": 2.6751934001367772e-11,
+          "heldout_relative_l2": 1.38641157549491e-06
+        }
+      },
+      "workers": {
+        "cpu": {
+          "maximum_serial_resume_difference": 0.0,
+          "validation_relative_l2": [
+            1.169986891713339e-06,
+            2.569215834482979e-06
+          ],
+          "seeds": [
+            21,
+            77
+          ],
+          "workers": 2
+        },
+        "cuda-mlx": {
+          "maximum_serial_resume_difference": 0.0,
+          "validation_relative_l2": [
+            1.3309063021579956e-06,
+            2.8971939041333686e-06
+          ],
+          "seeds": [
+            21,
+            77
+          ],
+          "workers": 2
+        }
+      }
+    }
+  },
+  "cli_json_schemas": "coordinate, grid, and mesh schemas agree with Python",
+  "mcp": "installed stdio tool executed scheduled readout and validated the result",
+  "legacy_checkpoint_migration": {
+    "wheel_sha256": "689438ba88710b86fe3121e0dfe3fe7ca4153fa6aca3f2a03c3a1de60a405aeb",
+    "nexde": "0.9.4.dev15",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  },
+  "development_scheduled_vs_manual_adam": {
+    "cpu": {
+      "exact_pairs": 6,
+      "median_total_ratio": 1.0001021278344746,
+      "median_warm_ratio": 0.9994072442998136,
+      "median_target_ratio": 1.0004884278230308
+    },
+    "metal": {
+      "exact_pairs": 6,
+      "median_total_ratio": 0.9964259441812839,
+      "median_warm_ratio": 0.9975202295812339,
+      "median_target_ratio": 0.9958578495403987
+    },
+    "cuda": {
+      "exact_pairs": 6,
+      "median_total_ratio": 0.9865560979519661,
+      "median_warm_ratio": 0.995976878401096,
+      "median_target_ratio": 0.993846258583911
+    }
+  }
+}
