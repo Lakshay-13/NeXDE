@@ -30,7 +30,9 @@ All 12 pairs passed the same independent tolerance and exact boundary checks as 
 | NVIDIA CUDA XLA | Inverse ODE | 3/3 | 0.793 | 0.588 | 0.045 | 722.5 / 716.1 |
 | NVIDIA CUDA XLA | Coupled field | 3/3 | 0.584 | 0.514 | 0.019 | 1241.7 / 1154.6 |
 
-The installed dev20 suites passed 419 tests on Apple silicon and 21 posterior tests on Linux with a live CUDA device. Fresh environments installed both native wheels and the source archive on Apple. The CLI verified its lowercase version and schemas and saved the coupled heat checkpoint. Both fields reached the independent error bound. The `pinnrun` 0.1.6 weights and the `pinnfit` 0.6.0 optimizer checkpoint reproduced their original predictions exactly. [Tests, per-field errors, and distribution hashes](../data/posterior-prediction-dev20/verification.json)
+The installed dev20 suites passed 419 tests on Apple silicon and 450 on Linux with a live CUDA device, with 93 and 62 skips respectively. The Linux test archive initially lacked a benchmark driver. Restoring it and rerunning the scorer tests passed all eight, including the three affected cases.
+
+Fresh macOS and Linux environments installed their native wheels. Apple also installed from the source archive and passed four tool tests, including MCP stdio. The CLI verified its lowercase version and schemas and saved the coupled heat checkpoint. The coupled heat Python example also reached the independent error bound on both XLA routes, Metal, and CUDA MLX. Serial and two-worker predictions matched within `2.69e-7` on Apple and Linux CPU, Metal, and CUDA MLX. The `pinnrun` 0.1.6 weights and the `pinnfit` 0.6.0 optimizer checkpoint reproduced their original predictions exactly. [Tests, per-field errors, and distribution hashes](../data/posterior-prediction-dev20/verification.json)
 
 ## Reproduce
 

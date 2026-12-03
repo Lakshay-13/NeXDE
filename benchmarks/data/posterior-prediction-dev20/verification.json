@@ -8,10 +8,26 @@
       "wheel_sha256": "f33e1d901fcf7c6d80afa1dc53f341f47892196068a0c0ef3cedb9a0daa44fa1"
     },
     "linux_nvidia": {
-      "tests": "tests/test_posterior.py",
-      "passed": 21,
-      "skipped": 6,
-      "wheel_sha256": "7c873e6b0b2cf2f6366f747fb661e5a409976e4a2da3765746b22e34012f7e2c"
+      "tests": "full suite with benchmark fixture rerun",
+      "passed": 450,
+      "skipped": 62,
+      "wheel_sha256": "7c873e6b0b2cf2f6366f747fb661e5a409976e4a2da3765746b22e34012f7e2c",
+      "posterior_only_passed": 21,
+      "posterior_only_skipped": 6,
+      "collected": 512,
+      "initial_archive": {
+        "passed": 447,
+        "skipped": 62,
+        "missing_benchmark_driver_cases": [
+          "tests/test_cuda_benchmark.py::test_cuda_summary_requires_a_complete_accuracy_qualified_roster[pass-0]",
+          "tests/test_cuda_benchmark.py::test_cuda_summary_requires_a_complete_accuracy_qualified_roster[inaccurate-1]",
+          "tests/test_cuda_benchmark.py::test_cuda_summary_requires_a_complete_accuracy_qualified_roster[incomplete-1]"
+        ]
+      },
+      "scorer_rerun": {
+        "passed": 8,
+        "recovered_cases": 3
+      }
     }
   },
   "timed_and_distributable_wheel_payload": {
@@ -59,6 +75,13 @@
       "cli_version_schema_and_bayesian_schema": true,
       "legacy_import_aliases": true,
       "cli_coupled_heat_checkpoint": true
+    },
+    "apple_mcp": {
+      "mcp": "1.30.0",
+      "tests": "tests/test_public_tools.py",
+      "passed": 4,
+      "wheel_sha256": "f6336950a3797043362b962bdc0e3bd90650c71935d3a6cffc180f136d2686ed",
+      "dependency_check": "passed"
     }
   },
   "legacy_checkpoint_migration": {
@@ -72,5 +95,85 @@
     "optimizer_iterations": 24,
     "resumed_rows": 29,
     "resumed_max_delta": 0.0
+  },
+  "coupled_heat_public_example": {
+    "apple_cpu_xla": {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "heldout_relative_l2": {
+        "u": 0.0009163732496289918,
+        "v": 0.005386053308639017
+      }
+    },
+    "apple_metal": {
+      "device": "metal",
+      "dtype": "float32",
+      "heldout_relative_l2": {
+        "u": 0.0009904531468795214,
+        "v": 0.005198018131783329
+      }
+    },
+    "nvidia_cuda_mlx": {
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "heldout_relative_l2": {
+        "u": 0.0009706160131769925,
+        "v": 0.005331773630826865
+      }
+    },
+    "nvidia_cuda_xla": {
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "heldout_relative_l2": {
+        "u": 0.0012110192267629973,
+        "v": 0.006413344305207508
+      }
+    }
+  },
+  "mesh_serial_and_two_process_repeats": {
+    "apple_cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 0.0
+    },
+    "apple_metal": {
+      "device": "metal",
+      "dtype": "float32",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 2.384185791015625e-07
+    },
+    "linux_cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 0.0
+    },
+    "linux_cuda": {
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 2.682209014892578e-07
+    }
   }
 }

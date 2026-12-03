@@ -18,7 +18,7 @@ A CUDA startup study profiled the installed dev13 wheel and tested 360 process-f
 
 A follow-up ran 117 CUDA fits with two alternative early Adam schedules. Both reached the target in every paired run. Neither passed the combined final-accuracy and time criteria. [Schedule results, all 13 workloads, and raw records](experimental/cuda-target/README.md#early-adam-schedules)
 
-The CUDA L-BFGS screen ran 117 fresh fits. Pure L-BFGS used 6.3% less median time among the 35 pairs that reached the common target and passed the final accuracy gate on 25 of 39 pairs. [Per-workload accuracy, times, and losses](experimental/cuda-target/README.md#quasi-newton-schedules)
+The CUDA L-BFGS screen ran 117 fresh fits. Pure L-BFGS used 6.3% less median time among the 35 pairs that reached the common target and passed the final accuracy gate on 25 of 39 pairs. A two-case follow-up recovered the final accuracy with joint inverse readout. Measured time-to-target gains against the fastest compiled controls were 3.9% and 0.8%. [Per-workload accuracy, times, and losses](experimental/cuda-target/README.md#quasi-newton-schedules)
 
 The 0.9.4.dev13 target-stopping example reached the independent field target in 2 of 20 allowed updates on nine installed device routes. Two-worker fits agreed exactly with serial predictions on five CPU, Metal, and CUDA configurations. [Installed tests, errors, and artifact hashes](data/nexde-094dev13-target-stopping.json)
 

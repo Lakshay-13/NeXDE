@@ -92,6 +92,37 @@ The development gate required every final accuracy pair, every held-out target, 
 
 Both policies missed the development gate. The two inverse workloads reached the common target on all three seeds but needed better final field or coefficient accuracy to match the joint readout reference.
 
+### L-BFGS before inverse readout
+
+Two passes of 60 fresh trials compared 100 L-BFGS updates followed by 20 joint readout updates with the existing 200 Adam and 20 readout schedule. Each pass used the installed dev17 Linux wheel, the same three development seeds, and both inverse problems in float32. The external pool includes released PINNx 0.0.4 and the compiled MLX reverse-AD and analytic-coordinate-jet controls. The MLX controls run Adam with both launch settings. The additional direct-launch MLX controls use 150 L-BFGS updates with the same line search as NeXDE and independent parameter autodiff. All fits retain the common target and the 100-update and final validation checks. [Driver](cuda_inverse_refinement.py) · [First pass](../../data/cuda-lbfgs-dev17/inverse-first.jsonl) · [Isolated repeat](../../data/cuda-lbfgs-dev17/inverse-repeat.jsonl)
+
+All six final-accuracy and target pairs against the existing schedule qualified in each pass. In the isolated repeat, the L-BFGS prefix used 20.3% less time to target on inverse diffusion and 21.1% less on inverse field compared with the previous NeXDE schedule. The fastest eligible external control is selected separately for every seed. Against it, the paired median reductions were 3.9% and 0.8%, respectively. The inverse-field candidate was 2.8% slower on one seed. The first pass yielded paired external reductions of 3.3% and 0.4%, and a 13.5% slowdown on one inverse-field seed. A Linux wheel build shared the host CPU late in the first pass. The table uses the repeat, which ran before further build or correctness work on the host.
+
+| Workload | Method | Fresh s | Warm fit s | Target s | Final common loss | Held-out relative L2 | Peak host / device MiB |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Inverse diffusion | MLX AD | 1.809 | 0.998 | 0.988 | 0.00273 | 0.107% | 1000.4 / 17.4 |
+| Inverse diffusion | MLX AD, direct | 1.690 | 0.930 | 0.953 | 0.00273 | 0.107% | 982.5 / 14.8 |
+| Inverse diffusion | MLX AD, direct L-BFGS | 0.886 | 0.150 | 0.812 | 0.000661 | 0.062% | 964.6 / 9.8 |
+| Inverse diffusion | MLX jet AD | 1.825 | 1.109 | 0.908 | 0.00276 | 0.108% | 959.7 / 28.9 |
+| Inverse diffusion | MLX jet AD, direct | 1.700 | 1.004 | 0.870 | 0.00276 | 0.108% | 938.1 / 24.4 |
+| Inverse diffusion | MLX jet AD, direct L-BFGS | 0.879 | 0.170 | 0.799 | 0.000495 | 0.115% | 941.0 / 20.4 |
+| Inverse diffusion | NeXDE compiled PyTorch | 6.913 | 0.591 | 6.446 | 0.00271 | 0.107% | 1308.7 / 107.2 |
+| Inverse diffusion | NeXDE L-BFGS and readout | 0.994 | 0.291 | 0.775 | 6.41e-10 | 0.001% | 1189.7 / 7.7 |
+| Inverse diffusion | NeXDE Adam and readout | 0.976 | 0.305 | 0.972 | 1.37e-08 | 0.002% | 1192.0 / 12.1 |
+| Inverse diffusion | PINNx | 12.238 | 0.153 | 12.104 | 0.00276 | 0.108% | 2188.1 / 160.2 |
+| Inverse field | MLX AD | 2.671 | 1.768 | 1.517 | 0.00948 | 1.139% | 1162.8 / 12.5 |
+| Inverse field | MLX AD, direct | 2.623 | 1.711 | 1.450 | 0.00948 | 1.139% | 1126.4 / 14.2 |
+| Inverse field | MLX AD, direct L-BFGS | 1.062 | 0.208 | 0.937 | 3.74e-05 | 0.043% | 1102.4 / 9.5 |
+| Inverse field | MLX jet AD | 2.042 | 1.247 | 1.258 | 0.00948 | 1.139% | 1114.3 / 13.5 |
+| Inverse field | MLX jet AD, direct | 1.960 | 1.185 | 1.162 | 0.00948 | 1.139% | 1088.4 / 13.3 |
+| Inverse field | MLX jet AD, direct L-BFGS | 0.972 | 0.172 | 0.882 | 3.70e-05 | 0.039% | 1086.1 / 8.6 |
+| Inverse field | NeXDE compiled PyTorch | 7.067 | 0.643 | 6.618 | 0.00948 | 1.139% | 1264.6 / 106.1 |
+| Inverse field | NeXDE L-BFGS and readout | 1.103 | 0.295 | 0.885 | 2.29e-13 | <0.001% | 1180.0 / 20.9 |
+| Inverse field | NeXDE Adam and readout | 1.121 | 0.330 | 1.120 | 4.28e-13 | <0.001% | 1175.7 / 21.5 |
+| Inverse field | PINNx | 12.362 | 0.215 | 12.221 | 0.00948 | 1.139% | 2218.4 / 144.5 |
+
+The table gives absolute per-arm medians. The paired target ratios use the fastest qualifying control on each trial and can differ from ratios of absolute medians. Fresh and warm durations include different update budgets. The raw records retain component and coefficient errors. The result supports the shorter inverse schedule as a development option. The stronger compiled controls leave both cases short of a 15% external target-time reduction, and the frozen representative CUDA score remains open. [Representative suite](../../representative-dev17-cuda.md) · [Checksums for both passes](../../data/cuda-lbfgs-dev17/SHA256SUMS)
+
 ## Thin QR reuse for affine readout
 
 The dev15 wheel ran 36 fresh fits on the RTX PRO 5000 Blackwell. Each fit used 20 readout updates, with either zero or 200 preceding Adam updates. The candidate factors the scaled affine residual Jacobian once as `J=QR`. Later steps project the residual with `Q.T` and solve the smaller augmented system with `R` and the current damping. The factorization, initialization and validation are included in the process clocks. [Driver](cuda_readout_qr_cache.py) · [Raw records and checksum](../../data/cuda-qr-cache-dev15/)
@@ -130,6 +161,7 @@ python benchmarks/experimental/cuda-target/cuda_preparation_screen.py --wheel "$
 python benchmarks/experimental/cuda-target/schedule_screen.py --wheel "$DEV14_WHEEL"
 python benchmarks/experimental/cuda-target/cuda_readout_qr_cache.py --wheel "$DEV15_WHEEL"
 python benchmarks/experimental/cuda-target/cuda_optimizers_screen.py --wheel "$DEV17_WHEEL" > cuda-lbfgs.jsonl
+python benchmarks/experimental/cuda-target/cuda_inverse_refinement.py --wheel "$DEV17_WHEEL" > cuda-inverse.jsonl
 ```
 
 For the Blackwell trial, assemble the installed wheel's original portable PTX files using the recorded CUDA 13 toolkit and pass the resulting binaries to the same MLX launch API. The driver checks compute capability 12.0.

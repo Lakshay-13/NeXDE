@@ -1,6 +1,6 @@
 # nexde benchmark protocol
 
-The current structured-grid Fourier operator suite freezes periodic Poisson and variable-permeability Darcy problems, fresh and warm timing, loss and held-out accuracy. [Fourier operator protocol](PROTOCOL.md)
+The structured-grid Fourier operator suite freezes periodic Poisson and variable-permeability Darcy problems, fresh and warm timing, loss and held-out accuracy. [Fourier operator replay](development.md#installed-dev18-physics-informed-fourier-operators)
 
 ## Frozen 0.2.0 expanded suite
 
