@@ -4,6 +4,7 @@ Each comparison fixes workloads, devices, precision, seeds, accuracy gates, and 
 
 ## Newer workflows and compiled controls
 
+- **Accelerator mesh experiments.** Fixed input binding, native CUDA segmented reductions, fused Metal transpose sums, and padded low-degree gathers were checked against released NeXDE and compiled MLX. The data include slow first runs and an identical-wheel control. [Installed experiments](graph/accelerator-probes/RESULTS.md)
 - **Host-side L-BFGS experiment, 0.9.3.dev26.** The full accelerator roster produced 72 completed trials. Metal and CUDA missed the paired fresh-time gate, and the CUDA replay had one accuracy miss. [Scores, experimental patch, and raw runs](graph/optimizer-host/RESULTS.md)
 - **Batched stencil preparation and Linux CPU mesh blocks, 0.9.3.dev25.** The 4,981-vertex Linux fit used 34.6% less paired fresh time than its fastest eligible controls and met accuracy on all three pairs. The small Linux case still missed the common-loss gate. Metal was within 1% of compiled MLX. [Fresh, warm, accuracy, and memory results](graph/message-blocks/RESULTS.md)
 - **Sparse CPU mesh stencils, 0.9.3.dev24.** Apple CPU cleared the 15% fresh-time gate at both sizes. The 4,981-vertex fit used 26.0% less paired fresh time than compiled JAX at matched accuracy. Linux CPU still missed the two-size gate. [Full CPU replay](graph/cpu-stencils/RESULTS.md)
@@ -20,6 +21,8 @@ The direct 0.8.0 comparison used an Apple M3 Max CPU and three seeds on each Poi
 The installed 0.9.3.dev27 replay rechecked DeepXDE and NeuroDiffEq on both CPU workloads. All 12 pairs qualified. The same release reran the strict CUDA inverse case and reproduced the fixed-budget coefficient miss against compiled MLX AD. [New timings, losses, and raw results](published-cpu-dev27.md)
 
 ## Installed device checks
+
+The 0.9.3.dev31 Poisson example ran both Hammersley and Sobol collocation with Chebyshev validation on nine installed machine and device configurations. All 18 fits passed the independent field check, with a maximum absolute error of `3.17e-9`. The installed suites passed 283 tests on macOS and 302 on Linux. Sobol also passed clean CPython 3.10 and 3.15 installs using the `qmc` extra. [Per-route losses and errors](data/nexde-093dev31-collocation.json)
 
 The 0.9.3.dev27 coupled heat example passed on nine installed machine and device configurations. Each independently sampled field reached its accuracy bound, with a maximum relative L2 error of 0.642%. This is a correctness check. [Installed errors and losses](data/nexde-093dev27-coupled-heat.json)
 

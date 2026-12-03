@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3.dev31
+
+- Add seeded Hammersley and Sobol sampling, plus Chebyshev roots and extrema, through the public Python and JSON generator interfaces. Sobol uses the optional `qmc` extra. [Generator example](examples/collocation_generators.py)
+
 ## 0.9.3.dev27
 
 - Add a measured two-field heat exchange tutorial for Python, JSON, and the CLI with independent error checks for each field.

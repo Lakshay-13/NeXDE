@@ -1,0 +1,65 @@
+--- a/src/nexde/_gpu_mesh.py
++++ b/src/nexde/_gpu_mesh.py
+@@ -16,6 +16,27 @@
+         float total = 0.f;
+         for (int edge = offsets[row]; edge < offsets[row + 1]; ++edge) {
+             total += values[order[edge] * width + column];
++        }
++        out[lane] = total;
++        """,
++    ),
++    "endpoint_rows": (
++        (("values", "float"), ("sender_order", "int"), ("sender_offsets", "int"),
++         ("receiver_order", "int"), ("receiver_offsets", "int")),
++        (("width", 0, 1, 0), ("rows", 2, 0, -1)),
++        """
++        const unsigned int combined_width = 2 * width;
++        if (lane >= rows * combined_width) return;
++        const unsigned int row = lane / combined_width;
++        const unsigned int component = lane % combined_width;
++        const unsigned int column = component % width;
++        const bool receive = component >= width;
++        const int start = receive ? receiver_offsets[row] : sender_offsets[row];
++        const int stop = receive ? receiver_offsets[row + 1] : sender_offsets[row + 1];
++        float total = 0.f;
++        for (int edge = start; edge < stop; ++edge) {
++            const int index = receive ? receiver_order[edge] : sender_order[edge];
++            total += values[index * width + column];
+         }
+         out[lane] = total;
+         """,
+@@ -77,7 +98,7 @@
+ }
+
+
+-@lru_cache(maxsize=4)
++@lru_cache(maxsize=5)
+ def mesh_kernel(xp, operation):
+     arrays, scalars, body = _OPERATIONS[operation]
+     dimensions = [f"const unsigned int {key} = {arrays[operand][0]}_shape[{axis}] + ({offset});"
+--- a/src/nexde/_meshgraph.py
++++ b/src/nexde/_meshgraph.py
+@@ -231,6 +231,7 @@
+         self.activation = model.activation == "tanh"
+         self.receiver = _RowSum(edges[:, 0], len(nodes), backend)
+         self.sender = _RowSum(edges[:, 1], len(nodes), backend)
++        self.endpoint_sum = mesh_kernel(self.xp, "endpoint_rows") if self.receiver.gpu is not None else None
+         self.mean_scale = backend.array(1 / degree[:, None])
+         offsets = positions[self.sender.groups] - positions[self.receiver.groups]
+         length = self.xp.sqrt(self.xp.sum(offsets * offsets, axis=1))[:, None]
+@@ -305,6 +306,10 @@
+             if xp is np and _sum_edge_endpoints is not None:
+                 link_step = np.empty((len(nodes), 2*self.width), dtype=edge_step.dtype)
+                 _sum_edge_endpoints(link_step, edge_step, self.sender.groups, self.receiver.groups)
++            elif self.endpoint_sum is not None:
++                link_step = launch_mesh_kernel(self.endpoint_sum, (len(nodes), 2*self.width), edge_step,
++                                               self.sender.order, self.sender.offsets,
++                                               self.receiver.order, self.receiver.offsets)
+             else:
+                 link_step = xp.concatenate((self.sender(edge_step), self.receiver(edge_step)), axis=1)
+             gradient.append((nodes.T @ link_step, edges.T @ edge_step, xp.sum(edge_step, axis=0),
+--- a/src/nexde/_version.py
++++ b/src/nexde/_version.py
+@@ -1 +1 @@
+-__version__ = "0.9.3.dev27"
++__version__ = "0.9.3.dev30"

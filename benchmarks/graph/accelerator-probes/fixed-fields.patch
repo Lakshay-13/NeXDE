@@ -1,0 +1,170 @@
+--- a/src/nexde/expression.py
++++ b/src/nexde/expression.py
+@@ -330,11 +330,12 @@
+         return (start, stop) if start < stop else (0, rows)
+
+     def bind(self, points, backend, plan, components, coefficient_names=(), *, allow_fixed=False,
+-             normals=None, paired=False, field_span=None):
++             normals=None, paired=False, field_span=None, fixed_fields=None):
+         self.xp = backend.xp
++        fixed_fields = {} if fixed_fields is None else fixed_fields
+         # Bind coordinate-only arithmetic on the host in one pass. On CPU XLA
+         # this avoids dispatching a sequence of tiny compilations for constants.
+-        host_bind = backend.kind == "jax" and all(
++        host_bind = backend.kind == "jax" and not any(field in fixed_fields for field in self.fields) and all(
+             node.op not in _ROW_OPERATORS and node.op != "custom" for node, _ in self.nodes)
+         fixed_xp = self.xp
+         if host_bind:
+@@ -357,7 +358,11 @@
+                 component, partial = node.value
+                 if not 0 <= component < components:
+                     raise ValueError(f"equation field component {component} is out of range")
+-                slot = (plan.keys.index(partial), component)
++                if node.value in fixed_fields:
++                    fixed = fixed_fields[node.value]
++                    active = False
++                else:
++                    slot = (plan.keys.index(partial), component)
+                 if field_span is not None:
+                     rows = field_span[1] - field_span[0]
+             elif node.op == "coefficient":
+@@ -402,7 +407,7 @@
+         self.row_counts = row_counts
+         if host_bind:
+             self.fixed = [None if value is None else backend.array(value) for value in self.fixed]
+-        if not allow_fixed and not self.active[self.root]:
++        if not allow_fixed and not self.active[self.root] and not self.fields:
+             raise ValueError("each equation must depend on a field or trainable coefficient")
+
+     def _bind_map(self, node, backend, rows, paired, cloud_size, offset):
+--- a/src/nexde/solver.py
++++ b/src/nexde/solver.py
+@@ -755,11 +755,11 @@
+
+
+ class _PreparedTerm:
+-    def __init__(self, term, model, *, affine_parameters=(), grid_data=None):
++    def __init__(self, term, model, *, affine_parameters=(), grid_data=None, fixed_fields=None):
+         self.xp = model.backend.xp
+         self.components = model.output_dimensions
+         is_coupled = isinstance(model, (FourierOperator, MeshOperator))
+-        if is_coupled:
++        if is_coupled and fixed_fields is None:
+             self.components = model.residual_dimensions
+         if not math.isfinite(term.weight) or term.weight <= 0:
+             raise ValueError("term weights must be finite and positive")
+@@ -818,9 +818,10 @@
+         coordinates = points[:, :model.spatial_dimensions] if is_coupled else points
+         if is_coupled and normals is not None:
+             normals = normals[:, :model.spatial_dimensions]
++        residual_components = model.residual_dimensions if is_coupled else self.components
+         for graph in self.graphs:
+-            graph.bind(coordinates, model.backend, self.plan, self.components, coefficient_names,
+-                       normals=normals, paired=term.paired, field_span=field_span)
++            graph.bind(coordinates, model.backend, self.plan, residual_components, coefficient_names,
++                       normals=normals, paired=term.paired, field_span=field_span, fixed_fields=fixed_fields)
+             model.backend.evaluate([a for a in graph.fixed if a is not None])
+         model.backend.evaluate(self.stack)
+
+@@ -915,12 +916,16 @@
+         self.operator = (operator._bind_jets(self.stack, plan, kernel_platform, self.terms[0].components)
+                          if operator is not None and bound_operator is None else bound_operator)
+
++    def _forward(self, parameters, retain=True):
++        if self.operator is None:
++            return forward(parameters, self.stack, self.plan, self.xp, retain=retain,
++                           accelerator=self.accelerator, output_slots=self.output_slots)
++        if self.shared_points:
++            return self.operator.forward(parameters, retain=retain, include_fixed=False)
++        return self.operator.forward(parameters, retain=retain)
++
+     def loss_and_gradient(self, parameters, coefficients=None, weights=None):
+-        if self.operator is None:
+-            jet, tape = forward(parameters, self.stack, self.plan, self.xp, accelerator=self.accelerator,
+-                                output_slots=self.output_slots)
+-        else:
+-            jet, tape = self.operator.forward(parameters)
++        jet, tape = self._forward(parameters)
+         parts = [term.loss_and_adjoint(jet[:, a:b], coefficients,
+                                        None if weights is None else weights[term.weight_index])
+                  for term, (a, b) in zip(self.terms, self.ranges)]
+@@ -939,11 +944,7 @@
+         return sum(losses), gradients
+
+     def loss(self, parameters, coefficients=None, weights=None):
+-        if self.operator is None:
+-            jet, _ = forward(parameters, self.stack, self.plan, self.xp,
+-                             retain=False, accelerator=self.accelerator, output_slots=self.output_slots)
+-        else:
+-            jet, _ = self.operator.forward(parameters, retain=False)
++        jet, _ = self._forward(parameters, retain=False)
+         total = 0
+         for term, (a, b) in zip(self.terms, self.ranges):
+             weight = None if weights is None else weights[term.weight_index]
+@@ -964,13 +965,19 @@
+         cloud = model._validated_cloud(first)
+     expressions = [eq for term in terms for eq in
+                    (term.residual if isinstance(term.residual, (list, tuple)) else (term.residual,))]
+-    plan = grid_plan((axes for eq in expressions for _, axes in EquationGraph(eq).fields), model.spatial_dimensions)
++    fields = {item for eq in expressions for item in EquationGraph(eq).fields}
++    plan = grid_plan((axes for _, axes in fields), model.spatial_dimensions)
+     with model.backend.scope():
+         points = model.backend.array(cloud)
+-        prepared = [_PreparedTerm(term, model, grid_data=(points, plan)) for term in terms]
++        bound = (MeshJets(model, first, points, plan) if is_mesh else
++                 model._bind_jets(points, plan, None, model.residual_dimensions))
++        fixed_fields = {(component, axes): bound.fixed[plan.keys.index(axes)][:, component-model.output_dimensions]
++                        for component, axes in fields
++                        if model.output_dimensions <= component < model.residual_dimensions}
++        prepared = [_PreparedTerm(term, model, grid_data=(points, plan), fixed_fields=fixed_fields)
++                    for term in terms]
+         for index, term in enumerate(prepared):
+             term.weight_index = index
+-        bound = MeshJets(model, first, points, plan) if is_mesh else None
+         group = _TermGroup(plan, prepared, model.backend, operator=model, shared_points=True, bound_operator=bound)
+     return terms, (group,)
+
+@@ -1117,7 +1124,7 @@
+         if isinstance(model, MeshOperator):
+             term = Term(model.training_points(points), residual, normals=normals, paired=paired)
+             _, (group,) = _prepare_coupled_terms((term,), model)
+-            jet, _ = group.operator.forward(model.parameters, retain=False)
++            jet, _ = group._forward(model.parameters, retain=False)
+             values = group.terms[0].residual_arrays(jet, model._coefficients)
+             model.backend.evaluate(values)
+             return tuple(model.backend.host(x) for x in values)
+--- a/src/nexde/_meshgraph.py
++++ b/src/nexde/_meshgraph.py
+@@ -379,10 +379,10 @@
+         output, _ = self._network(parameters, retain=False)
+         return self.derivatives.forward(output)
+
+-    def forward(self, parameters, retain=True):
++    def forward(self, parameters, retain=True, *, include_fixed=True):
+         output, tape = self._network(parameters, retain)
+         jet = self.derivatives.forward(output)
+-        if self.fixed is not None:
++        if include_fixed and self.fixed is not None:
+             jet = self.xp.concatenate((jet, self.fixed), axis=2)
+         return jet, tape
+
+--- a/src/nexde/_fourier.py
++++ b/src/nexde/_fourier.py
+@@ -308,9 +308,11 @@
+             result = self.boundary.forward(result[None])[0]
+         return result.reshape((*self.shape, self.outputs)), (tape, value, parameters[-2])
+
+-    def forward(self, parameters, retain=True):
++    def forward(self, parameters, retain=True, *, include_fixed=True):
+         result, tape = self._predict(parameters, retain)
+         values = self.derivatives.forward(result)
++        if not include_fixed:
++            return self.xp.stack([value.reshape(-1, self.outputs) for value in values]), tape
+         return self.xp.stack([self.xp.concatenate((value.reshape(-1, self.outputs), fixed), axis=1)
+                               for value, fixed in zip(values, self.fixed)]), tape
+
+--- a/src/nexde/_version.py
++++ b/src/nexde/_version.py
+@@ -1 +1 @@
+-__version__ = "0.9.3.dev27"
++__version__ = "0.9.3.dev28"

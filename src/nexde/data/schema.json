@@ -466,11 +466,11 @@
       {"type": "array", "items": {"type": "integer", "minimum": 1}}
     ]},
     "generator": {"oneOf": [
-      {"enum": ["uniform", "latin", "halton"]},
+      {"enum": ["uniform", "latin", "halton", "hammersley", "sobol"]},
       {"type": "object", "required": ["type"], "additionalProperties": false,
-       "properties": {"type": {"enum": ["uniform", "latin", "halton"]}}},
+       "properties": {"type": {"enum": ["uniform", "latin", "halton", "hammersley", "sobol"]}}},
       {"type": "object", "required": ["type", "shape"], "additionalProperties": false,
-       "properties": {"type": {"const": "grid"}, "shape": {"$ref": "#/$defs/generator_shape"},
+       "properties": {"type": {"enum": ["grid", "chebyshev"]}, "shape": {"$ref": "#/$defs/generator_shape"},
                       "endpoints": {"type": "boolean"}}},
       {"type": "object", "required": ["type", "shape"], "additionalProperties": false,
        "properties": {"type": {"const": "gauss_legendre"}, "shape": {"$ref": "#/$defs/generator_shape"}}},

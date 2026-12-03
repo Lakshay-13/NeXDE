@@ -1,0 +1,78 @@
+--- a/src/nexde/_gpu_mesh.py
++++ b/src/nexde/_gpu_mesh.py
+@@ -1,10 +1,10 @@
+-"""Segmented mesh operations for MLX on Apple Metal."""
++"""Segmented mesh operations for MLX on Metal and CUDA."""
+
+ from functools import lru_cache
+ from math import prod
+
+
+-# MLX supplies the dimensions referenced by each Metal kernel.
++# MLX supplies the input dimensions referenced by each kernel.
+ _OPERATIONS = {
+     "rows": (
+         (("values", "float"), ("order", "int"), ("offsets", "int")),
+@@ -77,14 +77,19 @@
+ }
+
+
+-@lru_cache(maxsize=4)
+-def mesh_kernel(xp, operation):
++@lru_cache(maxsize=8)
++def mesh_kernel(xp, platform, operation):
+     arrays, scalars, body = _OPERATIONS[operation]
+     dimensions = [f"const unsigned int {key} = {arrays[operand][0]}_shape[{axis}] + ({offset});"
+                   for key, operand, axis, offset in scalars]
+-    lane = "const unsigned int lane = thread_position_in_grid.x;"
+-    return xp.fast.metal_kernel(f"nexde_mesh_{operation}", tuple(key for key, _ in arrays), ("out",),
+-                                "\n".join([lane, *dimensions, body]))
++    if platform == "metal":
++        build = xp.fast.metal_kernel
++        lane = "const unsigned int lane = thread_position_in_grid.x;"
++    else:
++        build = xp.fast.cuda_kernel
++        lane = "const unsigned int lane = blockIdx.x * blockDim.x + threadIdx.x;"
++    return build(f"nexde_mesh_{operation}", tuple(key for key, _ in arrays), ("out",),
++                 "\n".join([lane, *dimensions, body]))
+
+
+ def launch_mesh_kernel(kernel, shape, *inputs):
+--- a/src/nexde/_meshgraph.py
++++ b/src/nexde/_meshgraph.py
+@@ -19,6 +19,7 @@
+ _mesh_stencil_forward = getattr(_cpu_jets, "mesh_stencil_forward", None)
+ _mesh_stencil_pullback = getattr(_cpu_jets, "mesh_stencil_pullback", None)
+ _METAL_SEGMENTED_MIN_VERTICES = 4096
++_CUDA_SEGMENTED_MIN_VERTICES = 1024
+ _CPU_EDGE_BLOCK_BYTES = 384 * 1024
+
+
+@@ -37,9 +38,11 @@
+         self.size = size
+         self.groups = _index(groups, backend)
+         self.gpu = None
+-        if size >= _METAL_SEGMENTED_MIN_VERTICES and backend.gpu_kernel == "metal":
++        platform = backend.gpu_kernel
++        if ((platform == "metal" and size >= _METAL_SEGMENTED_MIN_VERTICES) or
++                (platform == "cuda" and size >= _CUDA_SEGMENTED_MIN_VERTICES)):
+             # One thread per destination cell avoids atomics at shared vertices.
+-            self.gpu = mesh_kernel(backend.xp, "rows")
++            self.gpu = mesh_kernel(backend.xp, platform, "rows")
+             counts = np.bincount(np.asarray(groups, dtype=np.intp), minlength=size)
+             self.order = _index(np.argsort(groups, kind="stable"), backend)
+             self.offsets = _index(np.r_[0, np.cumsum(counts)], backend)
+@@ -182,7 +185,7 @@
+         self.center = _RowSum(center, len(batch), backend)
+         self.neighbor = _RowSum(neighbor, len(batch), backend)
+         self.weights = backend.array(np.concatenate(weights)[..., None])
+-        self.gpu = (tuple(mesh_kernel(backend.xp, op)
++        self.gpu = (tuple(mesh_kernel(backend.xp, backend.gpu_kernel, op)
+                           for op in ("stencil", "transpose_edges", "transpose_rows"))
+                     if self.center.gpu is not None else None)
+         self.cpu_offsets = None
+--- a/src/nexde/_version.py
++++ b/src/nexde/_version.py
+@@ -1 +1 @@
+-__version__ = "0.9.3.dev27"
++__version__ = "0.9.3.dev29"

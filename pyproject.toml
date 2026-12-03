@@ -31,6 +31,7 @@ torch = ["torch>=2.4"]
 xla = ["jax>=0.4.38"]
 xla-cuda12 = ["jax[cuda12]>=0.4.38; sys_platform == 'linux'"]
 ray = ["ray>=2.43"]
+qmc = ["scipy>=1.15"]
 mcp = ["mcp>=1.26,<2"]
 test = ["pytest>=8", "jsonschema>=4.23"]
 

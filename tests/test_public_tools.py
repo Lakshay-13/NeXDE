@@ -113,7 +113,12 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert not result.isError and result.structuredContent["report"]["validation"]["target_met"]
             assert result.structuredContent["report"]["workers"] == 2
             np.testing.assert_allclose(result.structuredContent["values"], [[[1.25], [2.]], [[1.25], [2.]]], atol=1e-5)
-            coupled_request = {"problem": example("coupled-heat"), "points": [{"x": .5, "t": .5}]}
+            advertised = await session.call_tool("capabilities", {})
+            assert {"hammersley", "sobol", "chebyshev"} <= set(advertised.structuredContent["generators"])
+            coupled_problem = example("coupled-heat")
+            coupled_problem["train_generator"] = "hammersley"
+            coupled_problem["validation_generator"] = {"type": "chebyshev", "shape": [27, 25]}
+            coupled_request = {"problem": coupled_problem, "points": [{"x": .5, "t": .5}]}
             Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(coupled_request)
             coupled = await session.call_tool("fit_and_predict", coupled_request)
             assert not coupled.isError and coupled.structuredContent["report"]["validation"]["target_met"]

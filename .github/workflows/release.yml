@@ -44,6 +44,14 @@ jobs:
           cd "$RUNNER_TEMP"
           "$py" -m pytest -q "$GITHUB_WORKSPACE/tests/test_examples.py" \
             -k "coupled_heat_cli or packaged_examples_conform"
+          "$py" -m pytest -q "$GITHUB_WORKSPACE/tests/test_sampling.py"
+      - name: Test the optional Sobol sampler
+        run: |
+          py="$RUNNER_TEMP/nexde-source/bin/python"
+          sdist=(dist/nexde-*.tar.gz)
+          "$py" -m pip install "nexde[qmc] @ file://$GITHUB_WORKSPACE/${sdist[0]}"
+          cd "$RUNNER_TEMP"
+          "$py" -m pytest -q "$GITHUB_WORKSPACE/tests/test_sampling.py"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: distribution-source
@@ -69,7 +77,8 @@ jobs:
           CIBW_TEST_COMMAND: >-
             python -c "from nexde import _cpu_jets" &&
             python -m pytest -q "{project}/tests/test_examples.py" "{project}/tests/test_repeats.py"
-            -k "coupled_heat_cli or packaged_examples_conform or process_repeats_checkpoint"
+            -k "coupled_heat_cli or packaged_examples_conform or process_repeats_checkpoint" &&
+            python -m pytest -q "{project}/tests/test_sampling.py"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: distribution-wheels-${{ matrix.os }}

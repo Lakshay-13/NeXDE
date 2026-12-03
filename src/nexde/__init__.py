@@ -18,21 +18,23 @@ from .losses import Loss
 from .posterior import Posterior, sample_posterior
 from .problem import Problem, Solution, SolutionSlice, Solver, example, problem_schema, solve, validate_problem
 from .repeats import RepeatResult, RepeatRun
-from .sampling import (GaussLegendre, GeneratorInput, GeneratorSpec, Grid, Halton, PointCloud, PointGenerator,
-                       RandomSampler, SampleBatch, SampleRequest, make_generator, sample_points)
+from .sampling import (Chebyshev, GaussLegendre, GeneratorInput, GeneratorSpec, Grid, Halton, Hammersley,
+                       PointCloud, PointGenerator, RandomSampler, SampleBatch, SampleRequest, Sobol,
+                       make_generator, sample_points)
 from .solver import DeepGalerkin, DeepONet, FourierOperator, MLP, MeshOperator, MultiFidelity, Term, Trainer, load_model, residual_values
 from .stochastic import SDESolver, sde_solver
 from .tooling import (capabilities, fit_and_predict, fit_grid_and_predict, fit_grid_predict_schema,
                       fit_mesh_and_predict, fit_mesh_predict_schema, fit_predict_schema, sample_and_predict,
                       sample_predict_schema)
 
-__all__ = ["AdaptiveQuadrature", "Box", "CSG", "Condition", "DeepGalerkin", "DeepONet", "Ellipsoid", "Expr", "Extrusion",
+__all__ = ["AdaptiveQuadrature", "Box", "CSG", "Chebyshev", "Condition", "DeepGalerkin", "DeepONet", "Ellipsoid", "Expr", "Extrusion",
            "FeatureMap", "FourierData", "FourierOperator", "FourierSolution", "FourierSolver", "GaussLegendre", "GeneratorInput",
-           "GeneratorSpec", "Geometry", "Grid", "Halton",
+           "GeneratorSpec", "Geometry", "Grid", "Halton", "Hammersley",
            "HardConstraint", "Loss", "MLP", "MeshCondition", "MeshData", "MeshOperator", "MeshSolution", "MeshSolver",
            "MovingGeometry", "MultiFidelity", "Observation", "PointCloud", "PointGenerator",
            "Polygon", "Posterior", "Problem", "QuadratureGrid", "RandomSampler", "Region", "RepeatResult", "RepeatRun",
-           "SampleBatch", "SampleRequest", "SDESolver", "SimplexMesh", "Solution", "SolutionSlice", "Solver", "Term", "Trainer",
+           "SampleBatch", "SampleRequest", "SDESolver", "SimplexMesh", "Sobol", "Solution", "SolutionSlice", "Solver",
+           "Term", "Trainer",
            "bundle_solver", "capabilities", "caputo", "coefficient", "coordinate",
            "cos", "device_info", "dgm_solver", "example", "exp", "field", "fit_and_predict", "fit_grid_and_predict",
            "fit_grid_predict_schema", "fit_mesh_and_predict", "fit_mesh_predict_schema", "fit_predict_schema",

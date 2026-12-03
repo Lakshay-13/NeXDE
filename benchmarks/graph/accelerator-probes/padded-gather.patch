@@ -1,0 +1,49 @@
+--- a/src/nexde/_meshgraph.py
++++ b/src/nexde/_meshgraph.py
+@@ -37,6 +37,7 @@
+         self.size = size
+         self.groups = _index(groups, backend)
+         self.gpu = None
++        self.padded = None
+         if size >= _METAL_SEGMENTED_MIN_VERTICES and backend.gpu_kernel == "metal":
+             # One thread per destination cell avoids atomics at shared vertices.
+             self.gpu = mesh_kernel(backend.xp, "rows")
+@@ -44,6 +45,22 @@
+             self.order = _index(np.argsort(groups, kind="stable"), backend)
+             self.offsets = _index(np.r_[0, np.cumsum(counts)], backend)
+             backend.evaluate(self.order, self.offsets)
++        elif backend.gpu_kernel is not None and len(groups):
++            counts = np.bincount(np.asarray(groups, dtype=np.intp), minlength=size)
++            width = int(counts.max())
++            if width <= 8 and size * width <= 2 * len(groups):
++                # Low-degree rows can use deterministic gathers instead of
++                # parallel scatter adds. Bound the padded working set.
++                order = np.argsort(groups, kind="stable")
++                offsets = np.r_[0, np.cumsum(counts)[:-1]]
++                rank = np.arange(len(groups)) - np.repeat(offsets, counts)
++                slots = np.zeros((size, width), dtype=np.int32)
++                load = np.zeros((size, width), dtype=bool)
++                rows = np.asarray(groups)[order]
++                slots[rows, rank] = order
++                load[rows, rank] = True
++                self.padded = _index(slots, backend), backend.xp.array(load)
++                backend.evaluate(*self.padded)
+         if backend.kind == "numpy" and _scatter_rows is None:
+             order = np.argsort(groups, kind="stable")
+             self.order = None if np.array_equal(order, np.arange(len(groups))) else order
+@@ -55,6 +72,10 @@
+         if self.gpu is not None:
+             flat = values.reshape(values.shape[0], -1)
+             return launch_mesh_kernel(self.gpu, shape, flat, self.order, self.offsets)
++        if self.padded is not None:
++            slots, load = self.padded
++            mask = load.reshape((*load.shape, *((1,) * (values.ndim - 1))))
++            return xp.sum(xp.where(mask, values[slots], 0), axis=1)
+         if self.backend.kind == "numpy":
+             if _scatter_rows is not None:
+                 result = np.empty(shape, dtype=values.dtype)
+--- a/src/nexde/_version.py
++++ b/src/nexde/_version.py
+@@ -1 +1 @@
+-__version__ = "0.9.3.dev27"
++__version__ = "0.9.3.dev32"

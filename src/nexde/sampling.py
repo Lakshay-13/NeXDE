@@ -47,7 +47,8 @@ GeneratorSpec: TypeAlias = str | Mapping[str, object]
 GeneratorInput: TypeAlias = PointGenerator | GeneratorSpec
 
 _GENERATOR_FIELDS = {
-    "uniform": (), "latin": (), "halton": (), "grid": ("shape", "endpoints"), "gauss_legendre": ("shape",),
+    "uniform": (), "latin": (), "halton": (), "hammersley": (), "sobol": (),
+    "grid": ("shape", "endpoints"), "chebyshev": ("shape", "endpoints"), "gauss_legendre": ("shape",),
     "point_cloud": ("points", "normals", "weights", "replace"),
 }
 GENERATOR_KINDS = tuple(_GENERATOR_FIELDS)
@@ -72,13 +73,7 @@ class Halton:
     """Generate a seed-shifted Halton sequence for interiors and coordinate slices."""
 
     def __call__(self, request: SampleRequest) -> SampleBatch:
-        if request.boundary:
-            raise ValueError("Halton samples interiors and coordinate slices. Use a boundary sampler for the whole boundary.")
-        bounds = request.geometry.bounds.copy()
-        for axis, value in request.fixed:
-            bounds[axis] = value
-        low, high = bounds.T
-        free = np.flatnonzero(low != high)
+        low, high, free = _quasi_axes(request, "Halton")
         bases = _prime_bases(len(free))
         shifts = request.rng.random(len(free))
         cursor = 1
@@ -87,27 +82,99 @@ class Halton:
             nonlocal cursor
             indexes = np.arange(cursor, cursor + count, dtype=np.int64)
             cursor += count
-            points = np.broadcast_to(low, (count, len(bounds))).copy()
+            points = np.broadcast_to(low, (count, len(low))).copy()
             for axis, base, shift in zip(free, bases, shifts):
-                fraction = np.zeros(count)
-                place = 1. / base
-                remaining = indexes
-                while remaining.any():
-                    fraction += (remaining % base) * place
-                    remaining = remaining // base
-                    place /= base
+                fraction = _radical_inverse(indexes, base)
                 points[:, axis] += (high[axis] - low[axis]) * ((fraction + shift) % 1.)
             return points
 
-        if isinstance(request.geometry, Box):
-            return SampleBatch(draw(request.count))
+        return _accept_quasi_points(request, draw, "Halton")
 
-        def candidates(count):
-            points = draw(count)
-            return points[request.geometry.contains(points)]
 
-        points = _rejection(request.count, candidates, "Halton found too few points inside the selected geometry")
-        return SampleBatch(points)
+@dataclass(frozen=True)
+class Hammersley:
+    """Draw seed-shifted Hammersley sets for interiors and coordinate slices."""
+
+    def __call__(self, request: SampleRequest) -> SampleBatch:
+        low, high, free = _quasi_axes(request, "Hammersley")
+        bases = _prime_bases(len(free) - 1)
+
+        def draw(count):
+            indexes = np.arange(count, dtype=np.int64)
+            unit = np.column_stack(((indexes + .5) / count,
+                                    *(_radical_inverse(indexes, base) for base in bases)))
+            return (unit + request.rng.random(len(free))) % 1.
+
+        return _quasi_points(request, low, high, free, draw, "Hammersley")
+
+
+@dataclass(frozen=True)
+class Sobol:
+    """Draw scrambled Sobol points through the optional SciPy sampler."""
+
+    def __call__(self, request: SampleRequest) -> SampleBatch:
+        low, high, free = _quasi_axes(request, "Sobol")
+        engine = None
+
+        def draw(count):
+            nonlocal engine
+            if engine is None:
+                try:
+                    from scipy.stats import qmc
+                except ImportError as error:
+                    raise RuntimeError("Install nexde[qmc] to use the Sobol generator") from error
+                # The request RNG state determines the scramble across checkpoints.
+                seed = int(request.rng.integers(0, 2**63, dtype=np.uint64))
+                engine = qmc.Sobol(len(free), rng=seed)
+            if engine.num_generated or count <= 1 or count.bit_count() == 1:
+                return engine.random(count)
+            # Keep the exact prefix for arbitrary counts. The first call to SciPy
+            # uses one point, so only the requested remainder is generated.
+            return np.concatenate((engine.random_base2(0), engine.random(count - 1)))
+
+        return _quasi_points(request, low, high, free, draw, "Sobol")
+
+
+def _quasi_axes(request, name):
+    if request.boundary:
+        raise ValueError(f"{name} samples interiors or coordinate slices")
+    bounds = request.geometry.bounds.copy()
+    for axis, value in request.fixed:
+        bounds[axis] = value
+    low, high = bounds.T
+    return low, high, np.flatnonzero(low != high)
+
+
+def _quasi_points(request, low, high, free, draw, name):
+    def propose(count):
+        points = np.broadcast_to(low, (count, len(low))).copy()
+        if len(free):
+            points[:, free] += (high[free] - low[free]) * draw(count)
+        return points
+
+    return _accept_quasi_points(request, propose, name)
+
+
+def _accept_quasi_points(request, draw, name):
+    if isinstance(request.geometry, Box):
+        return SampleBatch(draw(request.count))
+
+    def candidates(count):
+        points = draw(count)
+        return points[request.geometry.contains(points)]
+
+    points = _rejection(request.count, candidates, f"{name} found too few points inside the selected geometry")
+    return SampleBatch(points)
+
+
+def _radical_inverse(indexes, base):
+    fraction = np.zeros(len(indexes))
+    place = 1. / base
+    while indexes.any():
+        fraction += (indexes % base) * place
+        indexes = indexes // base
+        place /= base
+    return fraction
 
 
 def _prime_bases(count):
@@ -139,6 +206,33 @@ class Grid:
             else:
                 coordinates.append(np.linspace(lo, hi, n) if self.endpoints
                                    else np.linspace(lo, hi, n + 2)[1:-1])
+        return _grid_points(coordinates)
+
+
+@dataclass(frozen=True)
+class Chebyshev:
+    """Draw a tensor grid of Chebyshev roots or endpoint-inclusive extrema."""
+
+    shape: tuple[int, ...] | int
+    endpoints: bool = False
+
+    def __post_init__(self):
+        object.__setattr__(self, "shape", _grid_shape(self.shape))
+        if type(self.endpoints) is not bool:
+            raise ValueError("Chebyshev endpoints must be a boolean")
+
+    def __call__(self, request: SampleRequest) -> np.ndarray:
+        coordinates = []
+        for lo, hi, n in _grid_axes(request, self.shape):
+            if n is None:
+                coordinates.append([lo])
+                continue
+            inclusive = self.endpoints and n > 1
+            angles = np.linspace(0., np.pi, n) if inclusive else np.pi * (np.arange(n) + .5) / n
+            rows = lo + (hi - lo) * (.5 - .5*np.cos(angles))
+            if inclusive:
+                rows[0], rows[-1] = lo, hi
+            coordinates.append(rows)
         return _grid_points(coordinates)
 
 
@@ -255,12 +349,14 @@ def make_generator(spec: GeneratorSpec) -> PointGenerator:
             raise ValueError(f"{kind} {option} must be a boolean")
     if kind in ("uniform", "latin"):
         return RandomSampler("random" if kind == "uniform" else "latin")
-    if kind == "halton":
-        return Halton()
+    sequences = {"halton": Halton, "hammersley": Hammersley, "sobol": Sobol}
+    if kind in sequences:
+        return sequences[kind]()
     required = "points" if kind == "point_cloud" else "shape"
     if required not in options:
         raise ValueError(f"{kind} requires {required}")
-    constructor = {"grid": Grid, "gauss_legendre": GaussLegendre, "point_cloud": PointCloud}[kind]
+    constructor = {"grid": Grid, "chebyshev": Chebyshev, "gauss_legendre": GaussLegendre,
+                   "point_cloud": PointCloud}[kind]
     return constructor(**options)
 
 
@@ -274,7 +370,7 @@ def _checked_generator(generator, label):
 
 
 def _grid_count(generator):
-    return prod(generator.shape) if isinstance(generator, (Grid, GaussLegendre)) else None
+    return prod(generator.shape) if isinstance(generator, (Grid, Chebyshev, GaussLegendre)) else None
 
 
 def _check_gauss(geometry):
@@ -285,9 +381,9 @@ def _check_gauss(geometry):
 
 def _validate_generator(generator, geometry, count, label, *, fixed=(), boundary=False):
     try:
-        if isinstance(generator, Halton) and boundary:
-            raise ValueError("Halton samples interiors or coordinate slices")
-        if isinstance(generator, (Grid, GaussLegendre)):
+        if isinstance(generator, (Halton, Hammersley, Sobol)) and boundary:
+            raise ValueError(f"{type(generator).__name__} samples interiors or coordinate slices")
+        if isinstance(generator, (Grid, Chebyshev, GaussLegendre)):
             _check_grid(generator.shape, len(geometry.bounds) - len(fixed), count, boundary)
             if isinstance(generator, GaussLegendre):
                 _check_gauss(geometry)
