@@ -110,6 +110,8 @@ A matched DeepXDE ablation replaced its derivative interface with direct PyTorch
 
 The comparison charges startup, setup, compilation, fitting, and validation to fresh time. Warm fit and time to a common independent error target are reported separately. The fitting tables show final common loss and held-out error, including slower runs and missed accuracy gates. [Benchmark index](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/README.md)
 
+The 0.9.3.dev35 representative replay used 35.3% less fresh time on Apple CPU and 33.6% less on Apple Metal. Each qualified all 39 paired fits. CUDA qualified 38 of 39 fixed-budget pairs and missed its suite gates. PINNx led the CUDA warm clock on all 39 pairs. [Per-case timing, losses, memory, and raw records](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev35.md)
+
 ### DeepXDE, NeuroDiffEq, and five other released libraries
 
 The installed 0.9.3.dev27 replay on Apple CPU used 71.5–81.8% less fresh time and 50.3–54.6% less warm fit time than DeepXDE and NeuroDiffEq across Poisson and heat. All 12 pairs passed the accuracy checks. [Latest timings, final losses, and held-out results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev27.md)
