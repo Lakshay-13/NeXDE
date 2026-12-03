@@ -23,6 +23,8 @@ The installed 0.9.3.dev27 replay rechecked DeepXDE and NeuroDiffEq on both CPU w
 
 ## Installed device checks
 
+The 0.9.3.dev34 Windows run passed all ten native mesh checks and exercised both automatic and explicit Ray selection on Windows x86-64 with CPython 3.12 and Ray 2.60.1. All four inverse ODE seeds reached the field target. The two-seed mesh produced the same predictions in 0.056 s serially and 2.93 s with two Ray workers, including worker setup. [Losses and errors](data/nexde-093dev34-windows-ray.json) · [Windows verification](https://github.com/Lakshay-13/NeXDE/actions/runs/47064606185)
+
 The 0.9.3.dev31 Poisson example ran both Hammersley and Sobol collocation with Chebyshev validation on nine installed machine and device configurations. All 18 fits passed the independent field check, with a maximum absolute error of `3.17e-9`. The installed suites passed 283 tests on macOS and 302 on Linux. Sobol also passed clean CPython 3.10 and 3.15 installs using the `qmc` extra. [Per-route losses and errors](data/nexde-093dev31-collocation.json)
 
 The 0.9.3.dev27 coupled heat example passed on nine installed machine and device configurations. Each independently sampled field reached its accuracy bound, with a maximum relative L2 error of 0.642%. This is a correctness check. [Installed errors and losses](data/nexde-093dev27-coupled-heat.json)
@@ -35,7 +37,7 @@ The 0.9.3.dev24 wheels passed 267 tests on Mac and 285 on Linux. They passed the
 
 The 0.9.3.dev23 wheels passed 265 tests on Apple M3 Max with Python 3.13 and 283 on an Intel Xeon w7-2475X workstation with Python 3.12 and an NVIDIA RTX PRO 5000 Blackwell. Independent mesh checks passed across seven Apple and eleven Linux device configurations. They covered CPU and CPU-XLA in float32 and float64, eager and compiled Metal in float32, eager PyTorch MPS in float32, PyTorch CUDA eager float32/float64 and compiled float32, CUDA MLX eager and compiled float32, and CUDA-XLA float32/float64. Clean installations verified metadata, JSON CLI and checkpoint prediction. The Linux clean install used NumPy 1.26.4. Legacy weights from 0.1.6 and resumed training from 0.6.0 reproduced their original predictions. [Audit and wheel hashes](installed-dev23.json) · [Device checks](graph/verify_mesh.sh)
 
-Two independent workers matched serial predictions for identical seeds on Linux CPU, Apple Metal, and CUDA MLX. Linux Ray also passed the independent two-worker check. Windows passed the two-worker process test in the distribution workflow. Windows Ray verification remains open. [Repeat verifier](graph/verify_mesh_repeats.py) · [Windows checks](https://github.com/Lakshay-13/NeXDE/actions/runs/47057060974)
+Two independent workers matched serial predictions for identical seeds on Linux CPU, Apple Metal, and CUDA MLX. Linux Ray also passed the independent two-worker check. Windows passed the two-worker process test in the distribution workflow. [Repeat verifier](graph/verify_mesh_repeats.py) · [Windows process checks](https://github.com/Lakshay-13/NeXDE/actions/runs/47057060974)
 
 ## Reproduce a mesh comparison
 

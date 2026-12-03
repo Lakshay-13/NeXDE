@@ -170,6 +170,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.3.dev34** fixes the native Windows mesh kernels. Two Ray workers passed the inverse ODE check, and the repeated mesh predictions matched the serial fit exactly. [Windows verification](https://github.com/Lakshay-13/NeXDE/actions/runs/47064606185)
 - **0.9.3.dev31** adds Hammersley and Sobol collocation and Chebyshev grids in Python, JSON, and MCP. [Generator example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/collocation_generators.py)
 - **0.9.3.dev27** adds the coupled heat example and seven-library speed and loss comparisons. The source distribution and 30 native wheels passed build and install checks, including a two-worker Windows repeat and resume test. [Distribution checks](https://github.com/Lakshay-13/NeXDE/actions/runs/47057060974) · [Experimental accelerator L-BFGS results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/optimizer-host/RESULTS.md)
 - **0.9.3.dev25** batches stencil preparation and groups complete meshes during Linux CPU training. The 4,981-vertex Linux fit used 34.6% less paired fresh time at matched accuracy. [Matched replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/message-blocks/RESULTS.md)
@@ -182,7 +183,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 - Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
 - Qualify the strict inverse and fractional workloads at matched accuracy on GPU, including total cost and peak memory.
-- Verify Ray-based repeats on Windows and complete the first PyPI release.
+- Complete the first PyPI release so `pip install nexde` works from the default index.
 - Extend mesh operators to multiscale and rotation-equivariant models and investigate distributed fitting of a single field.
 
 ## License and artwork
