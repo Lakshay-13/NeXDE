@@ -1,0 +1,79 @@
+diff --git a/src/nexde/_gpu_jets.py b/src/nexde/_gpu_jets.py
+index 014f891..c03eec3 100644
+--- a/src/nexde/_gpu_jets.py
++++ b/src/nexde/_gpu_jets.py
+@@ -29,10 +29,11 @@ def _launch(kernel, linear, *inputs, output_shape=None):
+
+
+ class _GPUActivation:
+-    def __init__(self, forward, transpose, coordinate=None):
++    def __init__(self, forward, transpose, coordinate=None, *, broadcast_scalar_readout=False):
+         self._forward = forward
+         self._transpose = transpose
+         self.coordinate = coordinate
++        self.broadcast_scalar_readout = broadcast_scalar_readout
+
+     def forward(self, linear, bias):
+         return _launch(self._forward, linear, bias)
+@@ -207,4 +208,4 @@ def gpu_activation(mx, platform, first_count, pairs, univariate_order=0):
+     )
+     coordinate = None if platform != "metal" or univariate_order else (
+         lambda axes: _metal_coordinate_activation(mx, axes, pairs))
+-    return _GPUActivation(direct, reverse, coordinate)
++    return _GPUActivation(direct, reverse, coordinate, broadcast_scalar_readout=platform == "metal")
+diff --git a/src/nexde/_version.py b/src/nexde/_version.py
+index add7dd6..a7157e9 100644
+--- a/src/nexde/_version.py
++++ b/src/nexde/_version.py
+@@ -1 +1 @@
+-__version__ = "0.9.4.dev7"
++__version__ = "0.9.4.dev8"
+diff --git a/src/nexde/jets.py b/src/nexde/jets.py
+index 57bb142..45cdbc6 100644
+--- a/src/nexde/jets.py
++++ b/src/nexde/jets.py
+@@ -536,6 +536,13 @@ def pullback(start, tape, plan, xp, *, accelerator=None, output_slots=None, inpu
+                            if layer_input.ndim == 2 else layer_input.reshape(-1, weight.shape[0]).T @ flat)
+         gradients.extend((bias_gradient, weight_gradient))
+         if i or input_adjoint:
+-            adjoint = (flat @ weight.T).reshape(layer_input.shape)
++            if (accelerator is not None and accelerator.broadcast_scalar_readout
++                    and i == len(tape)-1 and weight.shape[1] == 1):
++                # This matrix product has an inner dimension of one. Metal
++                # can dispatch the outer product without preparing a GEMM.
++                propagated = flat * weight.T
++            else:
++                propagated = flat @ weight.T
++            adjoint = propagated.reshape(layer_input.shape)
+     gradients = tuple(reversed(gradients))
+     return (gradients, adjoint) if input_adjoint else gradients
+diff --git a/tests/test_solver.py b/tests/test_solver.py
+index 8f0db7b..0325d55 100644
+--- a/tests/test_solver.py
++++ b/tests/test_solver.py
+@@ -554,6 +554,25 @@ def test_gpu_kernel_fusion_matches_eager_for_distinct_stencils(device):
+         np.testing.assert_allclose(a, b, atol=2e-6, rtol=2e-5)
+
+
++@pytest.mark.parametrize("derivatives", [((0, 0), (0, 1), (1, 1)), ((0, 0, 0, 0),)])
++def test_metal_scalar_readout_broadcast_matches_matrix_product(derivatives, monkeypatch):
++    info = device_info("metal")
++    if not info["available"]:
++        pytest.skip(info["message"])
++    points = np.random.default_rng(9693).uniform(-.7, .7, (97, 2))
++    u = field()
++    equation = u + sum((u.d(*axes) for axes in derivatives), start=0) - coordinate(0)
++    trainer = Trainer(MLP((2, 16, 23, 1), device="metal", seed=431), [Term(points, equation)])
++    accelerator = trainer.groups[0].accelerator
++    assert accelerator.broadcast_scalar_readout
++    loss, gradient = trainer.loss_and_gradient()
++    monkeypatch.setattr(accelerator, "broadcast_scalar_readout", False)
++    reference_loss, reference_gradient = trainer.loss_and_gradient()
++    assert loss == reference_loss
++    for actual, reference in zip(gradient, reference_gradient):
++        np.testing.assert_allclose(actual, reference, rtol=3e-5, atol=3e-6)
++
++
+ def test_compiled_metal_uses_general_graph_for_wide_stencil():
+     mx = pytest.importorskip("mlx.core")
+     if not mx.metal.is_available():

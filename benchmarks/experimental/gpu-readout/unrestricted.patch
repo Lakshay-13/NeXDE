@@ -1,0 +1,51 @@
+--- a/src/nexde/_gpu_jets.py
++++ b/src/nexde/_gpu_jets.py
+@@ -14,7 +14,6 @@
+     if (lane >= stride) return;
+ """
+ _TANH = {"metal": "metal::tanh", "cuda": "tanhf"}
+-_CUDA_READOUT_MIN_ELEMENTS = 192 * 1024
+
+
+ def _launch(kernel, linear, *inputs, output_shape=None):
+@@ -29,24 +28,23 @@
+     )[0]
+
+
+-def _launch_readout(kernel, linear, *inputs, minimum_elements):
++def _launch_readout(kernel, linear, *inputs):
+     _, points, width = linear.shape
+     tile = 32 if width % 32 == 0 else 16
+     rows_per_group = 128 // tile
+     # CUDA limits the y dimension of the block grid to 65,535.
+-    if linear.size < minimum_elements or points > 65535 * rows_per_group:
++    if points > 65535 * rows_per_group:
+         return None
+     return kernel(inputs=(linear, *inputs), output_shapes=(linear.shape,), output_dtypes=(linear.dtype,),
+                   grid=(width, points, 1), threadgroup=(tile, rows_per_group, 1))[0]
+
+
+ class _GPUActivation:
+-    def __init__(self, forward, transpose, coordinate=None, readout=None, minimum_readout_elements=0):
++    def __init__(self, forward, transpose, coordinate=None, readout=None):
+         self._forward = forward
+         self._transpose = transpose
+         self.coordinate = coordinate
+-        self.readout_pullback = (None if readout is None else
+-                                 partial(_launch_readout, readout, minimum_elements=minimum_readout_elements))
++        self.readout_pullback = None if readout is None else partial(_launch_readout, readout)
+
+     def forward(self, linear, bias):
+         return _launch(self._forward, linear, bias)
+@@ -218,10 +216,7 @@
+     forward, transpose = bind("forward"), bind("pullback")
+     if forward is None or transpose is None:
+         return None
+-    # Small CUDA outputs fit the existing matrix path better. Cut out an
+-    # intermediate only once it would contain at least 768 KiB of float32.
+-    return _GPUActivation(forward, transpose, readout=bind("readout"),
+-                          minimum_readout_elements=_CUDA_READOUT_MIN_ELEMENTS)
++    return _GPUActivation(forward, transpose, readout=bind("readout"))
+
+
+ @lru_cache(maxsize=32)

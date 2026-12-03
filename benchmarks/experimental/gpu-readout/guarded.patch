@@ -1,0 +1,328 @@
+diff --git a/benchmarks/build_cuda_activations.py b/benchmarks/build_cuda_activations.py
+index f4a09c4..6e4c53a 100644
+--- a/benchmarks/build_cuda_activations.py
++++ b/benchmarks/build_cuda_activations.py
+@@ -21,12 +21,15 @@ STENCILS = {
+ }
+
+
+-def cuda_source(stencil, body, pullback):
+-    verb = 'pullback' if pullback else 'forward'
++def cuda_source(stencil, body, pullback, *, readout=False):
++    verb = 'readout' if readout else 'pullback' if pullback else 'forward'
+     kernel = f'nexde_cuda_{verb}_{stencil}'
+     others = 'const float* activation, const float* adjoint,' if pullback else 'const float* bias,'
++    extent = 'points' if readout else 'stride'
++    if readout:
++        others += ' const float* readout,'
+     source = (f'extern "C" __global__ void {kernel}(const float* linear, {others} '
+-              f'float* out, unsigned int width, unsigned int stride) {{\n{body}\n}}\n')
++              f'float* out, unsigned int width, unsigned int {extent}) {{\n{body}\n}}\n')
+     return kernel, source
+
+
+@@ -80,20 +83,26 @@ def main():
+     parser.add_argument('output', type=Path)
+     parser.add_argument('--source', type=Path, default=Path(__file__).resolve().parents[1]
+                         / 'src' / 'nexde' / '_gpu_jets.py')
++    parser.add_argument('--readout-only', action='store_true')
+     args = parser.parse_args()
+     args.output.mkdir(parents=True, exist_ok=True)
+     compiler = NVRTC(args.library)
+     generator = runpy.run_path(str(args.source))
+     activation, univariate = generator['_activation_source'], generator['_univariate_source']
+-    sources = {name: activation('cuda', *config, precompiled=True) for name, config in STENCILS.items()}
+-    sources.update((f'univariate_{order}', univariate('cuda', order, precompiled=True)) for order in (3, 4))
+-    for stencil, implementations in sources.items():
+-        for pullback, code in enumerate(implementations):
+-            name, source = cuda_source(stencil, code, pullback)
+-            ptx = compiler.compile(source, name)
+-            if b'.version 8.4' not in ptx or b'.target sm_75' not in ptx:
+-                raise RuntimeError('regenerate the release assets with NVRTC 12.4 at compute_75')
+-            (args.output / f'{name}.ptx').write_bytes(ptx)
++    def emit(name, source):
++        ptx = compiler.compile(source, name)
++        if b'.version 8.4' not in ptx or b'.target sm_75' not in ptx:
++            raise RuntimeError('regenerate the release assets with NVRTC 12.4 at compute_75')
++        (args.output / f'{name}.ptx').write_bytes(ptx)
++
++    templates = [(name, activation, config) for name, config in STENCILS.items()]
++    templates.extend((f'univariate_{order}', univariate, (order,)) for order in (3, 4))
++    for stencil, template, inputs in templates:
++        if not args.readout_only:
++            for pullback, code in enumerate(template('cuda', *inputs, precompiled=True)):
++                emit(*cuda_source(stencil, code, pullback))
++        readout = template('cuda', *inputs, precompiled=True, readout=True)[1]
++        emit(*cuda_source(stencil, readout, True, readout=True))
+
+
+ if __name__ == '__main__':
+diff --git a/src/nexde/_gpu_jets.py b/src/nexde/_gpu_jets.py
+index 014f891..361d13b 100644
+--- a/src/nexde/_gpu_jets.py
++++ b/src/nexde/_gpu_jets.py
+@@ -1,6 +1,6 @@
+ """GPU kernels for tanh coordinate derivatives and their transpose."""
+
+-from functools import lru_cache
++from functools import lru_cache, partial
+ from importlib.resources import files
+
+
+@@ -14,6 +14,7 @@ _LAYOUT = """
+     if (lane >= stride) return;
+ """
+ _TANH = {"metal": "metal::tanh", "cuda": "tanhf"}
++_CUDA_READOUT_MIN_ELEMENTS = 192 * 1024
+
+
+ def _launch(kernel, linear, *inputs, output_shape=None):
+@@ -28,11 +29,24 @@ def _launch(kernel, linear, *inputs, output_shape=None):
+     )[0]
+
+
++def _launch_readout(kernel, linear, *inputs, minimum_elements):
++    _, points, width = linear.shape
++    tile = 32 if width % 32 == 0 else 16
++    rows_per_group = 128 // tile
++    # CUDA limits the y dimension of the block grid to 65,535.
++    if linear.size < minimum_elements or points > 65535 * rows_per_group:
++        return None
++    return kernel(inputs=(linear, *inputs), output_shapes=(linear.shape,), output_dtypes=(linear.dtype,),
++                  grid=(width, points, 1), threadgroup=(tile, rows_per_group, 1))[0]
++
++
+ class _GPUActivation:
+-    def __init__(self, forward, transpose, coordinate=None):
++    def __init__(self, forward, transpose, coordinate=None, readout=None, minimum_readout_elements=0):
+         self._forward = forward
+         self._transpose = transpose
+         self.coordinate = coordinate
++        self.readout_pullback = (None if readout is None else
++                                 partial(_launch_readout, readout, minimum_elements=minimum_readout_elements))
+
+     def forward(self, linear, bias):
+         return _launch(self._forward, linear, bias)
+@@ -67,13 +81,39 @@ def _kernel_preamble(platform, precompiled):
+     return _layout(platform, "linear_shape", 1)
+
+
+-def _activation_source(platform, first_count, pairs, *, precompiled=False, coordinate_axes=None):
++def _readout_layout(platform, precompiled):
++    if platform == "metal":
++        grid = "const uint column = thread_position_in_grid.x, row = thread_position_in_grid.y;"
++    else:
++        grid = "const unsigned int column = blockIdx.x * blockDim.x + threadIdx.x;\n"
++        grid += "const unsigned int row = blockIdx.y * blockDim.y + threadIdx.y;"
++    shape = "" if precompiled else "const unsigned int points = linear_shape[1], width = linear_shape[2];"
++    return "\n".join((grid, shape, "if (column >= width || row >= points) return;",
++                      "const unsigned int lane = row*width + column, stride = points*width;"))
++
++
++def _readout_adjoint(slots):
++    # A scalar readout expands its adjoint as an outer product. Load the two
++    # factors directly so the full-width intermediate stays in registers.
++    return ["const float gain = readout[column];",
++            *(f"const float read{k} = adjoint[row + {k}*points] * gain;" for k in range(slots))]
++
++
++def _activation_source(platform, first_count, pairs, *, precompiled=False, coordinate_axes=None, readout=False):
+     # Each lane writes all derivative slots for one point and hidden feature.
+     # The chain rules match jets.hidden and jets.hidden_pullback.
+     forward_lane = reverse_lane = _kernel_preamble(platform, precompiled)
+     if coordinate_axes is not None:
+         forward_lane = _layout(platform, "linear_shape", 0)
+         reverse_lane = _layout(platform, "activation_shape", 1)
++    if readout:
++        reverse_lane = _readout_layout(platform, precompiled)
++
++    def adjoint_slot(i):
++        if readout:
++            return f"read{i}"
++        offset = f" + {i}*stride" if i else ""
++        return f"adjoint[lane{offset}]"
+
+     def affine_slot(i):
+         if coordinate_axes is None:
+@@ -95,15 +135,16 @@ def _activation_source(platform, first_count, pairs, *, precompiled=False, coord
+         "const float d1 = 1.f - h*h;",
+         "const float d2 = -2.f*h*d1;",
+         "const float d3 = (6.f*h*h - 2.f)*d1;",
+-        "float bar0 = d1*adjoint[lane];",
++        *(_readout_adjoint(first_count + len(pairs) + 1) if readout else ()),
++        f"float bar0 = d1*{adjoint_slot(0)};",
+     ]
+     for i in range(1, first_count + 1):
+         slot = f"lane + {i}*stride"
+         zi = affine_slot(i)
+         forward.append(f"out[{slot}] = d1*{zi};")
+         transpose.extend((
+-            f"float bar{i} = d1*adjoint[{slot}];",
+-            f"bar0 += d2*{zi}*adjoint[{slot}];",
++            f"float bar{i} = d1*{adjoint_slot(i)};",
++            f"bar0 += d2*{zi}*{adjoint_slot(i)};",
+         ))
+     for k, (i, j) in enumerate(pairs, first_count + 1):
+         slot = f"lane + {k}*stride"
+@@ -111,7 +152,7 @@ def _activation_source(platform, first_count, pairs, *, precompiled=False, coord
+         forward.append(f"out[{slot}] = d1*{zk} + d2*{zi}*{zj};")
+         # For i == j both terms contribute to the same first-derivative slot.
+         transpose.extend((
+-            f"const float q{k} = adjoint[{slot}];",
++            f"const float q{k} = {adjoint_slot(k)};",
+             f"bar0 += q{k}*(d2*{zk} + d3*{zi}*{zj});",
+             f"bar{i} += d2*{zj}*q{k};",
+             f"bar{j} += d2*{zi}*q{k};",
+@@ -122,8 +163,9 @@ def _activation_source(platform, first_count, pairs, *, precompiled=False, coord
+     return "\n".join(forward), "\n".join(transpose)
+
+
+-def _univariate_source(platform, order, *, precompiled=False):
++def _univariate_source(platform, order, *, precompiled=False, readout=False):
+     lane = _kernel_preamble(platform, precompiled)
++    reverse_lane = _readout_layout(platform, precompiled) if readout else lane
+     inputs = [f"const float z{k} = linear[lane + {k}*stride];" for k in range(1, order + 1)]
+     common = [*inputs, "const float z11 = z1*z1;", "const float h2 = h*h;",
+               "const float d1 = 1.f - h2;", "const float d2 = -2.f*h*d1;",
+@@ -133,8 +175,9 @@ def _univariate_source(platform, order, *, precompiled=False):
+                "out[lane] = h;", "out[lane + stride] = d1*z1;",
+                "out[lane + 2*stride] = d1*z2 + d2*z11;",
+                "out[lane + 3*stride] = d1*z3 + 3.f*d2*z1*z2 + d3*z11*z1;"]
+-    reverse = [lane, "const float h = activation[lane];", *common, fourth,
+-               *[f"const float q{k} = adjoint[lane + {k}*stride];" for k in range(order + 1)],
++    adjoints = ([*_readout_adjoint(order + 1), *(f"const float q{k} = read{k};" for k in range(order + 1))]
++                if readout else [f"const float q{k} = adjoint[lane + {k}*stride];" for k in range(order + 1)])
++    reverse = [reverse_lane, "const float h = activation[lane];", *common, fourth, *adjoints,
+                "float bar0 = d1*q0 + d2*z1*q1 + (d2*z2+d3*z11)*q2 + (d2*z3+3.f*d3*z1*z2+d4*z11*z1)*q3;",
+                "float bar1 = d1*q1 + 2.f*d2*z1*q2 + 3.f*(d2*z2+d3*z11)*q3;",
+                "float bar2 = d1*q2 + 3.f*d2*z1*q3;", "float bar3 = d1*q3;"]
+@@ -156,22 +199,29 @@ def _precompiled_activation(mx, stencil):
+     if launch is None:
+         return None
+     data = files(__package__).joinpath("data", "cuda_jets")
+-    names = tuple(f"nexde_cuda_{action}_{stencil}" for action in ("forward", "pullback"))
+-    paths = tuple(data.joinpath(f"{name}.ptx") for name in names)
+-    if not all(path.is_file() for path in paths):
+-        return None
+
+-    def bind(name, path):
++    def bind(action):
++        name = f"nexde_cuda_{action}_{stencil}"
++        path = data.joinpath(f"{name}.ptx")
++        if not path.is_file():
++            return None
+         program = path.read_bytes() + b"\0"
+
+         def kernel(*, inputs, **arguments):
+             points, width = inputs[0].shape[1:]
+-            return launch(name=name, compiled_source=program, inputs=inputs, scalars=(width, points * width),
++            extent = points if action == "readout" else points * width
++            return launch(name=name, compiled_source=program, inputs=inputs, scalars=(width, extent),
+                           ensure_row_contiguous=True, **arguments)
+
+         return kernel
+
+-    return _GPUActivation(*(bind(name, path) for name, path in zip(names, paths)))
++    forward, transpose = bind("forward"), bind("pullback")
++    if forward is None or transpose is None:
++        return None
++    # Small CUDA outputs fit the existing matrix path better. Cut out an
++    # intermediate only once it would contain at least 768 KiB of float32.
++    return _GPUActivation(forward, transpose, readout=bind("readout"),
++                          minimum_readout_elements=_CUDA_READOUT_MIN_ELEMENTS)
+
+
+ @lru_cache(maxsize=32)
+@@ -194,10 +244,9 @@ def gpu_activation(mx, platform, first_count, pairs, univariate_order=0):
+         compiled = _precompiled_activation(mx, stencil)
+         if compiled is not None:
+             return compiled
+-    if univariate_order:
+-        forward, transpose = _univariate_source(platform, univariate_order)
+-    else:
+-        forward, transpose = _activation_source(platform, first_count, pairs)
++    source = (partial(_univariate_source, platform, univariate_order) if univariate_order else
++              partial(_activation_source, platform, first_count, pairs))
++    forward, transpose = source()
+     build = mx.fast.metal_kernel if platform == "metal" else mx.fast.cuda_kernel
+     direct = build(
+         f"pinnfit_tanh_{stencil}", ("linear", "bias"), ("out",), forward,
+@@ -207,4 +256,6 @@ def gpu_activation(mx, platform, first_count, pairs, univariate_order=0):
+     )
+     coordinate = None if platform != "metal" or univariate_order else (
+         lambda axes: _metal_coordinate_activation(mx, axes, pairs))
+-    return _GPUActivation(direct, reverse, coordinate)
++    readout = (build(f"nexde_tanh_readout_{stencil}", ("linear", "activation", "adjoint", "readout"),
++                     ("out",), source(readout=True)[1]) if platform == "metal" else None)
++    return _GPUActivation(direct, reverse, coordinate, readout)
+diff --git a/src/nexde/_version.py b/src/nexde/_version.py
+index add7dd6..a7157e9 100644
+--- a/src/nexde/_version.py
++++ b/src/nexde/_version.py
+@@ -1 +1 @@
+-__version__ = "0.9.4.dev7"
++__version__ = "0.9.4.dev8"
+diff --git a/src/nexde/jets.py b/src/nexde/jets.py
+index 57bb142..7132220 100644
+--- a/src/nexde/jets.py
++++ b/src/nexde/jets.py
+@@ -536,6 +536,15 @@ def pullback(start, tape, plan, xp, *, accelerator=None, output_slots=None, inpu
+                            if layer_input.ndim == 2 else layer_input.reshape(-1, weight.shape[0]).T @ flat)
+         gradients.extend((bias_gradient, weight_gradient))
+         if i or input_adjoint:
++            if (i > 0 and i == len(tape)-1 and weight.shape[1] == 1 and accelerator is not None
++                    and accelerator.readout_pullback is not None):
++                _, preactivation, tanh, _ = tape[i-1]
++                if preactivation is not None and not isinstance(tanh, _ActivationSlopes):
++                    fused = accelerator.readout_pullback(preactivation, tanh, adjoint, weight)
++                    if fused is not None:
++                        adjoint = fused
++                        readout_pulled = True
++                        continue
+             adjoint = (flat @ weight.T).reshape(layer_input.shape)
+     gradients = tuple(reversed(gradients))
+     return (gradients, adjoint) if input_adjoint else gradients
+diff --git a/tests/test_solver.py b/tests/test_solver.py
+index 8f0db7b..ef414c3 100644
+--- a/tests/test_solver.py
++++ b/tests/test_solver.py
+@@ -554,6 +554,39 @@ def test_gpu_kernel_fusion_matches_eager_for_distinct_stencils(device):
+         np.testing.assert_allclose(a, b, atol=2e-6, rtol=2e-5)
+
+
++@pytest.mark.parametrize("device", ["metal", "cuda-mlx"])
++@pytest.mark.parametrize("derivatives", [((0,),), ((0, 0), (0, 1), (1, 1)), ((0, 0, 0, 0),)])
++def test_gpu_scalar_readout_fuses_the_same_tanh_pullback(device, derivatives, monkeypatch):
++    info = device_info(device)
++    if not info["available"]:
++        pytest.skip(info["message"])
++    points = np.random.default_rng(9693).uniform(-.7, .7, (4363, 2))
++    u = field()
++    equation = u + sum((u.d(*axes) for axes in derivatives), start=0) - coordinate(0)
++    model = MLP((2, 16, 23, 1), device=device, seed=431)
++    trainer = Trainer(model, [Term(points, equation)])
++    accelerator = trainer.groups[0].accelerator
++    fused = accelerator.readout_pullback
++    if fused is None:
++        pytest.skip("no fused readout for the installed CUDA runtime")
++    calls = []
++
++    def count(*parts):
++        calls.append(parts[2].shape)
++        result = fused(*parts)
++        assert result is not None
++        return result
++
++    monkeypatch.setattr(accelerator, "readout_pullback", count)
++    loss, gradient = trainer.loss_and_gradient()
++    assert calls == [(len(trainer.groups[0].plan.keys), len(points), 1)]
++    monkeypatch.setattr(accelerator, "readout_pullback", None)
++    expected_loss, expected_gradient = trainer.loss_and_gradient()
++    assert loss == expected_loss
++    for actual, reference in zip(gradient, expected_gradient):
++        np.testing.assert_allclose(actual, reference, rtol=3e-5, atol=3e-6)
++
++
+ def test_compiled_metal_uses_general_graph_for_wide_stencil():
+     mx = pytest.importorskip("mlx.core")
+     if not mx.metal.is_available():

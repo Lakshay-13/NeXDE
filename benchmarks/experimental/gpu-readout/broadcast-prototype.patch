@@ -1,0 +1,12 @@
+--- a/src/nexde/jets.py
++++ b/src/nexde/jets.py
+@@ -536,6 +536,8 @@
+                            if layer_input.ndim == 2 else layer_input.reshape(-1, weight.shape[0]).T @ flat)
+         gradients.extend((bias_gradient, weight_gradient))
+         if i or input_adjoint:
+-            adjoint = (flat @ weight.T).reshape(layer_input.shape)
++            product = (flat * weight.T if i == len(tape)-1 and weight.shape[1] == 1
++                       and accelerator is not None else flat @ weight.T)
++            adjoint = product.reshape(layer_input.shape)
+     gradients = tuple(reversed(gradients))
+     return (gradients, adjoint) if input_adjoint else gradients
