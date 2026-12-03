@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev21
+
+- Fuse the weighted residual and backward pass in compiled CUDA MLX Adam fits with eligible pointwise affine equations. Bind the fixed coefficients and hard-constraint factors during preparation. [CUDA development results and installed verification](benchmarks/experimental/cuda-affine-mse/README.md)
+
 ## 0.9.4.dev20
 
 - Reuse the compiled dense posterior evaluator on XLA across query batches of the same shape. Evaluate hard constraints in the same graph as the network. [Prediction timings and accuracy](benchmarks/posterior-prediction/README.md#reusing-the-xla-prediction-graph)

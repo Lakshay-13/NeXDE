@@ -102,6 +102,8 @@ The CUDA suite runs in fresh processes with the NVIDIA driver cache disabled. ML
 python benchmarks/cold_cuda_nexde.py --wheel "$WHEEL" > nexde-cuda-cold.jsonl
 ```
 
+The affine-residual CUDA screen uses the same 13 workloads and three separate development seeds. Each process starts with an empty `MLX_PTX_CACHE_DIR` and the NVIDIA driver cache disabled. Both arms pay for their generated kernels and share the same fit and validation budgets. The record includes the number of files created in each MLX cache, the first training block, and host and GPU memory. [Screen method and results](experimental/cuda-affine-mse/README.md)
+
 ## CUDA XLA route comparison
 
 The CUDA XLA comparison fixes one small Poisson ODE and one 4,096-point transient heat problem. It runs the five arms over three additional paired seeds with the same float32 objective and optimizer plan. nexde CUDA XLA and PINNx use JAX's highest float32 matrix-product precision. The two MLX autodiff references independently differentiate the same equations or the same forward derivative plan. Choose one otherwise idle GPU and keep the resource observations with the timing record. [Runner](compare_cuda_xla.py) · [Input hashes](nexde_cuda_xla.sha256)

@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The CUDA affine-residual prototype passed all 39 matched development pairs with empty per-process MLX caches. Compared with the dev20 solver, it used 46.2% less fresh time and 47.2% less time to the same held-out target at the median. [Workloads, losses, memory, and fallback cases](experimental/cuda-affine-mse/README.md)
+
 The dev20 posterior replay timed the reusable XLA prediction graph on Apple CPU and NVIDIA CUDA. All 12 pairs matched the independent NumPy result and exact boundary values. [First-call and repeated prediction results](posterior-prediction/README.md#reusing-the-xla-prediction-graph)
 
 The dev19 posterior replay checks batched field prediction against NumPy on CPU-XLA, Metal, CUDA MLX, and CUDA XLA. The results record first-call costs and steady prediction time. [Posterior timing and accuracy](posterior-prediction/README.md)

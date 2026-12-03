@@ -1,0 +1,80 @@
+{
+  "version": "0.9.4.dev21",
+  "artifacts": {
+    "nexde-0.9.4.dev21-cp312-cp312-linux_x86_64.whl": "5c687921581e1c0f55ea84aca606488a09568568b7aacd82f5ecea611c095c2a",
+    "nexde-0.9.4.dev21-cp313-cp313-macosx_11_0_arm64.whl": "c342179dc636d5f484b43ddffe323e78c2e4f22ebe1065093eac195d7558de58",
+    "nexde-0.9.4.dev21.tar.gz": "af5e23e25c13953b3f11289f618690c87cb91960ccd2badbdbea45969d445f38"
+  },
+  "runtime_source_sha256": {
+    "_cuda_affine_mse.py": "c08d6239d0da5c47a671b6aacea541c16b0ed15d51b6ed04da7d50942ef83465",
+    "solver.py": "7a93f709e5c139ecd7d0367dfe36828fd93f548427be0706ccbb9771be5e30a4",
+    "_version.py": "e72d3a33200976d97469ebcc36950a598280ec0edf1982f4fdcd6f442bf43a1f",
+    "data/cuda_jets/nexde_affine_mse.ptx": "35a763255a8dee157d928a3f66e53435b981ae906fb935855beb343075026450"
+  },
+  "metadata_checks": {
+    "wheel_and_sdist_builds": true,
+    "twine_strict": true,
+    "pip_check": true,
+    "wheel_name": "nexde",
+    "wheel_banner_url": "https://raw.githubusercontent.com/Lakshay-13/NeXDE/main/assets/brand/banner.png"
+  },
+  "macos_arm64": {
+    "python": "3.13",
+    "devices": {
+      "cpu": "float64",
+      "metal": "float32"
+    },
+    "installed_full_pytest": {
+      "passed": 419,
+      "skipped": 94
+    },
+    "clean_sdist_public_coupled_heat": {
+      "target_met": true,
+      "relative_l2": 0.0011558186051676546
+    }
+  },
+  "linux_x86_64": {
+    "python": "3.12",
+    "device": "cuda-mlx",
+    "dtype": "float32",
+    "gpu": {
+      "model": "NVIDIA RTX PRO 5000 Blackwell",
+      "driver": "580.95.05",
+      "compute_capability": "12.0"
+    },
+    "installed_targeted_pytest": {
+      "passed": 17,
+      "skipped": 4,
+      "files": [
+        "tests/test_cuda_affine_mse.py",
+        "tests/test_examples.py"
+      ]
+    },
+    "poisson_cli_repeats": {
+      "target_met": true,
+      "modes": {
+        "process": 2,
+        "serial": 1
+      },
+      "identical_validation": true,
+      "relative_l2_by_seed": {
+        "19": 0.0001239054458047422,
+        "27": 0.0002286792030550976
+      }
+    }
+  },
+  "development_screen": {
+    "reference": "0.9.4.dev20",
+    "candidate": "affine PTX prototype",
+    "matched_counts": {
+      "pairs": 39,
+      "qualified": 39,
+      "passed": true,
+      "target_ratio": 0.5276714161508498,
+      "setup_ratio": 1.015456770822109,
+      "total_ratio": 0.537799782133392,
+      "warm_ratio": 0.8273772909822364
+    },
+    "wheel_sha256": "7c873e6b0b2cf2f6366f747fb661e5a409976e4a2da3765746b22e34012f7e2c"
+  }
+}

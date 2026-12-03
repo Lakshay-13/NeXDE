@@ -990,6 +990,7 @@ class _TermGroup:
         self.terms = tuple(terms)
         self.xp = backend.xp
         self.activations = activations
+        self.affine_mse = None
         self.output_slots = None
         if operator is None and backend.kind in ("numpy", "jax") and all(term.transform is None for term in self.terms):
             used = {axes for term in self.terms for graph in term.graphs for _, axes in graph.fields}
@@ -1009,6 +1010,8 @@ class _TermGroup:
                          if operator is not None and bound_operator is None else bound_operator)
 
     def loss_and_adjoint(self, jet, coefficients, weights):
+        if self.affine_mse is not None and coefficients is None and weights is None:
+            return self.affine_mse(jet)
         parts = [term.loss_and_adjoint(jet[:, a:b], coefficients,
                                        None if weights is None else weights[term.weight_index])
                  for term, (a, b) in zip(self.terms, self.ranges)]
@@ -1350,6 +1353,10 @@ class Trainer:
         kernel = self.backend.gpu_kernel if self.compiled and self.model._has_hidden else None
         operator = self.model if isinstance(self.model, (DeepONet, MultiFidelity, DeepGalerkin)) else None
         activations = self.model.activations if operator is None else ()
+        cuda_affine = (kernel == "cuda" and self.optimizer == "adam" and type(self.model) is MLP
+                       and not self.model.coefficient_names and not self._dynamic_weights)
+        if cuda_affine:
+            from ._cuda_affine_mse import bind_affine_mse
         share_fidelities = isinstance(self.model, MultiFidelity) and self.backend.kind == "mlx"
         tile_observations = (isinstance(self.model, MultiFidelity) and self.backend.kind == "numpy"
                              and self.backend.dtype_name == "float64" and sys.platform == "linux")
@@ -1377,6 +1384,8 @@ class Trainer:
                 else:
                     group = _TermGroup(plan, prepared, self.backend, kernel_platform=kernel, operator=operator,
                                        activations=activations)
+                    if cuda_affine:
+                        group.affine_mse = bind_affine_mse(group.terms, group.ranges, self.backend)
                 groups.append(group)
         return terms, (*groups, *projected)
 
