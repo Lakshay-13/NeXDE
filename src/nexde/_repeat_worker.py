@@ -10,9 +10,15 @@ import sys
 from .repeats import _run_one
 
 
+def _load_request(payload):
+    paths, request = pickle.loads(payload)
+    sys.path[:] = list(dict.fromkeys((*paths, *sys.path)))
+    return pickle.loads(request)
+
+
 def _bind_request(payload):
     global _REQUEST
-    _REQUEST = pickle.loads(payload)
+    _REQUEST = _load_request(payload)
 
 
 def _submit(index):
@@ -22,7 +28,7 @@ def _submit(index):
 
 
 def _ray_fit(payload, index, report_device=None):
-    problem, settings, jobs, _, _, solve_one = pickle.loads(payload)
+    problem, settings, jobs, _, _, solve_one = _load_request(payload)
     if report_device is not None:
         settings["device"] = report_device.partition(":")[0]
     seed, resume = jobs[index]
@@ -64,7 +70,7 @@ def _ray_run(payload, settings, count, workers):
 def main():
     input_file, result_file = map(Path, sys.argv[1:])
     payload = input_file.read_bytes()
-    _, settings, jobs, engine, workers, _ = pickle.loads(payload)
+    _, settings, jobs, engine, workers, _ = _load_request(payload)
     if engine == "process":
         with ProcessPoolExecutor(max_workers=workers, mp_context=get_context("spawn"),
                                  initializer=_bind_request, initargs=(payload,)) as pool:

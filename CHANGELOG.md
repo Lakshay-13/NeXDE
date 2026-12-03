@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev17
+
+- Resolve locally imported residual and sampling callbacks in process and Ray repeat workers using the caller's Python paths. [Regression test](tests/test_repeats.py)
+
 ## 0.9.4.dev16
 
 - Compose shaped fields and batched Python residuals from native coordinate derivatives. Add explicit pullbacks and optional derivative rules for matrix-valued constraints and fixed maps. [Matrix ODE](examples/structured_matrix_ode.py) · [Python API](docs/python.md#fit-tensor-valued-outputs-and-residuals)

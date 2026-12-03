@@ -195,7 +195,11 @@ def _run_parallel(problem, settings, jobs, engine, workers, solve_one):
 
     with TemporaryDirectory(prefix="nexde-repeats-") as directory:
         input_file, result_file = Path(directory) / "in.pkl", Path(directory) / "out.pkl"
-        input_file.write_bytes(cloudpickle.dumps((problem, settings, jobs, engine, workers, solve_one)))
+        # Local callback modules can be imported by reference from a script directory
+        # or from paths added by a notebook. Resolve relative entries before spawn.
+        paths = tuple(dict.fromkeys(os.path.abspath(entry) for entry in sys.path if isinstance(entry, str)))
+        request = cloudpickle.dumps((problem, settings, jobs, engine, workers, solve_one))
+        input_file.write_bytes(pickle.dumps((paths, request), protocol=pickle.HIGHEST_PROTOCOL))
         env = os.environ.copy()
         if workers > 1:
             for name in ("OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS"):

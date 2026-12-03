@@ -61,6 +61,42 @@ def test_parallel_fit_serializes_local_custom_residuals():
     np.testing.assert_array_equal(parallel([[.1], [.3]]), serial([[.1], [.3]]))
 
 
+def test_process_repeats_import_a_callback_from_the_callers_python_path(tmp_path):
+    modules = tmp_path / "callbacks;local"
+    modules.mkdir()
+    (modules / "matrix_objective.py").write_text('''
+from nexde import tensor, tensor_operation
+
+def value(xp, state):
+    return state * 2
+
+def reverse(xp, args, outcome, direction):
+    return (direction * 2,)
+
+def equations(symbols):
+    x, y, coordinate = (symbols[k] for k in ("u", "v", "x"))
+    matrix = tensor([[x-1-coordinate, y+coordinate]])
+    return tensor_operation("worker-matrix", value, reverse, matrix, shape=(1, 2))
+''')
+    code = '''
+import sys
+import numpy as np
+from nexde import solver_1d
+
+sys.path.insert(0, sys.argv[1])
+from matrix_objective import equations
+solver = solver_1d((0, 1), equations, fields=("u", "v"), training={"hidden": [], "interior": 11})
+options = {"seeds": [10, 8], "workers": 2}
+parallel = solver.fit(5, executor="process", **options)
+serial = solver.fit(5, executor="serial", **options)
+assert parallel.report["workers"] == 2
+np.testing.assert_array_equal(parallel([[.14], [.71]]), serial([[.14], [.71]]))
+'''
+    run = subprocess.run([sys.executable, "-c", code, str(modules)], cwd=tmp_path,
+                         capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr or run.stdout
+
+
 @pytest.mark.parametrize("settings", [{"workers": 0}, {"repeats": 0},
                                         {"seeds": [2, 2]}, {"seeds": [1, 2], "repeats": 3}])
 def test_repeat_settings_validation(settings):
