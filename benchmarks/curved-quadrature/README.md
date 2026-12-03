@@ -2,6 +2,8 @@
 
 NeXDE 0.9.4.dev25 trains with fixed or adaptive volume quadrature on ellipsoids, concentric ellipsoidal shells, and their extrusions. The geometry map sends quadrature nodes to physical coordinates. Its Jacobian weights give a volume average, including when the coarse and fine adaptive rules approximate different volumes. [Python and CLI examples](../../examples/curved_quadrature.py) · [Quadrature API](../../docs/python.md#refine-quadrature-during-training)
 
+The dev26 replay tests a directional split on the same curved quadrature path and includes an additional angular peak. [Paired directional results](directional/README.md)
+
 ## Installed verification
 
 The elliptic Poisson fit and an annular projection both matched independent analytic references on Apple CPU and CPU-XLA in float64, and Metal and MPS in float32. The largest relative L2 error across those checks was `2.20e-5`. CPU and Metal two-worker runs reproduced serial predictions exactly. A box checkpoint written by dev24 resumed with 101 identical predictions and 675 identical quadrature rows and weights. The curved-shell tests also check exact resume and rejection of a changed geometry. [Installed routes and repeats](installed-routes.json) · [Legacy box checkpoint check](box-compatibility.json) · [Regression tests](../../tests/test_adaptive_quadrature.py) · [Build and test record](verification.json)

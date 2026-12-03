@@ -238,7 +238,7 @@ For a spatially varying coefficient, declare an output field and constrain it wi
 
 ## Refine quadrature during training
 
-Pass `adaptive_every` and `adaptive_quadrature` to `solve` or `Solver.fit`, or set them under `training` in a JSON problem. The training generator supplies the initial points. At each refresh, two tensor Gauss–Legendre rules estimate each equation's volume-averaged squared residual. The solver bisects cells with the highest estimated error and replaces the equation points with the accepted high-order nodes and weights. Curved regions use the same radial and angular chart as fixed `GaussLegendre`.
+Pass `adaptive_every` and `adaptive_quadrature` to `solve` or `Solver.fit`, or set them under `training` in a JSON problem. The training generator supplies the initial points. At each refresh, two tensor Gauss–Legendre rules estimate each equation's volume-averaged squared residual. The solver bisects cells where the estimated error uses the largest fraction of its tolerance and replaces the equation points with the accepted high-order nodes and weights. Curved regions use the same radial and angular chart as fixed `GaussLegendre`. After the initial cover, the solver uses the existing fine-rule samples to estimate which coordinate contributes the most variation to the error.
 
 ```python
 from nexde import AdaptiveQuadrature, example, solve

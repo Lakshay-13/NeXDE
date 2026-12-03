@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev26 directional replay reached the integration tolerance on both annulus problems with 400–475 nodes. The previous adaptive rule reached its 1,800-node cap. The tables include faster fixed rules and an independent loss miss at the Poisson stopping point. [Paired results](curved-quadrature/directional/README.md)
+
 The dev25 curved quadrature replay ran 162 installed-wheel trials on Apple CPU, CPU-XLA, and Metal. Adaptive quadrature met every independent accuracy target. The best tested fixed rule reached the narrow-annulus target sooner on all three routes. [Timings, losses, memory, and device verification](curved-quadrature/README.md)
 
 The dev24 eager Metal replay ran 105 fresh processes. All 21 pairs matched the previous eager wheel bit for bit. Median warm time fell 20.1% and median paired peak GPU allocation fell 54.1%. The fresh and target clocks missed the 15% confidence gate. [Workloads, external controls, losses, and CUDA preflight](experimental/eager-derivatives/README.md)

@@ -1,0 +1,59 @@
+{
+  "version": "0.9.4.dev26",
+  "source_sha256": {
+    "src/nexde/adaptive_quadrature.py": "8fffe6509a4c220658ce1a91a59394200d5f2310b65a7f426869ab8fe37db6f6"
+  },
+  "rebuilt_artifact_sha256": {
+    "nexde-0.9.4.dev26-cp313-cp313-macosx_11_0_arm64.whl": "65cbb0441bb299f84bbd0ef90161b6d07887ac1e50390ae86a312ad07c908545",
+    "nexde-0.9.4.dev26.tar.gz": "320841f04eeb48651ad14eba74d3ce2691a24da612f3bb9fa4e232a953c31d85"
+  },
+  "measured_wheel_sha256": "8703ca4a99608ffc9ab42d4e6e7e3c36f9ddf42026a7cc077c1762e023a013f7",
+  "baseline_wheel_sha256": "1ea90e4ac65d2e95fce5703ad1c8f0bae4ec5604a0d55c2a4d3bf116b4cc3219",
+  "installed_wheels_equivalence": {
+    "byte_identical_package_entries": 106,
+    "native_extension_macho_sections_identical": 10,
+    "rebuilt_native_extension": "nexde/_cpu_jets.cpython-313-darwin.so"
+  },
+  "twine_strict_passed": 2,
+  "full_measured_wheel_suite": {
+    "passed": 448,
+    "skipped": 103,
+    "elapsed_s": 182.4
+  },
+  "focused_rebuilt_wheel_suite": {
+    "passed": 25,
+    "skipped": 6,
+    "elapsed_s": 9.56
+  },
+  "rebuilt_wheel_metadata": {
+    "preview_and_logo": true,
+    "native_cpu_extension": true,
+    "legacy_imports": true
+  },
+  "clean_source_install": {
+    "version": "0.9.4.dev26",
+    "legacy_imports": true,
+    "native_cpu_extension": true,
+    "repeats_workers": true,
+    "relative_l2": 0.0
+  },
+  "metal_cli_relative_l2": 1.2781203358535726e-08,
+  "device_benchmarks": {
+    "cpu": {
+      "trials": 99,
+      "execution_errors": 0,
+      "qualified_arms": 70
+    },
+    "cpu-xla": {
+      "trials": 99,
+      "execution_errors": 0,
+      "qualified_arms": 70
+    },
+    "metal": {
+      "trials": 99,
+      "execution_errors": 0,
+      "qualified_arms": 70
+    }
+  },
+  "live_cuda_replay": "queued"
+}

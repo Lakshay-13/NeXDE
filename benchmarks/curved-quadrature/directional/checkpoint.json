@@ -1,0 +1,15 @@
+{
+  "baseline": "0.9.4.dev25",
+  "candidate": "0.9.4.dev26",
+  "device": "cpu",
+  "dtype": "float64",
+  "before_next_refresh": {
+    "equal_predictions": 79,
+    "identical_points_and_weights": 1800
+  },
+  "continued": {
+    "equal_predictions": 79,
+    "identical_points_and_weights": 400,
+    "target_met": true
+  }
+}

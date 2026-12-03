@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev26
+
+- Choose curved adaptive quadrature splits from the directional variation of the equation that needs refinement. Reuse the fine-rule evaluations and keep the same embedded Gauss rules, volume weighting, and error tolerance. [Paired release replay](benchmarks/curved-quadrature/directional/README.md)
+
 ## 0.9.4.dev25
 
 - Use fixed and adaptive volume quadrature on ellipsoids, concentric shells, and their space-time extrusions. Check the curved geometry on resume and include it in quadrature reports. [Poisson and annulus examples](examples/curved_quadrature.py)

@@ -199,6 +199,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev26 preview** refines curved quadrature along the coordinate with the strongest residual variation. [Paired accuracy, loss, and timing results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/curved-quadrature/directional/README.md)
 - **0.9.4.dev25 preview** adds fixed and adaptive volume quadrature on ellipsoids, concentric shells, and space-time extrusions. Run `nexde demo ellipsoid-poisson` to fit a PDE with an exact curved boundary. [Python examples](https://github.com/Lakshay-13/NeXDE/blob/main/examples/curved_quadrature.py)
 - **0.9.4.dev24 preview** fuses higher-order tanh derivatives for eager Metal fits. Across 21 matched pairs, warm fit time fell 20.1% at the median with identical model and Adam state. [Installed timings, losses, and misses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/eager-derivatives/README.md)
 - **0.9.4.dev23 preview** adds diagonal mass adaptation for HMC and NUTS on inverse problems with parameters at different scales. Enable it through Python, JSON, or MCP. [Sampling API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#sample-a-bayesian-posterior) · [Runnable inverse ODE request](https://github.com/Lakshay-13/NeXDE/blob/main/examples/bayesian_diagonal.json)

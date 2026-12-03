@@ -211,6 +211,41 @@ def test_curved_cubature_shell_projection_matches_physical_loss_and_resume(tmp_p
     assert full.report["adaptation"] == resumed.report["adaptation"]
 
 
+@pytest.mark.parametrize("direction", ("radial", "azimuth"))
+def test_curved_cubature_refines_an_anisotropic_shell_peak(direction):
+    inner = .45
+    shell = {"type": "difference", "left": {"type": "ball", "center": [0, 0], "radius": 1.},
+             "right": {"type": "ball", "center": [0, 0], "radius": inner}}
+    if direction == "radial":
+        center, rate = .64, 1700.
+        forcing = f"exp(-{rate}*(x*x+y*y-{center})**2)"
+
+        def radial_moment(power):
+            scale = math.sqrt(power*rate)
+            return math.sqrt(math.pi)*(math.erf(scale*(1-center)) -
+                                       math.erf(scale*(inner**2-center))) / (2*scale*(1-inner**2))
+
+        mean, square = radial_moment(1), radial_moment(2)
+    else:
+        forcing = "(y*y/(x*x+y*y))**16"
+        mean, square = math.comb(32, 16)/2**32, math.comb(64, 32)/2**64
+    limit = 600 if direction == "radial" else 900
+    fit = solve({"version": 1, "coordinates": {"x": [-1, 1], "y": [-1, 1]}, "geometry": shell,
+                 "equations": f"u-{forcing}",
+                 "train_generator": {"type": "gauss_legendre", "shape": [7, 13]},
+                 "reference": str(mean), "validation_generator": {"type": "gauss_legendre", "shape": [19, 23]},
+                 "training": {"hidden": [], "optimizer": "lbfgs", "steps": 40, "adaptive_every": 10,
+                              "seed": 108453, "adaptive_quadrature": {"max_points": limit, "rtol": .001}}})
+    region = fit.report["adaptation"]["quadrature"]["last_refresh"]["regions"]["residual"]
+    assert region["target_met"] and 100 < region["points"] <= limit
+    assert region["evaluations"] == (2*region["cells"] - region["initial_cells"])*(3**2 + 5**2)
+    assert region["mean_squared_residual"][0] == pytest.approx(square-mean**2, rel=.001)
+    assert fit.report["final_training_loss"] == pytest.approx(square-mean**2, rel=.001)
+    angle = np.arange(79)*(2*np.pi/79)
+    points = .8*np.column_stack((np.cos(angle), np.sin(angle)))
+    np.testing.assert_allclose(fit(points), mean, rtol=.001)
+
+
 def test_curved_checkpoint_rejects_a_changed_map_with_the_same_initial_rows(tmp_path):
     options = {"steps": 6, "adaptive_every": 3, "hidden": [], "interior": 4, "seed": 612,
                "adaptive_quadrature": {"max_points": 225}}

@@ -2,6 +2,7 @@
 
 from collections import deque
 from dataclasses import dataclass
+from functools import lru_cache
 from math import isfinite
 from numbers import Real
 
@@ -61,21 +62,43 @@ class _Cell:
     estimate: np.ndarray
     difference: np.ndarray
     mass_difference: float
+    fine_values: np.ndarray | None
 
 
-def _bisect(lo, hi):
-    axis = np.argmax(hi - lo)
+def _bisect(lo, hi, axis=None):
+    if axis is None:
+        axis = np.argmax(hi - lo)
     middle = .5*(hi[axis] + lo[axis])
     upper, lower = hi.copy(), lo.copy()
     upper[axis] = lower[axis] = middle
     return (lo, upper), (lower, hi)
 
 
+@lru_cache(maxsize=16)
+def _legendre_tail(order):
+    nodes, weights = _unit_gauss(order)
+    return (weights[:, None] * np.polynomial.legendre.legvander(2*nodes - 1, order - 1)[:, -2:]).T
+
+
+def _refinement_axis(cell, equation, physical_mean, fine_weights, order):
+    # Removing the global mean accounts for the volume in a normalized integral.
+    mapped = (cell.fine_values[:, equation] - physical_mean) * (cell.weights / fine_weights)
+    dimensions = len(cell.lo)
+    tensor = mapped.reshape((order,) * dimensions)
+    modes = _legendre_tail(order)
+    variation = [np.abs(np.tensordot(modes, tensor, axes=(1, axis))).mean()
+                 for axis in range(dimensions)]
+    if max(variation) <= 32*np.finfo(float).eps*np.max(np.abs(mapped)):
+        return None
+    return int(np.argmax(variation))
+
+
 def _refine_box(bounds, integrand, settings, mapping=None):
     dimensions = len(bounds)
     fine_count = settings._fine_count(dimensions)
     coarse_nodes, coarse_weights = _tensor_rule(settings.order, dimensions)
-    fine_nodes, fine_weights = _tensor_rule(settings.order + 2, dimensions)
+    fine_order = settings.order + 2
+    fine_nodes, fine_weights = _tensor_rule(fine_order, dimensions)
     nodes = np.concatenate((coarse_nodes, fine_nodes))
     limit = settings.max_points // fine_count
     low, high = bounds.T
@@ -108,7 +131,9 @@ def _refine_box(bounds, integrand, settings, mapping=None):
                 mass_difference = weights.sum() - lower.sum()
             low_rule = lower @ data[:count]
             high_rule = weights @ data[count:]
-            result.append(_Cell(lo, hi, coordinates[count:], weights, high_rule, high_rule-low_rule, mass_difference))
+            fine_values = data[count:] if mapping is not None else None
+            result.append(_Cell(lo, hi, coordinates[count:], weights, high_rule, high_rule-low_rule,
+                                mass_difference, fine_values))
         return result
 
     initial_cells = settings.min_cells or min(4, limit)
@@ -140,7 +165,11 @@ def _refine_box(bounds, integrand, settings, mapping=None):
             break
         index = max(range(len(leaves)), key=lambda i: np.max(cell_errors[i]/tolerance))
         cell = leaves[index]
-        leaves[index:index+1] = evaluate(_bisect(cell.lo, cell.hi))
+        axis = None
+        if mapping is not None:
+            equation = int(np.argmax(cell_errors[index]/tolerance))
+            axis = _refinement_axis(cell, equation, estimate[equation], fine_weights, fine_order)
+        leaves[index:index+1] = evaluate(_bisect(cell.lo, cell.hi, axis))
     batch = SampleBatch(np.concatenate([c.points for c in leaves]),
                         weights=np.concatenate([c.weights for c in leaves]))
     return batch, {"points": len(batch.points), "cells": len(leaves), "initial_cells": initial_cells,
