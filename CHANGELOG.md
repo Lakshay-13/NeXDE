@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev11
+
+- Apply joint readout refinement to weak forms, integral and fractional equations, paired conditions, and stochastic moments. The optimizer differentiates the supplied row operators and retains the original weighted MSE. Sum contributions from repeated references to the same field or coefficient. [Readout API](docs/python.md#refine-a-fitted-models-readout)
+
 ## 0.9.4.dev10
 
 - Add a readout optimizer that jointly refines the final dense layer and physical coefficients on fixed MSE residuals. It uses NeXDE's coordinate derivatives and retains the hidden layers. [Python and CLI](docs/python.md#refine-a-fitted-models-readout)

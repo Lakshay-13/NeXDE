@@ -411,8 +411,12 @@ class EquationGraph:
             raise ValueError("a row operator must act on an expression with one value per input row")
         if node.op == "repeat_rows":
             shape = rows, node.value
-            return ((lambda x: xp.broadcast_to(x[:, None], shape).reshape(-1),
-                     lambda x: xp.sum(x.reshape(shape), axis=1)), rows*node.value)
+
+            def repeat(x):
+                tail = x.shape[1:]
+                return xp.broadcast_to(x[:, None], (*shape, *tail)).reshape((rows*node.value, *tail))
+
+            return ((repeat, lambda x: xp.sum(x.reshape(shape), axis=1)), rows*node.value)
         if node.op in ("side", "select"):
             if node.op == "side":
                 if not paired or rows != cloud_size:
@@ -437,8 +441,13 @@ class EquationGraph:
             return ((lambda x: weights @ x, lambda x: weights.T @ x), weights.shape[0])
         if rows != weights.shape[0]*weights.shape[1]:
             raise ValueError("quadrature inputs need one contiguous block of rows per integral")
-        return ((lambda x: xp.sum(weights * x.reshape(weights.shape), axis=1),
-                 lambda x: (weights * x[:, None]).reshape(-1)), weights.shape[0])
+
+        def integrate(x):
+            tail = x.shape[1:]
+            scales = weights.reshape(weights.shape + (1,) * len(tail))
+            return xp.sum(scales * x.reshape((*weights.shape, *tail)), axis=1)
+
+        return ((integrate, lambda x: (weights * x[:, None]).reshape(-1)), weights.shape[0])
 
     def values(self, jet, coefficients=None):
         values = list(self.fixed)
@@ -456,6 +465,35 @@ class EquationGraph:
             elif self.active[i]:
                 values[i] = _evaluate(node, tuple(values[j] for j in args), self.xp)
         return values
+
+    def tangents(self, values, field_columns, coefficient_columns):
+        """Propagate one column per parameter through the bound residual graph."""
+        columns = [None] * len(self.nodes)
+        for i, (node, args) in enumerate(self.nodes):
+            if not self.active[i]:
+                continue
+            if self.slots[i] is not None:
+                columns[i] = field_columns(*self.slots[i])
+            elif i in self.parameter_slots:
+                columns[i] = coefficient_columns(self.parameter_slots[i], self.row_counts[i])
+            elif i in self.maps:
+                columns[i] = self.maps[i][0](columns[args[0]])
+            else:
+                args_values = tuple(values[j] for j in args)
+                shared = (node.value.partials(self.xp, args_values, values[i])
+                          if node.op == "custom" and node.value.partials is not None else None)
+                for k, arg in enumerate(args):
+                    if columns[arg] is None:
+                        continue
+                    slope = shared[k] if shared is not None else _partial(node, k, args_values, values[i], self.xp)
+                    if getattr(slope, "ndim", 0):
+                        slope = slope[:, None]
+                    part = slope * columns[arg]
+                    columns[i] = part if columns[i] is None else columns[i] + part
+                rows = self.row_counts[i]
+                if columns[i].shape[0] != rows:
+                    columns[i] = self.xp.broadcast_to(columns[i], (rows, columns[i].shape[1]))
+        return columns[self.root]
 
     def gradients(self, initial, values, *, per_row_coefficients=False):
         adjoints = [None] * len(self.nodes)

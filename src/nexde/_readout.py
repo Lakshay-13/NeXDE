@@ -89,9 +89,10 @@ class _DampedQR:
 class ReadoutLeastSquares:
     """Keep the hidden layers fixed and jointly refine the output and PDE coefficients."""
 
-    def __init__(self, model, groups, compiled):
+    def __init__(self, model, groups, compiled, *, projected=()):
         self.model = model
         self.groups = groups
+        self.projected = projected
         self.backend = model.backend
         self.xp = self.backend.xp
         self.compiled = compiled
@@ -102,14 +103,15 @@ class ReadoutLeastSquares:
         self.weight_size = math.prod(self.weight_shape)
         self.bias_end = self.weight_size + self.weight_shape[1]
         self.coefficient_count = len(model.coefficient_names)
+        self.column_count = self.bias_end + self.coefficient_count
         self._basis = None
         self._hidden = None
         self._qr = None
-        if any(term.loss_function != "mse" or
-               any(graph.maps or any(node.op == "custom" for node, _ in graph.nodes)
-                   for graph in term.graphs)
-               for group in groups for term in group.terms):
-            raise ValueError("the readout optimizer requires built-in pointwise MSE residuals")
+        self._column_indices = None
+        terms = [term for group in groups for term in group.terms] + [group.term for group in projected]
+        if any(term.loss_function != "mse" for term in terms):
+            raise ValueError("the readout optimizer requires MSE residuals")
+        self._needs_row_columns = bool(projected) or any(graph.maps for term in terms for graph in term.graphs)
 
     def _prepare(self, parameters):
         start = self.readout_start
@@ -129,6 +131,10 @@ class ReadoutLeastSquares:
         self.backend.evaluate(tuple(features for _, features in basis))
         self._basis = tuple(basis)
         self._hidden = hidden
+        if self._needs_row_columns and self._column_indices is None:
+            self._column_indices = self.backend.array(np.arange(self.column_count))
+            self._component_indices = self.backend.array(np.arange(self.weight_shape[1]))
+            self.backend.evaluate(self._column_indices, self._component_indices)
 
     def _split(self, vector):
         weights = vector[:self.weight_size].reshape(self.weight_shape)
@@ -138,7 +144,9 @@ class ReadoutLeastSquares:
 
     def _columns(self, term, features, jets, graph, values, residual):
         xp = self.xp
-        parts = dict(graph.gradients(xp.ones_like(residual), values, per_row_coefficients=True))
+        parts = {}
+        for slot, partial in graph.gradients(xp.ones_like(residual), values, per_row_coefficients=True):
+            parts[slot] = parts[slot] + partial if slot in parts else partial
         zero = xp.zeros_like(residual)
         bars = xp.stack([xp.stack([parts.get((slot, output), zero) for output in range(jets.shape[-1])], axis=1)
                          for slot in range(jets.shape[0])])
@@ -150,13 +158,44 @@ class ReadoutLeastSquares:
             columns += (xp.stack([parts.get((None, k), zero) for k in range(self.coefficient_count)], axis=1),)
         return xp.concatenate(columns, axis=1)
 
+    def _row_columns(self, term, features, graph, values):
+        xp = self.xp
+        offset = 0 if features is None else self.bias_end
+
+        def field_columns(slot, component):
+            design = features[slot] if term.transform is None else term.transform.feature_tangent(
+                features, component, slot)
+            mask = self._component_indices == component
+            weights = (design[:, :-1, None] * mask).reshape((-1, self.weight_size))
+            columns = (weights, design[:, -1:] * mask)
+            if self.coefficient_count:
+                zero = xp.zeros_like(self._column_indices[self.bias_end:])
+                columns += (xp.broadcast_to(zero, (design.shape[0], self.coefficient_count)),)
+            return xp.concatenate(columns, axis=1)
+
+        def coefficient_columns(index, rows):
+            which = (self._column_indices == offset + index) * xp.ones_like(self._column_indices)
+            return xp.broadcast_to(which, (rows, self.column_count))
+
+        return graph.tangents(values, field_columns, coefficient_columns)
+
+    def _inputs(self, vector):
+        weights, bias, coefficients = self._split(vector)
+        for term, features in self._basis:
+            raw = affine(features, weights, bias, self.xp)
+            jets = term.transform.forward(raw) if term.transform is not None else raw
+            yield term, features, jets, coefficients
+        for group in self.projected:
+            yield group.term, None, group.jet, vector
+
     def _residual_system(self, vector, linearize):
         xp = self.xp
-        weights, bias, coefficients = self._split(vector)
         residuals, matrices = [], []
-        for term, features in self._basis:
-            raw = affine(features, weights, bias, xp)
-            jets = term.transform.forward(raw) if term.transform is not None else raw
+        for term, features, jets, coefficients in self._inputs(vector):
+            design = None
+            if linearize and features is not None and any(graph.maps for graph in term.graphs):
+                bias = xp.concatenate((xp.ones_like(features[:1, :, :1]), xp.zeros_like(features[1:, :, :1])), axis=0)
+                design = xp.concatenate((features, bias), axis=2)
             for graph in term.graphs:
                 values = graph.values(jets, coefficients)
                 residual = values[graph.root]
@@ -168,7 +207,10 @@ class ReadoutLeastSquares:
                     scales = xp.sqrt(term.weight * term.sample_weights)
                 residuals.append(scales * residual)
                 if linearize:
-                    columns = self._columns(term, features, jets, graph, values, residual)
+                    if features is None or graph.maps:
+                        columns = self._row_columns(term, design, graph, values)
+                    else:
+                        columns = self._columns(term, features, jets, graph, values, residual)
                     matrices.append(scales[:, None] * columns)
         return xp.concatenate(residuals), xp.concatenate(matrices, axis=0) if linearize else None
 

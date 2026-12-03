@@ -1,5 +1,6 @@
 """Fit manufactured weak, integral, and fractional problems using the Python API."""
 
+import argparse
 import json
 import math
 
@@ -10,7 +11,8 @@ from nexde import (Box, Ellipsoid, HardConstraint, MLP, Term, Trainer, caputo,
                      linear, residual_values, volterra)
 
 
-def fit_examples(device: str = "cpu", dtype: str | None = None, compile: bool | None = None) -> dict[str, float]:
+def fit_examples(device: str = "cpu", dtype: str | None = None, compile: bool | None = None,
+                 *, optimizer: str = "lbfgs") -> dict[str, float]:
     x, u = coordinate(0), field()
     validation = np.linspace(.03, .98, 31)[:, None]
     training = np.linspace(.02, .94, 18)[:, None]
@@ -19,7 +21,7 @@ def fit_examples(device: str = "cpu", dtype: str | None = None, compile: bool | 
     def fit(name, term, reference, factor=None, points=validation):
         constraints = () if factor is None else (HardConstraint(0, 0, factor),)
         network = MLP((1, 1), device=device, dtype=dtype, hard_constraints=constraints)
-        Trainer(network, [term], optimizer="lbfgs", compile=compile).fit(24)
+        Trainer(network, [term], optimizer=optimizer, compile=compile).fit(24)
         errors[name] = float(np.linalg.norm(network.predict(points) - reference) / np.linalg.norm(reference))
 
     nodes, weights = np.polynomial.legendre.leggauss(12)
@@ -47,7 +49,7 @@ def fit_examples(device: str = "cpu", dtype: str | None = None, compile: bool | 
 
 
 def fit_inverse_order(device: str = "cpu", dtype: str | None = None, compile: bool | None = None,
-                      *, reduction: str = "centered") -> dict[str, float]:
+                      *, reduction: str = "centered", optimizer: str = "lbfgs") -> dict[str, float]:
     """Recover the order of a spatial fractional equation from field observations."""
     x, y, u = coordinate(0), coordinate(1), field()
     alpha = 1 + 1/(1 + exp(-coefficient("raw_order")))
@@ -68,7 +70,7 @@ def fit_inverse_order(device: str = "cpu", dtype: str | None = None, compile: bo
     network = MLP((2, 1), device=device, dtype=dtype, parameters=(np.zeros((2, 1)), [.8]),
                   coefficients={"raw_order": -.5}, hard_constraints=(HardConstraint(0, 0, envelope),))
     trainer = Trainer(network, [Term(*equation(training)), Term(observations, u-observed_u, weight=10)],
-                      optimizer="lbfgs", compile=compile)
+                      optimizer=optimizer, compile=compile)
     trainer.fit(25)
     recovered = 1 + 1/(1 + math.exp(-network.coefficients["raw_order"]))
     reference = (1-np.square(held_out).sum(axis=1))**1.75
@@ -79,4 +81,9 @@ def fit_inverse_order(device: str = "cpu", dtype: str | None = None, compile: bo
 
 
 if __name__ == "__main__":
-    print(json.dumps({**fit_examples(), "fractional_inverse": fit_inverse_order()}, allow_nan=False))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--device", default="cpu")
+    parser.add_argument("--optimizer", choices=("lbfgs", "readout"), default="lbfgs")
+    args = parser.parse_args()
+    options = {"device": args.device, "optimizer": args.optimizer}
+    print(json.dumps({**fit_examples(**options), "fractional_inverse": fit_inverse_order(**options)}, allow_nan=False))

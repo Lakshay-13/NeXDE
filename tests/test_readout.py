@@ -1,12 +1,16 @@
 """Check joint readout and physical coefficient refinement."""
 
 import json
+import math
+from pathlib import Path
+import runpy
 
 import numpy as np
 import pytest
 from jsonschema import Draft202012Validator
 
-from nexde import MLP, Term, Trainer, capabilities, coefficient, device_info, example, field, solve
+from nexde import (HardConstraint, MLP, Term, Trainer, capabilities, coefficient, coordinate,
+                   device_info, example, field, left, linear, operation, quadrature, right, select, solve, volterra)
 from nexde.cli import main
 from nexde.tooling import fit_and_predict, fit_predict_schema
 
@@ -28,7 +32,8 @@ def test_readout_fits_coupled_inverse_fields(device):
 def test_readout_linearizes_weighted_residuals_with_nonlinear_coefficients():
     points = np.linspace(.07, .94, 23)[:, None]
     u = field()
-    terms = (Term(points, u.d(0) - coefficient("rate")**2),
+    rate_square = coefficient("rate") * coefficient("rate")
+    terms = (Term(points, u.d(0) + field().d(0) - 2*rate_square),
              Term(points, u - (1 + 2.25*points[:, 0]), weight=3.,
                   sample_weights=np.arange(1., 24.)))
     model = MLP((1, 1), coefficients={"rate": .8}, seed=7)
@@ -45,6 +50,68 @@ def test_readout_linearizes_weighted_residuals_with_nonlinear_coefficients():
     assert trainer.loss() < 1e-18
     assert model.coefficients["rate"] == pytest.approx(1.5, abs=1e-9)
     np.testing.assert_allclose(model.predict(points), 1 + 2.25*points, atol=1e-9)
+
+
+def test_readout_linearizes_mapped_residual_rows_with_hard_constraints():
+    points = np.linspace(.04, .91, 8)[:, None]
+    x, u, v = coordinate(0), field(), field(1)
+    model = MLP((1, 2), seed=5, coefficients={"rate": .8},
+                hard_constraints=(HardConstraint(0, 1 - x, x*(1 - x)),))
+    squared = operation("square", lambda xp, arg: arg**2, lambda xp, index, args, result: 2*args[0], v)
+    a = quadrature(left(u.d(0)*squared + coefficient("rate")*u), [[1., -.3], [.1, 1.7]])
+    b = select(linear(right(u + v), [[1., 1., -1., .5]]) + left(x), 1, 3)
+    terms = (Term(points, a - b, paired=True, sample_weights=[1., 4.], weight=2.),)
+    trainer = Trainer(model, terms, optimizer="readout")
+    probe = trainer._readout
+    probe._prepare(model.parameters)
+    parameters = np.concatenate([array.reshape(-1) for array in model._state()])
+    residual, jacobian = probe._residual_system(parameters, True)
+    epsilon = 1e-5 * np.eye(len(parameters))
+    centered = [(probe._residual_system(parameters + delta, False)[0]
+                 - probe._residual_system(parameters - delta, False)[0]) / 2e-5 for delta in epsilon]
+    np.testing.assert_allclose(jacobian, np.column_stack(centered), atol=2e-10, rtol=2e-10)
+    loss, native = trainer.loss_and_gradient()
+    assert residual @ residual == pytest.approx(loss)
+    np.testing.assert_allclose(2*jacobian.T @ residual, np.concatenate([a.ravel() for a in native]),
+                               atol=2e-13, rtol=2e-13)
+
+
+@pytest.mark.parametrize("device", ("cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx", "cuda-xla"))
+def test_readout_fits_weak_integral_and_fractional_equations(device):
+    info = device_info(device)
+    if not info["available"]:
+        pytest.skip(info["message"])
+    examples = runpy.run_path(str(Path(__file__).resolve().parents[1] / "examples" / "nonlocal_equations.py"))
+    errors = examples["fit_examples"](device, optimizer="readout")
+    for name, value in errors.items():
+        assert value < (.012 if name == "fractional_laplacian" else 1e-5), (name, value)
+    inverse = examples["fit_inverse_order"](device, optimizer="readout")
+    assert inverse["order"] == pytest.approx(1.5, abs=.02)
+    assert inverse["field_relative_l2"] < .015
+    assert inverse["residual_rms"] < .06
+
+
+def test_readout_resume_with_volterra_residual(tmp_path):
+    points = np.linspace(.03, .96, 14)[:, None]
+    u, x = field(), coordinate(0)
+    grid = volterra(points, axis=0, lower=0)
+    terms = (Term(grid.points, grid.local(u) + grid.integral(u) - grid.local(x + x*x/2)),)
+
+    def trainer():
+        return Trainer(MLP((1, 1), seed=19), terms, optimizer="readout")
+
+    first = trainer()
+    first.fit(1)
+    path = tmp_path / "volterra.npz"
+    first.save(path)
+    resumed = Trainer.load(path, terms)
+    resumed.fit(4)
+    direct = trainer()
+    direct.fit(5)
+    assert resumed.iteration == direct.iteration
+    np.testing.assert_array_equal(resumed.model.predict(points), direct.model.predict(points))
+    testing = np.linspace(.02, .95, 11)[:, None]
+    np.testing.assert_allclose(resumed.model.predict(testing), testing, atol=1e-8)
 
 
 def test_readout_resume_preserves_damping_and_accepted_step_count(tmp_path):
@@ -107,5 +174,43 @@ def test_readout_is_available_in_json_and_cli(tmp_path, capsys):
     assert not schema.is_valid(request)
     with pytest.raises(ValueError, match="fixed MSE"):
         solve(problem)
-    with pytest.raises(ValueError, match="pointwise MSE"):
+    with pytest.raises(ValueError, match="requires MSE"):
         Trainer(MLP((1, 1)), (Term([[0]], field(), loss="mae"),), optimizer="readout")
+
+
+def test_readout_fits_periodic_pde_from_json(tmp_path, capsys):
+    problem = example("periodic")
+    problem["features"] = ["cos(2*pi*x)", "sin(2*pi*x)"]
+    problem["training"].update(optimizer="readout", steps=8, hidden=[])
+    points = [{"x": .23}, {"x": .64}]
+    request = {"problem": problem, "points": points}
+    Draft202012Validator(fit_predict_schema()).validate(request)
+    path = tmp_path / "periodic.json"
+    path.write_text(json.dumps(request))
+    assert main(["fit-predict", str(path)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["values"] == fit_and_predict(**request)["values"]
+    assert result["report"]["validation"]["target_met"]
+    np.testing.assert_allclose(result["values"], [[math.cos(2*math.pi*p["x"])] for p in points], atol=1e-8)
+
+
+def test_readout_refines_stochastic_moments_from_a_warm_start(tmp_path, capsys):
+    problem = example("stochastic-moments")
+    warm = solve(problem, optimizer="adam", lr=.015, steps=100)
+    assert warm.report["validation"]["target_met"] is False
+    problem["training"].update(optimizer="readout", steps=18)
+    problem["coefficients"] = warm.model.coefficients
+    warm_path = tmp_path / "warm.npz"
+    warm.save(warm_path)
+    path = tmp_path / "moments.json"
+    path.write_text(json.dumps(problem))
+    assert main(["solve", str(path), "--warm-start", str(warm_path)]) == 0
+    report = json.loads(capsys.readouterr().out)
+    fit = solve(problem, warm_start=warm)
+    coefficients = report["coefficients"]
+    assert coefficients == fit.model.coefficients
+    assert coefficients["mu"] == pytest.approx(.27, abs=4e-4)
+    assert math.exp(coefficients["log_sigma"]) == pytest.approx(.18, abs=4e-4)
+    t, w = .34, -.4
+    expected = 1 + .27*t + (.36*math.sqrt(2)/math.pi)*w*math.sin(math.pi*t/2)
+    assert fit([[t, w]])[0, 0] == pytest.approx(expected, abs=3e-4)

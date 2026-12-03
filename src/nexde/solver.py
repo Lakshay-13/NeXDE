@@ -1309,9 +1309,11 @@ class Trainer:
         compile_gradient = self.compiled and self.optimizer == "lbfgs"
         self._evaluate_loss_gradient = self.backend.compile(self._loss_and_gradient, compile_gradient)
         if self.optimizer == "readout":
-            if any(type(group) is not _TermGroup for group in self.groups):
-                raise ValueError("the readout optimizer requires built-in pointwise MSE residuals")
-            self._readout = ReadoutLeastSquares(self.model, self.groups, self.compiled)
+            ordinary = tuple(group for group in self.groups if type(group) is _TermGroup)
+            fractional = tuple(group for group in self.groups if type(group) is _AffineFractionalTerm)
+            if len(ordinary) + len(fractional) != len(self.groups):
+                raise ValueError("the readout optimizer requires dense MSE residuals")
+            self._readout = ReadoutLeastSquares(self.model, ordinary, self.compiled, projected=fractional)
             return
         if self.optimizer == "lbfgs":
             evaluator = self._evaluate_loss_gradient

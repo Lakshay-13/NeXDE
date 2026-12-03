@@ -140,6 +140,14 @@ class BoundConstraints:
             columns.append(value)
         return self.xp.stack(columns, axis=-1)
 
+    def feature_tangent(self, features, component, slot):
+        """Apply the homogeneous part of the output constraint to feature columns."""
+        fixed = self.constraints.get(component)
+        if fixed is None or slot not in fixed[2]:
+            return features[slot]
+        _, factor, _ = fixed
+        return sum(c * factor[a][..., None] * features[b] for a, b, c in self.rules[slot])
+
     def pullback(self, adjoint):
         columns = []
         for component in range(adjoint.shape[-1]):
