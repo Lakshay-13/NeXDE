@@ -1,6 +1,6 @@
 # NeXDE artwork
 
-The two accent colors come from NextGenAI School’s dark theme. The NeXDE monogram uses the accents for its two field traces. [NextGenAI School](https://www.nextgenaischool.in/explorer)
+The Triangle Mesh logo uses mint for the outer triangle and lavender for its interior cells. The two accent colors come from NextGenAI School’s dark theme. [NextGenAI School](https://www.nextgenaischool.in/explorer)
 
 | Color | Hex |
 |---|---|

@@ -1,6 +1,6 @@
 # NeXDE
 
-![NeXDE banner showing both coupled heat fields](https://raw.githubusercontent.com/Lakshay-13/NeXDE/main/assets/brand/banner.png)
+![NeXDE Triangle Mesh logo with two coupled heat fields](https://raw.githubusercontent.com/Lakshay-13/NeXDE/main/assets/brand/banner.png)
 
 **Physics-informed neural solvers with native differentiation for CPU, Apple Metal, and NVIDIA CUDA.**
 

@@ -1,20 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="logo-title">
-  <title id="logo-title">NeXDE monogram</title>
+  <title id="logo-title">NeXDE Triangle Mesh</title>
   <defs>
     <linearGradient id="case" x2="1" y2="1" gradientUnits="objectBoundingBox">
       <stop stop-color="#0a1020"/>
       <stop offset="1" stop-color="#050711"/>
     </linearGradient>
-    <linearGradient id="field" x1="57" y1="101" x2="199" y2="155" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#77e9df"/>
-      <stop offset="1" stop-color="#c7adff"/>
-    </linearGradient>
   </defs>
   <rect x="6" y="6" width="244" height="244" rx="56" fill="url(#case)" stroke="#c7adff" stroke-opacity=".26" stroke-width="2"/>
-  <path d="M56 176V91C56 74 74 67 86 79L170 175C182 188 200 181 200 164V80"
-        fill="none" stroke="url(#field)" stroke-width="19" stroke-linecap="round"/>
-  <path d="M88 149H98C109 149 115 142 124 135M133 121C142 114 148 107 159 107H168"
-        fill="none" stroke="url(#field)" stroke-width="7" stroke-linecap="round" opacity=".76"/>
-  <circle cx="56" cy="176" r="4.5" fill="#f5f7ff"/>
-  <circle cx="200" cy="80" r="4.5" fill="#f5f7ff"/>
+  <g transform="translate(29 25) scale(2.25)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M44 17L75 70H13Z" stroke="#77e9df" stroke-width="5"/>
+    <path d="M28.5 43.5H59.5L44 70Z" stroke="#c7adff" stroke-width="4.3"/>
+  </g>
 </svg>
