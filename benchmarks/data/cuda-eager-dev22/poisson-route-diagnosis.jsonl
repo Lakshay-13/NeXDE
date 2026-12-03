@@ -1,0 +1,10 @@
+{"mode": "current", "seed": 19, "loss": 0.0006339448736980557, "error": 0.0013543033945331378, "target_met": true}
+{"mode": "current", "seed": 27, "loss": 0.0069721769541502, "error": 0.022211246814534718, "target_met": false}
+{"mode": "general-residual", "seed": 19, "loss": 0.0006339448736980557, "error": 0.0013543033945331378, "target_met": true}
+{"mode": "general-residual", "seed": 27, "loss": 0.0069721769541502, "error": 0.022211246814534718, "target_met": false}
+{"mode": "general-activation", "seed": 19, "loss": 0.0006211454165168107, "error": 0.0005314454190296648, "target_met": true}
+{"mode": "general-activation", "seed": 27, "loss": 0.0008263476775027812, "error": 0.00023801308839464604, "target_met": true}
+{"mode": "both-ordinary", "seed": 19, "loss": 0.0006211454165168107, "error": 0.0005314454190296648, "target_met": true}
+{"mode": "both-ordinary", "seed": 27, "loss": 0.0008263476775027812, "error": 0.00023801308839464604, "target_met": true}
+{"mode": "sequential-native", "seed": 19, "loss": 0.0006339448736980557, "error": 0.0013543033945331378, "target_met": true}
+{"mode": "sequential-native", "seed": 27, "loss": 0.0069721769541502, "error": 0.022211246814534718, "target_met": false}

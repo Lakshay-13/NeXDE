@@ -3,10 +3,11 @@
 import numpy as np
 import pytest
 
-from nexde import HardConstraint, MLP, Term, Trainer, coordinate, device_info, field
+from nexde import HardConstraint, MLP, Term, Trainer, coordinate, device_info, example, field, solve
 
 
-def test_cuda_affine_mse_matches_weighted_mixed_jet_pullback():
+@pytest.mark.parametrize("compiled", [True, False])
+def test_cuda_affine_mse_matches_weighted_mixed_jet_pullback(compiled, monkeypatch):
     if not device_info("cuda-mlx")["available"]:
         pytest.skip("requires the MLX CUDA runtime and GPU")
 
@@ -25,8 +26,11 @@ def test_cuda_affine_mse_matches_weighted_mixed_jet_pullback():
         return MLP((2, 12, 12, 2), device="cuda-mlx", dtype="float32", seed=321,
                    hard_constraints=constraints)
 
-    reference = Trainer(model(), terms, compile=False)
-    candidate = Trainer(model(), terms, compile=True)
+    with monkeypatch.context() as ordinary:
+        ordinary.setattr("nexde._cuda_affine_mse.bind_affine_mse", lambda *a: None)
+        reference = Trainer(model(), terms, compile=False)
+    candidate = Trainer(model(), terms, compile=compiled)
+    assert candidate.compiled is compiled
     assert all(group.affine_mse is not None for group in candidate.groups)
     expected_loss, expected_gradients = reference.loss_and_gradient()
     loss, gradients = candidate.loss_and_gradient()
@@ -44,3 +48,46 @@ def test_cuda_affine_mse_matches_weighted_mixed_jet_pullback():
     candidate.replace_terms(nonlinear)
     assert all(group.affine_mse is None for group in candidate.groups)
     assert np.isfinite(candidate.loss_and_gradient()[0])
+
+
+def test_cuda_eager_affine_residual_reuses_packaged_kernel_and_resumes(tmp_path, monkeypatch):
+    if not device_info("cuda-mlx")["available"]:
+        pytest.skip("requires the MLX CUDA runtime and GPU")
+
+    u = field()
+    points = np.random.default_rng(54).uniform(.05, .95, (25, 3)).astype(np.float32)
+    terms = (Term(points, u.d(0, 0) - u + .3),
+             Term(points[:13], u.d(0, 1) + u.d(0, 2) + u.d(1, 1) - u))
+    model = MLP((3, 8, 8, 1), device="cuda-mlx", seed=451)
+
+    def unexpected_compile(*args, **kwargs):
+        pytest.fail("the eager CUDA solve tried to compile a NeXDE graph or generated kernel")
+
+    monkeypatch.setattr(model.backend.xp.fast, "cuda_kernel", unexpected_compile)
+    monkeypatch.setattr(model.backend.xp, "compile", unexpected_compile)
+    trainer = Trainer(model, terms, compile=False)
+    assert all(group.accelerator is None for group in trainer.groups)
+    assert all(group.affine_mse is not None for group in trainer.groups)
+    trainer.fit(9, record_every=9)
+    checkpoint = tmp_path / "cuda-eager.npz"
+    trainer.save(checkpoint)
+    resumed = Trainer.load(checkpoint, terms, device="cuda-mlx", compile=False)
+    assert resumed.iteration == 9
+    assert not resumed.compiled
+    for fit in (trainer, resumed):
+        fit.fit(11, record_every=11)
+    np.testing.assert_allclose(trainer.model.predict(points), resumed.model.predict(points), rtol=1e-6, atol=2e-7)
+
+
+def test_cuda_eager_poisson_retains_accuracy_at_the_public_budget(monkeypatch):
+    if not device_info("cuda-mlx")["available"]:
+        pytest.skip("requires the MLX CUDA runtime and GPU")
+
+    options = {"device": "cuda-mlx", "compile": False, "seed": 27}
+    with monkeypatch.context() as ordinary:
+        ordinary.setattr("nexde._cuda_affine_mse.bind_affine_mse", lambda *a: None)
+        reference = solve(example("poisson"), **options)
+    result = solve(example("poisson"), **options)
+    assert result.report["validation"]["target_met"]
+    np.testing.assert_allclose(result.report["validation"]["relative_l2_error"],
+                               reference.report["validation"]["relative_l2_error"], rtol=.05, atol=2e-4)

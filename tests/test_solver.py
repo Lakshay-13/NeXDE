@@ -526,7 +526,7 @@ def test_metal_fit_reports_nonfinite_loss_at_requested_iteration():
 
 
 @pytest.mark.parametrize("device", ["metal", "cuda-mlx"])
-def test_gpu_kernel_fusion_matches_eager_for_distinct_stencils(device):
+def test_gpu_kernel_fusion_matches_eager_for_distinct_stencils(device, monkeypatch):
     mx = pytest.importorskip("mlx.core")
     if device == "metal" and not mx.metal.is_available():
         pytest.skip("no live Apple Metal device")
@@ -542,7 +542,9 @@ def test_gpu_kernel_fusion_matches_eager_for_distinct_stencils(device):
     ]
     model = MLP((3, 7, 5, 2), seed=914, device=device)
     fused = Trainer(model, terms)
-    eager = Trainer(model, terms, compile=False)
+    with monkeypatch.context() as unfused:
+        unfused.setattr("nexde._cuda_affine_mse.bind_affine_mse", lambda *args: None)
+        eager = Trainer(model, terms, compile=False)
     assert [g.accelerator is not None for g in fused.groups] == [True, True, True, False]
     assert all(g.accelerator is None for g in eager.groups)
     assert fused.groups[0].accelerator is not fused.groups[1].accelerator

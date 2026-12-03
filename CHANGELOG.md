@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev22
+
+- Reuse the prebuilt CUDA affine-residual kernel in eager dense Adam fits and queue short update groups. Keep eager network derivatives in MLX array operations and preserve checkpoint and repeat behavior. [Matched eager timings and losses](benchmarks/experimental/cuda-affine-mse/eager-dev22.md)
+
 ## 0.9.4.dev21
 
 - Fuse the weighted residual and backward pass in compiled CUDA MLX Adam fits with eligible pointwise affine equations. Bind the fixed coefficients and hard-constraint factors during preparation. [CUDA development results and installed verification](benchmarks/experimental/cuda-affine-mse/README.md)

@@ -100,6 +100,8 @@ Run `nexde device-info --device metal` to check a route. An explicit GPU request
 
 With MLX 0.32.5 and later, NeXDE uses full float32 matrix multiplication within each fit and prediction. For older MLX versions on Metal, launch Python with `MLX_ENABLE_TF32=0` to request the same precision. [MLX numerical precision](https://ml-explore.github.io/mlx/build/html/usage/precision.html)
 
+On `cuda-mlx`, pass `compile=False` in Python or `--no-compile` on the CLI to skip graph compilation. Dense fits differentiate the network through MLX array operations and can use the wheel's packaged CUDA affine-residual kernel. [Python example](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#choose-cuda-compilation)
+
 ## What makes it fast
 
 The solver builds a derivative plan from the equations and propagates the required partials through the network. One native reverse pass accumulates the parameter gradients for the weighted residuals. The plan can fuse common derivatives into C++, Metal, and CUDA kernels and batch optimizer updates on compiled routes. Mesh operators batch the local stencil solves during preparation. On Linux CPU, message passing works on blocks of complete meshes to keep the intermediate arrays smaller. L-BFGS reuses the accepted value and gradient in a deterministic fit. JAX/XLA is available for CPU and CUDA, and MLX powers the Apple Metal route.
@@ -197,6 +199,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev22 preview** supports packaged affine-residual CUDA kernels with `compile=False` or `--no-compile`. Across seven cold-cache development workloads, it used 59.5% less fresh time than dev21's graph route and 17.2% less warm time than dev21's eager route. All paired final and target accuracy checks passed. [Times, losses, and installed wheel checks](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-affine-mse/eager-dev22.md)
 - **0.9.4.dev21 preview** binds fixed affine residuals once and evaluates the loss and its backward pass in one CUDA kernel. In a cold-cache development replay, the prototype used 46.2% less fresh time than the previous NeXDE solver across 39 matched pairs. [CUDA workloads, losses, accuracy, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-affine-mse/README.md)
 - **0.9.4.dev20 preview** reuses a compiled XLA graph for posterior prediction and evaluates hard constraints in that graph. Compared with dev19, the two NVIDIA CUDA XLA cases used 41.2–48.6% less time on the first call and 95.5–98.1% less time on repeated calls. [CPU and CUDA timings, accuracy, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/posterior-prediction/README.md#reusing-the-xla-prediction-graph)
 - **0.9.4.dev19 preview** evaluates dense posterior draws in bounded batches on XLA and MLX. Warm field prediction used 97.6–98.7% less time on the two Metal cases and 93.1–96.0% less on CUDA MLX. The prediction report includes first-call regressions on XLA. [Posterior benchmark](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/posterior-prediction/README.md)

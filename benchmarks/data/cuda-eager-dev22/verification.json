@@ -1,0 +1,58 @@
+{
+  "version": "0.9.4.dev22",
+  "verified_artifact_sha256": {
+    "nexde-0.9.4.dev22-cp312-cp312-linux_x86_64.whl": "95bb7178a5ed5fd1b7ce44242bdf0de5717b1ebd0e49d965121a223dabcee943",
+    "nexde-0.9.4.dev22-cp313-cp313-macosx_11_0_arm64.whl": "3afd06ccc38ed695f39a96448c59c35f766a5af5b69a8b42cbdab18c1fdb62af",
+    "nexde-0.9.4.dev22.tar.gz": "091a749bd7a3af214df62e40c6b2de39535443d2dd60af93eec2c041054ed22e"
+  },
+  "runtime_source_sha256": {
+    "solver.py": "842342f2eb6be7e6cd7b682b98fdda86f72386626233fac22f77b8679e12f062",
+    "_version.py": "6e10846a2fd1f44e494710ba432326d838d48ae208f357b916bbd567ba8813b0",
+    "_gpu_jets.py": "a3e43f9a852be18d6de3a4e507cddd89adb68d711b41100b924d40a32f68582c",
+    "_cuda_affine_mse.py": "c08d6239d0da5c47a671b6aacea541c16b0ed15d51b6ed04da7d50942ef83465",
+    "data/cuda_jets/nexde_affine_mse.ptx": "35a763255a8dee157d928a3f66e53435b981ae906fb935855beb343075026450"
+  },
+  "packaging": {
+    "twine_strict": true,
+    "pip_check": true,
+    "clean_sdist_coupled_heat_relative_l2": 0.0011558186051676546
+  },
+  "apple": {
+    "installed_tests": {
+      "passed": 419,
+      "skipped": 97
+    },
+    "devices": {
+      "cpu": {
+        "dtype": "float64",
+        "runtime": "numpy"
+      },
+      "metal": {
+        "dtype": "float32",
+        "runtime": "mlx"
+      }
+    }
+  },
+  "linux": {
+    "cuda_mlx_dtype": "float32",
+    "installed_targeted": {
+      "passed": 5,
+      "skipped": 1,
+      "deselected": 56
+    },
+    "serial_and_process_workers": [
+      1,
+      2
+    ],
+    "same_validation_as_dev21_eager": true,
+    "poisson_relative_l2": {
+      "19": 0.0005314454190296648,
+      "27": 0.00023801308839464604
+    }
+  },
+  "rejected_native_activation_draft": {
+    "seed": 27,
+    "relative_l2": 0.022211246814534718,
+    "wheel_sha256": "ab4dc0a48394022b04eae778b420287f5718b9365e6988d801ad5a5d40a52741"
+  }
+}

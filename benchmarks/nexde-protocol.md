@@ -104,6 +104,21 @@ python benchmarks/cold_cuda_nexde.py --wheel "$WHEEL" > nexde-cuda-cold.jsonl
 
 The affine-residual CUDA screen uses the same 13 workloads and three separate development seeds. Each process starts with an empty `MLX_PTX_CACHE_DIR` and the NVIDIA driver cache disabled. Both arms pay for their generated kernels and share the same fit and validation budgets. The record includes the number of files created in each MLX cache, the first training block, and host and GPU memory. [Screen method and results](experimental/cuda-affine-mse/README.md)
 
+### Frozen public eager CUDA replay
+
+The dev22 replay fixes `compile=False` for the primary CUDA MLX arm. The two inverse workloads use 200 eager Adam updates and 20 eager readout updates. The other 11 workloads keep the frozen Adam schedule. The run uses the existing 13 workloads, original three seeds, full float32, and the published held-out field and coefficient checks. It also measures the dev22 graph and CUDA XLA routes and the prior dev21 wheel. [Public-route development evidence](experimental/cuda-affine-mse/eager-dev22.md) · [Frozen workload manifest](target_suite.json)
+
+Each arm uses a fresh process with an empty MLX PTX cache and NVIDIA driver and JAX compilation caches disabled. The external controls include both MLX launch modes, compiled JAX JVP and jet derivatives, released PINNx, and released DeepXDE and NeuroDiffEq where the equation adapter is eligible. The inverse L-BFGS controls retain their shorter budget for the common-target clock. Select the fastest qualifying reference separately for each case, seed, and clock. The warm clock excludes the first synchronized block of each optimizer phase. The 15% threshold uses the same one-sided 95% upper ratio of 0.85 and requires the complete 39-pair roster. [Cached CUDA comparator replay](representative-dev17-cuda.md) · [Cold CUDA replay driver](experimental/cuda-affine-mse/replay_public_eager.py)
+
+```sh
+export CUDA_VISIBLE_DEVICES="$GPU_UUID"
+export CUDA_HOME="/usr/local/cuda-13.0"
+driver=benchmarks/experimental/cuda-affine-mse/replay_public_eager.py
+"$DEV22_PYTHON" "$driver" --reference "$DEV21_PYTHON" "$DEV21_WHEEL" \
+  --candidate "$DEV22_PYTHON" "$DEV22_WHEEL" --frozen --primary affine-eager > cuda-eager-frozen.jsonl
+"$DEV22_PYTHON" "$driver" --summary cuda-eager-frozen.jsonl
+```
+
 ## CUDA XLA route comparison
 
 The CUDA XLA comparison fixes one small Poisson ODE and one 4,096-point transient heat problem. It runs the five arms over three additional paired seeds with the same float32 objective and optimizer plan. nexde CUDA XLA and PINNx use JAX's highest float32 matrix-product precision. The two MLX autodiff references independently differentiate the same equations or the same forward derivative plan. Choose one otherwise idle GPU and keep the resource observations with the timing record. [Runner](compare_cuda_xla.py) · [Input hashes](nexde_cuda_xla.sha256)

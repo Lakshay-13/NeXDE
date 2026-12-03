@@ -1309,6 +1309,8 @@ class Trainer:
         self.iteration = 0
         xp = self.backend.xp
         self.compiled = self.backend.kind in ("mlx", "jax") if compile is None else bool(compile)
+        self._cuda_eager_adam = (not self.compiled and self.backend.gpu_kernel == "cuda"
+                                 and type(model) is MLP and model._has_hidden and optimizer == "adam")
         if optimizer == "readout" and self.compiled and self.backend.device in ("cpu", "mps"):
             raise ValueError(COMPILE_CHOICES)
         self._dynamic_weights = _dynamic_weights
@@ -1353,7 +1355,8 @@ class Trainer:
         kernel = self.backend.gpu_kernel if self.compiled and self.model._has_hidden else None
         operator = self.model if isinstance(self.model, (DeepONet, MultiFidelity, DeepGalerkin)) else None
         activations = self.model.activations if operator is None else ()
-        cuda_affine = (kernel == "cuda" and self.optimizer == "adam" and type(self.model) is MLP
+        cuda_affine = ((kernel == "cuda" or self._cuda_eager_adam)
+                       and self.optimizer == "adam" and type(self.model) is MLP
                        and not self.model.coefficient_names and not self._dynamic_weights)
         if cuda_affine:
             from ._cuda_affine_mse import bind_affine_mse
@@ -1778,7 +1781,7 @@ class Trainer:
         group_size, advance = 1, self._advance
         if use_groups and self._training_block is not None:
             group_size, advance = _XLA_BLOCK_UPDATES, self._advance_compiled_block
-        elif use_groups and self.backend.kind == "mlx" and self.compiled:
+        elif use_groups and self.backend.kind == "mlx" and (self.compiled or self._cuda_eager_adam):
             group_size = 8
             submit = getattr(self.backend.xp, "async_eval", None)
             if submit is not None:

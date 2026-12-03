@@ -263,6 +263,21 @@ nexde solve target.json --warm-start source.npz --steps 100
 
 Use `resume` to advance an existing optimizer and preserve its sampled objective. Use `warm_start` when the objective changes. [Independent ODE example](../examples/transfer_learning.py)
 
+## Choose CUDA compilation
+
+The `cuda-mlx` device uses MLX graph compilation by default. A dense fit with `compile=False` differentiates the model through eager MLX array operations and uses the packaged CUDA kernel for eligible affine residuals. The CLI uses the same option through `--no-compile`.
+
+```python
+from nexde import example, solve
+
+fit = solve(example("poisson"), device="cuda-mlx", compile=False)
+print(fit.report["validation"]["relative_l2_error"])
+```
+
+```sh
+nexde demo poisson --device cuda-mlx --no-compile
+```
+
 ## Stop at a held-out target
 
 Pass `stop_on_target=True` with a positive `accuracy_target` to `solve` or `Solver.fit`. The target uses the reported relative L2 error over the independent reference field. Each fit checks its fixed validation sample at `record_every` updates and at the end of a training block. Adaptive fitting also checks at the end of each refresh interval. Resuming continues from the stored update count and optimizer state. [Runnable ODE example](../examples/target_stopping.py)
