@@ -1,0 +1,47 @@
+--- a/src/nexde/expression.py
++++ b/src/nexde/expression.py
+@@ -299,6 +299,21 @@
+     raise ValueError(f"unsupported equation operation {node.op}")
+
+
++def _compensated_sum(xp, values):
++    """Carry the float32 rounding residual of each pair in a separate tree."""
++    count = len(values)
++    width = 1 << (count - 1).bit_length()
++    high = xp.pad(values, [(0, width - count)]) if width != count else values
++    low = xp.zeros_like(high)
++    while len(high) > 1:
++        even, odd = high[::2], high[1::2]
++        subtotal = even + odd
++        transfer = subtotal - even
++        correction = (even - (subtotal - transfer)) + (odd - transfer)
++        high, low = subtotal, low[::2] + low[1::2] + correction
++    return high[0] + low[0]
++
++
+ class EquationGraph:
+     def __init__(self, equation):
+         self.nodes = []
+@@ -332,6 +347,7 @@
+     def bind(self, points, backend, plan, components, coefficient_names=(), *, allow_fixed=False,
+              normals=None, paired=False, field_span=None):
+         self.xp = backend.xp
++        self.compensate_coefficients = backend.gpu_kernel == "cuda"
+         # Bind coordinate-only arithmetic on the host in one pass. On CPU XLA
+         # this avoids dispatching a sequence of tiny compilations for constants.
+         host_bind = backend.kind == "jax" and all(
+@@ -469,7 +485,8 @@
+                 yield slot, bar
+                 continue
+             if i in self.parameter_slots:
+-                yield (None, self.parameter_slots[i]), self.xp.sum(bar)
++                coefficient = (_compensated_sum(self.xp, bar) if self.compensate_coefficients else self.xp.sum(bar))
++                yield (None, self.parameter_slots[i]), coefficient
+                 continue
+             node, args = self.nodes[i]
+             args_values = tuple(values[j] for j in args)
+--- a/src/nexde/_version.py
++++ b/src/nexde/_version.py
+@@ -1 +1 @@
+-__version__ = "0.9.3.dev31"
++__version__ = "0.9.3.dev33"
