@@ -1,0 +1,136 @@
+{
+  "version": "0.9.3.dev27",
+  "problem": "coupled-heat",
+  "heldout_points": 193,
+  "maximum_field_relative_l2": 0.025,
+  "validation_target": 0.02,
+  "purpose": "installed correctness",
+  "devices": [
+    {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "compile": true,
+      "seed": 21,
+      "steps": 200,
+      "final_training_loss": 4.76256446800889e-05,
+      "platform": "macOS arm64",
+      "heldout_relative_l2": {
+        "u": 0.0009069618671509756,
+        "v": 0.00474360930675494
+      },
+      "validation_relative_l2": 0.0011947373549950288
+    },
+    {
+      "device": "cpu",
+      "dtype": "float64",
+      "compile": false,
+      "seed": 21,
+      "steps": 200,
+      "final_training_loss": 4.75136164914755e-05,
+      "platform": "macOS arm64",
+      "heldout_relative_l2": {
+        "u": 0.000926333846109836,
+        "v": 0.004603817557060879
+      },
+      "validation_relative_l2": 0.0011558186051676546
+    },
+    {
+      "device": "metal",
+      "dtype": "float32",
+      "compile": true,
+      "seed": 21,
+      "steps": 200,
+      "final_training_loss": 5.807698471471667e-05,
+      "platform": "macOS arm64",
+      "heldout_relative_l2": {
+        "u": 0.0009904531468795214,
+        "v": 0.005198018131783329
+      },
+      "validation_relative_l2": 0.001332775903294995
+    },
+    {
+      "device": "mps",
+      "dtype": "float32",
+      "compile": false,
+      "seed": 21,
+      "steps": 200,
+      "final_training_loss": 5.248990055406466e-05,
+      "platform": "macOS arm64",
+      "heldout_relative_l2": {
+        "u": 0.0009825604375439604,
+        "v": 0.005086428850905439
+      },
+      "validation_relative_l2": 0.0012729295857927525
+    },
+    {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "compile": true,
+      "seed": 21,
+      "steps": 200,
+      "final_training_loss": 4.619333127749512e-05,
+      "platform": "Linux x86_64",
+      "heldout_relative_l2": {
+        "u": 0.0009115347794462337,
+        "v": 0.0046996792589438854
+      },
+      "validation_relative_l2": 0.0011811453025370195
+    },
+    {
+      "device": "cpu",
+      "dtype": "float64",
+      "compile": false,
+      "seed": 21,
+      "steps": 200,
+      "final_training_loss": 4.882723077613889e-05,
+      "platform": "Linux x86_64",
+      "heldout_relative_l2": {
+        "u": 0.0009597722333786759,
+        "v": 0.004638549601110826
+      },
+      "validation_relative_l2": 0.0012270169166718027
+    },
+    {
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "compile": true,
+      "seed": 21,
+      "steps": 200,
+      "final_training_loss": 5.557910117204301e-05,
+      "platform": "Linux x86_64",
+      "heldout_relative_l2": {
+        "u": 0.0009706160131769925,
+        "v": 0.005331773630826865
+      },
+      "validation_relative_l2": 0.0013144542482785855
+    },
+    {
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "compile": true,
+      "seed": 21,
+      "steps": 200,
+      "final_training_loss": 6.241302617127076e-05,
+      "platform": "Linux x86_64",
+      "heldout_relative_l2": {
+        "u": 0.0012110192267629973,
+        "v": 0.006413344305207508
+      },
+      "validation_relative_l2": 0.0016042330459097342
+    },
+    {
+      "device": "cuda",
+      "dtype": "float32",
+      "compile": false,
+      "seed": 21,
+      "steps": 200,
+      "final_training_loss": 5.6255968956975266e-05,
+      "platform": "Linux x86_64",
+      "heldout_relative_l2": {
+        "u": 0.0010300999516050708,
+        "v": 0.005249867159312401
+      },
+      "validation_relative_l2": 0.0013529859447474677
+    }
+  ]
+}

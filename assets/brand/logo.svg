@@ -1,12 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="logo-title">
-  <title id="logo-title">NeXDE field-line N</title>
-  <rect x="6" y="6" width="244" height="244" rx="54" fill="#081420"/>
-  <rect x="6.5" y="6.5" width="243" height="243" rx="53.5" fill="none" stroke="#234457" stroke-width="2"/>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M63 185V73 M193 183V71" stroke="#d9f1fa" stroke-width="13"/>
-    <path d="M63 73C112 74 129 184 193 183" stroke="#50dcc9" stroke-width="13"/>
-    <path d="M63 104C109 104 136 154 193 151" stroke="#47a7b5" stroke-width="5"/>
-    <path d="M63 134C108 133 144 122 193 121" stroke="#356d83" stroke-width="4"/>
-  </g>
-  <circle cx="193" cy="71" r="8" fill="#fed09b"/>
+  <title id="logo-title">NeXDE monogram</title>
+  <defs>
+    <linearGradient id="case" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#0a1020"/>
+      <stop offset="1" stop-color="#050711"/>
+    </linearGradient>
+    <linearGradient id="field" x1="57" y1="101" x2="199" y2="155" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#77e9df"/>
+      <stop offset="1" stop-color="#c7adff"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="244" height="244" rx="56" fill="url(#case)" stroke="#c7adff" stroke-opacity=".26" stroke-width="2"/>
+  <path d="M56 176V91C56 74 74 67 86 79L170 175C182 188 200 181 200 164V80"
+        fill="none" stroke="url(#field)" stroke-width="19" stroke-linecap="round"/>
+  <path d="M88 149H98C109 149 115 142 124 135M133 121C142 114 148 107 159 107H168"
+        fill="none" stroke="url(#field)" stroke-width="7" stroke-linecap="round" opacity=".76"/>
+  <circle cx="56" cy="176" r="4.5" fill="#f5f7ff"/>
+  <circle cx="200" cy="80" r="4.5" fill="#f5f7ff"/>
 </svg>

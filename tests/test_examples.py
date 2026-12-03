@@ -35,6 +35,35 @@ def test_python_tool_example_returns_serializable_report_and_predictions():
     np.testing.assert_allclose(recovered["values"], [[.5], [1.]], atol=1e-5)
 
 
+@pytest.mark.parametrize("device", ["cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx", "cuda-xla"])
+def test_coupled_heat_public_builder_against_independent_solution(device):
+    if not device_info(device)["available"]:
+        pytest.skip(f"{device} unavailable")
+    workflow = runpy.run_path(str(EXAMPLES / "coupled_heat.py"))
+    fitted = workflow["build_solver"]().fit(device=device)
+    assert fitted.report["device"] == device
+    assert tuple(fitted.report["fields"]) == ("u", "v")
+    assert fitted.report["validation"]["target_met"]
+    assert np.all(workflow["independent_error"](fitted) < .025)
+    np.testing.assert_array_equal(fitted([[0., .3], [1., .3]]), np.zeros((2, 2)))
+
+
+def test_coupled_heat_cli_uses_packaged_system_and_named_columns():
+    packaged = subprocess.run([sys.executable, "-m", "nexde", "example", "coupled-heat"],
+                              text=True, capture_output=True, timeout=20, check=True)
+    problem = json.loads(packaged.stdout)
+    assert problem == example("coupled-heat")
+    request = {"problem": problem, "points": [{"x": .5, "t": .5}, {"x": 1., "t": .5}]}
+    cli = subprocess.run([sys.executable, "-m", "nexde", "fit-predict", "-"], input=json.dumps(request),
+                         text=True, capture_output=True, timeout=30, check=True)
+    result = json.loads(cli.stdout)
+    assert result["fields"] == ["u", "v"]
+    assert result["coordinate_order"] == ["x", "t"]
+    assert result["report"]["validation"]["target_met"]
+    expected = np.exp(-.5) + np.array([1, -1])*np.exp(-1)
+    np.testing.assert_allclose(result["values"], [expected/2, [0., 0.]], atol=.002)
+
+
 def test_nonlocal_examples_return_independent_field_errors():
     labs = runpy.run_path(str(EXAMPLES / "nonlocal_equations.py"))
     metrics = labs["fit_examples"]()

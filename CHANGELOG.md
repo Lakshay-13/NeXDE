@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.3.dev27
+
+- Add a measured two-field heat exchange tutorial for Python, JSON, and the CLI with independent error checks for each field.
+- Show the paired speed differences and final losses for all seven released competitors in the README. Preserve the Metal and CUDA results from the [experimental L-BFGS replay](benchmarks/graph/optimizer-host/RESULTS.md).
+- Update the logo and banner using the NextGenAI School palette. Add the native-wheel and source-distribution [release workflow](docs/releasing.md).
+
 ## 0.9.3.dev25
 
 - Batch equal-size Taylor systems during mesh preparation. Neighbor selection, rank checks, and derivative weights still use the same stencil rules.

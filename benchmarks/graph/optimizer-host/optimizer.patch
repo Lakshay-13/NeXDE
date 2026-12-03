@@ -1,0 +1,150 @@
+--- a/src/nexde/_version.py
++++ b/src/nexde/_version.py
+@@ -1 +1 @@
+-__version__ = "0.9.3.dev25"
++__version__ = "0.9.3.dev26"
+--- a/src/nexde/_lbfgs.py
++++ b/src/nexde/_lbfgs.py
+@@ -6,11 +6,15 @@
+ import numpy as np
+
+
++_HOST_VECTOR_LIMIT = 4096
++
++
+ class _Evaluation(NamedTuple):
+     loss: float
+     size: float
+     gradient: object
+     stationary_rate: float | None = None
++    vector: object | None = None
+
+
+ class LBFGS:
+@@ -20,6 +24,8 @@
+         self.evaluate = evaluate
+         self.shapes = tuple(p.shape for p in state)
+         self.ends = (0, *map(int, np.cumsum([math.prod(shape) for shape in self.shapes])))
++        self.host_vectors = backend.kind == "mlx" and self.ends[-1] <= _HOST_VECTOR_LIMIT
++        self.vector_runtime = np if self.host_vectors else self.xp
+         self.history_size = history_size
+         self.history = []
+
+@@ -31,7 +37,20 @@
+                      for shape, a, b in zip(self.shapes, self.ends, self.ends[1:]))
+
+     def dot(self, x, y):
+-        return self.xp.sum(x * y)
++        return self.vector_runtime.sum(x * y)
++
++    def vector_array(self, value):
++        if self.host_vectors:
++            return np.asarray(value, dtype=self.backend.dtype_name)
++        return self.backend.array(value)
++
++    def _evaluate_host(self, state):
++        value, gradient = self.evaluate(state)
++        # Copy the objective and small gradient together at the Armijo decision.
++        packed = self.xp.concatenate((value.reshape(1), *(part.reshape(-1) for part in gradient)))
++        values = self.backend.host(packed)
++        gradient = values[1:]
++        return _Evaluation(float(values[0]), float(np.max(np.abs(gradient))), gradient)
+
+     def _direction(self, gradient):
+         coefficients = []
+@@ -62,11 +81,24 @@
+             return candidate, delta, change, curvature, _Evaluation(trial_loss, trial_size, trial_gradient)
+         return None
+
++    def _trial_host_vectors(self, proposal, vector, gradient, loss, slope, length):
++        proposal = self.vector_array(proposal)
++        candidate = self.unflatten(self.backend.array(proposal))
++        trial = self._evaluate_host(candidate)
++        if (math.isfinite(trial.loss) and trial.loss <= loss + 1e-4*length*slope
++                and math.isfinite(trial.size)):
++            delta = proposal - vector
++            change = trial.gradient - gradient
++            curvature = float(self.dot(delta, change))
++            return candidate, delta, change, curvature, trial._replace(vector=proposal)
++        return None
++
+     def _search(self, vector, gradient, direction, loss, slope, length):
++        device_trial = self._trial_host_vectors if self.host_vectors else self._trial_on_device
+         for _ in range(26):
+             proposal = vector + length * direction
+             if self.backend.kind != "numpy":
+-                accepted = self._trial_on_device(proposal, vector, gradient, loss, slope, length)
++                accepted = device_trial(proposal, vector, gradient, loss, slope, length)
+                 if accepted is not None:
+                     return accepted
+                 length *= .5
+@@ -92,12 +124,15 @@
+     def advance(self, state, lr, evaluation=None):
+         """Advance one iterate and return the accepted evaluation for a continuous fit."""
+         if evaluation is None:
+-            value, gradient = self.evaluate(state)
+-            gradient = self.flatten(gradient)
+-            loss = float(self.backend.host(value))
+-            size = float(self.backend.host(self.xp.max(self.xp.abs(gradient))))
+-            evaluation = _Evaluation(loss, size, gradient)
+-        loss, size, gradient, stationary_rate = evaluation
++            if self.host_vectors:
++                evaluation = self._evaluate_host(state)
++            else:
++                value, gradient = self.evaluate(state)
++                gradient = self.flatten(gradient)
++                loss = float(self.backend.host(value))
++                size = float(self.backend.host(self.xp.max(self.xp.abs(gradient))))
++                evaluation = _Evaluation(loss, size, gradient)
++        loss, size, gradient, stationary_rate, vector = evaluation
+         if not math.isfinite(loss) or not math.isfinite(size):
+             raise FloatingPointError("nonfinite loss or gradient before the L-BFGS update")
+         precision = np.finfo(self.backend.dtype_name).eps
+@@ -111,7 +146,10 @@
+             direction = -gradient
+             slope = -float(self.backend.host(self.dot(gradient, gradient)))
+             history = []
+-        vector = self.flatten(state)
++        if vector is None:
++            vector = self.flatten(state)
++            if self.host_vectors:
++                vector = self.backend.host(vector)
+         length = lr if history else min(lr, 1 / size)
+         predicted_decrease = -length * slope
+         trial = self._search(vector, gradient, direction, loss, slope, length)
+--- a/src/nexde/solver.py
++++ b/src/nexde/solver.py
+@@ -1500,15 +1500,16 @@
+                 trainer._checkpoint_base_objective = base_objective
+                 trainer._checkpoint_adaptation = state.get("adaptation")
+                 with trainer.backend.scope():
+-                    def restore(name, i, shape):
++                    def restore(name, i, shape, array):
+                         value = file[f"{name}_{i}"]
+                         if value.shape != shape or not np.isfinite(value).all():
+                             raise ValueError(f"invalid checkpoint array {name}_{i}, expected finite values with shape {shape}")
+-                        return trainer.backend.array(value)
++                        return array(value)
+
+                     if trainer._lbfgs is None:
+                         shapes = tuple(p.shape for p in model._state())
+-                        trainer.m, trainer.v = (tuple(restore(name, i, shape) for i, shape in enumerate(shapes))
++                        trainer.m, trainer.v = (tuple(restore(name, i, shape, trainer.backend.array)
++                                                      for i, shape in enumerate(shapes))
+                                                 for name in ("m", "v"))
+                         trainer.backend.evaluate(trainer.m, trainer.v)
+                     else:
+@@ -1516,8 +1517,11 @@
+                         if len(curvature) > trainer.history_size or any(not math.isfinite(c) or c <= 0 for c in curvature):
+                             raise ValueError("invalid L-BFGS checkpoint curvature")
+                         shape = (trainer._lbfgs.ends[-1],)
+-                        trainer._lbfgs.history = [(restore("delta", i, shape), restore("gradient_change", i, shape), c)
+-                                                  for i, c in enumerate(curvature)]
++                        array = trainer._lbfgs.vector_array
++                        trainer._lbfgs.history = [
++                            (restore("delta", i, shape, array), restore("gradient_change", i, shape, array), c)
++                            for i, c in enumerate(curvature)
++                        ]
+             except (KeyError, TypeError) as error:
+                 raise ValueError("checkpoint contains incomplete optimizer state") from error
+         return trainer

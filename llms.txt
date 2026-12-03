@@ -12,6 +12,7 @@
 - [Runnable Python tool](examples/tool.py)
 - [Local MCP connector](README.md#use-from-an-llm-or-another-program)
 - [Dimension-specific builders](examples/public_solvers.py)
+- [Coupled PDE example](examples/coupled_heat.py) · [Packaged problem JSON](src/nexde/data/coupled-heat.json)
 - [Fit coarse and fine observations with stacked networks](examples/multifidelity.py)
 - [Solve viscous Burgers with gated Deep Galerkin layers](examples/deep_galerkin.py)
 - [Repeat experiments from Python](examples/repeat_experiments.py)
@@ -38,6 +39,8 @@ result = {"report": run.report, "values": run([[.25], [.5]]).tolist()}
 Prediction columns follow `report.coordinate_order` for input and `report.fields` for output. `report.validation.target_met` is null when no independent accuracy target was requested. Inspect `report.validation.field_errors` and `report.coefficients` when present.
 
 `Solver` accepts Python equations, `Condition` objects, observations and train or validation generators. `solver.fit(repeats=4, workers=2)` returns a `RepeatResult` that can predict all fits in seed order. [Python components and generators](docs/python.md#compose-a-solver-from-components)
+
+Use `nexde example coupled-heat` for a PDE system. Declare output names in `fields` and residuals in `equations`. A condition can contain multiple residuals on the same points. For this example, the inputs are `x, t` and the outputs are `u, v`. Send the example and named coordinate rows to `fit_and_predict`, then check each field in `report.validation.field_errors`.
 
 In `problem.training`, set `adaptive_every` and set `adaptive_weights` to `"residual"`, `"gradient"`, or `"minimax"`. Use `adaptive_sampling=false` to keep the collocation points fixed while changing loss weights. Inspect the final weights in `report.adaptation.final_weights`. [Adaptive fitting](docs/python.md#inverse-fitting-and-optimization)
 

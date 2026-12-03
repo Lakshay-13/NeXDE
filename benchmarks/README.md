@@ -4,6 +4,7 @@ Each comparison fixes workloads, devices, precision, seeds, accuracy gates, and 
 
 ## Newer workflows and compiled controls
 
+- **Host-side L-BFGS experiment, 0.9.3.dev26.** The full accelerator roster produced 72 completed trials. Metal and CUDA missed the paired fresh-time gate, and the CUDA replay had one accuracy miss. [Scores, experimental patch, and raw runs](graph/optimizer-host/RESULTS.md)
 - **Batched stencil preparation and Linux CPU mesh blocks, 0.9.3.dev25.** The 4,981-vertex Linux fit used 34.6% less paired fresh time than its fastest eligible controls and met accuracy on all three pairs. The small Linux case still missed the common-loss gate. Metal was within 1% of compiled MLX. [Fresh, warm, accuracy, and memory results](graph/message-blocks/RESULTS.md)
 - **Sparse CPU mesh stencils, 0.9.3.dev24.** Apple CPU cleared the 15% fresh-time gate at both sizes. The 4,981-vertex fit used 26.0% less paired fresh time than compiled JAX at matched accuracy. Linux CPU still missed the two-size gate. [Full CPU replay](graph/cpu-stencils/RESULTS.md)
 - **Stationary L-BFGS, 0.9.3.dev23.** Paired beam and inverse-field fits on Apple CPU, Linux CPU, Metal, and NVIDIA CUDA MLX. Every pair reached identical final losses and held-out errors. The Metal inverse fit used 0.251 s in the first replay and 0.231 s in the second. [Release replay and raw runs](graph/STATIONARY_RESULTS.md)
@@ -17,6 +18,8 @@ Each comparison fixes workloads, devices, precision, seeds, accuracy gates, and 
 The direct 0.8.0 comparison used an Apple M3 Max CPU and three seeds on each Poisson and heat problem. It paired the installed NeXDE wheel with released DeepXDE 1.15.1, NeuroDiffEq 0.7.0, PINA 0.3.2.post2611, TorchPhysics 1.1.2, NVIDIA PhysicsNeMo 2.3.0, PINNx 0.0.4, and NeuralPDE.jl 7.5.0. All 42 direct pairs met the frozen accuracy checks. The full report includes per-run measurements and the slower warm TorchPhysics case. [README time and loss table](../README.md#compare-libraries) · [Versions and data](published-cpu.md#published-library-measurements) · [Frozen reproduction protocol](nexde-protocol.md)
 
 ## Installed device checks
+
+The 0.9.3.dev27 coupled heat example passed on nine installed machine and device configurations. Each independently sampled field reached its accuracy bound, with a maximum relative L2 error of 0.642%. This is a correctness check. [Installed errors and losses](data/nexde-093dev27-coupled-heat.json)
 
 The 0.9.3.dev25 wheels passed 269 tests on Mac and 287 on Linux. They also passed 18 installed mesh device configurations, clean-install JSON CLI checks, and two-worker checks on Apple Metal, Linux CPU, CUDA MLX, and Linux Ray. [Dev25 mesh replay](graph/message-blocks/RESULTS.md) · [Device verifier](graph/verify_mesh.sh)
 

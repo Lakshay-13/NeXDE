@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "coordinates": {"x": [0, 1], "t": [0, 1]},
+  "fields": ["u", "v"],
+  "equations": [
+    "D(u,t) - D(u,x,x)/pi**2 - 0.5*(v-u)",
+    "D(v,t) - D(v,x,x)/pi**2 - 0.5*(u-v)"
+  ],
+  "conditions": [
+    {
+      "name": "initial",
+      "at": {"t": "low"},
+      "residual": ["u - sin(pi*x)", "v"],
+      "train_generator": {"type": "grid", "shape": 31},
+      "validation_generator": {"type": "gauss_legendre", "shape": 29}
+    }
+  ],
+  "hard_constraints": {
+    "u": {"factor": "x*(1-x)"},
+    "v": {"factor": "x*(1-x)"}
+  },
+  "train_generator": "halton",
+  "validation_generator": {"type": "grid", "shape": [27, 25]},
+  "reference": [
+    "0.5*sin(pi*x)*(exp(-t)+exp(-2*t))",
+    "0.5*sin(pi*x)*(exp(-t)-exp(-2*t))"
+  ],
+  "training": {
+    "hidden": [20, 20],
+    "interior": 256,
+    "optimizer": "lbfgs",
+    "steps": 200,
+    "seed": 21,
+    "accuracy_target": 0.02
+  }
+}

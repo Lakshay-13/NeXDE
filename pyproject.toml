@@ -16,6 +16,8 @@ dependencies = ["numpy>=1.26", "cloudpickle>=3.1"]
 Homepage = "https://github.com/Lakshay-13/NeXDE"
 Source = "https://github.com/Lakshay-13/NeXDE"
 Issues = "https://github.com/Lakshay-13/NeXDE/issues"
+Documentation = "https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md"
+Changelog = "https://github.com/Lakshay-13/NeXDE/blob/main/CHANGELOG.md"
 
 [project.scripts]
 nexde = "nexde.cli:main"

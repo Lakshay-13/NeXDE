@@ -21,6 +21,8 @@ print(run.report["validation"]["field_errors"])
 
 Instantiate `Solver` with coordinate intervals, equations, conditions and generators, or call `solver_1d(bounds, equations, ...)`, `solver_2d(first_bounds, second_bounds, equations, axes=..., ...)`, or `solver_nd(coordinates, equations, ...)`. Each accepts the same conditions, observations, coefficients, regions, hard constraints, features, reference, and training options. Equations and conditions accept strings, expression objects, or a callable that builds expressions from a read-only mapping of coordinate, field, and coefficient names. A reference callable receives coordinates. Write systems by returning one residual per equation.
 
+For a coupled PDE, declare the field names in prediction-column order and refer to any named field in each equation. Each condition can also contain multiple residuals. The heat exchange example fits two temperatures using a shared initial slice and exact zero temperature at both ends. It checks each field independently on points outside the training and validation grids. [Python example](../examples/coupled_heat.py) · [Packaged JSON](../src/nexde/data/coupled-heat.json)
+
 ```python
 from nexde import Condition, Grid, RandomSampler, Solver
 
