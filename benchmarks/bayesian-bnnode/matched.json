@@ -1,0 +1,17 @@
+{
+  "t0": 0.0,
+  "t1": 1.0,
+  "initial_field": 0.8,
+  "physics_spacing": 0.25,
+  "times": [0.12, 0.3, 0.52, 0.73, 0.93],
+  "observations": [1.06, 1.67, 1.35, 2.26, 2.65],
+  "physics_sigma": 0.3,
+  "observation_sigma": 0.25,
+  "network_prior": [0.0, 2.0],
+  "coefficient_prior": [0.2, 1.5],
+  "initial_parameters": [0.1, 0.2],
+  "query": [0.17, 0.68],
+  "transitions": 1600,
+  "leapfrog_steps": 10,
+  "target_acceptance": 0.8
+}

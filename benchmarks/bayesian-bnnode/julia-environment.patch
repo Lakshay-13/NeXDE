@@ -1,0 +1,294 @@
+--- a/Project.toml
++++ b/Project.toml
+@@ -2,0 +3,2 @@
++AdvancedHMC = "0bf59076-c3b1-5ca4-86bd-e02cd72cde3d"
++Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
+@@ -5,0 +8 @@
++LogDensityProblems = "6fdf6af0-433a-55f7-b3ed-c6c6e0b8df7c"
+@@ -6,0 +10 @@
++MCMCChains = "c7f686f2-ff18-58e9-bc7b-31028e88f75d"
+--- a/Manifest.toml
++++ b/Manifest.toml
+@@ -5 +5 @@
+-project_hash = "37a8995eceba90efd249dc5166306126aa4954fc"
++project_hash = "98b488be054e9e14d71ea4930d18b107907993e4"
+@@ -37,0 +38,15 @@
++
++[[deps.AbstractMCMC]]
++deps = ["BangBang", "ConsoleProgressMonitor", "Dates", "Distributed", "LogDensityProblems", "Logging", "LoggingExtras", "ProgressLogging", "Random", "StatsBase", "TerminalLoggers", "UUIDs"]
++git-tree-sha1 = "024f6f21322a3f827dd3f94f57f778c011320354"
++registries = "General"
++uuid = "80f14c24-f653-4e6a-9b94-39d6b0f70001"
++version = "5.18.0"
++
++    [deps.AbstractMCMC.extensions]
++    AbstractMCMCOnlineStatsExt = "OnlineStats"
++    AbstractMCMCTensorBoardLoggerExt = "TensorBoardLogger"
++
++    [deps.AbstractMCMC.weakdeps]
++    OnlineStats = "a15396b6-48d5-5d58-9928-6d29437db91e"
++    TensorBoardLogger = "899adc3e-224a-11e9-021f-63837185c80f"
+@@ -87,0 +103,21 @@
++[[deps.AdvancedHMC]]
++deps = ["AbstractMCMC", "ArgCheck", "DocStringExtensions", "IrrationalConstants", "LinearAlgebra", "LogDensityProblems", "LogDensityProblemsAD", "LogExpFunctions", "ProgressMeter", "Random", "Setfield", "Statistics", "StatsBase"]
++git-tree-sha1 = "f54d8df29de7eacb29211422c2e47cc4358af7e7"
++registries = "General"
++uuid = "0bf59076-c3b1-5ca4-86bd-e02cd72cde3d"
++version = "0.8.8"
++
++    [deps.AdvancedHMC.extensions]
++    AdvancedHMCADTypesExt = "ADTypes"
++    AdvancedHMCCUDAExt = "CUDA"
++    AdvancedHMCComponentArraysExt = "ComponentArrays"
++    AdvancedHMCMCMCChainsExt = "MCMCChains"
++    AdvancedHMCOrdinaryDiffEqSymplecticRKExt = "OrdinaryDiffEqSymplecticRK"
++
++    [deps.AdvancedHMC.weakdeps]
++    ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
++    CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
++    ComponentArrays = "b0b7db55-cfe3-40fc-9ded-d10e2dbeff66"
++    MCMCChains = "c7f686f2-ff18-58e9-bc7b-31028e88f75d"
++    OrdinaryDiffEqSymplecticRK = "fa646aed-7ef9-47eb-84c4-9443fc8cbfa8"
++
+@@ -93,0 +130,6 @@
++
++[[deps.ArgCheck]]
++git-tree-sha1 = "f9e9a66c9b7be1ad7372bbd9b062d9230c30c5ce"
++registries = "General"
++uuid = "dce04be8-c92d-5529-be00-80e4d2c0e197"
++version = "2.5.0"
+@@ -171,0 +214,14 @@
++[[deps.AxisAlgorithms]]
++deps = ["LinearAlgebra", "Random", "SparseArrays", "WoodburyMatrices"]
++git-tree-sha1 = "01b8ccb13d68535d73d2b0c23e39bd23155fb712"
++registries = "General"
++uuid = "13072b0f-2c55-5437-9ae7-d433b7a33950"
++version = "1.1.0"
++
++[[deps.AxisArrays]]
++deps = ["Dates", "IntervalSets", "IterTools", "RangeArrays"]
++git-tree-sha1 = "4126b08903b777c88edf1754288144a0492c05ad"
++registries = "General"
++uuid = "39de3d68-74b9-583c-8d2d-e117c070f3a9"
++version = "0.4.8"
++
+@@ -192,0 +249,23 @@
++
++[[deps.BangBang]]
++deps = ["Accessors", "ConstructionBase", "InitialValues", "LinearAlgebra"]
++git-tree-sha1 = "cceb62468025be98d42a5dc581b163c20896b040"
++registries = "General"
++uuid = "198e06fe-97b7-11e9-32a5-e1d131e6ad66"
++version = "0.4.9"
++
++    [deps.BangBang.extensions]
++    BangBangChainRulesCoreExt = "ChainRulesCore"
++    BangBangDataFramesExt = "DataFrames"
++    BangBangStaticArraysExt = "StaticArrays"
++    BangBangStructArraysExt = "StructArrays"
++    BangBangTablesExt = "Tables"
++    BangBangTypedTablesExt = "TypedTables"
++
++    [deps.BangBang.weakdeps]
++    ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
++    DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
++    StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
++    StructArrays = "09ab397b-f2b6-538f-b94a-2f83cf4a842a"
++    Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
++    TypedTables = "9d95f2ec-7b3d-5a63-8d20-e2491e220bb9"
+@@ -731,0 +811,7 @@
++[[deps.FFTA]]
++deps = ["AbstractFFTs", "DocStringExtensions", "LinearAlgebra", "MuladdMacro", "Primes", "Random", "Reexport"]
++git-tree-sha1 = "f4d904e7ff5aadd8e7fe9ab8544a0a295dfa8904"
++registries = "General"
++uuid = "b86e33f2-c0db-4aa1-a6e0-ab43e668529e"
++version = "0.3.3"
++
+@@ -952,0 +1039 @@
++weakdeps = ["Distributed", "SharedArrays"]
+@@ -956,4 +1042,0 @@
+-
+-    [deps.Graphs.weakdeps]
+-    Distributed = "8ba89e20-285c-5b6f-9357-94700520ee1b"
+-    SharedArrays = "1a1011a3-84de-559e-8e89-a11a2f7dc383"
+@@ -1012,0 +1096,6 @@
++
++[[deps.InitialValues]]
++git-tree-sha1 = "4da0f88e9a39111c2fa3add390ab15f3a44f3ca3"
++registries = "General"
++uuid = "22cec73e-a1b8-11e9-2c92-598750a2cf9c"
++version = "0.3.1"
+@@ -1067,0 +1157,15 @@
++[[deps.Interpolations]]
++deps = ["Adapt", "AxisAlgorithms", "ChainRulesCore", "LinearAlgebra", "OffsetArrays", "Random", "Ratios", "SharedArrays", "SparseArrays", "StaticArrays", "WoodburyMatrices"]
++git-tree-sha1 = "48922d06068130f87e43edef52382e6a94305ae6"
++registries = "General"
++uuid = "a98d9a8b-a2ab-59e6-89dd-64a1c18fca59"
++version = "0.16.3"
++
++    [deps.Interpolations.extensions]
++    InterpolationsForwardDiffExt = "ForwardDiff"
++    InterpolationsUnitfulExt = "Unitful"
++
++    [deps.Interpolations.weakdeps]
++    ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
++    Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
++
+@@ -1102,0 +1207,6 @@
++[[deps.IterTools]]
++git-tree-sha1 = "123311cf9834c6ee6a8347bba9af68f255615391"
++registries = "General"
++uuid = "c8e1da08-722c-5040-9ed9-7db0dc04731e"
++version = "1.11.0"
++
+@@ -1165,0 +1276,7 @@
++
++[[deps.KernelDensity]]
++deps = ["Distributions", "DocStringExtensions", "FFTA", "Interpolations", "StatsBase"]
++git-tree-sha1 = "19fa81989298fc2fb103fee29b03c5284f17e8a5"
++registries = "General"
++uuid = "5ab0869b-81aa-558d-bb23-cbf5423bbe9b"
++version = "0.6.13"
+@@ -1398,0 +1516,36 @@
++[[deps.LogDensityProblems]]
++deps = ["ArgCheck", "DocStringExtensions", "Random"]
++git-tree-sha1 = "8b2ee9846aefcbede7736fcf30af25d0b2b69f47"
++registries = "General"
++uuid = "6fdf6af0-433a-55f7-b3ed-c6c6e0b8df7c"
++version = "2.2.1"
++
++[[deps.LogDensityProblemsAD]]
++deps = ["DocStringExtensions", "LogDensityProblems"]
++git-tree-sha1 = "db3f8b794305414537ca49f8b3d5ad5e10a22922"
++registries = "General"
++uuid = "996a588d-648d-4e1f-a8f0-a84b347e47b1"
++version = "1.13.2"
++
++    [deps.LogDensityProblemsAD.extensions]
++    LogDensityProblemsADADTypesExt = "ADTypes"
++    LogDensityProblemsADDifferentiationInterfaceExt = ["ADTypes", "DifferentiationInterface"]
++    LogDensityProblemsADEnzymeExt = "Enzyme"
++    LogDensityProblemsADFiniteDifferencesExt = "FiniteDifferences"
++    LogDensityProblemsADForwardDiffBenchmarkToolsExt = ["BenchmarkTools", "ForwardDiff"]
++    LogDensityProblemsADForwardDiffExt = "ForwardDiff"
++    LogDensityProblemsADReverseDiffExt = "ReverseDiff"
++    LogDensityProblemsADTrackerExt = "Tracker"
++    LogDensityProblemsADZygoteExt = "Zygote"
++
++    [deps.LogDensityProblemsAD.weakdeps]
++    ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
++    BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
++    DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
++    Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
++    FiniteDifferences = "26cc04aa-876d-5657-8c51-4c34ba976000"
++    ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
++    ReverseDiff = "37e2e3b7-166d-5795-8a7a-e32c996b4267"
++    Tracker = "9f7883ad-71c0-57eb-9f7f-b5c9e6d3789c"
++    Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
++
+@@ -1541,0 +1695,31 @@
++
++[[deps.MCMCChains]]
++deps = ["AbstractMCMC", "AxisArrays", "DataAPI", "Dates", "Distributions", "IteratorInterfaceExtensions", "KernelDensity", "LinearAlgebra", "MCMCDiagnosticTools", "MLJModelInterface", "NaturalSort", "OrderedCollections", "PrettyTables", "Random", "RecipesBase", "Statistics", "StatsBase", "StatsFuns", "TableTraits", "Tables"]
++git-tree-sha1 = "72a2ab7fdfd25a789da2d2d1448f99e6728aaa9a"
++registries = "General"
++uuid = "c7f686f2-ff18-58e9-bc7b-31028e88f75d"
++version = "7.8.1"
++
++    [deps.MCMCChains.extensions]
++    MCMCChainsCSVExt = "CSV"
++    MCMCChainsJSONExt = "JSON"
++
++    [deps.MCMCChains.weakdeps]
++    CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
++    JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
++
++[[deps.MCMCDiagnosticTools]]
++deps = ["AbstractFFTs", "AliasTables", "LinearAlgebra", "Random", "SpecialFunctions", "Statistics", "StatsBase", "StatsFuns"]
++git-tree-sha1 = "4d47fa1e6858c7a7ad05ac644fcbdbfd7ee85f80"
++registries = "General"
++uuid = "be115224-59cd-429b-ad48-344e309966f0"
++version = "0.3.20"
++
++    [deps.MCMCDiagnosticTools.extensions]
++    MLJBaseExt = ["Distributions", "MLJBase", "MLJModelInterface", "Tables"]
++
++    [deps.MCMCDiagnosticTools.weakdeps]
++    Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
++    MLJBase = "a7f614a8-145f-11e9-1d2a-a57a1082229d"
++    MLJModelInterface = "e80e1ace-859a-464e-9ed9-23947d8ae3ea"
++    Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
+@@ -1598,0 +1783,7 @@
++[[deps.MLJModelInterface]]
++deps = ["InteractiveUtils", "REPL", "Random", "ScientificTypesBase", "StatisticalTraits"]
++git-tree-sha1 = "59c2e32599bac86458f87e77116a875797ccc8b9"
++registries = "General"
++uuid = "e80e1ace-859a-464e-9ed9-23947d8ae3ea"
++version = "1.12.2"
++
+@@ -1834,0 +2026,6 @@
++[[deps.NaturalSort]]
++git-tree-sha1 = "eda490d06b9f7c00752ee81cfa451efe55521e21"
++registries = "General"
++uuid = "c020b1a1-e9b0-503a-9c33-f039bfc54a85"
++version = "1.0.0"
++
+@@ -2207,0 +2405,19 @@
++
++[[deps.RangeArrays]]
++git-tree-sha1 = "b9039e93773ddcfc828f12aadf7115b4b4d225f5"
++registries = "General"
++uuid = "b3c3ace0-ae52-54e7-9d0b-2c1406fd6b9d"
++version = "0.3.2"
++
++[[deps.Ratios]]
++deps = ["Requires"]
++git-tree-sha1 = "1342a47bf3260ee108163042310d26f2be5ec90b"
++registries = "General"
++uuid = "c84ed2f1-dad5-54f0-aa8e-dbefe2724439"
++version = "0.4.5"
++
++    [deps.Ratios.extensions]
++    RatiosFixedPointNumbersExt = "FixedPointNumbers"
++
++    [deps.Ratios.weakdeps]
++    FixedPointNumbers = "53c48c17-4a7d-5ca2-90c5-79b7896eea93"
+@@ -2477,0 +2694,7 @@
++[[deps.ScientificTypesBase]]
++deps = ["InteractiveUtils"]
++git-tree-sha1 = "e785eaa35a0f5518a388f9010e66fda64ea95ede"
++registries = "General"
++uuid = "30f210dd-8aff-4c5f-94ba-8e64358c1161"
++version = "3.1.0"
++
+@@ -2494,0 +2718,5 @@
++
++[[deps.SharedArrays]]
++deps = ["Distributed", "Mmap", "Random", "Serialization"]
++uuid = "1a1011a3-84de-559e-8e89-a11a2f7dc383"
++version = "1.11.0"
+@@ -2616,0 +2845 @@
++weakdeps = ["FunctionWrappers", "PreallocationTools", "SharedArrays", "SparseArrays"]
+@@ -2624,6 +2852,0 @@
+-    [deps.SpecializedDeepcopy.weakdeps]
+-    FunctionWrappers = "069b7b12-0de2-55c6-9aab-29f3d0a68a2e"
+-    PreallocationTools = "d236fae5-4411-538c-8e31-a6e3d9e00b46"
+-    SharedArrays = "1a1011a3-84de-559e-8e89-a11a2f7dc383"
+-    SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
+-
+@@ -2693,0 +2917,7 @@
++
++[[deps.StatisticalTraits]]
++deps = ["ScientificTypesBase"]
++git-tree-sha1 = "6776cab00713e2a277356f14ea808cfc95530006"
++registries = "General"
++uuid = "64bff920-2084-43da-a3e6-9bb72801c0c9"
++version = "4.0.0"
+@@ -2991,0 +3222,7 @@
++[[deps.WoodburyMatrices]]
++deps = ["LinearAlgebra", "SparseArrays"]
++git-tree-sha1 = "248a7031b3da79a127f14e5dc5f417e26f9f6db7"
++registries = "General"
++uuid = "efce3f68-66dc-5838-9240-27a6d6f5f9b6"
++version = "1.1.0"
++

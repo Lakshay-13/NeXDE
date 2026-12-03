@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev17 Bayesian inverse ODE replay matched released NeuralPDE's posterior against an analytic reference. CPU-XLA took 92.7% less fresh time across the three pairs. NeuralPDE was 1.88× as fast warm. Both results include common loss and posterior accuracy. [Native Bayesian solver comparison](bayesian-bnnode/README.md)
+
 The dev16 matrix-residual benchmark compares a complex isometry fit with scalar expansion, compiled JAX, and compiled MLX on Apple CPU, Metal, and NVIDIA CUDA. It records both fresh and warm results, final common loss, and held-out field error. [Matched matrix results](structured-matrix-dev16.md)
 
 The dev15 wheel verifies checkpointed step-size schedules on all nine installed routes. In 18 matched Apple CPU, Metal, and NVIDIA CUDA pairs, the Python schedule and manual rates produced identical held-out errors, initial gradients, and final common losses. [Protocol, timings, and artifact hashes](development.md#installed-dev15-scheduled-optimizer-steps)
