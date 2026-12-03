@@ -28,7 +28,29 @@ The Intel Xeon w7-2475X replay used CPython 3.12.3 and the same model, precision
 | heat1d-4096 | 0.795 | 0.793 | 2.485 | 3.974 | 1.346 | 0.004738 / 0.004738 | 1.160 / 1.160 | 65.9 / 994.0 |
 | heat1d-8192 | 0.821 | 0.820 | 4.094 | 5.855 | 2.083 | 0.005008 / 0.005009 | 1.246 / 1.246 | 88.8 / 1084.1 |
 
-## Reproduce
+## CUDA readout experiment
+
+A CUDA MLX prototype fused the scalar output projection into the native tanh reverse kernel on an RTX PRO 5000 Blackwell. All eight float32 pairs passed the held-out accuracy checks against the installed CUDA MLX route. Each ran 1,500 matched updates on one of two seeds. The kernel added a fresh compilation cost, with a median fresh ratio of 1.635. Median warm and target ratios were 1.015 and 2.077. This development result includes the original CUDA MLX route and a compiled MLX control.
+
+Time ratios are prototype divided by installed route. Loss, field error and peak device memory give prototype / installed route.
+
+| Case | Fresh ratio | Warm ratio | Target ratio | Common final loss | Held-out relative L₂ (%) | Peak device memory (MiB) |
+|---|---:|---:|---:|---:|---:|---:|
+| poisson2d-4096 | 1.635 | 0.995 | 1.975 | 0.01407 / 0.01407 | 0.899 / 0.899 | 78.3 / 76.5 |
+| poisson2d-8192 | 1.603 | 0.935 | 2.012 | 0.01587 / 0.01587 | 1.024 / 1.024 | 149.7 / 164.4 |
+| heat1d-4096 | 1.630 | 0.984 | 2.093 | 0.00556 / 0.00556 | 1.202 / 1.202 | 67.2 / 76.4 |
+| heat1d-8192 | 1.664 | 1.021 | 2.142 | 0.005463 / 0.005463 | 1.170 / 1.170 | 136.7 / 145.7 |
+
+Use the 0.9.3.dev35 Linux wheel and the [CUDA experiment environment](../packed-derivatives/README.md#reproduce). Include the shared driver on the Python module search path.
+
+```sh
+PYTHONPATH=benchmarks:benchmarks/experimental/packed-derivatives python \
+  benchmarks/experimental/scalar-readout/try_fused_cuda_readout.py --wheel "$NEXDE_BASELINE_WHEEL"
+```
+
+[CUDA raw measurements](cuda-fused-readout.jsonl)
+
+## Reproduce the CPU replay
 
 Run from the repository root with the two versions installed in separate environments. Give both environments the same NumPy and JAX versions. The runner checks each installed copy against the wheel and launches separate processes for every arm. The raw records include the setup, synchronized fit blocks, held-out checks, final losses, peak host memory, wheel and runner hashes, and pairing decisions.
 

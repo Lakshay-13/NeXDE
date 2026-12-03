@@ -8,14 +8,14 @@ Fit differential equations directly from their residuals, initial and boundary c
 
 ## Install
 
-Install from the public repository while the first PyPI release is pending.
+Install the verified `0.9.3` tag from GitHub while the first PyPI upload is pending.
 
 ```sh
-python -m pip install "nexde @ git+https://github.com/Lakshay-13/NeXDE.git"
+python -m pip install "nexde @ git+https://github.com/Lakshay-13/NeXDE.git@v0.9.3"
 python -c "import nexde; print(nexde.__version__)"
 ```
 
-The distribution, import, and CLI are all named `nexde`. A source checkout also supports `python -m pip install ".[test]"` and the device extras below. [PyPI release setup](https://github.com/Lakshay-13/NeXDE/blob/main/docs/releasing.md)
+The distribution, import, and CLI are all named `nexde`. The PyPI install command is `python -m pip install nexde` once the first upload is available. A source checkout also supports `python -m pip install ".[test]"` and the device extras below. [PyPI release setup](https://github.com/Lakshay-13/NeXDE/blob/main/docs/releasing.md)
 
 ## Define and fit a problem
 
@@ -174,7 +174,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
-- **0.9.3** fuses the scalar readout and tanh pullback for large CPU fits. At matched accuracy, four large Poisson and heat workloads took 8.2% less warm time on Apple CPU and 18.4% less on Linux CPU than the previous NeXDE wheel. Compiled JAX still led on the full training budget. [Paired timings, loss, and accuracy](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/scalar-readout/README.md)
+- **0.9.3** fuses the scalar readout and tanh pullback for large CPU fits. At matched accuracy, four large Poisson and heat workloads took 8.2% less warm time on Apple CPU and 18.4% less on Linux CPU than the previous NeXDE wheel. Compiled JAX still led on the full training budget. [Paired timings, loss, and accuracy](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/scalar-readout/README.md) · [Verified release artifacts](https://github.com/Lakshay-13/NeXDE/actions/runs/47077527884)
 - **0.9.3.dev35** uses full float32 matrix multiplication in MLX fits and predictions. The coupled heat example reaches its independent accuracy target with the default CUDA launch settings. [Precision checks and matched timings](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/mlx-precision/RESULTS.md)
 - **0.9.3.dev34** fixes the native Windows mesh kernels. Two Ray workers passed the inverse ODE check, and the repeated mesh predictions matched the serial fit exactly. [Windows verification](https://github.com/Lakshay-13/NeXDE/actions/runs/47064606185)
 - **0.9.3.dev31** adds Hammersley and Sobol collocation and Chebyshev grids in Python, JSON, and MCP. [Generator example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/collocation_generators.py)

@@ -1,0 +1,182 @@
+{
+  "version": "0.9.3",
+  "tag": "v0.9.3",
+  "distributions": {
+    "workflow": "https://github.com/Lakshay-13/NeXDE/actions/runs/47077527884",
+    "commit": "ae78c4cf390333100fc2a9d5d49b9dbcdf461cd3",
+    "wheels": 30,
+    "source_distributions": 1,
+    "sha256": {
+      "nexde-0.9.3.tar.gz": "656598b8304ce9138d91244603c922b3ff1b95b3d6a391f8b897b15d1e779c05",
+      "nexde-0.9.3-cp310-cp310-macosx_10_9_x86_64.whl": "ff376092b6642b1d1f2ebc4d25e33d562dcc85c60c9f777633c33ee23d0a5266",
+      "nexde-0.9.3-cp311-cp311-macosx_10_9_x86_64.whl": "1d1059122ca63c18e53fd4ae323b490e46ff7f3d76ec41f2a8f6a2850357ee21",
+      "nexde-0.9.3-cp312-cp312-macosx_10_13_x86_64.whl": "283449242e5f786767556891b47eed189ffa524f423ea6b4823437f0a62b33bc",
+      "nexde-0.9.3-cp313-cp313-macosx_10_13_x86_64.whl": "09bc323445b4573bc0aeb9cc580df05f5852afe8e4f7c7f4953387bb703ffff5",
+      "nexde-0.9.3-cp314-cp314-macosx_10_15_x86_64.whl": "e848db2c18cb7d9c92e7820033d51bc4e0ab2ad922754b9a26b7c6083a349f74",
+      "nexde-0.9.3-cp315-cp315-macosx_10_15_x86_64.whl": "867916edccba3343bdd16cf6c3bd9ec6e478dec34ffb6a7e9818363fd1abf5c8",
+      "nexde-0.9.3-cp310-cp310-macosx_11_0_arm64.whl": "347c0c093367d86059fd1e905228882f3597b03230f850e9afb5294758de4754",
+      "nexde-0.9.3-cp311-cp311-macosx_11_0_arm64.whl": "62df7d77b9b91b54bb731e0a5fb72b137f39764d42fc1d105676c127746d56a2",
+      "nexde-0.9.3-cp312-cp312-macosx_11_0_arm64.whl": "805cdf4ddf81b1108cc97ad79702efa369e327926f137a9b432a4a2c0bdee248",
+      "nexde-0.9.3-cp313-cp313-macosx_11_0_arm64.whl": "eb7d94b2c0610269aed93340bfd1baa1f51b5ae1e18c91cb4f0ec389213ae568",
+      "nexde-0.9.3-cp314-cp314-macosx_11_0_arm64.whl": "503f542eddeb74ab853a6f8d784b3e0648780b7f6e49000d378d2bcf46f8d6d3",
+      "nexde-0.9.3-cp315-cp315-macosx_11_0_arm64.whl": "0c75d9029879d25f8d4d2525da45b35ba23c8d8420cf2b1c958b7b0e5960e5ea",
+      "nexde-0.9.3-cp310-cp310-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl": "c51c9c32e33657a8954b2e468c949eca156260e708074bc26c634f2352b442e0",
+      "nexde-0.9.3-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl": "5de746f07a37138f668416fd471656a499051b66a4042cf51a137d90e5901c7d",
+      "nexde-0.9.3-cp311-cp311-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl": "b6b154409fd6da140aa55b329920bd40c0316cd6a9d625e35ceb5df96618856b",
+      "nexde-0.9.3-cp313-cp313-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl": "e2e1a521550a28fa9adc37c4b8c72344e4cb322503eba8e3fd1ea92bdf620f5e",
+      "nexde-0.9.3-cp314-cp314-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl": "2ead24468a56609140e3fdd3765322835a6dad38a1027d0dd32b124a40ef62c9",
+      "nexde-0.9.3-cp315-cp315-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl": "a5f8f7ec40ddabaade43a56581ba0234f50bc86f10746fc43fa1d5f446f5901c",
+      "nexde-0.9.3-cp310-cp310-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl": "5eaadf7604cdbcceb8cbb9a97af10fde554e87e94bfe4e9cc74d8c1ec16b33c9",
+      "nexde-0.9.3-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl": "01a3ddaa8c435a22f277abed69b01f5012e0e3880024a35a484f3673bc43ca13",
+      "nexde-0.9.3-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl": "1059de94d71937cd69fc756adadda86569a36809963f57e78eff5c6683126d8e",
+      "nexde-0.9.3-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl": "f36357a7ddf11fd1a83261768dd9f9c5b3eeba4b8aca5fe5b731e793767762a9",
+      "nexde-0.9.3-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl": "ba89a50a1fe7810c0cd627a2980b567469f1d5245b006a57eda52fbd0abee582",
+      "nexde-0.9.3-cp315-cp315-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl": "3d21eb160caf6eb1c19f224fd0aadd23cff98c68439c6d2fedb122767e291e9a",
+      "nexde-0.9.3-cp310-cp310-win_amd64.whl": "f9e28cb46180016559e1af4b409083abf626dddaa7df0a0c67ff6bffcf77fb2f",
+      "nexde-0.9.3-cp311-cp311-win_amd64.whl": "531a1bce6bcfbf9502fc260d02a8d28f01637085cd41640de0edce2fc62a3440",
+      "nexde-0.9.3-cp312-cp312-win_amd64.whl": "635bc56bdd2dc94734dacd5a1408bb92be9796c01a2737a5cbaac4c748664a43",
+      "nexde-0.9.3-cp313-cp313-win_amd64.whl": "fe753ca27348b2ccdc8aa928ee157d44eb3e84cd817491925318bfc5320bc88d",
+      "nexde-0.9.3-cp314-cp314-win_amd64.whl": "c6ac24b7f53f392505eb466bfe11ff1bec118fd3627c19477653cb43dc5b8b39",
+      "nexde-0.9.3-cp315-cp315-win_amd64.whl": "8ca5207b262c87741f2196f95bbf61c94477672040d1c300518f1c6f46b57bdf"
+    }
+  },
+  "installed_pytest": {
+    "apple-arm64": {
+      "passed": 291,
+      "skipped": 66
+    },
+    "linux-x86_64": {
+      "passed": 310,
+      "skipped": 47
+    }
+  },
+  "hardware": {
+    "apple-arm64": "Apple M3 Max",
+    "linux-x86_64": "Intel Xeon w7-2475X",
+    "cuda": "NVIDIA RTX PRO 5000 Blackwell"
+  },
+  "coupled_heat": {
+    "apple-cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "heldout_relative_l2": {
+        "u": 0.000926333846109836,
+        "v": 0.004603817557060879
+      }
+    },
+    "apple-metal": {
+      "device": "metal",
+      "dtype": "float32",
+      "heldout_relative_l2": {
+        "u": 0.0009904531468795214,
+        "v": 0.005198018131783329
+      }
+    },
+    "linux-cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "heldout_relative_l2": {
+        "u": 0.0009597722333786759,
+        "v": 0.004638549601110826
+      }
+    },
+    "linux-cpu-xla": {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "heldout_relative_l2": {
+        "u": 0.0009115347794462337,
+        "v": 0.0046996792589438854
+      }
+    },
+    "cuda-mlx": {
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "heldout_relative_l2": {
+        "u": 0.0009706160131769925,
+        "v": 0.005331773630826865
+      }
+    },
+    "cuda-xla": {
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "heldout_relative_l2": {
+        "u": 0.0010190449295532592,
+        "v": 0.005372656554979868
+      }
+    },
+    "cuda-pytorch": {
+      "device": "cuda",
+      "dtype": "float32",
+      "heldout_relative_l2": {
+        "u": 0.0010300999516050708,
+        "v": 0.005249867159312401
+      }
+    },
+    "cuda-mlx-cuda13": {
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "heldout_relative_l2": {
+        "u": 0.0009706160131769925,
+        "v": 0.005331773630826865
+      }
+    }
+  },
+  "cuda13": {
+    "device": {
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "supported_dtypes": [
+        "float32"
+      ],
+      "available": true,
+      "runtime": "mlx",
+      "native_derivatives": "cuda",
+      "message": null
+    },
+    "runtime": "13.0.96"
+  },
+  "two_process_mesh_repeats": {
+    "apple-metal": {
+      "dtype": "float32",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 9.98377799987793e-07
+    },
+    "linux-cpu": {
+      "dtype": "float64",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 0.0
+    },
+    "cuda-mlx": {
+      "dtype": "float32",
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 4.172325134277344e-07
+    }
+  },
+  "legacy_migration": {
+    "wheel_sha256": "5274fc41b6d9f5e92ee9b8b217ff58ecc5de5f8d460b00b598e5b458a324b57b",
+    "nexde": "0.9.3",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  }
+}
