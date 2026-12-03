@@ -82,6 +82,10 @@ The dev15 wheel ran 36 fresh fits on the RTX PRO 5000 Blackwell. Each fit used 2
 
 All 18 pairs passed the final-accuracy and held-out target checks. The pooled median target ratio was 1.002 against a development gate of 0.95. The zero-prefix inverse-field case used 5.6% less target time. The zero-prefix condition bundle used 10.8% more. This experiment retains the installed optimizer as the reference implementation.
 
+## CUDA-library readout QR
+
+The dev17 prototype passed six independent numerical checks and all 30 paired fit accuracy checks. Its warm fit took 58.5% less time than the identical schedule with portable QR. Fresh time to the held-out target fell by 1.1%, below the 5% development gate. [Timings, losses, and reproduction](../cuda-readout-qr/README.md)
+
 ## Reproduce
 
 Use the pinned NeXDE Linux wheel, MLX 0.32.5, and one visible NVIDIA device. These commands use the same runtime precision and disable CUDA driver cache reuse. The installed MLX runtime can reuse its standard compiled kernels. [Driver checksums](SHA256SUMS) · [MLX compiled kernel API](https://ml-explore.github.io/mlx/build/html/python/fast.html) · [NVIDIA binary compatibility](https://docs.nvidia.com/cuda/blackwell-compatibility-guide/index.html)
