@@ -132,6 +132,10 @@ def _worker(args, cfg, spec):
                     target = {**row, "elapsed_s": perf_counter() - start}
         final_loss, _ = arm.initial()
         arm.synchronize()
+        completed = getattr(arm, "completed_updates", None)
+        if completed is not None and (type(completed) is not int or completed != steps):
+            raise RuntimeError(f"{args.method} completed {completed} updates, expected {steps}")
+        observed = {} if completed is None else {"observed_updates": completed}
         total = perf_counter() - start
         if not np.isfinite(final_loss):
             raise FloatingPointError("final loss must be finite")
@@ -139,11 +143,11 @@ def _worker(args, cfg, spec):
     emit({"status": "ok", "dtype": dtype, "steps": steps, "widths": case.widths, "initial_loss": initial,
           "final_loss": final_loss, "total_s": total, "warm_s": sum(times[1:]), "first_block_s": times[0],
           "setup_s": setup, "block_times_s": times, "validation": validation, "time_to_target": target,
-          "host_peak_rss_bytes": host_peak(), "device_peak_allocated_bytes": peak()})
+          "host_peak_rss_bytes": host_peak(), "device_peak_allocated_bytes": peak(), **observed})
 
 
-def _trial(args, method, name, seed, filename):
-    command = [sys.executable, str(Path(__file__)), "--worker", "--device", args.device, "--case", name,
+def _trial(args, method, name, seed, filename, *, python=None):
+    command = [python or sys.executable, str(Path(__file__)), "--worker", "--device", args.device, "--case", name,
                "--seed", str(seed), "--method", method, "--gradient", str(filename)]
     if args.dev_steps is not None:
         command.extend(("--dev-steps", str(args.dev_steps)))

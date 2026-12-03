@@ -43,13 +43,19 @@ def _paired_ok(candidate, comparator, manifest):
 
 def _same_updates(candidate, comparator):
     steps = candidate.get("steps")
+    dtype = candidate.get("dtype")
     if (type(steps) is not int or steps < 1 or steps != comparator.get("steps")
             or candidate["seed"] != comparator["seed"] or candidate["case"] != comparator["case"]
-            or candidate.get("dtype") != comparator.get("dtype")):
+            or dtype is None or dtype != comparator.get("dtype")):
         return False
     if ("readout_accepted_steps" in candidate) != ("readout_accepted_steps" in comparator):
         return False
-    return all(row["validation"][-1].get("updates") == steps for row in (candidate, comparator))
+    for row in (candidate, comparator):
+        validation = row.get("validation")
+        observed = row.get("observed_updates", steps)
+        if not validation or validation[-1].get("updates") != steps or type(observed) is not int or observed != steps:
+            return False
+    return True
 
 
 def _matched_final_loss(candidate, comparator, manifest):

@@ -32,6 +32,10 @@ class PublicFit:
         self.trainer.lr = rate
         self.trainer.fit(steps, record_every=steps)
 
+    @property
+    def completed_updates(self):
+        return self.trainer.iteration
+
     def prediction(self, x):
         return self.model.predict(x), self.model.coefficients
 
@@ -50,6 +54,16 @@ class PublishedFit:
         self.solver.set_learning_rate(rate)
         for _ in range(steps):
             self.solver.step()
+
+    @property
+    def completed_updates(self):
+        counts = {self.solver.optim.state[p]["step"].item() for p in self.solver.parameters}
+        if len(counts) != 1:
+            raise RuntimeError("published Adam did not report the same update count for every parameter")
+        count = counts.pop()
+        if count != int(count):
+            raise RuntimeError("published Adam reported a noninteger update count")
+        return int(count)
 
     def prediction(self, x):
         return self.solver.predict(x), {}

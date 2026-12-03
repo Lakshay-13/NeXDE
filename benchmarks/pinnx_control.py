@@ -161,6 +161,16 @@ class PINNxFit:
         self._advance(self.jnp.arange(steps), self.points)
         self.iteration += steps
 
+    @property
+    def completed_updates(self):
+        from optax import ScaleByAdamState
+
+        states = self.trainer.optimizer.opt_state.value
+        adam = [state for state in states if isinstance(state, ScaleByAdamState)]
+        if len(adam) != 1:
+            raise RuntimeError("PINNx did not expose a single Adam update counter")
+        return int(adam[0].count)
+
     def prediction(self, points):
         result = np.asarray(self._predict(self.jnp.asarray(points, dtype=self.dtype)))
         return result, {name: float(state.value) for name, state in self.variables.items()}

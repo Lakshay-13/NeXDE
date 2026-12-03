@@ -93,17 +93,20 @@ def test_equal_update_score_requires_matched_loss_and_completed_updates(tmp_path
             row["validation"][-1]["updates"] -= 1
         elif row["case"] == "caputo":
             row["final_loss"] = .001049
+        elif row["case"] == "condition-bundle":
+            row["observed_updates"] = row["steps"] - 1
     raw = tmp_path / "equal-updates.jsonl"
     raw.write_text("".join(json.dumps(row) + "\n" for row in rows))
     score = subprocess.run([sys.executable, str(DRIVER), "--summary", str(raw)],
                            check=True, text=True, capture_output=True, timeout=30)
     result = json.loads(score.stdout)["original_adam"]
-    assert result["summary"]["fixed_total"]["qualified"] == 36
-    assert result["summary"]["warm"]["qualified"] == 36
+    assert result["summary"]["fixed_total"]["qualified"] == 35
+    assert result["summary"]["warm"]["qualified"] == 35
     assert result["summary"]["target"]["qualified"] == 39
     pairs = {r["case"]: r for r in result["pairs"] if r["method"] == "nexde" and r["seed"] == seeds[0]}
     assert not pairs["clamped-beam"]["fixed_total"]["matched_final_loss"]
     assert not pairs["clamped-beam"]["fixed_total"]["qualifies"]
     assert "fixed_total" not in pairs["heat1d-8192"]
+    assert "fixed_total" not in pairs["condition-bundle"]
     assert pairs["caputo"]["fixed_total"]["matched_final_loss"]
     assert pairs["caputo"]["fixed_total"]["qualifies"]

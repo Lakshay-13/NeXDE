@@ -37,6 +37,8 @@ def neuralpde_trial(args, spec, seed, steps, directory):
         if process.returncode:
             raise RuntimeError(f"exit code {process.returncode}\n{process.stderr[-6000:]}")
         result = json.loads(process.stdout)
+        if result.get("observed_updates") != steps:
+            raise RuntimeError(f"NeuralPDE completed {result.get('observed_updates')} updates, expected {steps}")
         direction = np.fromfile(gradient)
         wall = perf_counter() - start
         overhead = wall - result["total_s"]

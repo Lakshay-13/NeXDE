@@ -88,9 +88,9 @@ function run_case(name, request_path, gradient_path, updates)
         for _ in 1:block
             differentiate!()
             state, parameters = Optimisers.update!(state, parameters, gradient)
+            cursor += 1
         end
         push!(times, (time_ns()-block_start)/1e9)
-        cursor += block
         if cursor % 100 == 0 || cursor == updates
             prediction = vec(model_call(holdout, parameters))
             error = norm(prediction-truth) / norm(truth)
@@ -107,7 +107,8 @@ function run_case(name, request_path, gradient_path, updates)
     total = elapsed()
     isfinite(final) || error("nonfinite final objective")
     open(file -> write(file, initial_gradient), gradient_path, "w")
-    return (; status="ok", dtype="float64", steps=updates, widths=[2,32,32,1], initial_loss=initial, final_loss=final,
+    return (; status="ok", dtype="float64", steps=updates, observed_updates=cursor, widths=[2,32,32,1],
+            initial_loss=initial, final_loss=final,
             total_s=total, warm_s=sum(times[2:end]), first_block_s=first(times), setup_s=setup, block_times_s=times,
             validation, time_to_target=hit, host_peak_rss_bytes=Sys.maxrss(), device_peak_allocated_bytes=nothing)
 end

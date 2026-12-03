@@ -19,6 +19,7 @@ from ._gpu_jets import eager_metal_activation, gpu_activation
 from ._lbfgs import LBFGS
 from ._meshgraph import MeshJets
 from ._multifidelity import MultiFidelityJets
+from ._pointwise_mse import bind_numpy_affine_mse
 from ._readout import ReadoutLeastSquares
 from ._activation import (Activation, ActivationSpec, AdaptiveActivation, activation_name, activation_schedule,
                           adaptive_activation_mode, scaled_affine_pullback, scaled_affines, stage_activations)
@@ -1361,11 +1362,14 @@ class Trainer:
         activations = self.model.activations if operator is None else ()
         eager_metal = (not self.compiled and self.backend.gpu_kernel == "metal" and type(self.model) is MLP
                        and self.optimizer == "adam")
-        cuda_affine = ((kernel == "cuda" or self._cuda_eager_adam)
-                       and self.optimizer == "adam" and type(self.model) is MLP
-                       and not self.model.coefficient_names and not self._dynamic_weights)
-        if cuda_affine:
-            from ._cuda_affine_mse import bind_affine_mse
+        bind_mse = None
+        if (self.optimizer == "adam" and type(self.model) is MLP
+                and not self.model.coefficient_names and not self._dynamic_weights):
+            if self.backend.kind == "numpy":
+                bind_mse = bind_numpy_affine_mse
+            elif kernel == "cuda" or self._cuda_eager_adam:
+                from ._cuda_affine_mse import bind_affine_mse
+                bind_mse = bind_affine_mse
         share_fidelities = isinstance(self.model, MultiFidelity) and self.backend.kind == "mlx"
         tile_observations = (isinstance(self.model, MultiFidelity) and self.backend.kind == "numpy"
                              and self.backend.dtype_name == "float64" and sys.platform == "linux")
@@ -1393,8 +1397,8 @@ class Trainer:
                 else:
                     group = _TermGroup(plan, prepared, self.backend, kernel_platform=kernel, operator=operator,
                                        activations=activations, eager_metal=eager_metal)
-                    if cuda_affine:
-                        group.affine_mse = bind_affine_mse(group.terms, group.ranges, self.backend)
+                    if bind_mse is not None:
+                        group.affine_mse = bind_mse(group.terms, group.ranges, self.backend)
                 groups.append(group)
         return terms, (*groups, *projected)
 

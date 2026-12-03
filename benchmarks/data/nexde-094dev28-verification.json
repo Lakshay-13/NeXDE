@@ -1,0 +1,1461 @@
+{
+  "preview_version": "0.9.4.dev28",
+  "verified_artifacts_sha256": {
+    "nexde-0.9.4.dev28-cp311-cp311-macosx_11_0_arm64.whl": "77b3db2fce53df81d18f9dcf1f57b4ac101a0c3f350f8c97a058ec102207064e",
+    "nexde-0.9.4.dev28-cp313-cp313-macosx_11_0_arm64.whl": "5fe88b79fee5c816aa36a71435beae264638e9ae43fb53ad6004771ee414dd59",
+    "nexde-0.9.4.dev28.tar.gz": "280105be10732d8120dbe33df24fdcbb7c2457911b1f884b05449106c2e69925"
+  },
+  "measured_artifacts_sha256": {
+    "nexde-0.9.4.dev28-cp311-cp311-macosx_26_0_arm64.whl": "7f2f99c51fbbacd61430874cc00d0c682b4b17a000ef52947926aa009e88bddd",
+    "nexde-0.9.4.dev28-cp313-cp313-macosx_11_0_arm64.whl": "21ec99cb39e508775c6d58ee4c103b2929c271d6f22d9adde22e2e2fcf42b65d",
+    "nexde-0.9.4.dev28.tar.gz": "0f383a86542b521aa289b1595d8046a0315889cb7a5b82cfd41c04619f06d102",
+    "timing-inputs.tar.gz": "e5f27b947d4f5a91b2d47155f90250fe3ddf2abdcb1410a2f7fc1efa86f2df33"
+  },
+  "pytest": {
+    "passed": 461,
+    "skipped": 106
+  },
+  "artifact_checks": {
+    "twine_strict": "passed",
+    "wheel_metadata_and_cli": "passed",
+    "source_install": "passed",
+    "local_documentation_links": "passed",
+    "python_tool_example": "passed",
+    "public_pypi_install": "0.9.3"
+  },
+  "measured_to_verified_cpu": {
+    "checks": 49,
+    "updates": 17,
+    "state_digest": "88e95de059fd4770fc590683d9bdbba33c0bc6643a6c05a1cad8ab48f3ee84b8",
+    "identical": true
+  },
+  "published_direct": {
+    "seed": 80317,
+    "optimizer_updates": 1500,
+    "qualified_pairs": 14,
+    "libraries": [
+      "deepxde",
+      "neuralpde",
+      "neurodiffeq",
+      "physicsnemo",
+      "pina",
+      "pinnx",
+      "torchphysics"
+    ]
+  },
+  "checkpoint_migration": {
+    "wheel_sha256": "5fe88b79fee5c816aa36a71435beae264638e9ae43fb53ad6004771ee414dd59",
+    "nexde": "0.9.4.dev28",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  },
+  "multiprocessing": [
+    {
+      "wheel_sha256": "89725c44d1c9333e51cd29940d33593a557de355b7e10ecaf5c9920b2df11aa8",
+      "status": "passed",
+      "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+      "device": {
+        "device": "cpu",
+        "dtype": "float64",
+        "supported_dtypes": [
+          "float32",
+          "float64"
+        ],
+        "available": true,
+        "runtime": "numpy",
+        "native_derivatives": "cpu",
+        "message": null
+      },
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        19,
+        27,
+        41
+      ],
+      "single_seconds": 0.0021168747916817665,
+      "serial_seconds": 0.005097166635096073,
+      "parallel_seconds": 0.20232050027698278,
+      "maximum_bundle_absolute_error": 0.0,
+      "inverse_coefficient": {
+        "rate": {
+          "mean": 2.000003252434496,
+          "std": 4.553149413563368e-06,
+          "min": 1.999999992804019,
+          "max": 2.000009691393238
+        }
+      }
+    },
+    {
+      "wheel_sha256": "89725c44d1c9333e51cd29940d33593a557de355b7e10ecaf5c9920b2df11aa8",
+      "status": "passed",
+      "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+      "device": {
+        "device": "metal",
+        "dtype": "float32",
+        "supported_dtypes": [
+          "float32"
+        ],
+        "available": true,
+        "runtime": "mlx",
+        "native_derivatives": "metal",
+        "message": null
+      },
+      "executor": "process",
+      "workers": 2,
+      "seeds": [
+        19,
+        27,
+        41
+      ],
+      "single_seconds": 0.34505070745944977,
+      "serial_seconds": 0.03489549923688173,
+      "parallel_seconds": 1.252760541625321,
+      "maximum_bundle_absolute_error": 0.0,
+      "inverse_coefficient": {
+        "rate": {
+          "mean": 2.0000027815500894,
+          "std": 4.612165491913766e-06,
+          "min": 1.9999992847442627,
+          "max": 2.000009298324585
+        }
+      }
+    }
+  ],
+  "installed_workflows": [
+    {
+      "device": "cpu",
+      "dtype": "float64",
+      "supported_dtypes": [
+        "float32",
+        "float64"
+      ],
+      "available": true,
+      "runtime": "numpy",
+      "native_derivatives": "cpu",
+      "message": null,
+      "compiled": false,
+      "workflows": {
+        "poisson": {
+          "field_error": 4.389120412131265e-05,
+          "target_met": true,
+          "status": "passed"
+        },
+        "inverse": {
+          "field_error": 1.1476072015401479e-08,
+          "target_met": true,
+          "coefficient_error": 1.5753467419443723e-08,
+          "status": "passed"
+        },
+        "beam": {
+          "field_error": 0.0012238871347218083,
+          "target_met": true,
+          "status": "passed"
+        },
+        "hard-periodic": {
+          "field_error": 1.4556327366571975e-16,
+          "target_met": true,
+          "status": "passed"
+        },
+        "heat": {
+          "field_relative_l2": 0.0011332983321152468,
+          "status": "passed"
+        },
+        "disk": {
+          "field_relative_l2": 0.0005957263917771588,
+          "status": "passed"
+        },
+        "periodic": {
+          "field_relative_l2": 0.0031408479354676695,
+          "status": "passed"
+        },
+        "interface": {
+          "field_relative_l2": 4.730588094610031e-19,
+          "status": "passed"
+        },
+        "mesh": {
+          "field_relative_l2": 3.773538897427475e-18,
+          "status": "passed"
+        },
+        "moving": {
+          "field_relative_l2": 0.0,
+          "status": "passed"
+        },
+        "operator": {
+          "field_relative_l2": 5.070499684775629e-16,
+          "status": "passed"
+        },
+        "stochastic": {
+          "field_relative_l2": 0.0004935733114058504,
+          "status": "passed"
+        },
+        "stochastic-moments": {
+          "field_relative_l2": 2.207924588453931e-05,
+          "status": "passed"
+        },
+        "fokker-planck": {
+          "field_relative_l2": 4.8257522051142255e-06,
+          "status": "passed"
+        },
+        "cubature": {
+          "field_relative_l2": 0.00018325813453209488,
+          "status": "passed"
+        },
+        "ellipsoid-poisson": {
+          "field_relative_l2": 0.0,
+          "status": "passed"
+        },
+        "adaptive-readout": {
+          "field_relative_l2": 7.289688655089446e-07,
+          "status": "passed"
+        },
+        "multifidelity": {
+          "field_relative_l2": 1.0959730946268253e-16,
+          "status": "passed"
+        },
+        "dgm": {
+          "field_relative_l2": 0.011521370961008201,
+          "status": "passed"
+        },
+        "coupled-heat": {
+          "field_relative_l2": 0.0011558186051676546,
+          "status": "passed"
+        },
+        "activation-system": {
+          "field_relative_l2": 0.009742057441382752,
+          "status": "passed"
+        },
+        "first-order-wave": {
+          "field_relative_l2": 1.0909613632975648e-11,
+          "status": "passed"
+        },
+        "bundle": {
+          "device": "cpu",
+          "dtype": "float64",
+          "compiled": false,
+          "field_relative_l2": 1.3170706080877307e-16,
+          "cases": 3,
+          "status": "passed"
+        },
+        "spherical": {
+          "device": "cpu",
+          "dtype": "float64",
+          "compiled": false,
+          "field_relative_l2": 1.011560169480315e-16,
+          "status": "passed"
+        },
+        "inverse_field": {
+          "device": "cpu",
+          "dtype": "float64",
+          "compiled": false,
+          "field_relative_l2": 2.0894359983631754e-16,
+          "coefficient": 1.9999999999999987,
+          "status": "passed"
+        },
+        "index1_dae": {
+          "device": "cpu",
+          "dtype": "float64",
+          "compiled": false,
+          "field_relative_l2": 1.0658684253622984e-15,
+          "status": "passed"
+        },
+        "complex_ode": {
+          "device": "cpu",
+          "dtype": "float64",
+          "compiled": false,
+          "field_relative_l2": 8.393630290179646e-16,
+          "status": "passed"
+        },
+        "custom_objective": {
+          "device": "cpu",
+          "dtype": "float64",
+          "compiled": false,
+          "field_relative_l2": 5.244161462004237e-17,
+          "status": "passed"
+        },
+        "weak_poisson": {
+          "field_relative_l2": 1.1148776719281235e-15,
+          "status": "passed"
+        },
+        "volterra": {
+          "field_relative_l2": 5.4802209540069453e-17,
+          "status": "passed"
+        },
+        "caputo": {
+          "field_relative_l2": 1.4122539051312902e-16,
+          "status": "passed"
+        },
+        "fractional_laplacian": {
+          "field_relative_l2": 0.0049130021608048075,
+          "status": "passed"
+        },
+        "inverse_fractional_order": {
+          "order": 1.4911328692180192,
+          "field_relative_l2": 3.893096814603693e-05,
+          "residual_rms": 0.0007983444785971257,
+          "status": "passed"
+        },
+        "bundle_resume": {
+          "status": "passed"
+        },
+        "adaptive_resume": {
+          "device": "cpu",
+          "iterations": 20,
+          "field_relative_l2": 4.2016825978477694e-09,
+          "checkpoint_predictions_identical": true,
+          "term_weights": {
+            "residual": 1.0354148714927118,
+            "right": 9.629981384092165
+          },
+          "status": "passed"
+        }
+      },
+      "status": "passed"
+    },
+    {
+      "device": "cpu",
+      "dtype": "float32",
+      "supported_dtypes": [
+        "float32",
+        "float64"
+      ],
+      "available": true,
+      "runtime": "numpy",
+      "native_derivatives": "cpu",
+      "message": null,
+      "compiled": false,
+      "workflows": {
+        "poisson": {
+          "field_error": 7.943495966112404e-05,
+          "target_met": true,
+          "status": "passed"
+        },
+        "inverse": {
+          "field_error": 5.1130222870156755e-08,
+          "target_met": true,
+          "coefficient_error": 1.1920928955078125e-07,
+          "status": "passed"
+        },
+        "beam": {
+          "field_error": 0.0012238928839222772,
+          "target_met": true,
+          "status": "passed"
+        },
+        "hard-periodic": {
+          "field_error": 1.1309400534169047e-07,
+          "target_met": true,
+          "status": "passed"
+        },
+        "heat": {
+          "field_relative_l2": 0.001133309265577613,
+          "status": "passed"
+        },
+        "disk": {
+          "field_relative_l2": 0.0005369464380883136,
+          "status": "passed"
+        },
+        "periodic": {
+          "field_relative_l2": 0.006631165439096426,
+          "status": "passed"
+        },
+        "interface": {
+          "field_relative_l2": 1.0022623621658635e-10,
+          "status": "passed"
+        },
+        "mesh": {
+          "field_relative_l2": 0.0,
+          "status": "passed"
+        },
+        "moving": {
+          "field_relative_l2": 4.106890812150438e-09,
+          "status": "passed"
+        },
+        "operator": {
+          "field_relative_l2": 3.0148456689597924e-07,
+          "status": "passed"
+        },
+        "stochastic": {
+          "field_relative_l2": 0.0006243221059772821,
+          "status": "passed"
+        },
+        "stochastic-moments": {
+          "field_relative_l2": 2.2079918196235607e-05,
+          "status": "passed"
+        },
+        "fokker-planck": {
+          "field_relative_l2": 4.822568513445642e-06,
+          "status": "passed"
+        },
+        "cubature": {
+          "field_relative_l2": 0.00036807904561321004,
+          "status": "passed"
+        },
+        "ellipsoid-poisson": {
+          "field_relative_l2": 1.2781203358535726e-08,
+          "status": "passed"
+        },
+        "adaptive-readout": {
+          "field_relative_l2": 0.0,
+          "status": "passed"
+        },
+        "multifidelity": {
+          "field_relative_l2": 1.0255353654531587e-07,
+          "status": "passed"
+        },
+        "dgm": {
+          "field_relative_l2": 0.011404991029599777,
+          "status": "passed"
+        },
+        "coupled-heat": {
+          "field_relative_l2": 0.001250235451958533,
+          "status": "passed"
+        },
+        "activation-system": {
+          "field_relative_l2": 0.01148273767043106,
+          "status": "passed"
+        },
+        "first-order-wave": {
+          "field_relative_l2": 1.3512315247476232e-07,
+          "status": "passed"
+        },
+        "bundle": {
+          "device": "cpu",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 4.173174333616487e-08,
+          "cases": 3,
+          "status": "passed"
+        },
+        "spherical": {
+          "device": "cpu",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 7.779870835676897e-08,
+          "status": "passed"
+        },
+        "inverse_field": {
+          "device": "cpu",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 1.0692792872513906e-07,
+          "coefficient": 2.0000007152557373,
+          "status": "passed"
+        },
+        "index1_dae": {
+          "device": "cpu",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 6.958263414101506e-08,
+          "status": "passed"
+        },
+        "complex_ode": {
+          "device": "cpu",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 2.0541371248649669e-07,
+          "status": "passed"
+        },
+        "custom_objective": {
+          "device": "cpu",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 5.991623600948284e-08,
+          "status": "passed"
+        },
+        "weak_poisson": {
+          "field_relative_l2": 1.0481567880722325e-07,
+          "status": "passed"
+        },
+        "volterra": {
+          "field_relative_l2": 1.7792414772587532e-07,
+          "status": "passed"
+        },
+        "caputo": {
+          "field_relative_l2": 1.1496666335792392e-07,
+          "status": "passed"
+        },
+        "fractional_laplacian": {
+          "field_relative_l2": 0.004913394086625201,
+          "status": "passed"
+        },
+        "inverse_fractional_order": {
+          "order": 1.491133006544721,
+          "field_relative_l2": 3.797359493089462e-05,
+          "residual_rms": 0.0007990613812580705,
+          "status": "passed"
+        },
+        "bundle_resume": {
+          "status": "passed"
+        },
+        "adaptive_resume": {
+          "device": "cpu",
+          "iterations": 20,
+          "field_relative_l2": 3.40063684059034e-07,
+          "checkpoint_predictions_identical": true,
+          "term_weights": {
+            "residual": 1.158240148428102,
+            "right": 8.022553313653265
+          },
+          "status": "passed"
+        }
+      },
+      "status": "passed"
+    },
+    {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "supported_dtypes": [
+        "float32",
+        "float64"
+      ],
+      "available": true,
+      "runtime": "jax",
+      "native_derivatives": null,
+      "message": null,
+      "compiled": true,
+      "workflows": {
+        "poisson": {
+          "field_error": 4.144830573748086e-05,
+          "target_met": true,
+          "status": "passed"
+        },
+        "inverse": {
+          "field_error": 1.1476072015616528e-08,
+          "target_met": true,
+          "coefficient_error": 1.5753467419443723e-08,
+          "status": "passed"
+        },
+        "beam": {
+          "field_error": 0.0012238871347218004,
+          "target_met": true,
+          "status": "passed"
+        },
+        "hard-periodic": {
+          "field_error": 1.4497370398614883e-16,
+          "target_met": true,
+          "status": "passed"
+        },
+        "heat": {
+          "field_relative_l2": 0.0011332983321152546,
+          "status": "passed"
+        },
+        "disk": {
+          "field_relative_l2": 0.0005957263881815891,
+          "status": "passed"
+        },
+        "periodic": {
+          "field_relative_l2": 0.0007474405886065725,
+          "status": "passed"
+        },
+        "interface": {
+          "field_relative_l2": 4.673063136642314e-19,
+          "status": "passed"
+        },
+        "mesh": {
+          "field_relative_l2": 3.604487750540144e-18,
+          "status": "passed"
+        },
+        "moving": {
+          "field_relative_l2": 2.7185910655969086e-18,
+          "status": "passed"
+        },
+        "operator": {
+          "field_relative_l2": 5.493375364989499e-16,
+          "status": "passed"
+        },
+        "stochastic": {
+          "field_relative_l2": 0.00034595265862315326,
+          "status": "passed"
+        },
+        "stochastic-moments": {
+          "field_relative_l2": 2.2079245498446438e-05,
+          "status": "passed"
+        },
+        "fokker-planck": {
+          "field_relative_l2": 4.825751975675386e-06,
+          "status": "passed"
+        },
+        "cubature": {
+          "field_relative_l2": 0.00018325813454921525,
+          "status": "passed"
+        },
+        "ellipsoid-poisson": {
+          "field_relative_l2": 2.8584292619935526e-17,
+          "status": "passed"
+        },
+        "adaptive-readout": {
+          "field_relative_l2": 7.264920563315124e-07,
+          "status": "passed"
+        },
+        "multifidelity": {
+          "field_relative_l2": 1.3975875584665015e-16,
+          "status": "passed"
+        },
+        "dgm": {
+          "field_relative_l2": 0.011522714816936869,
+          "status": "passed"
+        },
+        "coupled-heat": {
+          "field_relative_l2": 0.0012788835204635336,
+          "status": "passed"
+        },
+        "activation-system": {
+          "field_relative_l2": 0.009565892838207923,
+          "status": "passed"
+        },
+        "first-order-wave": {
+          "field_relative_l2": 1.0909689123960948e-11,
+          "status": "passed"
+        },
+        "bundle": {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "compiled": true,
+          "field_relative_l2": 1.5391428060414406e-16,
+          "cases": 3,
+          "status": "passed"
+        },
+        "spherical": {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "compiled": true,
+          "field_relative_l2": 9.514304824301136e-17,
+          "status": "passed"
+        },
+        "inverse_field": {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "compiled": true,
+          "field_relative_l2": 1.3237919447912527e-16,
+          "coefficient": 1.9999999999999993,
+          "status": "passed"
+        },
+        "index1_dae": {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "compiled": true,
+          "field_relative_l2": 1.187912385635989e-15,
+          "status": "passed"
+        },
+        "complex_ode": {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "compiled": true,
+          "field_relative_l2": 2.1896867814093482e-16,
+          "status": "passed"
+        },
+        "custom_objective": {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "compiled": true,
+          "field_relative_l2": 8.108508510993224e-17,
+          "status": "passed"
+        },
+        "weak_poisson": {
+          "field_relative_l2": 9.176463230325414e-16,
+          "status": "passed"
+        },
+        "volterra": {
+          "field_relative_l2": 1.07620947315539e-18,
+          "status": "passed"
+        },
+        "caputo": {
+          "field_relative_l2": 8.992360392107617e-18,
+          "status": "passed"
+        },
+        "fractional_laplacian": {
+          "field_relative_l2": 0.004913002170499944,
+          "status": "passed"
+        },
+        "inverse_fractional_order": {
+          "order": 1.4911328692210764,
+          "field_relative_l2": 3.8930967519478314e-05,
+          "residual_rms": 0.0007983444831439648,
+          "status": "passed"
+        },
+        "bundle_resume": {
+          "status": "passed"
+        },
+        "adaptive_resume": {
+          "device": "cpu-xla",
+          "iterations": 20,
+          "field_relative_l2": 4.201685108749809e-09,
+          "checkpoint_predictions_identical": true,
+          "term_weights": {
+            "residual": 1.0354148743455323,
+            "right": 9.629981354004617
+          },
+          "status": "passed"
+        }
+      },
+      "status": "passed"
+    },
+    {
+      "device": "cpu-xla",
+      "dtype": "float32",
+      "supported_dtypes": [
+        "float32",
+        "float64"
+      ],
+      "available": true,
+      "runtime": "jax",
+      "native_derivatives": null,
+      "message": null,
+      "compiled": true,
+      "workflows": {
+        "poisson": {
+          "field_error": 0.00011869494904189775,
+          "target_met": true,
+          "status": "passed"
+        },
+        "inverse": {
+          "field_error": 1.1059783352523285e-07,
+          "target_met": true,
+          "coefficient_error": 1.1920928955078125e-07,
+          "status": "passed"
+        },
+        "beam": {
+          "field_error": 0.0012238664885209285,
+          "target_met": true,
+          "status": "passed"
+        },
+        "hard-periodic": {
+          "field_error": 8.203396405646275e-09,
+          "target_met": true,
+          "status": "passed"
+        },
+        "heat": {
+          "field_relative_l2": 0.0011333058383241766,
+          "status": "passed"
+        },
+        "disk": {
+          "field_relative_l2": 0.0007627281720748796,
+          "status": "passed"
+        },
+        "periodic": {
+          "field_relative_l2": 0.01559068289066741,
+          "status": "passed"
+        },
+        "interface": {
+          "field_relative_l2": 1.0079634929592632e-10,
+          "status": "passed"
+        },
+        "mesh": {
+          "field_relative_l2": 1.7308459640890586e-10,
+          "status": "passed"
+        },
+        "moving": {
+          "field_relative_l2": 1.4595324648572989e-09,
+          "status": "passed"
+        },
+        "operator": {
+          "field_relative_l2": 2.72266518349844e-07,
+          "status": "passed"
+        },
+        "stochastic": {
+          "field_relative_l2": 0.0004986871167415724,
+          "status": "passed"
+        },
+        "stochastic-moments": {
+          "field_relative_l2": 2.2080055650206013e-05,
+          "status": "passed"
+        },
+        "fokker-planck": {
+          "field_relative_l2": 4.82277403042713e-06,
+          "status": "passed"
+        },
+        "cubature": {
+          "field_relative_l2": 0.0006970088075655999,
+          "status": "passed"
+        },
+        "ellipsoid-poisson": {
+          "field_relative_l2": 1.2781203358535726e-08,
+          "status": "passed"
+        },
+        "adaptive-readout": {
+          "field_relative_l2": 9.924104120267313e-05,
+          "status": "passed"
+        },
+        "multifidelity": {
+          "field_relative_l2": 5.668205482616159e-08,
+          "status": "passed"
+        },
+        "dgm": {
+          "field_relative_l2": 0.011668893369589763,
+          "status": "passed"
+        },
+        "coupled-heat": {
+          "field_relative_l2": 0.0013227576903975333,
+          "status": "passed"
+        },
+        "activation-system": {
+          "field_relative_l2": 0.010016448297680093,
+          "status": "passed"
+        },
+        "first-order-wave": {
+          "field_relative_l2": 7.756181277816265e-08,
+          "status": "passed"
+        },
+        "bundle": {
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "compiled": true,
+          "field_relative_l2": 3.795380684865659e-08,
+          "cases": 3,
+          "status": "passed"
+        },
+        "spherical": {
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "compiled": true,
+          "field_relative_l2": 8.412651521253443e-08,
+          "status": "passed"
+        },
+        "inverse_field": {
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "compiled": true,
+          "field_relative_l2": 5.0995257454092146e-08,
+          "coefficient": 2.000000238418579,
+          "status": "passed"
+        },
+        "index1_dae": {
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "compiled": true,
+          "field_relative_l2": 6.333911070727934e-08,
+          "status": "passed"
+        },
+        "complex_ode": {
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "compiled": true,
+          "field_relative_l2": 6.644651186370929e-08,
+          "status": "passed"
+        },
+        "custom_objective": {
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "compiled": true,
+          "field_relative_l2": 4.455148091412063e-08,
+          "status": "passed"
+        },
+        "weak_poisson": {
+          "field_relative_l2": 8.615201969889162e-08,
+          "status": "passed"
+        },
+        "volterra": {
+          "field_relative_l2": 1.2210855373686648e-07,
+          "status": "passed"
+        },
+        "caputo": {
+          "field_relative_l2": 1.1444916529734676e-07,
+          "status": "passed"
+        },
+        "fractional_laplacian": {
+          "field_relative_l2": 0.004995782884221078,
+          "status": "passed"
+        },
+        "inverse_fractional_order": {
+          "order": 1.4911351953956664,
+          "field_relative_l2": 3.849897078139282e-05,
+          "residual_rms": 0.0007989568402990699,
+          "status": "passed"
+        },
+        "bundle_resume": {
+          "status": "passed"
+        },
+        "adaptive_resume": {
+          "device": "cpu-xla",
+          "iterations": 20,
+          "field_relative_l2": 5.502264243731918e-07,
+          "checkpoint_predictions_identical": true,
+          "term_weights": {
+            "residual": 1.2103410032334385,
+            "right": 6.906365961787804
+          },
+          "status": "passed"
+        }
+      },
+      "status": "passed"
+    },
+    {
+      "device": "metal",
+      "dtype": "float32",
+      "supported_dtypes": [
+        "float32"
+      ],
+      "available": true,
+      "runtime": "mlx",
+      "native_derivatives": "metal",
+      "message": null,
+      "compiled": true,
+      "workflows": {
+        "poisson": {
+          "field_error": 7.31471129769993e-05,
+          "target_met": true,
+          "status": "passed"
+        },
+        "inverse": {
+          "field_error": 1.5882371356299552e-07,
+          "target_met": true,
+          "coefficient_error": 2.384185791015625e-07,
+          "status": "passed"
+        },
+        "beam": {
+          "field_error": 0.0012238892500286969,
+          "target_met": true,
+          "status": "passed"
+        },
+        "hard-periodic": {
+          "field_error": 1.3058254068764546e-07,
+          "target_met": true,
+          "status": "passed"
+        },
+        "heat": {
+          "field_relative_l2": 0.0011333046927021228,
+          "status": "passed"
+        },
+        "disk": {
+          "field_relative_l2": 0.0006061493509836507,
+          "status": "passed"
+        },
+        "periodic": {
+          "field_relative_l2": 0.0008820673273335492,
+          "status": "passed"
+        },
+        "interface": {
+          "field_relative_l2": 8.996094037850738e-08,
+          "status": "passed"
+        },
+        "mesh": {
+          "field_relative_l2": 4.895571673586963e-10,
+          "status": "passed"
+        },
+        "moving": {
+          "field_relative_l2": 1.7162488588611254e-09,
+          "status": "passed"
+        },
+        "operator": {
+          "field_relative_l2": 2.7844038477195365e-07,
+          "status": "passed"
+        },
+        "stochastic": {
+          "field_relative_l2": 0.0004451121660720735,
+          "status": "passed"
+        },
+        "stochastic-moments": {
+          "field_relative_l2": 2.207857803303029e-05,
+          "status": "passed"
+        },
+        "fokker-planck": {
+          "field_relative_l2": 4.823955243311187e-06,
+          "status": "passed"
+        },
+        "cubature": {
+          "field_relative_l2": 0.0006207679423314897,
+          "status": "passed"
+        },
+        "ellipsoid-poisson": {
+          "field_relative_l2": 1.2781203358535726e-08,
+          "status": "passed"
+        },
+        "adaptive-readout": {
+          "field_relative_l2": 9.889593652007356e-05,
+          "status": "passed"
+        },
+        "multifidelity": {
+          "field_relative_l2": 1.0481991277751229e-07,
+          "status": "passed"
+        },
+        "dgm": {
+          "field_relative_l2": 0.011485995442343723,
+          "status": "passed"
+        },
+        "coupled-heat": {
+          "field_relative_l2": 0.001332775903294995,
+          "status": "passed"
+        },
+        "activation-system": {
+          "field_relative_l2": 0.01016320306453182,
+          "status": "passed"
+        },
+        "first-order-wave": {
+          "field_relative_l2": 9.216488779612287e-08,
+          "status": "passed"
+        },
+        "bundle": {
+          "device": "metal",
+          "dtype": "float32",
+          "compiled": true,
+          "field_relative_l2": 3.482646823620011e-08,
+          "cases": 3,
+          "status": "passed"
+        },
+        "spherical": {
+          "device": "metal",
+          "dtype": "float32",
+          "compiled": true,
+          "field_relative_l2": 9.066779739865666e-08,
+          "status": "passed"
+        },
+        "inverse_field": {
+          "device": "metal",
+          "dtype": "float32",
+          "compiled": true,
+          "field_relative_l2": 8.767679090970321e-08,
+          "coefficient": 2.000000476837158,
+          "status": "passed"
+        },
+        "index1_dae": {
+          "device": "metal",
+          "dtype": "float32",
+          "compiled": true,
+          "field_relative_l2": 1.340482561535568e-07,
+          "status": "passed"
+        },
+        "complex_ode": {
+          "device": "metal",
+          "dtype": "float32",
+          "compiled": true,
+          "field_relative_l2": 8.160173256870877e-08,
+          "status": "passed"
+        },
+        "custom_objective": {
+          "device": "metal",
+          "dtype": "float32",
+          "compiled": true,
+          "field_relative_l2": 6.262626692401918e-08,
+          "status": "passed"
+        },
+        "weak_poisson": {
+          "field_relative_l2": 7.370264255409537e-08,
+          "status": "passed"
+        },
+        "volterra": {
+          "field_relative_l2": 9.840819941254652e-08,
+          "status": "passed"
+        },
+        "caputo": {
+          "field_relative_l2": 1.0719815992100298e-07,
+          "status": "passed"
+        },
+        "fractional_laplacian": {
+          "field_relative_l2": 0.004900876836670961,
+          "status": "passed"
+        },
+        "inverse_fractional_order": {
+          "order": 1.4911329311313173,
+          "field_relative_l2": 3.791593471714697e-05,
+          "residual_rms": 0.0007991500897333026,
+          "status": "passed"
+        },
+        "bundle_resume": {
+          "status": "passed"
+        },
+        "adaptive_resume": {
+          "device": "metal",
+          "iterations": 20,
+          "field_relative_l2": 4.9616948783554674e-08,
+          "checkpoint_predictions_identical": true,
+          "term_weights": {
+            "residual": 1.3218147857019586,
+            "right": 4.25631664357503
+          },
+          "status": "passed"
+        }
+      },
+      "status": "passed"
+    },
+    {
+      "device": "metal",
+      "dtype": "float32",
+      "supported_dtypes": [
+        "float32"
+      ],
+      "available": true,
+      "runtime": "mlx",
+      "native_derivatives": "metal",
+      "message": null,
+      "compiled": false,
+      "workflows": {
+        "poisson": {
+          "field_error": 0.0005337993496774677,
+          "target_met": true,
+          "status": "passed"
+        },
+        "inverse": {
+          "field_error": 1.5882371356299552e-07,
+          "target_met": true,
+          "coefficient_error": 2.384185791015625e-07,
+          "status": "passed"
+        },
+        "beam": {
+          "field_error": 0.0012239107801745167,
+          "target_met": true,
+          "status": "passed"
+        },
+        "hard-periodic": {
+          "field_error": 1.3058254068764546e-07,
+          "target_met": true,
+          "status": "passed"
+        },
+        "heat": {
+          "field_relative_l2": 0.0011333048318773,
+          "status": "passed"
+        },
+        "disk": {
+          "field_relative_l2": 0.0007108026058934882,
+          "status": "passed"
+        },
+        "periodic": {
+          "field_relative_l2": 0.01920933035291642,
+          "status": "passed"
+        },
+        "interface": {
+          "field_relative_l2": 8.996094037850738e-08,
+          "status": "passed"
+        },
+        "mesh": {
+          "field_relative_l2": 4.895571673586963e-10,
+          "status": "passed"
+        },
+        "moving": {
+          "field_relative_l2": 1.7162488588611254e-09,
+          "status": "passed"
+        },
+        "operator": {
+          "field_relative_l2": 2.7844038477195365e-07,
+          "status": "passed"
+        },
+        "stochastic": {
+          "field_relative_l2": 0.00047726282210794525,
+          "status": "passed"
+        },
+        "stochastic-moments": {
+          "field_relative_l2": 2.207857803303029e-05,
+          "status": "passed"
+        },
+        "fokker-planck": {
+          "field_relative_l2": 4.823955243311187e-06,
+          "status": "passed"
+        },
+        "cubature": {
+          "field_relative_l2": 0.0006207679423314897,
+          "status": "passed"
+        },
+        "ellipsoid-poisson": {
+          "field_relative_l2": 1.2781203358535726e-08,
+          "status": "passed"
+        },
+        "adaptive-readout": {
+          "field_relative_l2": 9.889593652007356e-05,
+          "status": "passed"
+        },
+        "multifidelity": {
+          "field_relative_l2": 1.0481991277751229e-07,
+          "status": "passed"
+        },
+        "dgm": {
+          "field_relative_l2": 0.011304530721895972,
+          "status": "passed"
+        },
+        "coupled-heat": {
+          "field_relative_l2": 0.0014928160800610237,
+          "status": "passed"
+        },
+        "activation-system": {
+          "field_relative_l2": 0.01016320306453182,
+          "status": "passed"
+        },
+        "first-order-wave": {
+          "field_relative_l2": 9.216488779612287e-08,
+          "status": "passed"
+        },
+        "bundle": {
+          "device": "metal",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 3.482646823620011e-08,
+          "cases": 3,
+          "status": "passed"
+        },
+        "spherical": {
+          "device": "metal",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 9.066779739865666e-08,
+          "status": "passed"
+        },
+        "inverse_field": {
+          "device": "metal",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 8.767679090970321e-08,
+          "coefficient": 2.000000476837158,
+          "status": "passed"
+        },
+        "index1_dae": {
+          "device": "metal",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 1.340482561535568e-07,
+          "status": "passed"
+        },
+        "complex_ode": {
+          "device": "metal",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 8.160173256870877e-08,
+          "status": "passed"
+        },
+        "custom_objective": {
+          "device": "metal",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 6.262626692401918e-08,
+          "status": "passed"
+        },
+        "weak_poisson": {
+          "field_relative_l2": 7.370264255409537e-08,
+          "status": "passed"
+        },
+        "volterra": {
+          "field_relative_l2": 9.840819941254652e-08,
+          "status": "passed"
+        },
+        "caputo": {
+          "field_relative_l2": 1.0719815992100298e-07,
+          "status": "passed"
+        },
+        "fractional_laplacian": {
+          "field_relative_l2": 0.004900876836670961,
+          "status": "passed"
+        },
+        "inverse_fractional_order": {
+          "order": 1.4911329311313173,
+          "field_relative_l2": 3.791593471714697e-05,
+          "residual_rms": 0.0007991500897333026,
+          "status": "passed"
+        },
+        "bundle_resume": {
+          "status": "passed"
+        },
+        "adaptive_resume": {
+          "device": "metal",
+          "iterations": 20,
+          "field_relative_l2": 4.9616948783554674e-08,
+          "checkpoint_predictions_identical": true,
+          "term_weights": {
+            "residual": 1.3218147857019586,
+            "right": 4.25631664357503
+          },
+          "status": "passed"
+        }
+      },
+      "status": "passed"
+    },
+    {
+      "device": "mps",
+      "dtype": "float32",
+      "supported_dtypes": [
+        "float32"
+      ],
+      "available": true,
+      "runtime": "torch",
+      "native_derivatives": null,
+      "message": null,
+      "compiled": false,
+      "workflows": {
+        "poisson": {
+          "field_error": 0.0052842326377398234,
+          "target_met": true,
+          "status": "passed"
+        },
+        "inverse": {
+          "field_error": 1.5882371356299552e-07,
+          "target_met": true,
+          "coefficient_error": 2.384185791015625e-07,
+          "status": "passed"
+        },
+        "beam": {
+          "field_error": 0.0012239016912952239,
+          "target_met": true,
+          "status": "passed"
+        },
+        "hard-periodic": {
+          "field_error": 1.1872518872841475e-07,
+          "target_met": true,
+          "status": "passed"
+        },
+        "heat": {
+          "field_relative_l2": 0.0011333001460711544,
+          "status": "passed"
+        },
+        "disk": {
+          "field_relative_l2": 0.0006719647539487271,
+          "status": "passed"
+        },
+        "periodic": {
+          "field_relative_l2": 0.0010945124046590573,
+          "status": "passed"
+        },
+        "interface": {
+          "field_relative_l2": 8.996094037850738e-08,
+          "status": "passed"
+        },
+        "mesh": {
+          "field_relative_l2": 3.870289234284295e-10,
+          "status": "passed"
+        },
+        "moving": {
+          "field_relative_l2": 1.4595324648572989e-09,
+          "status": "passed"
+        },
+        "operator": {
+          "field_relative_l2": 2.856347720988121e-07,
+          "status": "passed"
+        },
+        "stochastic": {
+          "field_relative_l2": 0.00032666399984144465,
+          "status": "passed"
+        },
+        "stochastic-moments": {
+          "field_relative_l2": 2.2079369052396902e-05,
+          "status": "passed"
+        },
+        "fokker-planck": {
+          "field_relative_l2": 4.824969868688173e-06,
+          "status": "passed"
+        },
+        "cubature": {
+          "field_relative_l2": 0.0006206901775361553,
+          "status": "passed"
+        },
+        "ellipsoid-poisson": {
+          "field_relative_l2": 1.2781203358535726e-08,
+          "status": "passed"
+        },
+        "adaptive-readout": {
+          "field_relative_l2": 0.0,
+          "status": "passed"
+        },
+        "multifidelity": {
+          "field_relative_l2": 9.046117627131922e-08,
+          "status": "passed"
+        },
+        "dgm": {
+          "field_relative_l2": 0.011354174373213424,
+          "status": "passed"
+        },
+        "coupled-heat": {
+          "field_relative_l2": 0.0012729295857927525,
+          "status": "passed"
+        },
+        "activation-system": {
+          "field_relative_l2": 0.010171347055876594,
+          "status": "passed"
+        },
+        "first-order-wave": {
+          "field_relative_l2": 9.512235400789278e-08,
+          "status": "passed"
+        },
+        "bundle": {
+          "device": "mps",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 4.173174333616487e-08,
+          "cases": 3,
+          "status": "passed"
+        },
+        "spherical": {
+          "device": "mps",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 7.697979708599455e-08,
+          "status": "passed"
+        },
+        "inverse_field": {
+          "device": "mps",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 4.2745542224104474e-08,
+          "coefficient": 2.0,
+          "status": "passed"
+        },
+        "index1_dae": {
+          "device": "mps",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 1.0352012326041763e-07,
+          "status": "passed"
+        },
+        "complex_ode": {
+          "device": "mps",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 5.838425985278982e-08,
+          "status": "passed"
+        },
+        "custom_objective": {
+          "device": "mps",
+          "dtype": "float32",
+          "compiled": false,
+          "field_relative_l2": 2.4516433317206538e-08,
+          "status": "passed"
+        },
+        "weak_poisson": {
+          "field_relative_l2": 7.370264255409537e-08,
+          "status": "passed"
+        },
+        "volterra": {
+          "field_relative_l2": 8.115140809151676e-08,
+          "status": "passed"
+        },
+        "caputo": {
+          "field_relative_l2": 3.5519976914072106e-08,
+          "status": "passed"
+        },
+        "fractional_laplacian": {
+          "field_relative_l2": 0.004898191623712499,
+          "status": "passed"
+        },
+        "inverse_fractional_order": {
+          "order": 1.491134906776424,
+          "field_relative_l2": 3.827572507902498e-05,
+          "residual_rms": 0.0007988663273863494,
+          "status": "passed"
+        },
+        "bundle_resume": {
+          "status": "passed"
+        },
+        "adaptive_resume": {
+          "device": "mps",
+          "iterations": 20,
+          "field_relative_l2": 4.9616948783554674e-08,
+          "checkpoint_predictions_identical": true,
+          "term_weights": {
+            "residual": 1.3218147857019586,
+            "right": 4.25631664357503
+          },
+          "status": "passed"
+        }
+      },
+      "status": "passed"
+    }
+  ],
+  "original_workflow_wheel_sha256": "89725c44d1c9333e51cd29940d33593a557de355b7e10ecaf5c9920b2df11aa8",
+  "repackaged_wheel_comparison": {
+    "python_source_and_data": "same except trailing whitespace",
+    "native_executable_instructions_and_dependencies": "identical"
+  },
+  "repackaged_installed_tests": {
+    "passed": 21
+  }
+}

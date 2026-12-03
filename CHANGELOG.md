@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev28
+
+- Reuse affine pointwise residuals and their coordinate derivative weights across CPU Adam updates. Fixed hard constraints, sample weights, and coupled fields use the same residual plan. The benchmark records also check the completed update count where the optimizer exposes it.
+
 ## 0.9.4.dev27
 
 - Combine dense readout refinement with adaptive resampling, volume quadrature, and loss reweighting. Rebind the least-squares problem after each objective change and preserve cumulative accepted updates across checkpoint resume. [Annulus example](examples/adaptive_readout.py)

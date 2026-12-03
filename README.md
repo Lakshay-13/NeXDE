@@ -104,13 +104,13 @@ On `cuda-mlx`, pass `compile=False` in Python or `--no-compile` on the CLI to sk
 
 ## What makes it fast
 
-The solver builds a derivative plan from the equations and propagates the required partials through the network. One native reverse pass accumulates the parameter gradients for the weighted residuals. The plan can fuse common derivatives into C++, Metal, and CUDA kernels and batch optimizer updates on compiled routes. Mesh operators batch the local stencil solves during preparation. On Linux CPU, message passing works on blocks of complete meshes to keep the intermediate arrays smaller. L-BFGS reuses the accepted value and gradient in a deterministic fit. JAX/XLA is available for CPU and CUDA, and MLX powers the Apple Metal route.
+The solver builds a derivative plan from the equations and propagates the required partials through the network. One native reverse pass accumulates the parameter gradients for the weighted residuals. The plan can fuse common derivatives into C++, Metal, and CUDA kernels and batch optimizer updates on compiled routes. CPU Adam also binds eligible fixed affine residual weights once and reuses them across updates. Mesh operators batch the local stencil solves during preparation. On Linux CPU, message passing works on blocks of complete meshes to keep the intermediate arrays smaller. L-BFGS reuses the accepted value and gradient in a deterministic fit. JAX/XLA is available for CPU and CUDA, and MLX powers the Apple Metal route.
 
 A matched DeepXDE ablation replaced its derivative interface with direct PyTorch. That saved 0.7% of warm fit time on CPU and 1.8% on Metal. Under the same model, points, initialization, and optimizer, NeXDE’s earlier native solver took 42.2% and 76.9% less warm fit time than the direct PyTorch control, respectively. The result supports derivative and training execution as the main source of the measured gap in that experiment. [Ablation](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/deepxde-ablation.md)
 
 ## Compare libraries
 
-The comparison charges startup, setup, compilation, fitting, and validation to fresh time. Warm fit and time to a common independent error target are reported separately. The fitting tables show final common loss and held-out error, including slower runs and missed accuracy gates. [Benchmark index](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/README.md)
+The primary speed comparison uses the same seed and number of optimizer updates. Each pair must meet the independent accuracy checks and reach a final common loss within the protocol tolerance. Fresh time includes startup, setup, compilation, fitting, and validation. Warm fit time and time to the independent error target have separate clocks. The tables retain slower runs and missed gates. [Benchmark index](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/README.md)
 
 ### Published-library benchmarks
 
@@ -141,6 +141,8 @@ The installed NeXDE 0.9.4.dev8 preview was compared with all seven released libr
 | NeuralPDE.jl 7.5.0 | 3.549 / 113.855 | 3.323 / 32.896 | −96.9% / −90.1% | 0.00423312 / 0.00423312 | 1.011% / 1.011% |
 
 Median fresh time was lower against each library on both cases. On the 4,096-point heat fit, TorchPhysics finished warm training 0.2% sooner. Across all 42 same-seed pairs, the largest final common loss difference was 0.20%. The NeuralPDE.jl fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen timing and accuracy rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison)
+
+The dev28 follow-up repeats both equations against all seven libraries on seed 80317 and records each optimizer's completed update count. [Dev28 timings, loss by library, and raw records](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev28.md)
 
 ### Representative equal-update benchmarks
 
@@ -199,6 +201,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev28 preview** reuses the fixed affine residual plan in CPU Adam fits. The installed benchmark reports time, final loss, and held-out error at the same 1,500 updates. [CPU replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/cpu-affine-mse/README.md)
 - **0.9.4.dev27 preview** combines readout optimization with adaptive sampling, quadrature, and loss weighting. Run `nexde demo adaptive-readout` to fit a localized annulus problem. [Runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/adaptive_readout.py)
 - **0.9.4.dev26 preview** refines curved quadrature along the coordinate with the strongest residual variation. [Paired accuracy, loss, and timing results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/curved-quadrature/directional/README.md)
 - **0.9.4.dev25 preview** adds fixed and adaptive volume quadrature on ellipsoids, concentric shells, and space-time extrusions. Run `nexde demo ellipsoid-poisson` to fit a PDE with an exact curved boundary. [Python examples](https://github.com/Lakshay-13/NeXDE/blob/main/examples/curved_quadrature.py)
