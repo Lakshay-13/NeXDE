@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev16 matrix-residual benchmark compares a complex isometry fit with scalar expansion, compiled JAX, and compiled MLX on Apple CPU, Metal, and NVIDIA CUDA. It records both fresh and warm results, final common loss, and held-out field error. [Matched matrix results](structured-matrix-dev16.md)
+
 The dev15 wheel verifies checkpointed step-size schedules on all nine installed routes. In 18 matched Apple CPU, Metal, and NVIDIA CUDA pairs, the Python schedule and manual rates produced identical held-out errors, initial gradients, and final common losses. [Protocol, timings, and artifact hashes](development.md#installed-dev15-scheduled-optimizer-steps)
 
 The dev14 first-order wave example verified all seven learned fields and the original second-order equations on nine installed device routes. Two-worker fits matched serial predictions exactly on four routes. The installed CLI and MCP checks exercised the packaged problem. [Independent errors and wheel verification](data/nexde-094dev14-first-order-wave.json)
