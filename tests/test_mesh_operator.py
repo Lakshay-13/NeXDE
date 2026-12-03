@@ -310,7 +310,8 @@ def test_mesh_solver_roi_normals_held_out_and_checkpoint(tmp_path):
                                   width=4, layers=1, activation="identity",
                                   conditions=[MeshCondition("N(u)-g", boundary="inlet", weight=1)],
                                   training={"optimizer": "lbfgs", "seed": 5, "accuracy_target": .001})
-    fit = solver.fit(training, 200, validation=validation)
+    schedule = [(201, .5)]
+    fit = solver.fit(training, 200, validation=validation, lr_schedule=schedule)
     assert fit.report["validation"]["target_met"]
     prediction = fit.predict(validation)
     assert [a.shape for a in prediction] == [(35, 1), (42, 1)]
@@ -320,8 +321,10 @@ def test_mesh_solver_roi_normals_held_out_and_checkpoint(tmp_path):
     for a, b in zip(load_model(path).predict(validation), prediction):
         np.testing.assert_array_equal(a, b)
     next_fit = solver.fit(training, 7, validation=validation, resume=path)
-    direct = solver.fit(training, 207, validation=validation)
+    direct = solver.fit(training, 207, validation=validation, lr_schedule=schedule)
     assert next_fit.report["steps"] == 207
+    assert next_fit.report["lr_schedule"] == [[201, .5]]
+    assert next_fit.report["next_lr"] == .5
     for a, b in zip(next_fit.predict(validation), direct.predict(validation)):
         np.testing.assert_array_equal(a, b)
     altered = list(training)
@@ -356,6 +359,7 @@ def test_mesh_python_cli_schema_and_process_repeats(tmp_path):
     import jsonschema
 
     request = _mesh_request()
+    request["training"]["lr_schedule"] = [[0, 1], [100, .5]]
     schema = fit_mesh_predict_schema()
     jsonschema.Draft202012Validator.check_schema(schema)
     jsonschema.validate(request, schema)
@@ -364,6 +368,7 @@ def test_mesh_python_cli_schema_and_process_repeats(tmp_path):
     direct = fit_mesh_and_predict(**request)
     assert direct["report"]["validation"]["target_met"]
     assert direct["report"]["stopped_on_target"] is True
+    assert direct["report"]["lr_schedule"] == [[0, 1], [100, .5]]
     result = subprocess.run([sys.executable, "-m", "nexde", "fit-mesh-predict", str(path)],
                             capture_output=True, text=True, check=True)
     assert json.loads(result.stdout)["values"] == direct["values"]

@@ -49,6 +49,7 @@ def _training_arguments(parser):
     parser.add_argument("--executor", choices=EXECUTORS, help="repeat executor")
     parser.add_argument("--optimizer", choices=OPTIMIZERS)
     parser.add_argument("--lr", type=float)
+    parser.add_argument("--lr-schedule", type=json.loads, help="JSON array of [completed updates, rate] pairs")
     parser.add_argument("--compile", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--adaptive-activation", choices=ADAPTIVE_ACTIVATIONS,
                         help="train one shared scale or a separate scale in each hidden layer")
@@ -157,7 +158,7 @@ def main(argv=None):
                 raise FileExistsError(f"checkpoint already exists: {args.checkpoint}")
             if not args.checkpoint.parent.is_dir():
                 raise FileNotFoundError(f"no checkpoint directory: {args.checkpoint.parent}")
-        names = ("device", "dtype", "steps", "seed", "compile", "optimizer", "lr", "seeds", "repeats", "workers",
+        names = ("device", "dtype", "steps", "seed", "compile", "optimizer", "lr", "lr_schedule", "seeds", "repeats", "workers",
                  "executor", "adaptive_activation", "adaptive_every", "adaptive_weights", "adaptive_sampling",
                  "adaptive_rate", "accuracy_target", "record_every", "stop_on_target")
         overrides = {key: getattr(args, key) for key in names if getattr(args, key) is not None}

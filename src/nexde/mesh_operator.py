@@ -19,7 +19,7 @@ from .repeats import RepeatResult, repeat_seeds, run_repeats
 from .solver import FourierOperator, MeshOperator, Term, Trainer, _FitTarget
 
 
-_FIT_OPTIONS = ("steps", "device", "dtype", "compile", "seed", "lr", "optimizer", "history_size", "record_every",
+_FIT_OPTIONS = ("steps", "device", "dtype", "compile", "seed", "lr", "lr_schedule", "optimizer", "history_size", "record_every",
                 "repeats", "workers", "seeds", "executor", "accuracy_target", "stop_on_target")
 
 
@@ -273,12 +273,14 @@ def _fit_one(request, cfg, resume):
         raise ValueError("mesh training needs equations, conditions, or observations")
     if resume is None:
         trainer = Trainer(model, terms, compile=cfg["compile"], optimizer=cfg["optimizer"], lr=cfg["lr"],
-                          history_size=cfg["history_size"])
+                          history_size=cfg["history_size"], lr_schedule=cfg["lr_schedule"])
     else:
         trainer = Trainer.load(resume, terms, device=cfg["device"], dtype=cfg["dtype"], compile=cfg["compile"])
         if not isinstance(trainer.model, MeshOperator) or trainer.model._architecture() != model._architecture():
             raise ValueError("checkpoint mesh architecture differs from the requested architecture")
         model = trainer.model
+        if cfg["lr_schedule"] is not None:
+            trainer.lr_schedule = cfg["lr_schedule"]
     initial = trainer.loss()
     initial_iteration = trainer.iteration
     target = None
@@ -291,7 +293,7 @@ def _fit_one(request, cfg, resume):
     final = trainer.loss()
     validated = target.result if target is not None else _held_out(model, validation, cfg["accuracy_target"])
     report = {"version": 1, "status": "completed", "device": model.backend.device, "dtype": model.backend.dtype_name,
-              "compile": trainer.compiled, "optimizer": trainer.optimizer, "seed": cfg["seed"],
+              "compile": trainer.compiled, "optimizer": trainer.optimizer, "seed": cfg["seed"], **trainer._schedule_report(),
               "coordinate_order": model.coordinate_names, "input_fields": model.input_fields, "fields": model.fields,
               "mesh_vertex_counts": tuple(map(len, batch.masses)), "coefficients": model.coefficients,
               "steps": trainer.iteration, "initial_training_loss": initial, "final_training_loss": final,

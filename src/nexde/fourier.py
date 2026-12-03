@@ -21,7 +21,7 @@ from .solver import FourierOperator, Term, Trainer, _FitTarget, _real_grid_array
 
 
 GridInputs: TypeAlias = Mapping[str, ArrayLike] | ArrayLike
-_FIT_OPTIONS = ("steps", "device", "dtype", "compile", "seed", "lr", "optimizer", "history_size", "record_every",
+_FIT_OPTIONS = ("steps", "device", "dtype", "compile", "seed", "lr", "lr_schedule", "optimizer", "history_size", "record_every",
                 "repeats", "workers", "seeds", "executor", "accuracy_target", "stop_on_target")
 
 
@@ -293,12 +293,14 @@ def _fit_one(request, cfg, resume):
                           loss=solver.observation_loss, sample_weights=None if weights is None else weights.reshape(-1)))
     if resume is None:
         trainer = Trainer(model, terms, compile=cfg["compile"], optimizer=cfg["optimizer"], lr=cfg["lr"],
-                          history_size=cfg["history_size"])
+                          history_size=cfg["history_size"], lr_schedule=cfg["lr_schedule"])
     else:
         trainer = Trainer.load(resume, terms, device=cfg["device"], dtype=cfg["dtype"], compile=cfg["compile"])
         if not isinstance(trainer.model, FourierOperator) or trainer.model._architecture() != model._architecture():
             raise ValueError("checkpoint Fourier architecture differs from the requested architecture")
         model = trainer.model
+        if cfg["lr_schedule"] is not None:
+            trainer.lr_schedule = cfg["lr_schedule"]
     initial = trainer.loss()
     initial_iteration = trainer.iteration
     target = (_FitTarget(lambda: _held_out(model, validation, cfg["accuracy_target"]))
@@ -309,7 +311,7 @@ def _fit_one(request, cfg, resume):
     final = trainer.loss()
     validation_report = target.result if target is not None else _held_out(model, validation, cfg["accuracy_target"])
     report = {"version": 1, "status": "completed", "device": model.backend.device, "dtype": model.backend.dtype_name,
-              "compile": trainer.compiled, "optimizer": trainer.optimizer, "seed": cfg["seed"],
+              "compile": trainer.compiled, "optimizer": trainer.optimizer, "seed": cfg["seed"], **trainer._schedule_report(),
               "coordinate_order": model.coordinate_names, "input_fields": model.input_fields, "fields": model.fields,
               "grid_shape": model.grid.shape, "samples": len(packed), "coefficients": model.coefficients,
               "steps": trainer.iteration, "initial_training_loss": initial, "final_training_loss": final,

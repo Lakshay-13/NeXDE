@@ -38,6 +38,35 @@ Relative changes are medians across the recorded pairs. Negative values indicate
 
 The compiled inspection methods increased setup time by 11.5% and 9.9% respectively. A single readout update helped the inverse field reach its target 14.5% sooner, and its full fit took 13.5% longer. The damped oscillator missed its target on all six readout-initialized fits. The Poisson ODE missed the final paired accuracy check with both warm-start budgets on all three seeds. The native Adam option with fused multiply-add reached the inverse-diffusion target 10.9% sooner and the bundle target 7.4% later. The raw files preserve per-seed losses, timings, memory, and qualification. All candidates missed their predeclared development gates. [Representative external replay and open CUDA gates](../../representative-dev12.md#suite-results)
 
+## Early Adam schedules
+
+The installed dev14 CUDA MLX wheel ran 117 fresh fits on the RTX PRO 5000 Blackwell. This screen compared two early rate schedules against the existing NeXDE schedule on all 13 representative workloads and three development seeds. The run held the models, precision, points, final update budgets, and held-out thresholds fixed. The two inverse fits used 200 Adam updates followed by 20 readout updates in all arms. The process counted startup, setup, compilation, validation, and synchronization. [Driver](schedule_screen.py) · [Raw records and checksums](../../data/cuda-schedule-dev14/)
+
+The double-rate schedule used 0.006 for the first 400 updates. The pulse used 0.009 for the first 200, followed by 0.006 through update 600. Each arm then returned to the baseline 0.003 and its two later drops. The development gate required every final paired accuracy check and every held-out target, with median time ratios at most 0.95 for target, 1.05 for fresh, and 1.03 for warm.
+
+| Candidate | Final accuracy pairs | Target pairs | Fresh ratio | Warm ratio | Target ratio |
+|---|---:|---:|---:|---:|---:|
+| Double early rate | 27/39 | 39/39 | 0.997 | 0.982 | 0.976 |
+| Early rate pulse | 23/39 | 39/39 | 1.000 | 0.967 | 0.968 |
+
+| Workload | Double final pairs · target ratio | Pulse final pairs · target ratio |
+|---|---|---|
+| Poisson ODE | 2/3 · 1.119 | 1/3 · 1.000 |
+| Poisson PDE, 4,096 points | 1/3 · 1.022 | 1/3 · 0.991 |
+| Poisson PDE, 8,192 points | 2/3 · 1.040 | 1/3 · 1.053 |
+| Heat, 4,096 points | 1/3 · 0.976 | 1/3 · 0.966 |
+| Heat, 8,192 points | 1/3 · 0.961 | 1/3 · 1.071 |
+| Inverse diffusion | 3/3 · 0.851 | 3/3 · 0.792 |
+| Damped oscillator | 2/3 · 0.986 | 1/3 · 0.931 |
+| Clamped beam | 3/3 · 0.924 | 3/3 · 0.932 |
+| Caputo | 3/3 · 1.002 | 3/3 · 0.968 |
+| Condition bundle | 2/3 · 0.950 | 2/3 · 0.953 |
+| Spherical shell | 3/3 · 0.970 | 3/3 · 0.918 |
+| Inverse field | 3/3 · 0.971 | 3/3 · 0.768 |
+| Index-1 DAE | 1/3 · 0.969 | 0/3 · 1.015 |
+
+Both schedules missed the development gate. The inverse-field pulse reached its target 23.2% sooner in this internal screen. The inverse-diffusion pulse reached its target 20.8% sooner. The independent external timing result remains the dev12 replay. [Full external timings and accuracy gates](../../representative-dev12.md#suite-results)
+
 ## Reproduce
 
 Use the pinned NeXDE Linux wheel, MLX 0.32.5, and one visible NVIDIA device. These commands use the same runtime precision and disable CUDA driver cache reuse. The installed MLX runtime can reuse its standard compiled kernels. [Driver checksums](SHA256SUMS) · [MLX compiled kernel API](https://ml-explore.github.io/mlx/build/html/python/fast.html) · [NVIDIA binary compatibility](https://docs.nvidia.com/cuda/blackwell-compatibility-guide/index.html)
@@ -50,6 +79,7 @@ python benchmarks/experimental/cuda-target/phase_probe.py
 python benchmarks/experimental/cuda-target/cuda_inspection_screen.py --wheel "$WHEEL"
 python benchmarks/experimental/cuda-target/cuda_readout_warm_start.py --wheel "$WHEEL"
 python benchmarks/experimental/cuda-target/cuda_preparation_screen.py --wheel "$WHEEL"
+python benchmarks/experimental/cuda-target/schedule_screen.py --wheel "$DEV14_WHEEL"
 ```
 
 For the Blackwell trial, assemble the installed wheel's original portable PTX files using the recorded CUDA 13 toolkit and pass the resulting binaries to the same MLX launch API. The driver checks compute capability 12.0.

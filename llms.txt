@@ -99,6 +99,8 @@ Use `--repeats 4 --workers 2` for independent fits. `--seeds 19 27 41 53` sets t
 
 Use `solve(problem, warm_start=fitted_solution)` or `nexde solve target.json --warm-start source.npz` to transfer network weights to a compatible problem. The new solve uses its own optimizer, equations and physical coefficients. [Transfer learning](docs/python.md#reuse-weights-on-a-related-problem)
 
+Set `training.lr_schedule` to ordered pairs such as `[[0, 0.006], [400, 0.003]]` in a Python or tool request. The second rate starts at update 401. The CLI accepts the same array via `--lr-schedule`. Checkpoints retain the schedule and absolute update count. [Scheduled rates](docs/python.md#schedule-step-sizes)
+
 Set `problem.training.optimizer` to `"readout"` to fit the final dense layer and physical coefficients on fixed MSE residuals. The dev11 preview also supports paired conditions and stochastic moment residuals through the same JSON setting. For a two-stage fit, warm-start from the first solve and copy its fitted coefficients into the second problem's `coefficients`. [Readout refinement](docs/python.md#refine-a-fitted-models-readout)
 
 Exit code 0 denotes a valid request or successful command. Exit code 2 gives a JSON object with `status="error"`, an error type and a message. Exit code 3 gives a completed report with `validation.target_met=false`. `nexde --version` returns the distribution name and version. `--help` prints usage text.

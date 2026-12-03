@@ -30,8 +30,8 @@ from .losses import LOSS_NAMES, Loss, normalized_weights
 from .prediction import SolutionSlice, _bind_prediction
 from .repeats import EXECUTORS, RepeatResult, repeat_seeds, run_repeats
 from .sampling import GeneratorInput, PointGenerator, _checked_generator, _draw, _grid_count, _validate_generator
-from .solver import (OPTIMIZERS, DeepGalerkin, DeepONet, MLP, MultiFidelity, Term, Trainer, _FitTarget, load_model,
-                     residual_values)
+from .solver import (OPTIMIZERS, DeepGalerkin, DeepONet, MLP, MultiFidelity, Term, Trainer, _FitTarget, _normalize_lr_schedule,
+                     load_model, residual_values)
 
 if TYPE_CHECKING:
     from .stochastic import _WienerBasis
@@ -42,7 +42,7 @@ _NUMBERS = {"pi": math.pi, "e": math.e}
 _RESERVED = {*_FUNCTIONS, *_NUMBERS, "D"}
 _DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 32], "activation": "tanh",
              "adaptive_activation": None,
-             "lr": None, "seed": 0, "device": "cpu", "dtype": None, "record_every": 100,
+             "lr": None, "lr_schedule": None, "seed": 0, "device": "cpu", "dtype": None, "record_every": 100,
              "compile": None, "accuracy_target": None, "stop_on_target": False, "optimizer": "adam", "history_size": 10,
              "sampling": "random", "loss": "mse", "adaptive_every": None, "adaptive_weights": False,
              "adaptive_sampling": True, "adaptive_rate": None, "adaptive_quadrature": None,
@@ -776,6 +776,7 @@ def _settings(settings):
         new["seeds"] = seeds
     if new["lr"] is not None and _number(new["lr"], "lr") <= 0:
         raise ValueError("lr must be positive")
+    new["lr_schedule"] = _normalize_lr_schedule(new["lr_schedule"])
     if new["accuracy_target"] is not None and _number(new["accuracy_target"], "accuracy_target") <= 0:
         raise ValueError("accuracy_target must be positive")
     if type(new["stop_on_target"]) is not bool:
@@ -1200,7 +1201,8 @@ def _solve_one(problem, cfg, resume):
         model = model_type(**definition, **settings)
         lr = cfg["lr"] if cfg["lr"] is not None else (.003 if cfg["optimizer"] == "adam" else 1.)
         trainer = Trainer(model, terms, lr=lr, compile=cfg["compile"], optimizer=cfg["optimizer"],
-                          history_size=cfg["history_size"], _dynamic_weights=dynamic_weights)
+                          history_size=cfg["history_size"], lr_schedule=cfg["lr_schedule"],
+                          _dynamic_weights=dynamic_weights)
     else:
         trainer = Trainer.load(resume, terms, device=cfg["device"], dtype=cfg["dtype"], compile=cfg["compile"],
                                restore_samples=cfg["adaptive_every"] is not None, _dynamic_weights=dynamic_weights)
@@ -1220,6 +1222,8 @@ def _solve_one(problem, cfg, resume):
             raise ValueError("checkpoint coordinate order, fields, seed or adaptation settings differ from the problem")
         if cfg["lr"] is not None:
             trainer.lr = cfg["lr"]
+        if cfg["lr_schedule"] is not None:
+            trainer.lr_schedule = cfg["lr_schedule"]
     trainer._checkpoint_context = context
     initial_iteration = trainer.iteration
 
@@ -1254,7 +1258,7 @@ def _solve_one(problem, cfg, resume):
     report = {"version": 1, "status": "completed", "device": model.backend.device, "dtype": model.backend.dtype_name,
               "coordinate_order": problem.coordinates, "fields": problem.fields,
               "compile": trainer.compiled, "steps": updates, "seed": cfg["seed"], "training_seconds": seconds,
-              "optimizer": trainer.optimizer, "iterations": trainer.iteration,
+              "optimizer": trainer.optimizer, "iterations": trainer.iteration, **trainer._schedule_report(),
               "final_training_loss": trainer.loss(),
               "validation": {"points_per_term": cfg["validation"], "sample_counts": sampling,
                              "interior_rms": rms, "condition_rms": boundary, **fields}}

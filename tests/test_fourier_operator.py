@@ -117,13 +117,16 @@ def test_fourier_public_repeats_resume_portable_model_and_objective(tmp_path):
                        {"u": np.where(np.arange(12) % 2 == 0, 1., 0.)})
     holdout = FourierData({"f": force[-1:]}, {"u": force[-1:]})
     repeat = {"seeds": [7, 21], "workers": 2, "executor": "process"}
-    short = solver.fit(data, 24, validation=holdout, **repeat)
+    schedule = [(30, .0008)]
+    short = solver.fit(data, 24, validation=holdout, lr_schedule=schedule, **repeat)
     path = tmp_path / "repeat"
     short.save(path)
     resumed = solver.fit(data, 36, validation=holdout, resume=path, **repeat)
-    direct = solver.fit(data, 60, validation=holdout, seeds=[7, 21], workers=1)
+    direct = solver.fit(data, 60, validation=holdout, lr_schedule=schedule, seeds=[7, 21], workers=1)
     assert short.report["workers"] == 2
     assert resumed[0].report["steps"] == 60
+    assert resumed[0].report["lr_schedule"] == [[30, .0008]]
+    assert resumed[0].report["next_lr"] == .0008
     assert resumed.report["grid_shape"] == (12,)
     assert resumed.predict(holdout.inputs).shape == (2, 1, 12, 1)
     np.testing.assert_array_equal(resumed.predict(holdout.inputs), direct.predict(holdout.inputs))
@@ -170,12 +173,14 @@ def test_fourier_json_schema_cli_and_python_tool():
     import jsonschema
 
     request = grid_request()
+    request["training"]["lr_schedule"] = [[0, .01], [100, .004]]
     schema = fit_grid_predict_schema()
     jsonschema.Draft202012Validator.check_schema(schema)
     jsonschema.validate(request, schema)
     result = fit_grid_and_predict(**request)
     assert result["report"]["validation"]["target_met"] is True
     assert result["report"]["stopped_on_target"] is True
+    assert result["report"]["lr_schedule"] == [[0, .01], [100, .004]]
     process = subprocess.run([sys.executable, "-m", "nexde", "fit-grid-predict", "-"],
                              input=json.dumps(request), text=True, check=True, capture_output=True)
     assert json.loads(process.stdout)["values"] == result["values"]

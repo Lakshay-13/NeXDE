@@ -113,6 +113,7 @@ def fit_grid_predict_schema() -> dict:
 
     training = record({"steps": count, "record_every": count, "device": {"type": "string", "description": DEVICE_CHOICES},
                        "dtype": {"enum": ["float32", "float64"]}, "compile": boolean, "seed": index, "lr": positive,
+                       "lr_schedule": problem_schema()["properties"]["training"]["properties"]["lr_schedule"],
                        "optimizer": {"enum": ["adam", "lbfgs"]}, "history_size": count, "accuracy_target": positive,
                        "stop_on_target": {**boolean, "default": False,
                                           "description": "Stop when the held-out fields reach accuracy_target"},

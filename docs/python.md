@@ -359,7 +359,20 @@ The Windows CPU check uses two Ray workers for the inverse ODE example and a rep
 
 `coefficients` maps names to initial scalar values. Refer to a name in any training residual. Use `observations` with one point array and a named value column for each observed field. A problem can use relative loss weights to balance experimental and physical residuals. Access the fitted values through `solution.model.coefficients`. In Python expressions, use `coefficient("name")`.
 
-`solve` uses full-batch Adam with learning rate 0.003 by default. Set `optimizer="lbfgs"` to use limited-memory BFGS with a backtracking line search. Its default initial line-search step is 1 and its memory length is 10. `lr`, `history_size`, `steps` and `record_every` are configurable. At the lower level, create a new `Trainer` on the fitted `MLP` to switch optimizers. Change `trainer.lr` between stages to implement a schedule.
+`solve` uses full-batch Adam with learning rate 0.003 by default. Set `optimizer="lbfgs"` to use limited-memory BFGS with a backtracking line search. Its default initial line-search step is 1 and its memory length is 10. `lr`, `history_size`, `steps` and `record_every` are configurable. At the lower level, create a new `Trainer` on the fitted `MLP` to switch optimizers.
+
+### Schedule step sizes
+
+Set `lr_schedule` in training or pass it to `solve`, `solver.fit`, or `Trainer`. Write each entry as `(completed_updates, rate)` with strictly increasing update counts. For example, `[(0, .006), (400, .003), (1000, .00075)]` starts at 0.006 and uses 0.003 on update 401. If the first count is greater than zero, the base `lr` applies until then. For L-BFGS the rate is the initial line-search step, and for readout refinement it scales the proposed update.
+
+The schedule follows the absolute update count when resuming. To replace it, pass a new schedule on resume. Use `lr_schedule=[]` to return to the base `lr`. A scheduled report includes the milestones and `next_lr`. The JSON tools accept the same field in `training`, including Fourier and mesh fit requests. [Runnable ODE and checkpoint example](../examples/learning_rate_schedule.py)
+
+```sh
+nexde solve problem.json --lr-schedule '[[0,0.006],[400,0.003],[1000,0.00075]]' --checkpoint fit.npz
+nexde solve problem.json --resume fit.npz --steps 100
+```
+
+### Adapt collocation and weights
 
 Choose `sampling="latin"` for Latin hypercube collocation or supply points directly. Set `adaptive_every` to refresh regional and interior collocation after that many optimizer updates. Half of each refresh comes from high-residual points and half from an independent sample. Set `adaptive_sampling=False` when adapting loss weights on a fixed collocation set. On a compiled route, fixed-collocation weight changes reuse the training graph. Adam carries its moments across objective changes. L-BFGS resets its curvature history when the objective changes.
 

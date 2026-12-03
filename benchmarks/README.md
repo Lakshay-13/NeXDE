@@ -4,6 +4,8 @@ The dev14 first-order wave example verified all seven learned fields and the ori
 
 A CUDA startup study profiled the installed dev13 wheel and tested 360 process-fresh fits. The raw records include gradient compilation, readout initialization, batched objective preparation, preassembled Blackwell activation kernels, and a native Adam update. [CUDA experiments and accuracy checks](experimental/cuda-target/README.md)
 
+A follow-up ran 117 CUDA fits with two alternative early Adam schedules. Both reached the target in every paired run. Neither passed the combined final-accuracy and time criteria. [Schedule results, all 13 workloads, and raw records](experimental/cuda-target/README.md#early-adam-schedules)
+
 The 0.9.4.dev13 target-stopping example reached the independent field target in 2 of 20 allowed updates on nine installed device routes. Two-worker fits agreed exactly with serial predictions on five CPU, Metal, and CUDA configurations. [Installed tests, errors, and artifact hashes](data/nexde-094dev13-target-stopping.json)
 
 The 0.9.4.dev12 representative replay completed 501 fresh processes. The staged schedule cleared the 15% fresh-time gate on Apple CPU, Apple Metal, and NVIDIA CUDA, and the warm and time-to-target gates on Apple CPU and Metal. CUDA reached the common target 13.1% sooner and PINNx led the warm comparisons. [All workloads, timings, losses, and memory](representative-dev12.md)

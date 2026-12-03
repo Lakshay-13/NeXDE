@@ -1,9 +1,12 @@
 """Build a network and minimize collocation losses on a chosen device."""
 
+from bisect import bisect_right
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache, partial
+from itertools import repeat
 import math
+from numbers import Real
 import sys
 
 import numpy as np
@@ -1209,12 +1212,37 @@ class _FitTarget:
                 "stopped_on_target": self.met and updates < requested}
 
 
+def _normalize_lr_schedule(schedule):
+    if schedule is None:
+        return None
+    if not isinstance(schedule, Sequence) or isinstance(schedule, (str, bytes)):
+        raise ValueError("lr_schedule must be a sequence of [completed_updates, rate] pairs")
+    stages = []
+    for stage in schedule:
+        if not isinstance(stage, Sequence) or isinstance(stage, (str, bytes)) or len(stage) != 2:
+            raise ValueError("each lr_schedule entry must be a [completed_updates, rate] pair")
+        update, rate = stage
+        if type(update) is not int or update < 0 or (stages and update <= stages[-1][0]):
+            raise ValueError("lr_schedule update counts must be nonnegative integers in strictly increasing order")
+        if not isinstance(rate, Real) or isinstance(rate, bool):
+            raise ValueError("lr_schedule rates must be finite positive numbers")
+        try:
+            rate = float(rate)
+        except OverflowError as error:
+            raise ValueError("lr_schedule rates must be finite positive numbers") from error
+        if not math.isfinite(rate) or rate <= 0:
+            raise ValueError("lr_schedule rates must be finite positive numbers")
+        stages.append((update, rate))
+    return tuple(stages)
+
+
 class Trainer:
     """Minimize full-batch losses with Adam, L-BFGS, or readout refinement."""
 
     def __init__(self, model: FieldModel, terms, *, lr: float | None = None, betas=(.9, .999),
                  epsilon: float = 1e-8, compile: bool | None = None, optimizer: str = "adam",
-                 history_size: int = 10, _dynamic_weights: bool = False):
+                 history_size: int = 10, lr_schedule: Sequence[Sequence[int | float]] | None = None,
+                 _dynamic_weights: bool = False):
         if optimizer not in OPTIMIZERS:
             raise ValueError(f"optimizer must be one of {', '.join(OPTIMIZERS)}")
         if optimizer == "readout" and (type(model) is not MLP or _dynamic_weights):
@@ -1230,6 +1258,7 @@ class Trainer:
             raise ValueError("Adam beta values must be in [0, 1)")
         self.model = model
         self.lr = lr
+        self.lr_schedule = lr_schedule
         self.betas = beta1, beta2
         self.epsilon = epsilon
         self.optimizer = optimizer
@@ -1253,6 +1282,29 @@ class Trainer:
                 self.v = tuple(xp.zeros_like(p) for p in model._state())
                 self.backend.evaluate(self.m, self.v)
         self._compile_steps()
+
+    @property
+    def lr_schedule(self) -> tuple[tuple[int, float], ...]:
+        """Piecewise rates keyed by the number of already completed updates."""
+        return self._lr_schedule
+
+    @lr_schedule.setter
+    def lr_schedule(self, stages: Sequence[Sequence[int | float]] | None):
+        self._lr_schedule = _normalize_lr_schedule(stages) or ()
+        self._lr_milestones = tuple(update for update, _ in self._lr_schedule)
+
+    def _rate_at(self, completed):
+        index = bisect_right(self._lr_milestones, completed)
+        return self._lr_schedule[index - 1][1] if index else self.lr
+
+    @property
+    def current_lr(self) -> float:
+        """Rate that will be used for the next update."""
+        return self._rate_at(self.iteration) if self._lr_schedule else self.lr
+
+    def _schedule_report(self):
+        return ({"lr_schedule": [list(stage) for stage in self._lr_schedule], "next_lr": self.current_lr}
+                if self._lr_schedule else {})
 
     def _prepare_terms(self, terms):
         terms = tuple(terms)
@@ -1492,7 +1544,7 @@ class Trainer:
 
     def _advance_lbfgs(self, evaluation=None):
         with self.backend.scope():
-            parameters, loss, evaluation = self._lbfgs.advance(self.model._state(), self.lr, evaluation)
+            parameters, loss, evaluation = self._lbfgs.advance(self.model._state(), self.current_lr, evaluation)
             self.backend.evaluate(parameters)
         self.model._set_state(parameters)
         self.iteration += 1
@@ -1502,7 +1554,7 @@ class Trainer:
         """Take one optimizer step and optionally return its pre-update loss."""
         if self._readout is not None:
             with self.backend.scope():
-                parameters, loss = self._readout.advance(self.model._state(), self.lr)
+                parameters, loss = self._readout.advance(self.model._state(), self.current_lr)
                 self.backend.evaluate(parameters)
                 self.model._set_state(parameters)
             self.iteration += 1
@@ -1514,15 +1566,22 @@ class Trainer:
             return self._advance_compiled_block(1, report=report)
         return self._advance(1, report=report)
 
+    def _adam_corrections(self, count):
+        completed = self.iteration
+        rates = ((self._rate_at(i) for i in range(completed, completed + count))
+                 if self._lr_schedule else repeat(self.lr, count))
+        beta1, beta2 = self.betas
+        return ((rate / (1 - beta1 ** i), math.sqrt(1 - beta2 ** i))
+                for i, rate in enumerate(rates, completed + 1))
+
     def _advance(self, count, *, report, submit=None):
         end = self.iteration + count
-        beta1, beta2 = self.betas
         state = (self.model._state(), self.m, self.v)
         initial = state
         with self.backend.scope():
-            for i in range(self.iteration + 1, end + 1):
+            for update in self._adam_corrections(count):
                 before_update = state
-                corrections = self.backend.array((self.lr / (1 - beta1 ** i), math.sqrt(1 - beta2 ** i)))
+                corrections = self.backend.array(update)
                 parameters, m, v, loss = self._training_step(*state, corrections, *self._weight_inputs)
                 state = (parameters, m, v)
             if report:
@@ -1549,9 +1608,7 @@ class Trainer:
 
     def _advance_compiled_block(self, count, *, report):
         end = self.iteration + count
-        beta1, beta2 = self.betas
-        values = [(self.lr / (1 - beta1 ** i), math.sqrt(1 - beta2 ** i))
-                  for i in range(self.iteration+1, end+1)]
+        values = list(self._adam_corrections(count))
         values.extend([(0., 1.)] * (_XLA_BLOCK_UPDATES - count))
         with self.backend.scope():
             old = self.model._state(), self.m, self.v
@@ -1580,6 +1637,8 @@ class Trainer:
         spec["trainer"] = {"iteration": self.iteration, "optimizer": self.optimizer, "lr": self.lr,
                            "betas": self.betas, "epsilon": self.epsilon, "history_size": self.history_size,
                            "context": self._checkpoint_context, "objective": objective_signature(self.terms)}
+        if self._lr_schedule:
+            spec["trainer"]["lr_schedule"] = self._lr_schedule
         host = self.backend.host
         if self._readout is not None:
             spec["trainer"]["damping"] = self._readout.damping
@@ -1629,7 +1688,7 @@ class Trainer:
             try:
                 trainer = cls(model, terms, lr=state["lr"], betas=state["betas"], epsilon=state["epsilon"],
                               optimizer=state["optimizer"], history_size=state["history_size"], compile=compile,
-                              _dynamic_weights=_dynamic_weights)
+                              lr_schedule=state.get("lr_schedule"), _dynamic_weights=_dynamic_weights)
                 iteration = state["iteration"]
                 if type(iteration) is not int or iteration < 0:
                     raise ValueError("checkpoint iteration must be a nonnegative integer")

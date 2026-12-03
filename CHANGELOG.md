@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev15
+
+- Configure piecewise optimizer step sizes in Python, the CLI, or MCP. Resume at the saved update count on coordinate, Fourier, and mesh solvers. [Runnable example](examples/learning_rate_schedule.py) · [Schedule API](docs/python.md#schedule-step-sizes)
+
 ## 0.9.4.dev14
 
 - Add a coupled wave example with auxiliary derivative fields and a learned forcing. The Python, CLI, and MCP workflows use named outputs and first-order compatibility equations. The Python example verifies the original second-order equations on independent points. [Example](examples/derivative_system.py) · [Packaged problem](src/nexde/data/first-order-wave.json)

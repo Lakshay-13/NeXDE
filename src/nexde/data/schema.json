@@ -416,7 +416,17 @@
         "lr": {
           "type": ["number", "null"],
           "exclusiveMinimum": 0,
-          "description": "Defaults to 0.003 for Adam and 1 for L-BFGS."
+          "description": "Base step size. Defaults to 0.003 for Adam and 1 for L-BFGS or readout refinement."
+        },
+        "lr_schedule": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "array",
+            "prefixItems": [{"type": "integer", "minimum": 0}, {"type": "number", "exclusiveMinimum": 0}],
+            "items": false,
+            "minItems": 2
+          },
+          "description": "Pairs of completed update count and step size, with strictly increasing counts. Resuming inherits a saved schedule unless overridden. An empty array clears it."
         },
         "optimizer": {"enum": ["adam", "lbfgs", "readout"], "default": "adam"},
         "history_size": {"type": "integer", "minimum": 1, "default": 10},
