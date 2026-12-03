@@ -154,6 +154,8 @@ On the strict CUDA inverse-diffusion seed, readout refinement lowered coefficien
 
 The dev17 CUDA follow-up tested both MLX launch policies for NeXDE and eligible controls. Direct launches used 31.7% less fresh time for fixed work and reached the same held-out target 11.3% sooner. All 39 pairs qualified for accuracy. PINNx led each warm comparison, and the 15% CUDA target-time gate remains open. [318-run CUDA replay with losses and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev17-cuda.md)
 
+With empty compiler caches, the dev21 eager CUDA experiment reached the common target sooner on three of four development cases. Compiled JAX led warm training and reached the inverse diffusion target sooner. The full replay reports the competing solvers' final losses and held-out errors. [50-run development comparison](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-affine-mse/strict-cold-dev21.md)
+
 In the 0.9.4.dev6 replay of a 4,096-point coupled PDE with sine and GELU layers, NeXDE took 39.5% less paired fresh time than compiled JAX on Apple CPU, 39.8% less on Linux CPU, and 39.7% less than compiled MLX on NVIDIA CUDA. On Metal the fresh advantage over compiled MLX was 10.3%, below the 15% target. Each comparison matched the held-out accuracy across three seeds. [DeepXDE and compiled controls, with loss, error, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/activations/README.md)
 
 ### Released and compiled controls on a 4,981-vertex mesh
