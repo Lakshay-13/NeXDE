@@ -86,6 +86,10 @@ All 18 pairs passed the final-accuracy and held-out target checks. The pooled me
 
 The dev17 prototype passed six independent numerical checks and all 30 paired fit accuracy checks. Its warm fit took 58.5% less time than the identical schedule with portable QR. Fresh time to the held-out target fell by 1.1%, below the 5% development gate. [Timings, losses, and reproduction](../cuda-readout-qr/README.md)
 
+## Initial kernel loading and launch policy
+
+The dev17 trace separated model binding, the first gradient, and the first training block. The development runs checked eager, partially compiled, and direct CUDA launches, plus fixed-term preparation in a separate wheel. [Kernel timings, accuracy, losses, and launch replay](../cuda-launch-policy/README.md)
+
 ## Reproduce
 
 Use the pinned NeXDE Linux wheel, MLX 0.32.5, and one visible NVIDIA device. These commands use the same runtime precision and disable CUDA driver cache reuse. The installed MLX runtime can reuse its standard compiled kernels. [Driver checksums](SHA256SUMS) · [MLX compiled kernel API](https://ml-explore.github.io/mlx/build/html/python/fast.html) · [NVIDIA binary compatibility](https://docs.nvidia.com/cuda/blackwell-compatibility-guide/index.html)

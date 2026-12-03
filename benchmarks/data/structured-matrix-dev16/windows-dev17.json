@@ -1,0 +1,18 @@
+{
+  "run": 47172414366,
+  "head": "1307c1b355927875eea57cfd0059af897c769297",
+  "nexde": "0.9.4.dev17",
+  "artifact_sha256": "fe281e5c485177d93eb442a8373f3f5bdf6882ec931dd38db685e92348fb2313",
+  "windows_callback_imports": {
+    "process": "passed",
+    "ray": "passed"
+  },
+  "automatic_ray": {
+    "workers": 2,
+    "target_met": true
+  },
+  "mesh": {
+    "workers": 2,
+    "serial_prediction_max_delta": 0.0
+  }
+}

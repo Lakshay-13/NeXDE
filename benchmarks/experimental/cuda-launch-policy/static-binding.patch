@@ -1,0 +1,76 @@
+--- a/src/nexde/_version.py
++++ b/src/nexde/_version.py
+@@ -1 +1 @@
+-__version__ = "0.9.4.dev17"
++__version__ = "0.9.4.dev18"
+--- a/src/nexde/expression.py
++++ b/src/nexde/expression.py
+@@ -448,9 +448,10 @@
+     def bind(self, points, backend, plan, components, coefficient_names=(), *, allow_fixed=False,
+              normals=None, paired=False, field_span=None):
+         self.xp = backend.xp
+-        # Bind coordinate-only arithmetic on the host in one pass. On CPU XLA
+-        # this avoids dispatching a sequence of tiny compilations for constants.
+-        host_bind = backend.kind == "jax" and all(
++        # Bind fixed coordinate arithmetic before fitting. This avoids compiling
++        # one-off array operations on XLA and loading their CUDA kernels.
++        cuda_bind = backend.gpu_kernel == "cuda"
++        host_bind = (backend.kind == "jax" or cuda_bind) and all(
+             node.op not in _ROW_OPERATORS and node.op not in TENSOR_NODES and node.op != "custom"
+             for node, _ in self.nodes)
+         fixed_xp = self.xp
+@@ -527,6 +528,11 @@
+             row_counts.append(rows)
+         self.row_counts = row_counts
+         if host_bind:
++            if cuda_bind:
++                # Only fixed inputs to live operations are read during fitting.
++                used = {a for (_, args), active in zip(self.nodes, self.active) if active for a in args}
++                used.add(self.root)
++                self.fixed = [value if i in used else None for i, value in enumerate(self.fixed)]
+             self.fixed = [None if value is None else backend.array(value) for value in self.fixed]
+         if not allow_fixed and not self.active[self.root]:
+             raise ValueError("each equation must depend on a field or trainable coefficient")
+--- /dev/null
++++ b/tests/test_cuda_fixed_binding.py
+@@ -0,0 +1,40 @@
++"""Check CUDA binding of one-time scalar expressions and hard constraints."""
++import numpy as np
++import pytest
++
++from nexde import HardConstraint, MLP, Term, Trainer, coordinate, cos, device_info, field, sin
++
++
++def test_cuda_fixed_subexpressions_keep_their_values_and_pullbacks():
++    if not device_info("cuda-mlx")["available"]:
++        pytest.skip("CUDA MLX unavailable")
++    points = np.linspace(-.45, .8, 49, dtype=np.float32)[:, None]
++    x = coordinate(0)
++    u = field()
++    fixed = sin(x * x) + x / 3
++    model = MLP((1, 1), device="cuda-mlx", parameters=([[.7]], [-.2]),
++                hard_constraints=(HardConstraint(0, x * x + .25, 1 + x),))
++    trainer = Trainer(model, (Term(points, fixed * u.d(0) + u / (2 + fixed) - cos(x)),))
++    bound = trainer.groups[0].terms[0].graphs[0]
++    assert any(not active and value is None for active, value in zip(bound.active, bound.fixed))
++
++    cloud = points[:, 0].astype(np.float64)
++    scale = np.sin(cloud * cloud) + cloud / 3
++
++    def expected(slope, intercept):
++        value = cloud * cloud + .25 + (1 + cloud) * (slope * cloud + intercept)
++        derivative = 2 * cloud + slope * (1 + 2 * cloud) + intercept
++        residual = scale * derivative + value / (2 + scale) - np.cos(cloud)
++        slope_direction = scale * (1 + 2 * cloud) + (1 + cloud) * cloud / (2 + scale)
++        intercept_direction = scale + (1 + cloud) / (2 + scale)
++        return (np.mean(residual * residual), 2 * np.mean(residual * slope_direction),
++                2 * np.mean(residual * intercept_direction))
++
++    for count in (0, 3):
++        if count:
++            trainer.fit(count, record_every=count)
++        loss, gradients = trainer.loss_and_gradient()
++        slope, intercept = (float(array.item()) for array in model.host_parameters())
++        reference = expected(slope, intercept)
++        np.testing.assert_allclose((loss, *(g.item() for g in gradients)), reference,
++                                   rtol=3e-6, atol=2e-7)

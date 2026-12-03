@@ -1,0 +1,462 @@
+{
+  "seed": 106319,
+  "case": "spherical-shell",
+  "phase_spans_s": {
+    "imports": [
+      0.00025399867445230484,
+      0.08367823250591755
+    ],
+    "build_problem": [
+      0.08370456472039223,
+      0.08427450247108936
+    ],
+    "import_mlx": [
+      0.08428064174950123,
+      0.5275149550288916
+    ],
+    "bind_model": [
+      0.5275463964790106,
+      0.6344278864562511
+    ],
+    "gradient_construct": [
+      0.6344485962763429,
+      0.6363338325172663
+    ],
+    "gradient_eval": [
+      0.6363406348973513,
+      0.8851080723106861
+    ],
+    "gradient_host": [
+      0.8851229064166546,
+      0.8854043213650584
+    ],
+    "first_updates": [
+      0.8858247706666589,
+      1.1122604422271252
+    ],
+    "second_updates": [
+      1.1122733056545258,
+      1.1796496082097292
+    ],
+    "validate": [
+      1.1796637140214443,
+      1.1810703855007887
+    ]
+  },
+  "initial_loss": 11.142425537109375,
+  "field_relative_l2": 0.028833803074466178,
+  "profiled_phases": {
+    "imports": {
+      "elapsed_ms": 83.43693,
+      "cuda_api": []
+    },
+    "build_problem": {
+      "elapsed_ms": 0.574012,
+      "cuda_api": []
+    },
+    "import_mlx": {
+      "elapsed_ms": 443.244648,
+      "cuda_api": [
+        {
+          "name": "cudaFree_v3020",
+          "calls": 1,
+          "sum_ms": 133.822525
+        },
+        {
+          "name": "cudaStreamCreateWithFlags_v5000",
+          "calls": 1,
+          "sum_ms": 0.130538
+        },
+        {
+          "name": "cudaMallocManaged_v6000",
+          "calls": 1,
+          "sum_ms": 0.070575
+        },
+        {
+          "name": "cudaDeviceGetDefaultMemPool_v11020",
+          "calls": 1,
+          "sum_ms": 0.05971
+        },
+        {
+          "name": "cudaMemGetInfo_v3020",
+          "calls": 1,
+          "sum_ms": 0.030517
+        },
+        {
+          "name": "cuModuleGetLoadingMode",
+          "calls": 1,
+          "sum_ms": 0.002033
+        }
+      ]
+    },
+    "bind_model": {
+      "elapsed_ms": 106.892444,
+      "cuda_api": [
+        {
+          "name": "cudaGraphAddKernelNode_v10000",
+          "calls": 47,
+          "sum_ms": 85.413826
+        },
+        {
+          "name": "cudaMallocAsync_v11020",
+          "calls": 30,
+          "sum_ms": 7.753344
+        },
+        {
+          "name": "cudaGraphInstantiate_v12000",
+          "calls": 5,
+          "sum_ms": 1.243703
+        },
+        {
+          "name": "cudaEventSynchronize_v3020",
+          "calls": 5,
+          "sum_ms": 0.73457
+        },
+        {
+          "name": "cudaLaunchHostFunc_v10000",
+          "calls": 10,
+          "sum_ms": 0.508538
+        },
+        {
+          "name": "cudaGraphLaunch_v10000",
+          "calls": 9,
+          "sum_ms": 0.331884
+        },
+        {
+          "name": "cudaMallocManaged_v6000",
+          "calls": 16,
+          "sum_ms": 0.29293
+        },
+        {
+          "name": "cudaEventRecord_v3020",
+          "calls": 19,
+          "sum_ms": 0.114825
+        },
+        {
+          "name": "cudaGraphCreate_v10000",
+          "calls": 10,
+          "sum_ms": 0.056439
+        },
+        {
+          "name": "cudaGraphDestroy_v10000",
+          "calls": 9,
+          "sum_ms": 0.0476
+        },
+        {
+          "name": "cudaEventQuery_v3020",
+          "calls": 9,
+          "sum_ms": 0.037423
+        },
+        {
+          "name": "cudaStreamWaitEvent_v3020",
+          "calls": 10,
+          "sum_ms": 0.035322
+        }
+      ]
+    },
+    "gradient_construct": {
+      "elapsed_ms": 1.889862,
+      "cuda_api": []
+    },
+    "gradient_eval": {
+      "elapsed_ms": 248.775776,
+      "cuda_api": [
+        {
+          "name": "cudaGraphAddKernelNode_v10000",
+          "calls": 266,
+          "sum_ms": 119.67101
+        },
+        {
+          "name": "cuLibraryLoadData",
+          "calls": 4,
+          "sum_ms": 29.665574
+        },
+        {
+          "name": "cuModuleLoadDataEx",
+          "calls": 3,
+          "sum_ms": 27.366155
+        },
+        {
+          "name": "cudaLaunchKernel_v7000",
+          "calls": 14,
+          "sum_ms": 14.501258
+        },
+        {
+          "name": "cudaGraphInstantiate_v12000",
+          "calls": 4,
+          "sum_ms": 2.697143
+        },
+        {
+          "name": "cuKernelGetFunction",
+          "calls": 8,
+          "sum_ms": 1.133564
+        },
+        {
+          "name": "cudaGraphLaunch_v10000",
+          "calls": 4,
+          "sum_ms": 0.414312
+        },
+        {
+          "name": "cudaMallocAsync_v11020",
+          "calls": 104,
+          "sum_ms": 0.182559
+        },
+        {
+          "name": "cudaGraphDestroy_v10000",
+          "calls": 18,
+          "sum_ms": 0.148329
+        },
+        {
+          "name": "cuGetProcAddress_v2",
+          "calls": 419,
+          "sum_ms": 0.071956
+        },
+        {
+          "name": "cudaGraphAddChildGraphNode_v10000",
+          "calls": 14,
+          "sum_ms": 0.057998
+        },
+        {
+          "name": "cudaStreamBeginCapture_v10000",
+          "calls": 14,
+          "sum_ms": 0.057744
+        }
+      ]
+    },
+    "gradient_host": {
+      "elapsed_ms": 0.283278,
+      "cuda_api": [
+        {
+          "name": "cudaMemcpy_v3020",
+          "calls": 5,
+          "sum_ms": 0.060781
+        },
+        {
+          "name": "cudaMallocManaged_v6000",
+          "calls": 5,
+          "sum_ms": 0.024947
+        },
+        {
+          "name": "cudaFreeAsync_v11020",
+          "calls": 5,
+          "sum_ms": 0.008198
+        },
+        {
+          "name": "cudaLaunchHostFunc_v10000",
+          "calls": 1,
+          "sum_ms": 0.003336
+        },
+        {
+          "name": "cudaStreamSynchronize_v3020",
+          "calls": 1,
+          "sum_ms": 0.002445
+        },
+        {
+          "name": "cudaStreamWaitEvent_v3020",
+          "calls": 1,
+          "sum_ms": 0.00082
+        },
+        {
+          "name": "cudaEventRecord_v3020",
+          "calls": 1,
+          "sum_ms": 0.000692
+        }
+      ]
+    },
+    "first_updates": {
+      "elapsed_ms": 226.442493,
+      "cuda_api": [
+        {
+          "name": "cuModuleLoadDataEx",
+          "calls": 21,
+          "sum_ms": 122.889302
+        },
+        {
+          "name": "cudaGraphInstantiate_v12000",
+          "calls": 16,
+          "sum_ms": 13.97425
+        },
+        {
+          "name": "cudaGraphLaunch_v10000",
+          "calls": 94,
+          "sum_ms": 7.180154
+        },
+        {
+          "name": "cudaGraphExecUpdate_v10020",
+          "calls": 78,
+          "sum_ms": 2.793695
+        },
+        {
+          "name": "cudaGraphAddKernelNode_v10000",
+          "calls": 3562,
+          "sum_ms": 2.048771
+        },
+        {
+          "name": "cudaGraphDestroy_v10000",
+          "calls": 794,
+          "sum_ms": 1.849402
+        },
+        {
+          "name": "cuGraphAddKernelNode_v2",
+          "calls": 4601,
+          "sum_ms": 1.537632
+        },
+        {
+          "name": "cudaGraphAddChildGraphNode_v10000",
+          "calls": 700,
+          "sum_ms": 0.996118
+        },
+        {
+          "name": "cudaGraphAddDependencies_v10000",
+          "calls": 94,
+          "sum_ms": 0.960436
+        },
+        {
+          "name": "cudaStreamBeginCapture_v10000",
+          "calls": 700,
+          "sum_ms": 0.678384
+        },
+        {
+          "name": "cudaLaunchKernel_v7000",
+          "calls": 700,
+          "sum_ms": 0.489175
+        },
+        {
+          "name": "cudaLaunchHostFunc_v10000",
+          "calls": 96,
+          "sum_ms": 0.371056
+        }
+      ]
+    },
+    "second_updates": {
+      "elapsed_ms": 67.383547,
+      "cuda_api": [
+        {
+          "name": "cudaGraphLaunch_v10000",
+          "calls": 94,
+          "sum_ms": 6.40478
+        },
+        {
+          "name": "cudaGraphExecUpdate_v10020",
+          "calls": 94,
+          "sum_ms": 3.274332
+        },
+        {
+          "name": "cudaGraphAddKernelNode_v10000",
+          "calls": 3562,
+          "sum_ms": 1.976459
+        },
+        {
+          "name": "cudaGraphDestroy_v10000",
+          "calls": 794,
+          "sum_ms": 1.632238
+        },
+        {
+          "name": "cuGraphAddKernelNode_v2",
+          "calls": 4601,
+          "sum_ms": 1.417112
+        },
+        {
+          "name": "cudaGraphAddChildGraphNode_v10000",
+          "calls": 700,
+          "sum_ms": 0.973975
+        },
+        {
+          "name": "cudaGraphAddDependencies_v10000",
+          "calls": 94,
+          "sum_ms": 0.94428
+        },
+        {
+          "name": "cudaStreamBeginCapture_v10000",
+          "calls": 700,
+          "sum_ms": 0.671034
+        },
+        {
+          "name": "cudaLaunchKernel_v7000",
+          "calls": 700,
+          "sum_ms": 0.458057
+        },
+        {
+          "name": "cudaLaunchHostFunc_v10000",
+          "calls": 96,
+          "sum_ms": 0.351659
+        },
+        {
+          "name": "cudaGraphGetNodes_v10000",
+          "calls": 1400,
+          "sum_ms": 0.284374
+        },
+        {
+          "name": "cudaGraphKernelNodeGetAttribute_v11000",
+          "calls": 1100,
+          "sum_ms": 0.223526
+        }
+      ]
+    },
+    "validate": {
+      "elapsed_ms": 1.41082,
+      "cuda_api": [
+        {
+          "name": "cudaEventSynchronize_v3020",
+          "calls": 2,
+          "sum_ms": 0.225359
+        },
+        {
+          "name": "cudaGraphInstantiate_v12000",
+          "calls": 2,
+          "sum_ms": 0.153751
+        },
+        {
+          "name": "cudaGraphLaunch_v10000",
+          "calls": 3,
+          "sum_ms": 0.040391
+        },
+        {
+          "name": "cudaMallocManaged_v6000",
+          "calls": 2,
+          "sum_ms": 0.038511
+        },
+        {
+          "name": "cudaMemcpy_v3020",
+          "calls": 1,
+          "sum_ms": 0.023584
+        },
+        {
+          "name": "cudaMallocAsync_v11020",
+          "calls": 6,
+          "sum_ms": 0.017745
+        },
+        {
+          "name": "cudaLaunchHostFunc_v10000",
+          "calls": 4,
+          "sum_ms": 0.015866
+        },
+        {
+          "name": "cudaGraphAddKernelNode_v10000",
+          "calls": 12,
+          "sum_ms": 0.015278
+        },
+        {
+          "name": "cudaEventRecord_v3020",
+          "calls": 7,
+          "sum_ms": 0.012699
+        },
+        {
+          "name": "cudaGraphExecUpdate_v10020",
+          "calls": 1,
+          "sum_ms": 0.009516
+        },
+        {
+          "name": "cudaGraphDestroy_v10000",
+          "calls": 5,
+          "sum_ms": 0.008473
+        },
+        {
+          "name": "cudaGraphCreate_v10000",
+          "calls": 3,
+          "sum_ms": 0.004688
+        }
+      ]
+    }
+  }
+}
