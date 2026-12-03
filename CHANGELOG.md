@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev8
+
+- Apply the native CPU stencil to first and second coordinate derivatives of configurable activations. The periodic two-field PDE used 23.1% less fresh time on Apple CPU and 19.7% less on Linux CPU than dev7, with the same held-out accuracy. [Paired replay](benchmarks/experimental/cpu-activation-stencil/README.md)
+
 ## 0.9.4.dev7
 
 - Synchronize the selected MLX device's default stream explicitly. Older supported MLX releases accept a stream argument, and the same call works on current Metal and CUDA MLX. [MLX stream API](https://ml-explore.github.io/mlx/build/html/python/_autosummary/mlx.core.synchronize.html)

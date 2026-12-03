@@ -1,0 +1,90 @@
+--- a/src/nexde/jets.py
++++ b/src/nexde/jets.py
+@@ -178,6 +178,7 @@
+ @dataclass(frozen=True)
+ class _ActivationSlopes:
+     jets: tuple | None
++    pointwise: bool = False
+
+
+ _IDENTITY_SLOPES = _ActivationSlopes(None)
+@@ -230,19 +231,37 @@
+         _cpu_jets.push(stack, value, first, fields, plan.first_count, plan.pairs)
+         return fields, (value, first)
+     first = 1 - value * value
+-    if len(plan.keys) == 1:
+-        return value[None, ...], (value, first)
+-    fields = [value, *(first * stack[i] for i in range(1, plan.first_count + 1))]
+-    second = -2 * value * first
++    second = -2 * value * first if plan.pairs else None
++    return _low_order_fields(stack, plan, xp, value, first, second), (value, first)
++
++
++def _low_order_fields(stack, plan, xp, value, first=None, second=None):
++    if not plan.first_count:
++        return value[None, ...]
+     start = plan.first_count + 1
++    if xp is np:
++        fields = np.empty(stack.shape, dtype=value.dtype)
++        fields[0] = value
++        np.multiply(stack[1:start], first, out=fields[1:start])
++        for k, (i, j) in enumerate(plan.pairs, start):
++            np.multiply(second, stack[i], out=fields[k])
++            np.multiply(fields[k], stack[j], out=fields[k])
++            fields[k] += first * stack[k]
++        return fields
++    fields = [value, *(first * stack[i] for i in range(1, start))]
+     fields.extend(first * stack[k] + second * stack[i] * stack[j]
+                   for k, (i, j) in enumerate(plan.pairs, start))
+-    return xp.stack(fields, axis=0), (value, first)
++    return xp.stack(fields, axis=0)
+
+
+ def _composed_hidden(stack, plan, xp, name, retain):
+-    order = len(plan.keys[-1]) + retain
+-    rows = [[value] for value in activation_derivatives(name, stack[0], order, xp)]
++    degree = len(plan.keys[-1])
++    order = degree + retain
++    outer = activation_derivatives(name, stack[0], order, xp)
++    if not plan.chain:
++        values = _low_order_fields(stack, plan, xp, *outer[:degree + 1])
++        return values, _ActivationSlopes(outer[1:], pointwise=True) if retain else None
++    rows = [[value] for value in outer]
+     # Compute ∂^axes g^(k)(z) from lower partials of g^(k+1)(z) and z.
+     rules = plan.chain or _composition_rules(plan.keys)
+     for axes, rule in zip(plan.keys[1:], rules):
+@@ -258,8 +277,8 @@
+         slopes = activation.jets
+         if slopes is None:
+             return adjoint
+-        if len(slopes) == 1:
+-            return adjoint * slopes[0]
++        if activation.pointwise:
++            return _low_order_pullback(stack, adjoint, plan, xp, *slopes)
+         # The linearization is the jet product of g'(z) and the change in z.
+         _, reverse = _product_rules(plan.keys)
+         return xp.stack([sum(c * adjoint[out] * slopes[b] for out, b, c in rule)
+@@ -279,11 +298,15 @@
+         result = np.empty_like(stack)
+         _cpu_jets.pull(stack, value, first, adjoint, result, plan.first_count, plan.pairs)
+         return result
++    second = -2 * value * first if plan.first_count else None
++    third = (6 * value * value - 2) * first if plan.pairs else None
++    return _low_order_pullback(stack, adjoint, plan, xp, first, second, third)
++
++
++def _low_order_pullback(stack, adjoint, plan, xp, first, second=None, third=None):
+     base = first * adjoint[0]
+-    if len(plan.keys) == 1:
++    if not plan.first_count:
+         return base[None, ...]
+-    second = -2 * value * first
+-    third = (6 * value * value - 2) * first
+     first_adjoint = [first * adjoint[i] for i in range(1, plan.first_count + 1)]
+     for i in range(1, plan.first_count + 1):
+         base = base + second * stack[i] * adjoint[i]
+--- a/src/nexde/_version.py
++++ b/src/nexde/_version.py
+@@ -1 +1 @@
+-__version__ = "0.9.4.dev7"
++__version__ = "0.9.4.dev8"

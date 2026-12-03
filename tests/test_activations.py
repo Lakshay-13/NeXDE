@@ -14,7 +14,8 @@ from nexde import (FeatureMap, MLP, Term, Trainer, capabilities, coordinate, dev
 
 @pytest.mark.parametrize("name", ["sin", "sigmoid", "softplus", "silu", "swish", "gelu", "relu", "elu", "selu",
                                   "identity", "linear"])
-def test_mixed_jets_and_parameter_gradients_match_autograd(name):
+@pytest.mark.parametrize("axes", [(0,), (0, 1), (0, 0, 1, 1)])
+def test_mixed_jets_and_parameter_gradients_match_autograd(name, axes):
     torch = pytest.importorskip("torch")
     functions = {"sin": torch.sin, "sigmoid": torch.sigmoid, "softplus": torch.nn.functional.softplus,
                  "silu": torch.nn.functional.silu, "swish": torch.nn.functional.silu,
@@ -24,7 +25,8 @@ def test_mixed_jets_and_parameter_gradients_match_autograd(name):
     x, y, u = coordinate(0), coordinate(1), field()
     model = MLP((2, 4, 3, 1), activation=(name, "tanh"), seed=602,
                 feature_map=FeatureMap(2, (x+.25*x*y, y-.2*x*x)))
-    terms = (Term(points, (u.d(0, 1, 0, 1) - .31*y, .5*u.d(1, 1) + u - x)),)
+    secondary_axes = (1,) if len(axes) == 1 else (1, 1)
+    terms = (Term(points, (u.d(*axes) - .31*y, .5*u.d(*secondary_axes) + u - x)),)
     value, gradient = Trainer(model, terms).loss_and_gradient()
 
     inputs = torch.tensor(points, requires_grad=True)
@@ -41,13 +43,46 @@ def test_mixed_jets_and_parameter_gradients_match_autograd(name):
             result = torch.autograd.grad(result.sum(), inputs, create_graph=True)[0][:, axis]
         return result
 
-    derivatives = model.derivatives(points, ((), (0, 1), (0, 1, 1), (0, 0, 1, 1)))
-    for axes, result in derivatives.items():
-        np.testing.assert_allclose(result[:, 0], diff(axes).detach(), rtol=2e-11, atol=3e-12)
-    expected = torch.mean((diff((0, 0, 1, 1)) - .31*ty)**2 + (.5*diff((1, 1)) + output - tx)**2)
+    requested = [(), axes, secondary_axes]
+    if len(axes) == 4:
+        requested.extend([(0, 1), (0, 1, 1)])
+    derivatives = model.derivatives(points, requested)
+    for partial, result in derivatives.items():
+        np.testing.assert_allclose(result[:, 0], diff(partial).detach(), rtol=2e-11, atol=3e-12)
+    expected = torch.mean((diff(axes) - .31*ty)**2 + (.5*diff(secondary_axes) + output - tx)**2)
     assert value == pytest.approx(expected.detach().item(), rel=2e-11, abs=3e-13)
     for actual, control in zip(gradient, torch.autograd.grad(expected, parameters)):
         np.testing.assert_allclose(actual, control.detach(), rtol=5e-11, atol=2e-11)
+
+
+@pytest.mark.parametrize("dtype", ["float32", "float64"])
+def test_native_activation_stencil_matches_numpy_fallback(dtype, monkeypatch):
+    from nexde import jets
+
+    native = jets._CPU_ACTIVATION_STENCIL
+    if native is None:
+        pytest.skip("optional CPU activation extension unavailable")
+    calls = []
+
+    def record(stack, planes, adjoint, result, first_count, pairs):
+        calls.append((adjoint is not None, pairs))
+        return native(stack, planes, adjoint, result, first_count, pairs)
+
+    monkeypatch.setattr(jets, "_CPU_ACTIVATION_STENCIL", record)
+    points = np.random.default_rng(704).normal(size=(13, 3)).astype(dtype)
+    u = field()
+    model = MLP((3, 6, 5, 1), activation=("sin", "gelu"), dtype=dtype, seed=702)
+    trainer = Trainer(model, [Term(points, (u.d(0, 2) + u.d(1), u.d(1, 1) - u))])
+    actual_loss, actual_gradients = trainer.loss_and_gradient()
+    expected_pairs = ((1, 3), (2, 2))
+    assert calls.count((False, expected_pairs)) == calls.count((True, expected_pairs)) == 2
+
+    monkeypatch.setattr(jets, "_CPU_ACTIVATION_STENCIL", None)
+    expected_loss, expected_gradients = trainer.loss_and_gradient()
+    assert actual_loss == pytest.approx(expected_loss, rel=1e-6 if dtype == "float32" else 1e-13)
+    for actual, expected in zip(actual_gradients, expected_gradients):
+        np.testing.assert_allclose(actual, expected, rtol=2e-6 if dtype == "float32" else 2e-13,
+                                   atol=1e-8 if dtype == "float32" else 1e-15)
 
 
 @pytest.mark.parametrize("device", ["cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx", "cuda-xla"])

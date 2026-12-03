@@ -80,7 +80,8 @@ jobs:
             -k "coupled_heat_cli or packaged_examples_conform or process_repeats_checkpoint or activation_configuration" &&
             python -m pytest -q "{project}/tests/test_sampling.py" &&
             python -m pytest -q "{project}/tests/test_mesh_operator.py" -k "cpu_graph or cpu_mesh" &&
-            python -m pytest -q "{project}/tests/test_solver.py" -k native_scalar_readout
+            python -m pytest -q "{project}/tests/test_solver.py" -k native_scalar_readout &&
+            python -m pytest -q "{project}/tests/test_activations.py" -k native_activation_stencil
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: distribution-wheels-${{ matrix.os }}

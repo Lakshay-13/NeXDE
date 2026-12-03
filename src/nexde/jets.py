@@ -24,6 +24,7 @@ _CPU_COORDINATE_PULL = getattr(_cpu_jets, "coordinate_pull", None)
 _CPU_READOUT_PULL = getattr(_cpu_jets, "readout_pull", None)
 _CPU_UNIVARIATE_PUSH = getattr(_cpu_jets, "univariate_push", None)
 _CPU_UNIVARIATE_PULL = getattr(_cpu_jets, "univariate_pull", None)
+_CPU_ACTIVATION_STENCIL = getattr(_cpu_jets, "activation_stencil", None)
 
 
 def cpu_acceleration_available():
@@ -178,6 +179,7 @@ class _GPUCoordinateActivation:
 @dataclass(frozen=True)
 class _ActivationSlopes:
     jets: tuple | None
+    pointwise: bool = False
 
 
 _IDENTITY_SLOPES = _ActivationSlopes(None)
@@ -240,9 +242,42 @@ def hidden(stack, plan, xp, name="tanh", *, retain=True):
     return xp.stack(fields, axis=0), (value, first)
 
 
+def _native_activation_stencil(stack, plan, derivatives, adjoint=None):
+    if _CPU_ACTIVATION_STENCIL is None or not derivatives[0].size:
+        return None
+    inputs = (stack, *derivatives) if adjoint is None else (stack, adjoint, *derivatives)
+    if not all(array.dtype == stack.dtype and _cpu_compatible(array) for array in inputs):
+        return None
+    result = np.empty_like(stack)
+    _CPU_ACTIVATION_STENCIL(stack, derivatives, adjoint, result, plan.first_count, plan.pairs)
+    return result
+
+
+def _low_order_numpy_fields(stack, plan, derivatives):
+    native = _native_activation_stencil(stack, plan, derivatives)
+    if native is not None:
+        return native
+    value, first, *remaining = derivatives
+    start = plan.first_count + 1
+    fields = np.empty(stack.shape, dtype=value.dtype)
+    fields[0] = value
+    np.multiply(stack[1:start], first, out=fields[1:start])
+    for k, (i, j) in enumerate(plan.pairs, start):
+        np.multiply(remaining[0], stack[i], out=fields[k])
+        np.multiply(fields[k], stack[j], out=fields[k])
+        fields[k] += first * stack[k]
+    return fields
+
+
 def _composed_hidden(stack, plan, xp, name, retain):
-    order = len(plan.keys[-1]) + retain
-    rows = [[value] for value in activation_derivatives(name, stack[0], order, xp)]
+    degree = len(plan.keys[-1])
+    order = degree + retain
+    outer = activation_derivatives(name, stack[0], order, xp)
+    if xp is np and plan.first_count and not plan.chain:
+        # Up to order two, the pullback needs scalar derivatives through order three.
+        values = _low_order_numpy_fields(stack, plan, outer[:degree + 1])
+        return values, _ActivationSlopes(outer[1:], pointwise=True) if retain else None
+    rows = [[value] for value in outer]
     # Compute ∂^axes g^(k)(z) from lower partials of g^(k+1)(z) and z.
     rules = plan.chain or _composition_rules(plan.keys)
     for axes, rule in zip(plan.keys[1:], rules):
@@ -258,6 +293,11 @@ def hidden_pullback(stack, activation, adjoint, plan, xp):
         slopes = activation.jets
         if slopes is None:
             return adjoint
+        if activation.pointwise:
+            native = _native_activation_stencil(stack, plan, slopes, adjoint)
+            if native is not None:
+                return native
+            return _low_order_pullback(stack, adjoint, plan, xp, *slopes)
         if len(slopes) == 1:
             return adjoint * slopes[0]
         # The linearization is the jet product of g'(z) and the change in z.
@@ -279,11 +319,15 @@ def hidden_pullback(stack, activation, adjoint, plan, xp):
         result = np.empty_like(stack)
         _cpu_jets.pull(stack, value, first, adjoint, result, plan.first_count, plan.pairs)
         return result
+    second = -2 * value * first if plan.first_count else None
+    third = (6 * value * value - 2) * first if plan.pairs else None
+    return _low_order_pullback(stack, adjoint, plan, xp, first, second, third)
+
+
+def _low_order_pullback(stack, adjoint, plan, xp, first, second=None, third=None):
     base = first * adjoint[0]
-    if len(plan.keys) == 1:
+    if not plan.first_count:
         return base[None, ...]
-    second = -2 * value * first
-    third = (6 * value * value - 2) * first
     first_adjoint = [first * adjoint[i] for i in range(1, plan.first_count + 1)]
     for i in range(1, plan.first_count + 1):
         base = base + second * stack[i] * adjoint[i]

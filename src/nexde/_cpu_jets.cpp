@@ -84,13 +84,18 @@ bool read_pairs(PyObject* object, int first_count, Pairs& pairs) {
 
 // Process one contiguous derivative plane at a time so the compiler can
 // vectorize across collocation points and hidden features.
-template <class T>
+template <class T, bool Tanh>
 void push(const T* __restrict linear, const T* __restrict value, T* __restrict first,
+          const T* __restrict second_derivative,
           T* __restrict out, std::size_t size, std::size_t lo, std::size_t hi,
           int first_count, const Pairs& pairs) {
-    for (std::size_t i = lo; i < hi; ++i) {
-        first[i] = T(1) - value[i] * value[i];
-        out[i] = value[i];
+    if constexpr (Tanh) {
+        for (std::size_t i = lo; i < hi; ++i) {
+            first[i] = T(1) - value[i] * value[i];
+            out[i] = value[i];
+        }
+    } else {
+        std::copy(value + lo, value + hi, out + lo);
     }
     for (std::size_t k = 1; k <= static_cast<std::size_t>(first_count); ++k) {
         T* __restrict slot = out + k * size;
@@ -104,15 +109,16 @@ void push(const T* __restrict linear, const T* __restrict value, T* __restrict f
         const T* __restrict left = linear + a * size;
         const T* __restrict right = linear + b * size;
         for (std::size_t i = lo; i < hi; ++i) {
-            const T second = T(-2) * value[i] * first[i];
+            const T second = Tanh ? T(-2) * value[i] * first[i] : second_derivative[i];
             slot[i] = first[i] * source[i] + second * left[i] * right[i];
         }
         ++index;
     }
 }
 
-template <class T>
+template <class T, bool Tanh>
 void pull(const T* __restrict linear, const T* __restrict value, const T* __restrict first,
+          const T* __restrict second_derivative, const T* __restrict third_derivative,
           const T* __restrict adjoint, T* __restrict out, std::size_t size, std::size_t lo, std::size_t hi,
           int first_count, const Pairs& pairs) {
     for (std::size_t i = lo; i < hi; ++i) out[i] = first[i] * adjoint[i];
@@ -121,7 +127,7 @@ void pull(const T* __restrict linear, const T* __restrict value, const T* __rest
         const T* __restrict source = linear + k * size;
         const T* __restrict bar = adjoint + k * size;
         for (std::size_t i = lo; i < hi; ++i) {
-            const T second = T(-2) * value[i] * first[i];
+            const T second = Tanh ? T(-2) * value[i] * first[i] : second_derivative[i];
             out[i] += second * source[i] * bar[i];
             slot[i] = first[i] * bar[i];
         }
@@ -134,8 +140,8 @@ void pull(const T* __restrict linear, const T* __restrict value, const T* __rest
         const T* __restrict left = linear + a * size;
         const T* __restrict right = linear + b * size;
         for (std::size_t i = lo; i < hi; ++i) {
-            const T second = T(-2) * value[i] * first[i];
-            const T third = (T(6) * value[i] * value[i] - T(2)) * first[i];
+            const T second = Tanh ? T(-2) * value[i] * first[i] : second_derivative[i];
+            const T third = Tanh ? (T(6) * value[i] * value[i] - T(2)) * first[i] : third_derivative[i];
             out[i] += bar[i] * (second * source[i] + third * left[i] * right[i]);
             slot[i] = first[i] * bar[i];
         }
@@ -143,13 +149,14 @@ void pull(const T* __restrict linear, const T* __restrict value, const T* __rest
         T* right_out = out + b * size;
         if (a == b) {
             for (std::size_t i = lo; i < hi; ++i) {
-                const T contribution = T(-2) * value[i] * first[i] * left[i] * bar[i];
+                const T second = Tanh ? T(-2) * value[i] * first[i] : second_derivative[i];
+                const T contribution = second * left[i] * bar[i];
                 left_out[i] += contribution;
                 left_out[i] += contribution;
             }
         } else {
             for (std::size_t i = lo; i < hi; ++i) {
-                const T second = T(-2) * value[i] * first[i];
+                const T second = Tanh ? T(-2) * value[i] * first[i] : second_derivative[i];
                 left_out[i] += second * right[i] * bar[i];
                 right_out[i] += second * left[i] * bar[i];
             }
@@ -221,6 +228,18 @@ void pull_fixed(const T* __restrict linear, const T* __restrict value, const T* 
     }
 }
 
+template <class T, bool Tanh>
+void apply_tiled_stencil(const T* linear, const T* value, T* first, const T* second, const T* third,
+                         const T* adjoint, T* out, std::size_t size, int first_count, const Pairs& pairs) {
+    constexpr std::size_t tile_lanes = 512;
+    const auto tile = size > 16384 ? tile_lanes : size;
+    for (std::size_t lo = 0; lo < size; lo += tile) {
+        const auto hi = std::min(lo + tile, size);
+        if (adjoint) pull<T, Tanh>(linear, value, first, second, third, adjoint, out, size, lo, hi, first_count, pairs);
+        else push<T, Tanh>(linear, value, first, second, out, size, lo, hi, first_count, pairs);
+    }
+}
+
 template <class T>
 void apply_stencil(const T* linear, const T* value, T* first, const T* adjoint,
                    T* out, std::size_t size, int first_count, const Pairs& pairs, bool reverse) {
@@ -249,13 +268,7 @@ void apply_stencil(const T* linear, const T* value, T* first, const T* adjoint,
     } else if (short_planes && first_count == 2 && pairs.size() == 1 && pairs[0] == std::pair{2, 2}) {
         fixed(std::tuple{Two{}, Two{}, Two{}});
     } else {
-        constexpr std::size_t tile_lanes = 512;
-        const auto tile = size > 16384 ? tile_lanes : size;
-        for (std::size_t lo = 0; lo < size; lo += tile) {
-            const auto hi = lo+tile < size ? lo+tile : size;
-            if (reverse) pull(linear, value, first, adjoint, out, size, lo, hi, first_count, pairs);
-            else push(linear, value, first, out, size, lo, hi, first_count, pairs);
-        }
+        apply_tiled_stencil<T, true>(linear, value, first, nullptr, nullptr, adjoint, out, size, first_count, pairs);
     }
 }
 
@@ -324,6 +337,75 @@ PyObject* apply(PyObject* args, bool reverse) {
 
 PyObject* push_python(PyObject*, PyObject* args) { return apply(args, false); }
 PyObject* pull_python(PyObject*, PyObject* args) { return apply(args, true); }
+
+template <class T>
+bool run_activation(char format, const Buffer& linear, const std::array<Buffer, 3>& planes, const Buffer& adjoint,
+                    const Buffer& out, int first_count, const Pairs& pairs, bool reverse) {
+    const auto compatible = [format](const Buffer& buffer) {
+        return buffer.has_type(format, sizeof(T), alignof(T));
+    };
+    if (!compatible(linear) || !compatible(out) || (reverse && !compatible(adjoint))) return false;
+    for (const auto& plane : planes) {
+        if (plane.view.obj && !compatible(plane)) return false;
+    }
+    const auto size = static_cast<std::size_t>(planes[0].view.len) / sizeof(T);
+    Py_BEGIN_ALLOW_THREADS
+    apply_tiled_stencil<T, false>(linear.data<T>(), reverse ? nullptr : planes[0].data<T>(),
+                                 (reverse ? planes[0] : planes[1]).data<T>(),
+                                 (reverse ? planes[1] : planes[2]).data<T>(),
+                                 reverse ? planes[2].data<T>() : nullptr, adjoint.data<T>(), out.data<T>(),
+                                 size, first_count, pairs);
+    Py_END_ALLOW_THREADS
+    return true;
+}
+
+PyObject* activation_stencil_python(PyObject*, PyObject* args) {
+    PyObject *linear_obj, *planes_obj, *adjoint_obj, *out_obj, *pairs_obj;
+    int first_count;
+    if (!PyArg_ParseTuple(args, "OOOOiO", &linear_obj, &planes_obj, &adjoint_obj, &out_obj, &first_count,
+                          &pairs_obj)) return nullptr;
+    const bool reverse = adjoint_obj != Py_None;
+    Pairs pairs;
+    try {
+        if (!read_pairs(pairs_obj, first_count, pairs)) {
+            if (!PyErr_Occurred()) PyErr_SetString(PyExc_ValueError, "invalid coordinate derivative plan");
+            return nullptr;
+        }
+    } catch (const std::bad_alloc&) {
+        return PyErr_NoMemory();
+    }
+    const int count = pairs.empty() ? 2 : 3;
+    if (!PyTuple_Check(planes_obj) || PyTuple_GET_SIZE(planes_obj) != count) {
+        PyErr_SetString(PyExc_ValueError, "CPU activation jet needs the derivative planes for its plan");
+        return nullptr;
+    }
+    Buffer linear, adjoint, out;
+    std::array<Buffer, 3> planes;
+    if (!linear.get(linear_obj) || !out.get(out_obj, true) || (reverse && !adjoint.get(adjoint_obj))) return nullptr;
+    for (int i = 0; i < count; ++i) {
+        if (!planes[i].get(PyTuple_GET_ITEM(planes_obj, i))) return nullptr;
+    }
+    const auto& plane = planes[0];
+    const auto slots = 1 + static_cast<Py_ssize_t>(first_count) + static_cast<Py_ssize_t>(pairs.size());
+    if (linear.view.ndim != 3 || linear.view.shape[0] != slots || plane.view.ndim != 2 || plane.view.len == 0
+            || plane.view.shape[0] != linear.view.shape[1] || plane.view.shape[1] != linear.view.shape[2]
+            || !planes[1].has_shape(plane) || (count == 3 && !planes[2].has_shape(plane)) || !out.has_shape(linear)
+            || (reverse && !adjoint.has_shape(linear))) {
+        PyErr_SetString(PyExc_ValueError, "CPU activation jet buffers do not match the derivative plan");
+        return nullptr;
+    }
+    if (out.overlaps(linear) || out.overlaps(plane) || out.overlaps(planes[1])
+            || (count == 3 && out.overlaps(planes[2])) || (reverse && out.overlaps(adjoint))) {
+        PyErr_SetString(PyExc_ValueError, "CPU activation jet output must be disjoint from the other buffers");
+        return nullptr;
+    }
+    if (!run_activation<float>('f', linear, planes, adjoint, out, first_count, pairs, reverse)
+            && !run_activation<double>('d', linear, planes, adjoint, out, first_count, pairs, reverse)) {
+        PyErr_SetString(PyExc_TypeError, "CPU activation jet buffers must have the same native, aligned float type");
+        return nullptr;
+    }
+    Py_RETURN_NONE;
+}
 
 // Univariate third and fourth spatial derivatives of tanh(z). The reverse
 // pass transposes the input jet Jacobian, including the derivative in z0.
@@ -1041,6 +1123,7 @@ PyObject* erf_python(PyObject*, PyObject* args) {
 PyMethodDef methods[] = {
     {"push", push_python, METH_VARARGS, nullptr},
     {"pull", pull_python, METH_VARARGS, nullptr},
+    {"activation_stencil", activation_stencil_python, METH_VARARGS, nullptr},
     {"readout_pull", readout_pull_python, METH_VARARGS, nullptr},
     {"coordinate_push", coordinate_push_python, METH_VARARGS, nullptr},
     {"coordinate_pull", coordinate_pull_python, METH_VARARGS, nullptr},
