@@ -1,5 +1,9 @@
 # NeXDE benchmarks
 
+The dev62 direct replay measured DeepXDE, NeuroDiffEq, PINA, TorchPhysics, PhysicsNeMo, PINNx, and NeuralPDE.jl on two CPU PDEs. NeXDE used less total and warm time in all 42 same-seed pairs at 1,500 observed Adam updates. The largest absolute final-loss difference was 0.198%. [Every library's times, losses, and held-out errors](published-cpu-dev62-three-seed.md)
+
+The dev62 Fourier replay completed 141 fits and qualified 147 paired comparisons at 1,500 observed Adam updates. On the 9,216-row case, warm fitting across two logical CPU devices used 19.5% less time on Apple and 45.5% less on Linux than one native device. The report includes the larger CPU and Metal warm-fit misses and every CUDA comparison. [Device timings, final losses, and memory](fourier-decoder/DEVICE_SHARING_RESULTS.md)
+
 The dev61 shared-mesh replay completed 72 fits and qualified all 54 pairs at 1,500 observed Adam updates. Across two logical CPU-XLA devices, moving 3D total time fell 23.0–23.5% from the single-device NeXDE fit. The reports retain the smaller 2D gains and the longer 2D times to target. [Compiled controls, final losses, and all timing clocks](graph/temporal/DEVICE_SHARING_RESULTS.md)
 
 The installed dev60 spectral mesh replay completed 78 fits and qualified all 60 same-seed pairs at exactly 1,500 Adam updates. The 3D moving case used 60.5% less total time on Apple CPU and 33.3% less on Linux CPU. The 2D case took longer end to end on Metal and CUDA. [Every method's timing, loss, held-out error, and memory](graph/temporal/SPECTRAL_RESULTS.md)

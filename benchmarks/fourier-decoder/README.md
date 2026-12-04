@@ -2,6 +2,8 @@
 
 NeXDE dev36 differentiates the latent grid first and propagates the requested partials through the pointwise decoder and exact output constraints. The periodic path can share one spectrum across requested derivatives. The nonperiodic path uses local finite-difference stencils on the latent grid. Both paths use NeXDE's native coordinate derivative and parameter adjoint code. [Python interface](../../docs/python.md#fit-a-physics-informed-fourier-operator) · [PhysicsNeMo PINO derivative options](https://docs.nvidia.com/physicsnemo/25.08/physicsnemo-sym/user_guide/neural_operators/darcy_pino.html)
 
+Dev62 adds whole-grid device sharing. The new replay measures one and two logical CPU devices and single-device Metal and CUDA, with up to 9,216 training rows. [All timed fits and final losses](DEVICE_SHARING_RESULTS.md)
+
 ## Installed Darcy verification
 
 The Darcy example fits pressure on eight training grids and verifies unseen coefficients on a different grid. The installed wheels passed five Apple and seven Linux configurations. Held-out pressure relative L2 was 3.56%. The largest relative error across the two first, two pure second, and one mixed second derivative was 16.76%. The imposed boundary values were exact. A separate fixed-weight test checks the chain rule against analytic mixed derivatives on a new grid. [Darcy example](../../examples/fourier_operator.py) · [JSON and MCP request](../../examples/fourier_request.json) · [Derivative and adjoint tests](../../tests/test_fourier_operator.py)

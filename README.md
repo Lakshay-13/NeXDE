@@ -121,33 +121,33 @@ The L-BFGS replay counts optimizer iterations and records accepted line-search s
 
 ### Published-library benchmarks
 
-The installed NeXDE 0.9.4.dev52 preview ran two PDEs against seven released libraries on an Apple M3 Max CPU. Each pair shares float64 starting weights, model, seed, samples, and learning rates. Every measured arm reports the observed count for 1,500 full-batch Adam updates. The timing, loss, and error cells below show the NeXDE median followed by the comparator median. Time changes are medians of same-seed ratios. [Exact timings and losses for every seed](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev52-three-seed.md)
+The installed NeXDE 0.9.4.dev62 preview ran two PDEs against seven released libraries on an Apple M3 Max CPU. Each pair shares float64 starting weights, model, seed, samples, and learning rates. Every measured arm reports the observed count for 1,500 full-batch Adam updates. The timing, loss, and error cells show the NeXDE median followed by the comparator median. Time changes are medians of same-seed ratios. [Every seed and method](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev62-three-seed.md)
 
 #### 2D Poisson with 1,024 interior points
 
-| Library | Qualified pairs | Fresh s | Warm fit s | Fresh / warm time change | Final common loss | Held-out L2 |
+| Library | Qualified pairs | Fresh s | Warm s | Fresh / warm time change | Final common loss | Held-out L2 |
 |---|---:|---:|---:|---:|---:|---:|
-| DeepXDE 1.15.1 | 3/3 | 1.255 / 6.910 | 1.109 / 3.180 | −81.8% / −65.1% | 0.0217545941 / 0.0217604933 | 1.540% / 1.541% |
-| NeuroDiffEq 0.7.0 | 3/3 | 1.250 / 6.738 | 1.102 / 3.416 | −81.3% / −67.0% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
-| PINA 0.3.2.post2611 | 3/3 | 1.248 / 4.914 | 1.095 / 3.461 | −75.0% / −68.5% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
-| TorchPhysics 1.1.2 | 3/3 | 1.399 / 8.820 | 1.217 / 3.427 | −84.1% / −64.2% | 0.0217538204 / 0.0217478199 | 1.540% / 1.540% |
-| PhysicsNeMo 2.3.0 | 3/3 | 1.374 / 5.247 | 1.185 / 3.450 | −73.8% / −65.3% | 0.0217545941 / 0.0217536494 | 1.540% / 1.540% |
-| PINNx 0.0.4 | 3/3 | 1.305 / 6.878 | 1.145 / 2.577 | −80.4% / −56.0% | 0.0217545941 / 0.0217546611 | 1.540% / 1.540% |
-| NeuralPDE.jl 7.5.0 | 3/3 | 1.420 / 108.833 | 1.248 / 12.739 | −98.7% / −90.2% | 0.0217545941 / 0.0217578913 | 1.540% / 1.541% |
+| DeepXDE 1.15.1 | 3/3 | 1.185 / 6.209 | 1.056 / 2.923 | −80.9% / −63.9% | 0.0217545941 / 0.0217604933 | 1.540% / 1.541% |
+| NeuroDiffEq 0.7.0 | 3/3 | 1.184 / 6.112 | 1.055 / 3.108 | −80.7% / −66.1% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
+| PINA 0.3.2.post2611 | 3/3 | 1.207 / 4.759 | 1.058 / 3.346 | −74.7% / −68.4% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
+| TorchPhysics 1.1.2 | 3/3 | 1.288 / 7.266 | 1.134 / 2.920 | −82.3% / −61.2% | 0.0217538204 / 0.0217478199 | 1.540% / 1.540% |
+| PhysicsNeMo 2.3.0 | 3/3 | 1.213 / 4.196 | 1.056 / 2.863 | −71.3% / −63.1% | 0.0217545941 / 0.0217536494 | 1.540% / 1.540% |
+| PINNx 0.0.4 | 3/3 | 1.184 / 5.202 | 1.056 / 1.929 | −77.3% / −45.2% | 0.0217545941 / 0.0217546611 | 1.540% / 1.540% |
+| NeuralPDE.jl 7.5.0 | 3/3 | 1.187 / 90.034 | 1.056 / 10.941 | −98.7% / −90.3% | 0.0217545941 / 0.0217578913 | 1.540% / 1.541% |
 
 #### 1D transient heat with 4,096 interior points
 
-| Library | Qualified pairs | Fresh s | Warm fit s | Fresh / warm time change | Final common loss | Held-out L2 |
+| Library | Qualified pairs | Fresh s | Warm s | Fresh / warm time change | Final common loss | Held-out L2 |
 |---|---:|---:|---:|---:|---:|---:|
-| DeepXDE 1.15.1 | 3/3 | 3.378 / 10.818 | 3.146 / 7.162 | −69.2% / −56.4% | 0.00423311619 / 0.00423311973 | 1.011% / 1.011% |
-| NeuroDiffEq 0.7.0 | 3/3 | 3.741 / 12.988 | 3.460 / 8.633 | −72.6% / −61.4% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
-| PINA 0.3.2.post2611 | 3/3 | 3.334 / 9.506 | 3.111 / 7.840 | −64.9% / −60.3% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
-| TorchPhysics 1.1.2 | 3/3 | 3.985 / 13.907 | 3.708 / 8.354 | −71.2% / −55.4% | 0.00423311834 / 0.00423311837 | 1.011% / 1.011% |
-| PhysicsNeMo 2.3.0 | 3/3 | 3.933 / 12.132 | 3.660 / 10.148 | −67.3% / −63.7% | 0.00423311619 / 0.00423311617 | 1.011% / 1.011% |
-| PINNx 0.0.4 | 3/3 | 3.950 / 10.046 | 3.645 / 6.109 | −62.3% / −40.3% | 0.00423311619 / 0.00423311513 | 1.011% / 1.011% |
-| NeuralPDE.jl 7.5.0 | 3/3 | 5.148 / 123.393 | 4.803 / 35.412 | −96.0% / −86.5% | 0.00423311619 / 0.00423311916 | 1.011% / 1.011% |
+| DeepXDE 1.15.1 | 3/3 | 3.119 / 10.144 | 2.922 / 6.717 | −69.3% / −56.5% | 0.00423311619 / 0.00423311973 | 1.011% / 1.011% |
+| NeuroDiffEq 0.7.0 | 3/3 | 3.106 / 10.468 | 2.909 / 7.308 | −70.4% / −60.2% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
+| PINA 0.3.2.post2611 | 3/3 | 3.130 / 9.055 | 2.914 / 7.495 | −65.4% / −61.1% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
+| TorchPhysics 1.1.2 | 3/3 | 3.210 / 11.187 | 2.989 / 6.712 | −71.3% / −55.4% | 0.00423311834 / 0.00423311837 | 1.011% / 1.011% |
+| PhysicsNeMo 2.3.0 | 3/3 | 3.132 / 9.512 | 2.916 / 7.993 | −67.0% / −63.5% | 0.00423311619 / 0.00423311617 | 1.011% / 1.011% |
+| PINNx 0.0.4 | 3/3 | 3.092 / 6.777 | 2.895 / 3.516 | −54.3% / −17.7% | 0.00423311619 / 0.00423311513 | 1.011% / 1.011% |
+| NeuralPDE.jl 7.5.0 | 3/3 | 3.108 / 102.135 | 2.908 / 31.060 | −97.0% / −90.7% | 0.00423311619 / 0.00423311916 | 1.011% / 1.011% |
 
-42 of 42 planned pairs passed the final-loss and held-out accuracy checks. NeXDE used less fresh and warm time in 42 of those pairs. The largest absolute same-seed final-loss difference was 0.198%. Paired median warm-time reductions ranged from 40.3% to 90.2%. NeuralPDE.jl's fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen comparison rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison) · [Dev47 replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev47-three-seed.md)
+42 of 42 same-seed pairs passed the final-loss and held-out accuracy checks. NeXDE used less total and warm time in all 42 pairs. The largest absolute same-seed final-loss difference was 0.198%. Paired median warm-time reductions ranged from 17.7% to 90.7%. NeuralPDE.jl's fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen comparison rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison) · [Earlier dev52 replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev52-three-seed.md)
 
 ### Representative equal-update benchmarks
 
@@ -166,6 +166,10 @@ The largest absolute final loss difference against the selected controls was 0.3
 With 6,144 collocation rows, dev52 used 91.6% less total time than DeepXDE on Apple CPU and 86.5% less on Metal. All three seeds met the final-loss and held-out accuracy checks. On Apple CPU, the native route took 38.7% less total time than compiled JAX. NeXDE XLA's warm fit took 7.9% longer than compiled JAX. Compiled MLX led both clocks on Metal. The comparison includes the smaller case, the final loss of each solver, and the held-out misses. [Adaptive operator timing, loss, and device checks](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/adaptive-operator/README.md)
 
 On NVIDIA, dev53's thin CUDA-XLA path used 12.8% less warm time than dev52 at the same 1,500 updates. It used 3.6% less total time and 2.1% more warm time than compiled JAX. All six pairs met the loss and held-out checks. [Installed CUDA times and losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/adaptive-operator/README.md#installed-dev53-confirmation)
+
+### Fourier fits across local devices
+
+At 9,216 rows and 1,500 updates, dev62 cut NeXDE's warm fit time by 19.5% on Apple CPU and 45.5% on Linux CPU when sharing across two logical XLA devices. Compiled JAX led the large CPU cases, and compiled MLX led Metal warm fitting. CUDA XLA was within 1.1% of the fastest compiled control on both fixed-update clocks at 9,216 rows. All 147 same-seed comparisons qualified. The largest absolute final-loss difference was 0.0684%. [Every device, timing, final loss, and held-out error](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/fourier-decoder/DEVICE_SHARING_RESULTS.md)
 
 The dev17 CUDA follow-up tested both MLX launch policies and staged readout on the two inverse problems. It reached common held-out targets 11.3% sooner with direct launches, below the 15% target-time gate. PINNx led each warm comparison. [318-run CUDA replay with losses and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev17-cuda.md)
 
@@ -299,7 +303,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
-- **0.9.4.dev62 preview** shares a Fourier fit across complete input grids with `devices` in Python, JSON CLI, and MCP. [Darcy example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/fourier_operator.py) · [Benchmark protocol](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/fourier-decoder/DEVICE_SHARING_PLAN.md)
+- **0.9.4.dev62 preview** shares a Fourier fit across complete input grids with `devices` in Python, JSON CLI, and MCP. [Darcy example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/fourier_operator.py) · [Equal-update timings and final losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/fourier-decoder/DEVICE_SHARING_RESULTS.md)
 - **0.9.4.dev61 preview** shares one mesh fit across local XLA devices with `devices`. [Coupled diffusion example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/distributed_mesh.py) · [Fixed-update timings and final loss](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/DEVICE_SHARING_RESULTS.md)
 - **0.9.4.dev60 preview** learns temporal Fourier modes on regular and irregular mesh trajectories through `temporal_modes`. [Oscillatory diffusion example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/spectral_mesh.py) · [Fixed-update timings and final loss](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/SPECTRAL_RESULTS.md)
 - **0.9.4.dev59 preview** fits coupled PDEs on deforming triangle and tetrahedron meshes. Supply per-frame positions to use physical time derivatives and boundary normals through Python, JSON, CLI, or MCP. [Moving mesh example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/moving_mesh.py)
@@ -369,7 +373,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's next
 
-- Improve steady-state throughput on 4,096-plus collocation workloads against compiled CPU and GPU controls, and close the CUDA XLA warm-fit gap to the 15% mesh target.
+- Improve steady-state throughput on 4,096-plus collocation workloads, speed up Fourier warm fitting on CPU and Metal, and close the CUDA XLA warm-fit gap to the 15% mesh target.
 - Shorten warm CUDA fits on the beam and condition bundle, and reduce fresh setup time on inverse and coupled systems.
 - Partition individual Fourier grids, learn mesh motion, and extend trainable activation modules. Measure single-fit scaling across physical GPUs.
 
