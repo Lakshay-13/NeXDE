@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The installed dev60 spectral mesh replay completed 78 fits and qualified all 60 same-seed pairs at exactly 1,500 Adam updates. The 3D moving case used 60.5% less total time on Apple CPU and 33.3% less on Linux CPU. The 2D case took longer end to end on Metal and CUDA. [Every method's timing, loss, held-out error, and memory](graph/temporal/SPECTRAL_RESULTS.md)
+
 The installed dev59 moving mesh replay qualified 42 same-seed pairs at exactly 1,500 Adam updates. CPU total time fell 21.1–62.0% against compiled JAX. CUDA saved 26.7% warm time in 2D and used 6.7% more in 3D. The tables retain the Metal and NumPy timings, all final losses, and every field check. [Moving mesh results](graph/temporal/MOVING_RESULTS.md)
 
 The installed dev58 temporal CUDA replay completed 36 fits at exactly 1,500 Adam updates. All 24 pairs passed the final-loss and independent accuracy checks. Reusing compiled Adam to read the objective cut total public Python fit time by 28.0–30.8% from dev57. The timing reductions against the fastest JAX controls remained below 15%. [Both controls, warm and total timing, loss, and memory](graph/temporal/LOSS_RESULTS.md)

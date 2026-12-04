@@ -1,0 +1,1122 @@
+{
+  "version": "0.9.4.dev60",
+  "build": {
+    "commit": "c70e07715bcc08fa2b3f7d645bb707c5d7bbfc60",
+    "git_tree": "fc1a39ee51d79bce8c75b023c86c024069e450c1",
+    "source_snapshot_sha256": "6b7df029c30c9be84a3621e07ed3b32602548b0120dbb369a5a385df4c91f2d5",
+    "distributions": {
+      "nexde-0.9.4.dev60-cp313-cp313-macosx_11_0_arm64.whl": "cce94d85294fb57dbee91b4c287f016df57b7062555febd1f3841b992445db65",
+      "nexde-0.9.4.dev60.tar.gz": "0f2c3ec39129d2f6fb20ef5c30b710e9cd70f5d7cf79734196822e6c7981b7da",
+      "nexde-0.9.4.dev60-cp312-cp312-linux_x86_64.whl": "3bb732888edadf6ffcdbacd4d4e4fe2504e29f306f19f0ce716218305cde73c6"
+    }
+  },
+  "distribution_check": {
+    "tool": "twine check --strict",
+    "passed": [
+      "nexde-0.9.4.dev60-cp312-cp312-linux_x86_64.whl",
+      "nexde-0.9.4.dev60-cp313-cp313-macosx_11_0_arm64.whl",
+      "nexde-0.9.4.dev60.tar.gz"
+    ]
+  },
+  "tests": {
+    "apple_full": "653 passed, 137 skipped in 261.83s (0:04:21)",
+    "apple_mesh_fourier_and_tools": "101 passed, 6 skipped in 15.07s",
+    "linux_mesh_fourier_and_tools": "103 passed, 4 skipped in 41.39s"
+  },
+  "public_index_check": {
+    "result": "passed",
+    "index": "https://pypi.org/simple",
+    "version": "0.9.3",
+    "import": "nexde",
+    "cli": {
+      "name": "nexde",
+      "version": "0.9.3"
+    },
+    "example": "coupled-heat",
+    "example_validation": {
+      "version": 1,
+      "status": "valid",
+      "coordinate_order": [
+        "x",
+        "t"
+      ],
+      "fields": [
+        "u",
+        "v"
+      ],
+      "conditions": [
+        "initial"
+      ],
+      "sample_counts": {
+        "interior": {
+          "train": 256,
+          "validation": 675
+        },
+        "regions": {},
+        "conditions": {
+          "initial": {
+            "train": 31,
+            "validation": 29
+          }
+        }
+      }
+    },
+    "example_solve": {
+      "observed_updates": 200,
+      "held_out_relative_l2": 0.0011558186051676546,
+      "final_training_loss": 4.75136164914755e-05,
+      "target_met": true
+    }
+  },
+  "clean_install": {
+    "apple_source_distribution": {
+      "status": "passed",
+      "install_kind": "source-distribution",
+      "python": "3.11.15",
+      "numpy": "1.26.4",
+      "name": "nexde",
+      "version": "0.9.4.dev60",
+      "legacy_imports": true,
+      "entry_points": {
+        "nexde": "nexde.cli:main",
+        "nexde-mcp": "nexde.mcp_server:main"
+      },
+      "schema_valid": true,
+      "temporal_checkpoint_sha256": "d7e7eea47d4d3e19a9a8e4dc3f14b977c5da2ed9761e0ac43f6b16069c9acfb7",
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          42,
+          30
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.009665325858827671,
+            "relative_l2_error": 0.025920693590862968
+          },
+          "v": {
+            "absolute_field_rms": 0.01799769093882112,
+            "relative_l2_error": 0.03018751042293
+          }
+        },
+        "relative_l2_error": 0.029051174132936043,
+        "absolute_field_rms": 0.014445334940503226,
+        "target_met": true,
+        "target": 0.1
+      }
+    },
+    "linux_wheel": {
+      "status": "passed",
+      "install_kind": "wheel",
+      "python": "3.12.3",
+      "numpy": "1.26.4",
+      "name": "nexde",
+      "version": "0.9.4.dev60",
+      "legacy_imports": true,
+      "entry_points": {
+        "nexde": "nexde.cli:main",
+        "nexde-mcp": "nexde.mcp_server:main"
+      },
+      "schema_valid": true,
+      "temporal_checkpoint_sha256": "9088ae1c704f71f3792483e8d456ab09a71faeabe0ed5a709b5ddba47cf4a9d9",
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          42,
+          30
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.00907336264860225,
+            "relative_l2_error": 0.024333153014018116
+          },
+          "v": {
+            "absolute_field_rms": 0.01969380160572347,
+            "relative_l2_error": 0.03303239528119344
+          }
+        },
+        "relative_l2_error": 0.030835381970057568,
+        "absolute_field_rms": 0.015332510091936131,
+        "target_met": true,
+        "target": 0.1
+      }
+    }
+  },
+  "analytic_device_routes": {
+    "Apple": [
+      {
+        "configuration": "cpu:float64:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.027485967608982812,
+        "held_out_fields": {
+          "u": 0.023752557549627615,
+          "v": 0.02881503489095261
+        },
+        "rigid_motion_max_absolute_error": 4.440892098500626e-16,
+        "observed_updates": 240,
+        "final_loss": 0.0010124568547570023
+      },
+      {
+        "configuration": "cpu:float64:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.018808837697201295,
+        "held_out_fields": {
+          "u": 0.017902862403573177,
+          "v": 0.019095805171185885
+        },
+        "rigid_motion_max_absolute_error": 6.661338147750939e-16,
+        "observed_updates": 240,
+        "final_loss": 0.002177113070442588
+      },
+      {
+        "configuration": "cpu:float32:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.030374587617504285,
+        "held_out_fields": {
+          "u": 0.024376504489273445,
+          "v": 0.03242028716499228
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 240,
+        "final_loss": 0.0010626317234709859
+      },
+      {
+        "configuration": "cpu:float32:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.020087000998868173,
+        "held_out_fields": {
+          "u": 0.01745354663943889,
+          "v": 0.020876289537956037
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 240,
+        "final_loss": 0.002280276734381914
+      },
+      {
+        "configuration": "cpu-xla:float64:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.03221511116406841,
+        "held_out_fields": {
+          "u": 0.029983351851921154,
+          "v": 0.03304711609164816
+        },
+        "rigid_motion_max_absolute_error": 4.440892098500626e-16,
+        "observed_updates": 240,
+        "final_loss": 0.001099853572020407
+      },
+      {
+        "configuration": "cpu-xla:float64:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.01850435408690954,
+        "held_out_fields": {
+          "u": 0.018807099362653935,
+          "v": 0.018404262862239264
+        },
+        "rigid_motion_max_absolute_error": 5.551115123125783e-16,
+        "observed_updates": 240,
+        "final_loss": 0.0021236029657299795
+      },
+      {
+        "configuration": "cpu-xla:float32:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.02621145419538035,
+        "held_out_fields": {
+          "u": 0.02784938366317356,
+          "v": 0.02554218965272213
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 240,
+        "final_loss": 0.0009439829736948013
+      },
+      {
+        "configuration": "cpu-xla:float32:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.020137356130183953,
+        "held_out_fields": {
+          "u": 0.01636115245425527,
+          "v": 0.021227058460162523
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 240,
+        "final_loss": 0.002214290201663971
+      },
+      {
+        "configuration": "metal:float32:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.03320541842545618,
+        "held_out_fields": {
+          "u": 0.02667576264390553,
+          "v": 0.03543369831080942
+        },
+        "rigid_motion_max_absolute_error": 2.980232238769531e-07,
+        "observed_updates": 240,
+        "final_loss": 0.0010919644264504313
+      },
+      {
+        "configuration": "metal:float32:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.020116014546117753,
+        "held_out_fields": {
+          "u": 0.015517879179600503,
+          "v": 0.021406536041569207
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 240,
+        "final_loss": 0.0022750890348106623
+      },
+      {
+        "configuration": "metal:float32:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.03142040465547347,
+        "held_out_fields": {
+          "u": 0.025616893581629593,
+          "v": 0.03341742315197998
+        },
+        "rigid_motion_max_absolute_error": 2.682209014892578e-07,
+        "observed_updates": 240,
+        "final_loss": 0.00111297401599586
+      },
+      {
+        "configuration": "metal:float32:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.019834712437021885,
+        "held_out_fields": {
+          "u": 0.016689827089289785,
+          "v": 0.020760099170115242
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 240,
+        "final_loss": 0.0022553119342774153
+      },
+      {
+        "configuration": "mps:float32:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.03135838000223629,
+        "held_out_fields": {
+          "u": 0.03071842986928383,
+          "v": 0.031605181063264404
+        },
+        "rigid_motion_max_absolute_error": 2.980232238769531e-07,
+        "observed_updates": 240,
+        "final_loss": 0.0011256171856075525
+      },
+      {
+        "configuration": "mps:float32:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.018834616358212482,
+        "held_out_fields": {
+          "u": 0.01751559106693941,
+          "v": 0.01924638745683744
+        },
+        "rigid_motion_max_absolute_error": 2.980232238769531e-07,
+        "observed_updates": 240,
+        "final_loss": 0.002241691341623664
+      }
+    ],
+    "Linux": [
+      {
+        "configuration": "cpu:float64:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.03074840359365731,
+        "held_out_fields": {
+          "u": 0.02547895793879083,
+          "v": 0.03257854584667381
+        },
+        "rigid_motion_max_absolute_error": 4.440892098500626e-16,
+        "observed_updates": 240,
+        "final_loss": 0.0010997036998452534
+      },
+      {
+        "configuration": "cpu:float64:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.01902121867965455,
+        "held_out_fields": {
+          "u": 0.01739989140844606,
+          "v": 0.01952226415380719
+        },
+        "rigid_motion_max_absolute_error": 4.440892098500626e-16,
+        "observed_updates": 240,
+        "final_loss": 0.002130296135345979
+      },
+      {
+        "configuration": "cpu:float32:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.034462936116249086,
+        "held_out_fields": {
+          "u": 0.02892897944997923,
+          "v": 0.03639942406005327
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 240,
+        "final_loss": 0.0011887477012351155
+      },
+      {
+        "configuration": "cpu:float32:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.018669311160553013,
+        "held_out_fields": {
+          "u": 0.01752681764238782,
+          "v": 0.019028075164422856
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 240,
+        "final_loss": 0.002178989816457033
+      },
+      {
+        "configuration": "cpu-xla:float64:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.029215026631948023,
+        "held_out_fields": {
+          "u": 0.027967695148754686,
+          "v": 0.029688684580984868
+        },
+        "rigid_motion_max_absolute_error": 4.440892098500626e-16,
+        "observed_updates": 240,
+        "final_loss": 0.0009656525014949145
+      },
+      {
+        "configuration": "cpu-xla:float64:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.019239320774454272,
+        "held_out_fields": {
+          "u": 0.018166480792483963,
+          "v": 0.019577431503759426
+        },
+        "rigid_motion_max_absolute_error": 4.440892098500626e-16,
+        "observed_updates": 240,
+        "final_loss": 0.0021284261645008076
+      },
+      {
+        "configuration": "cpu-xla:float32:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.036330817508524245,
+        "held_out_fields": {
+          "u": 0.029819746580428044,
+          "v": 0.038579887017341566
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 240,
+        "final_loss": 0.001254176371730864
+      },
+      {
+        "configuration": "cpu-xla:float32:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.019439960319105352,
+        "held_out_fields": {
+          "u": 0.017028864139905068,
+          "v": 0.020166032221315994
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 240,
+        "final_loss": 0.0022296570241451263
+      },
+      {
+        "configuration": "cuda:float64:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.029796427980951865,
+        "held_out_fields": {
+          "u": 0.029102409248346676,
+          "v": 0.030063545379101744
+        },
+        "rigid_motion_max_absolute_error": 4.579669976578771e-16,
+        "observed_updates": 240,
+        "final_loss": 0.000995335466303831
+      },
+      {
+        "configuration": "cuda:float64:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.01957766133893818,
+        "held_out_fields": {
+          "u": 0.018602185180003304,
+          "v": 0.019886302867981397
+        },
+        "rigid_motion_max_absolute_error": 5.551115123125783e-16,
+        "observed_updates": 240,
+        "final_loss": 0.0021448574374740904
+      },
+      {
+        "configuration": "cuda:float32:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.03286106006736747,
+        "held_out_fields": {
+          "u": 0.02943837330016765,
+          "v": 0.034106569741993324
+        },
+        "rigid_motion_max_absolute_error": 2.5331974029541016e-07,
+        "observed_updates": 240,
+        "final_loss": 0.0011771529680117965
+      },
+      {
+        "configuration": "cuda:float32:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.020813862960343956,
+        "held_out_fields": {
+          "u": 0.01908043706497751,
+          "v": 0.021350248924770054
+        },
+        "rigid_motion_max_absolute_error": 2.980232238769531e-07,
+        "observed_updates": 240,
+        "final_loss": 0.002150219166651368
+      },
+      {
+        "configuration": "cuda:float32:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.03210407881416513,
+        "held_out_fields": {
+          "u": 0.026652299916867232,
+          "v": 0.03399959900063016
+        },
+        "rigid_motion_max_absolute_error": 2.384185791015625e-07,
+        "observed_updates": 240,
+        "final_loss": 0.0011201199376955628
+      },
+      {
+        "configuration": "cuda:float32:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.02050472486385619,
+        "held_out_fields": {
+          "u": 0.02007940739638209,
+          "v": 0.02064192018051965
+        },
+        "rigid_motion_max_absolute_error": 2.980232238769531e-07,
+        "observed_updates": 240,
+        "final_loss": 0.002254644175991416
+      },
+      {
+        "configuration": "cuda-mlx:float32:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.029335936821696457,
+        "held_out_fields": {
+          "u": 0.026169242285362652,
+          "v": 0.030485268307631087
+        },
+        "rigid_motion_max_absolute_error": 2.682209014892578e-07,
+        "observed_updates": 240,
+        "final_loss": 0.001091754762455821
+      },
+      {
+        "configuration": "cuda-mlx:float32:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.02058845508591786,
+        "held_out_fields": {
+          "u": 0.017489364889585416,
+          "v": 0.02150529375012754
+        },
+        "rigid_motion_max_absolute_error": 2.384185791015625e-07,
+        "observed_updates": 240,
+        "final_loss": 0.0023767175152897835
+      },
+      {
+        "configuration": "cuda-mlx:float32:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.03290396983081598,
+        "held_out_fields": {
+          "u": 0.026421377736880657,
+          "v": 0.03511561667532188
+        },
+        "rigid_motion_max_absolute_error": 2.682209014892578e-07,
+        "observed_updates": 240,
+        "final_loss": 0.0011744180228561163
+      },
+      {
+        "configuration": "cuda-mlx:float32:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.021014691224456882,
+        "held_out_fields": {
+          "u": 0.015773955671739098,
+          "v": 0.02246488161902153
+        },
+        "rigid_motion_max_absolute_error": 2.980232238769531e-07,
+        "observed_updates": 240,
+        "final_loss": 0.0023338329046964645
+      },
+      {
+        "configuration": "cuda-xla:float64:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.02801372397798881,
+        "held_out_fields": {
+          "u": 0.02581036112227221,
+          "v": 0.028829821952035744
+        },
+        "rigid_motion_max_absolute_error": 4.718447854656915e-16,
+        "observed_updates": 240,
+        "final_loss": 0.0009674018032498656
+      },
+      {
+        "configuration": "cuda-xla:float64:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.01819461916115753,
+        "held_out_fields": {
+          "u": 0.01757904920617262,
+          "v": 0.018391466332683532
+        },
+        "rigid_motion_max_absolute_error": 5.551115123125783e-16,
+        "observed_updates": 240,
+        "final_loss": 0.002151683221787906
+      },
+      {
+        "configuration": "cuda-xla:float32:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.03285700704964444,
+        "held_out_fields": {
+          "u": 0.025663826675895316,
+          "v": 0.035273849752869305
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 240,
+        "final_loss": 0.0010715448297560215
+      },
+      {
+        "configuration": "cuda-xla:float32:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.019822268490132577,
+        "held_out_fields": {
+          "u": 0.016950712144280396,
+          "v": 0.02067502377931771
+        },
+        "rigid_motion_max_absolute_error": 2.384185791015625e-07,
+        "observed_updates": 240,
+        "final_loss": 0.0022562425583601
+      }
+    ]
+  },
+  "public_accelerator_cli": {
+    "Apple Metal": {
+      "status": "passed",
+      "device": "metal",
+      "dtype": "float32",
+      "temporal_modes": 2,
+      "observed_updates": 240,
+      "held_out_relative_l2": 0.032596785680462516,
+      "final_loss": 0.001062269089743495
+    },
+    "NVIDIA CUDA XLA": {
+      "status": "passed",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "temporal_modes": 2,
+      "observed_updates": 240,
+      "held_out_relative_l2": 0.03285700704964444,
+      "final_loss": 0.0010715448297560215
+    }
+  },
+  "long_derivative_checks": {
+    "Apple Metal": {
+      "status": "passed",
+      "version": "0.9.4.dev60",
+      "device": "metal",
+      "dtype": "float32",
+      "rows": 4242,
+      "frames": 101,
+      "stencil_degree": 2,
+      "temporal_modes": 16,
+      "max_absolute_errors": {
+        "()": 2.100977067875931e-07,
+        "(2,)": 0.0005459407971928343,
+        "(0, 2)": 0.0006606233209811574
+      }
+    },
+    "NVIDIA CUDA XLA": {
+      "status": "passed",
+      "version": "0.9.4.dev60",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "rows": 4242,
+      "frames": 101,
+      "stencil_degree": 2,
+      "temporal_modes": 16,
+      "max_absolute_errors": {
+        "()": 1.8741699969737624e-07,
+        "(2,)": 0.0005459407971928343,
+        "(0, 2)": 0.0006036408731731058
+      }
+    }
+  },
+  "serial_and_two_process_fit": {
+    "Apple Metal": {
+      "status": "passed",
+      "device": "metal",
+      "dtype": "float32",
+      "workers": 2,
+      "steps": 30,
+      "temporal_modes": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_prediction_delta": 2.384185791015625e-07
+    },
+    "Linux CPU XLA": {
+      "status": "passed",
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "workers": 2,
+      "steps": 30,
+      "temporal_modes": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_prediction_delta": 0.0
+    },
+    "NVIDIA CUDA XLA": {
+      "status": "passed",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "workers": 2,
+      "steps": 30,
+      "temporal_modes": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_prediction_delta": 0.0
+    }
+  },
+  "checkpoint_resume": {
+    "Apple": {
+      "status": "passed",
+      "route": "cpu-xla",
+      "dtype": "float64",
+      "graph_levels": 4,
+      "from_version": "0.9.4.dev54",
+      "to_version": "0.9.4.dev60",
+      "saved_updates": 23,
+      "total_updates": 39,
+      "prediction_max_delta_at_load": 0.0,
+      "prediction_max_delta_after_resume": 4.440892098500626e-16,
+      "final_loss_delta": 0.0,
+      "checkpoint_sha256": "46cdb4fd35d12eafb82ca19abde8a814cdcfcdbb94dbd60a75bfa71eed980863"
+    },
+    "Linux": {
+      "status": "passed",
+      "route": "cuda-xla",
+      "dtype": "float32",
+      "graph_levels": 4,
+      "from_version": "0.9.4.dev54",
+      "to_version": "0.9.4.dev60",
+      "saved_updates": 23,
+      "total_updates": 39,
+      "prediction_max_delta_at_load": 1.341104507446289e-07,
+      "prediction_max_delta_after_resume": 1.4901161193847656e-07,
+      "final_loss_delta": 3.725290298461914e-09,
+      "checkpoint_sha256": "9017c6cc95e8c96a21f98730eab95a43d1dfc285fb16eba2e0bfbdd6706776b1"
+    }
+  },
+  "benchmark": {
+    "updates_per_fit": 1500,
+    "frozen_inputs_sha256": {
+      "SPECTRAL_PLAN.md": "22c92780ac20a5ec86e11b3cef58b6a85881e422dced22e28d8a71e8ae992ecf",
+      "compare_spectral.py": "6574d80b724f56f5c5363d60e6f71de73fd8d84c9e748d99b16c425d4f695b0c",
+      "spectral_plan.json": "b406c687c51f7e3e14008c72e2cecc44fdfe1a924e20af931b17e2379b82f54a",
+      "spectral_mesh.py": "26c02405475bcde1395a383b7a6aaa694bbbe3ec5ac7541d8da33415704d6def",
+      "moving_mesh.py": "770de969a63371895f9eabd6e3b88d08a26e75ae7736f93ba97e66354985bbab",
+      "equivariant_mesh.py": "9a9fb875607d47be657e69bee0c8051776d37d2660a2af11f3ba5ccdcaccdfa0",
+      "mesh_operator.py": "d90afa74eaa8d439c6ee16074c8c489648e278c27bbb10393bdfd5068a881032",
+      "compare_nexde.py": "8ad0d62023b1bbc69be14ca07e77b99427aca37d5a4777da8eb8d27031d6196a",
+      "matched_targets.py": "831de7d9d8292401565174bba1b26e83cfe8a140dff51df9ad8e0bc7e290f653"
+    },
+    "panels": {
+      "Apple CPU": {
+        "fits": 21,
+        "trials": 21,
+        "pairs": 18,
+        "qualified_pairs": 18,
+        "worst_loss_difference": 0.0026973848824254354,
+        "worst_field_error": 0.017345337588886105,
+        "results": {
+          "spectral-2d": {
+            "total_ratio": {
+              "count": 3,
+              "ratio": 0.9282990609883546,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "warm_ratio": {
+              "count": 3,
+              "ratio": 0.9093435978179654,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "target_ratio": {
+              "count": 3,
+              "ratio": 0.9397284977490881,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            }
+          },
+          "spectral-3d": {
+            "total_ratio": {
+              "count": 3,
+              "ratio": 0.3948133511961061,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "warm_ratio": {
+              "count": 3,
+              "ratio": 0.3457145656817094,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "target_ratio": {
+              "count": 3,
+              "ratio": 0.5271500838561277,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            }
+          }
+        },
+        "versions": {
+          "nexde": "0.9.4.dev60",
+          "numpy": "2.5.5",
+          "jax": "0.10.2",
+          "jaxlib": "0.10.2",
+          "mlx": "0.32.5",
+          "jax-cuda12-plugin": null,
+          "jax-cuda13-plugin": null
+        },
+        "wheel": "nexde-0.9.4.dev60-cp313-cp313-macosx_11_0_arm64.whl",
+        "machine": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "gpu": null,
+        "raw_records": "apple-cpu-spectral.jsonl",
+        "raw_sha256": "77afcc0e398b3922f574d9ee5657f8c6cd98321c8cd7b1c544009d880a0814ae"
+      },
+      "Linux CPU": {
+        "fits": 21,
+        "trials": 21,
+        "pairs": 18,
+        "qualified_pairs": 18,
+        "worst_loss_difference": 0.002152012954658833,
+        "worst_field_error": 0.017341267176987373,
+        "results": {
+          "spectral-2d": {
+            "total_ratio": {
+              "count": 3,
+              "ratio": 0.8962769768559171,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "warm_ratio": {
+              "count": 3,
+              "ratio": 0.8383779107228927,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "target_ratio": {
+              "count": 3,
+              "ratio": 0.9225531806610011,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            }
+          },
+          "spectral-3d": {
+            "total_ratio": {
+              "count": 3,
+              "ratio": 0.6669810357323319,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "warm_ratio": {
+              "count": 3,
+              "ratio": 0.6084675851430795,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "target_ratio": {
+              "count": 3,
+              "ratio": 0.768470581356443,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            }
+          }
+        },
+        "versions": {
+          "nexde": "0.9.4.dev60",
+          "numpy": "2.4.6",
+          "jax": "0.10.2",
+          "jaxlib": "0.10.2",
+          "mlx": "0.32.5",
+          "jax-cuda12-plugin": "0.10.2",
+          "jax-cuda13-plugin": null
+        },
+        "wheel": "nexde-0.9.4.dev60-cp312-cp312-linux_x86_64.whl",
+        "machine": "Linux-6.17.0-14-generic-x86_64-with-glibc2.39",
+        "gpu": null,
+        "raw_records": "linux-cpu-spectral.jsonl",
+        "raw_sha256": "1b77d24ec2fe699778e6c69cb4003cf77e0d3da1ae387de8b1901da24488de00"
+      },
+      "Apple Metal": {
+        "fits": 15,
+        "trials": 15,
+        "pairs": 9,
+        "qualified_pairs": 9,
+        "worst_loss_difference": 0.0076786578116292414,
+        "worst_field_error": 0.017407881012966375,
+        "results": {
+          "spectral-2d": {
+            "total_ratio": {
+              "count": 3,
+              "ratio": 1.4729430167730568,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff-fft"
+              ]
+            },
+            "warm_ratio": {
+              "count": 3,
+              "ratio": 0.8621213184476874,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "target_ratio": {
+              "count": 3,
+              "ratio": 5.93137085631377,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff-fft"
+              ]
+            }
+          },
+          "spectral-3d": {
+            "total_ratio": {
+              "count": 3,
+              "ratio": 0.9394977728654668,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "warm_ratio": {
+              "count": 3,
+              "ratio": 0.9300023555522542,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "target_ratio": {
+              "count": 3,
+              "ratio": 0.9633173798317297,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            }
+          }
+        },
+        "versions": {
+          "nexde": "0.9.4.dev60",
+          "numpy": "2.5.5",
+          "jax": "0.10.2",
+          "jaxlib": "0.10.2",
+          "mlx": "0.32.5",
+          "jax-cuda12-plugin": null,
+          "jax-cuda13-plugin": null
+        },
+        "wheel": "nexde-0.9.4.dev60-cp313-cp313-macosx_11_0_arm64.whl",
+        "machine": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "gpu": null,
+        "raw_records": "apple-metal-spectral.jsonl",
+        "raw_sha256": "076fb61da9e82d8d233f5f41e46f23e9a49c12016481b55f39de4706cfbe54a1"
+      },
+      "NVIDIA CUDA": {
+        "fits": 21,
+        "trials": 21,
+        "pairs": 15,
+        "qualified_pairs": 15,
+        "worst_loss_difference": 0.0019395593066278138,
+        "worst_field_error": 0.01741586751984174,
+        "results": {
+          "spectral-2d": {
+            "total_ratio": {
+              "count": 3,
+              "ratio": 1.117831987069781,
+              "methods": [
+                "native/autodiff-fft",
+                "native/autodiff-fft",
+                "native/autodiff-fft"
+              ]
+            },
+            "warm_ratio": {
+              "count": 3,
+              "ratio": 0.9519697187408256,
+              "methods": [
+                "native/autodiff-value",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "target_ratio": {
+              "count": 3,
+              "ratio": 1.1525440914240972,
+              "methods": [
+                "native/autodiff-fft",
+                "native/autodiff-fft",
+                "native/autodiff-fft"
+              ]
+            }
+          },
+          "spectral-3d": {
+            "total_ratio": {
+              "count": 3,
+              "ratio": 0.9962231711170059,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "warm_ratio": {
+              "count": 3,
+              "ratio": 1.026120475611991,
+              "methods": [
+                "native/autodiff-value",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            },
+            "target_ratio": {
+              "count": 3,
+              "ratio": 0.9946308896089535,
+              "methods": [
+                "native/autodiff",
+                "native/autodiff",
+                "native/autodiff"
+              ]
+            }
+          }
+        },
+        "versions": {
+          "nexde": "0.9.4.dev60",
+          "numpy": "2.4.6",
+          "jax": "0.10.2",
+          "jaxlib": "0.10.2",
+          "mlx": "0.32.5",
+          "jax-cuda12-plugin": "0.10.2",
+          "jax-cuda13-plugin": null
+        },
+        "wheel": "nexde-0.9.4.dev60-cp312-cp312-linux_x86_64.whl",
+        "machine": "Linux-6.17.0-14-generic-x86_64-with-glibc2.39",
+        "gpu": "NVIDIA RTX PRO 5000 Blackwell, 580.95.05, 48935 MiB",
+        "raw_records": "nvidia-cuda-spectral.jsonl",
+        "raw_sha256": "e4ea296d177cdb0093ef780c3ba6dd0b27e443140eacece3776c0d505457c3b5"
+      }
+    }
+  },
+  "metal_repeat": {
+    "raw_records": "apple-metal-spectral-repeat.jsonl",
+    "raw_sha256": "d1dfc83e49625e8c91651241f50f7ef1e6d8141e9ca3f417ddacf8f656bc8ef3",
+    "results": {
+      "fits": 15,
+      "trials": 15,
+      "pairs": 9,
+      "qualified_pairs": 9,
+      "worst_loss_difference": 0.002146686337607173,
+      "worst_field_error": 0.017399826021635752,
+      "results": {
+        "spectral-2d": {
+          "total_ratio": {
+            "count": 3,
+            "ratio": 1.4287079135383127,
+            "methods": [
+              "native/autodiff",
+              "native/autodiff",
+              "native/autodiff-fft"
+            ]
+          },
+          "warm_ratio": {
+            "count": 3,
+            "ratio": 0.867276830028115,
+            "methods": [
+              "native/autodiff",
+              "native/autodiff",
+              "native/autodiff"
+            ]
+          },
+          "target_ratio": {
+            "count": 3,
+            "ratio": 2.5047496376621106,
+            "methods": [
+              "native/autodiff",
+              "native/autodiff",
+              "native/autodiff-fft"
+            ]
+          }
+        },
+        "spectral-3d": {
+          "total_ratio": {
+            "count": 3,
+            "ratio": 0.9422544056086654,
+            "methods": [
+              "native/autodiff",
+              "native/autodiff",
+              "native/autodiff"
+            ]
+          },
+          "warm_ratio": {
+            "count": 3,
+            "ratio": 0.9299136308794829,
+            "methods": [
+              "native/autodiff",
+              "native/autodiff",
+              "native/autodiff"
+            ]
+          },
+          "target_ratio": {
+            "count": 3,
+            "ratio": 0.9700859344818656,
+            "methods": [
+              "native/autodiff",
+              "native/autodiff",
+              "native/autodiff"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

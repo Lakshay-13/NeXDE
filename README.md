@@ -256,6 +256,19 @@ Dev59 fits coupled diffusion and Robin conditions on prescribed moving triangles
 
 The report includes both NeXDE CPU routes, both compiled CUDA controls, and each method's final loss, held-out error, and memory. [Moving mesh results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/MOVING_RESULTS.md)
 
+### Spectral meshes at 1,500 updates
+
+Dev60 learns Fourier modes across supplied time samples on fixed 2D and moving 3D meshes. All 60 same-seed pairs passed the final-loss and independent accuracy checks. The largest relative final-loss difference was 0.768%. Negative values indicate longer time for NeXDE.
+
+| Device | 2D total / warm time saved | 3D total / warm time saved |
+|---|---:|---:|
+| Apple CPU | 7.2% / 9.1% | 60.5% / 65.4% |
+| Linux CPU | 10.4% / 16.2% | 33.3% / 39.2% |
+| Apple Metal | −47.3% / 13.8% | 6.1% / 7.0% |
+| NVIDIA CUDA XLA | −11.8% / 4.8% | 0.4% / −2.6% |
+
+The report includes the final losses, held-out errors, memory, and a Metal rerun that confirmed the 2D startup gap. [Spectral mesh results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/SPECTRAL_RESULTS.md)
+
 ## Use from an LLM or another program
 
 The local MCP server exposes capability discovery, schemas, validation, fitting, and prediction. JSON requests and result fields are shared by Python, CLI, and MCP.
@@ -282,7 +295,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
-- **0.9.4.dev60 preview** learns temporal Fourier modes on regular and irregular mesh trajectories through `temporal_modes`. [Oscillatory diffusion example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/spectral_mesh.py)
+- **0.9.4.dev60 preview** learns temporal Fourier modes on regular and irregular mesh trajectories through `temporal_modes`. [Oscillatory diffusion example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/spectral_mesh.py) · [Fixed-update timings and final loss](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/SPECTRAL_RESULTS.md)
 - **0.9.4.dev59 preview** fits coupled PDEs on deforming triangle and tetrahedron meshes. Supply per-frame positions to use physical time derivatives and boundary normals through Python, JSON, CLI, or MCP. [Moving mesh example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/moving_mesh.py)
 - **0.9.4.dev58 preview** reads built-in CUDA mesh losses from the compiled Adam executable to shorten the complete fit. [Matched 1,500-update replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/LOSS_RESULTS.md)
 - **0.9.4.dev57 preview** fits time-dependent PDE systems on fixed spatial meshes. Pass `time_axis="t"` and sample times to learn trajectories with initial, final, and lateral conditions. [Python and JSON example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/temporal_mesh.py)
