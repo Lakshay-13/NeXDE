@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev49 CUDA scalar and optimizer screens completed 96 fresh processes at 1,500 updates. All initial and final numerical checks passed, and both screens missed the advance gate for the beam and condition bundle. [Timing, loss, and raw records](experimental/cuda-xla-scalar-reductions/README.md)
+
 On the assigned NVIDIA GPU, dev49 reduced memory after a CPU-first XLA device check and a small CUDA prediction from 24,186 to 370 MiB. Both wheels returned identical predictions. [Probe and installed checks](cuda-allocation-dev49.md)
 
 At 1,500 observed updates, the installed dev48 wheel qualified all nine pairs between one and three logical XLA devices on Apple CPU. Warm time fell on heat and the coupled oscillator and rose on Caputo. [Fixed-update times, losses, and device limits](xla-device-sharing-dev48.md)
