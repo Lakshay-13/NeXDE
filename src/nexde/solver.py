@@ -21,6 +21,7 @@ from ._meshgraph import MeshJets
 from ._multifidelity import MultiFidelityJets
 from ._pointwise_mse import bind_numpy_affine_mse
 from ._readout import ReadoutLeastSquares
+from ._readout_projection import bind_readout_projection, projected_loss_and_gradient
 from ._activation import (ActivationSpec, AdaptiveActivation, activation_name, activation_schedule,
                           adaptive_activation_mode, bind_activations, scaled_affine_pullback, scaled_affines,
                           stage_activations)
@@ -1025,6 +1026,7 @@ class _TermGroup:
         self.xp = backend.xp
         self.activations = bind_activations(activations, len(plan.keys[-1]) + 1)
         self.affine_mse = None
+        self.readout_projection = None
         self.output_slots = None
         if operator is None and backend.kind in ("numpy", "jax") and all(term.transform is None for term in self.terms):
             used = {axes for term in self.terms for graph in term.graphs for _, axes in graph.fields}
@@ -1065,6 +1067,8 @@ class _TermGroup:
         return sum(losses), adjoint, sum(coefficient_bars) if coefficients is not None else None
 
     def loss_and_gradient(self, parameters, coefficients=None, weights=None):
+        if self.readout_projection is not None and coefficients is None and weights is None:
+            return projected_loss_and_gradient(self, parameters)
         if self.operator is None:
             jet, tape = forward(parameters, self.stack, self.plan, self.xp, accelerator=self.accelerator,
                                 output_slots=self.output_slots, activations=self.activations)
@@ -1406,6 +1410,7 @@ class Trainer:
         eager_platform = (self.backend.gpu_kernel if not self.compiled and type(self.model) is MLP
                           and self.optimizer == "adam" else None)
         bind_mse = None
+        project_readout = False
         if (self.optimizer == "adam" and type(self.model) is MLP
                 and not self.model.coefficient_names and not self._dynamic_weights):
             if self.backend.kind == "numpy":
@@ -1413,6 +1418,8 @@ class Trainer:
             elif kernel == "cuda" or self._cuda_eager_adam:
                 from ._cuda_affine_mse import bind_affine_mse
                 bind_mse = bind_affine_mse
+            elif self.backend.device == "metal":
+                project_readout = self.compiled and self.model._has_hidden
         share_fidelities = isinstance(self.model, MultiFidelity) and self.backend.kind == "mlx"
         tile_observations = (isinstance(self.model, MultiFidelity) and self.backend.kind == "numpy"
                              and self.backend.dtype_name == "float64" and sys.platform == "linux")
@@ -1444,6 +1451,8 @@ class Trainer:
                     if bind_mse is not None:
                         group.affine_mse = bind_mse(group.terms, group.ranges, self.backend)
                 groups.append(group)
+            if project_readout and len(groups) == 1 and not projected:
+                groups[0].readout_projection = bind_readout_projection(groups[0], self.backend)
         return terms, (*groups, *projected)
 
     def _weight_arguments(self, terms):

@@ -12,6 +12,8 @@ The scorer selected the fastest eligible control separately for each clock. Shar
 
 Compiled MLX autodiff timed out on the clamped beam at all three seeds, after about 140 seconds per trial. The reported medians use completed controls, including compiled MLX analytic jets and compiled JAX for those cases. The complete-roster scorer leaves the confidence result open because of the three timeouts. Its 15% gate is unconfirmed on CUDA, and the warm median itself falls short of 15%. The raw records include each timeout.
 
+The supplemental 420-second replay recovered all three controls while keeping these original records. The selected comparators and medians stayed the same. With the complete roster, the fresh and time-to-target confidence gates pass and the warm gate misses. [Supplemental CUDA score, final losses, and all three timings](experimental/cuda-beam-control/README.md)
+
 Compared with the installed dev42 CUDA XLA wheel, dev43 used 5.3% less fresh time and 0.2% more warm time at the 39-pair median. The largest absolute common final-loss difference was 0.94% between wheels. Large Poisson and heat fits led the selected controls on both fixed-budget clocks. The inverse fits, oscillator and index-one DAE remain slower on the fresh clock. The beam and condition bundle remain slower on the warm clock. [Installed verification and wheel hashes](experimental/cuda-xla-coupled/verification-dev43.json)
 
 Reproduce the comparison with the two verified Linux wheels, the GPU UUID for the selected device, and the recorded dependencies. The driver exits with status 1 when a control times out and leaves a terminal record for the scorer. [Runner](experimental/cuda-xla-coupled/installed.py) · [Scorer](experimental/cuda-xla-coupled/score_installed.py)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.4.dev46
+
+- Apply eligible fixed scalar residuals and local quadrature to the hidden features before the linear readout in compiled Metal Adam fits.
+- Include the runnable examples and benchmark test inputs in the source distribution and run release checks from the extracted archive.
+
 ## 0.9.4.dev45
 
 - Default to on-demand GPU allocation when NeXDE initializes CUDA XLA, including parallel repeat workers sharing a device.

@@ -1,0 +1,10 @@
+clamped-beam float32 projection relative gradient error 4.62e-07
+caputo float32 projection relative gradient error 5.8e-07
+condition-bundle float32 projection relative gradient error 9.94e-07
+float32 tanh transpose order 3
+float32 tanh transpose order 4
+clamped-beam float64 projection relative gradient error 6.39e-16
+caputo float64 projection relative gradient error 8.22e-16
+condition-bundle float64 projection relative gradient error 1.63e-15
+float64 tanh transpose order 3
+float64 tanh transpose order 4

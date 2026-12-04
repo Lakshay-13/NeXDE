@@ -442,12 +442,13 @@ def _sparse_readout(stack, weight, bias, slots, xp):
     return xp.stack([projected.get(slot, zero) for slot in range(stack.shape[0])])
 
 
-def forward(parameters, stack, plan, xp, *, retain=True, accelerator=None, output_slots=None, activations=()):
+def forward(parameters, stack, plan, xp, *, retain=True, accelerator=None, output_slots=None, activations=(),
+            readout=True):
     tape = []
     for i in range(0, len(parameters), 2):
         weight, bias = parameters[i:i + 2]
         layer_input = stack
-        last = i + 2 == len(parameters)
+        last = readout and i + 2 == len(parameters)
         name = activations[i//2] if activations and not last else "tanh"
         fused = accelerator is not None and not last and name == "tanh"
         if (fused and accelerator.coordinate is not None and stack.ndim == 2

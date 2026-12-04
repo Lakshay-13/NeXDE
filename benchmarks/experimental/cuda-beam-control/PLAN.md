@@ -1,0 +1,5 @@
+# CUDA replay of the compiled clamped-beam control
+
+The original dev43 CUDA qualification retained three compiled MLX autodiff timeouts at 140 seconds. Re-run those arms on the same NVIDIA RTX PRO 5000 Blackwell with the original dev43 wheel, runner, float32 network, collocation, schedule, cache conditions, and seeds 80311, 80317, and 80329. Pair each with a new dev43 CUDA XLA trial. The MLX worker has 420 seconds and the NeXDE worker has 90 seconds. Start each pair in alternating order, and run only one trial at a time.
+
+Require exactly 1,500 observed full-batch Adam updates on both sides, comparable initial objective and gradients, matched final common loss, and the independent beam reference. Report fresh and warm time separately, time to the reference target, and memory. If a pair fails to run, preserve its outcome and stop this replay rather than spending the same extended budget on its remaining seeds. Keep the original 140-second timeouts and original scores in the record. [Original CUDA panel](../../representative-dev43-cuda-xla.md) · [Fixed-budget criteria](../../equal-updates.md)
