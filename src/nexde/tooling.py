@@ -42,7 +42,8 @@ def capabilities() -> dict:
             "fourier_operator": {"cli": "fit-grid-predict", "mcp": "fit_grid_and_predict",
                                  "schema": "fit-grid-predict-schema", "differentiation": ["grid", "decoder"]},
             "mesh_operator": {"cli": "fit-mesh-predict", "mcp": "fit_mesh_and_predict",
-                              "schema": "fit-mesh-predict-schema", "equivariance": "problem.equivariance"},
+                              "schema": "fit-mesh-predict-schema", "equivariance": "problem.equivariance",
+                              "time_axis": "problem.time_axis"},
             "warm_start": {"python": "warm_start", "cli": "--warm-start"},
             "stop_on_target": {"python": "stop_on_target", "training": "stop_on_target", "cli": "--stop-on-target"},
             "adaptive_quadrature": {"python": "AdaptiveQuadrature", "training": "adaptive_quadrature",
@@ -210,20 +211,31 @@ def fit_mesh_predict_schema() -> dict:
     def named(items):
         return {"type": "object", "additionalProperties": vector(items)}
 
+    def snapshots(items):
+        return {"oneOf": [vector(items), vector(vector(items))]}
+
+    def named_values(items):
+        return {"type": "object", "additionalProperties": snapshots(items)}
+
+    inputs = vector(vector(number, 0))
     mesh = record({"vertices": vector(vector(number, 2, 3)), "cells": vector(vector(index, 3, 4))},
                   ("vertices", "cells"))
-    sample = record({"mesh": mesh, "inputs": {"oneOf": [vector(vector(number, 0)), named(number)]},
-                     "observations": named(number), "observation_weights": named(nonnegative),
-                     "physics_weights": vector(nonnegative), "boundary_tags": named(index)}, ("mesh",))
+    sample = record({"mesh": mesh, "inputs": {"oneOf": [inputs, vector(inputs), named_values(number)]},
+                     "observations": named_values(number), "observation_weights": named_values(nonnegative),
+                     "physics_weights": snapshots(nonnegative), "boundary_tags": named(index),
+                     "times": {**vector(number), "description": "Strictly increasing sample times on the fixed mesh"}},
+                    ("mesh",))
     sample["dependentRequired"] = {"observation_weights": ["observations"]}
     batch = {"oneOf": [sample, vector(sample)]}
-    condition = record({"residual": grid_problem["equations"], "name": name, "boundary": name,
+    condition = record({"residual": grid_problem["equations"], "name": name,
+                        "boundary": {"oneOf": [name, {"type": "null"}]}, "time": {"enum": ["initial", "final", None]},
                         "weight": grid_problem["equation_weight"], "loss": grid_problem["loss"]}, ("residual",))
     problem = record({
         **{key: grid_problem[key] for key in ("equations", "fields", "hard_constraints", "coefficients", "width",
                                               "layers", "equation_weight", "observation_weight",
                                               "loss", "observation_loss", "training")},
         "coordinates": {**vector(name, 2, 3), "uniqueItems": True},
+        "time_axis": {"oneOf": [name, {"type": "null"}], "description": "Time coordinate appended after spatial axes"},
         "input_fields": {**vector(name, 0), "uniqueItems": True}, "conditions": vector(condition, 0),
         "activation": {"$ref": "#/$defs/activationSpec"},
         "positional_encoding": {"type": ["boolean", "null"],
@@ -271,7 +283,7 @@ def fit_mesh_and_predict(problem: Mapping, train: Mapping | Sequence[Mapping], i
     validation = None if validation is None else _mesh_request(validation)
     fit = builder.fit(_mesh_request(train), validation=validation, **({} if training is None else training))
     values = fit.predict(_mesh_request(inputs))
-    return {"version": 1, "status": "completed", "coordinate_order": list(builder.coordinates),
+    return {"version": 1, "status": "completed", "coordinate_order": list(builder.axes),
             "input_fields": list(builder.input_fields), "fields": list(builder.fields), "report": fit.report,
             "values": _mesh_json_values(values)}
 

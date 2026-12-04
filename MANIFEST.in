@@ -15,3 +15,5 @@ include benchmarks/experimental/gpu-readout/replay.py
 include benchmarks/experimental/joint-readout/compare.py benchmarks/experimental/joint-readout/eager_metal.py
 include benchmarks/graph/equivariance/compare.py benchmarks/graph/equivariance/plan.json
 include benchmarks/graph/equivariance/PLAN.md
+include benchmarks/graph/temporal/compare.py benchmarks/graph/temporal/plan.json
+include benchmarks/graph/temporal/PLAN.md

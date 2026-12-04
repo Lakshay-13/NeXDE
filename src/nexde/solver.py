@@ -795,13 +795,16 @@ class MeshOperator(_FieldModel):
 
     def __init__(self, coordinates: Sequence[str], input_fields: Sequence[str], fields: Sequence[str] = ("u",), *,
                  width: int = 32, layers: int = 2, activation: str = "tanh", positional_encoding: bool | None = None,
-                 graph_levels: int = 1, equivariance: MeshEquivariance | None = None,
+                 graph_levels: int = 1, equivariance: MeshEquivariance | None = None, time_axis: str | None = None,
                  stencil_degree: int | None = None, stencil_rings: int = 4, device: str = "cpu",
                  dtype: str | None = None, seed: int = 0, parameters=None, coefficients=None, hard_constraints=()):
         self.coordinate_names = FourierOperator._names(coordinates, "coordinates")
         self.spatial_dimensions = len(self.coordinate_names)
         if self.spatial_dimensions not in (2, 3):
             raise ValueError("a mesh operator needs two triangle or three tetrahedron coordinates")
+        self.time_axis = time_axis
+        if time_axis is not None:
+            self.coordinate_names = FourierOperator._names((*self.coordinate_names, time_axis), "mesh coordinates and time")
         self.input_fields = () if isinstance(input_fields, (tuple, list)) and not input_fields else (
             FourierOperator._names(input_fields, "input fields"))
         self.fields = FourierOperator._names(fields, "output fields")
@@ -816,7 +819,7 @@ class MeshOperator(_FieldModel):
             raise ValueError("stencil_degree must be a positive integer")
         if type(stencil_rings) is not int or stencil_rings < 1:
             raise ValueError("stencil_rings must be a positive integer")
-        self.input_dimensions = self.spatial_dimensions + len(self.input_fields)
+        self.input_dimensions = len(self.coordinate_names) + len(self.input_fields)
         self.output_dimensions = len(self.fields)
         self.residual_dimensions = self.output_dimensions + len(self.input_fields)
         self.width, self.layers = width, layers
@@ -825,7 +828,7 @@ class MeshOperator(_FieldModel):
         self.graph_levels = graph_levels
         self.stencil_degree, self.stencil_rings = stencil_degree, stencil_rings
         self.feature_map, self._has_hidden = None, True
-        node_inputs = 1 + (self.input_dimensions if positional_encoding else len(self.input_fields))
+        node_inputs = 1 + len(self.input_fields) + self.spatial_dimensions * positional_encoding
         edge_inputs = 1 + self.spatial_dimensions
         heads = ((width, self.output_dimensions), (self.output_dimensions,))
         if self._equivariance is not None:
@@ -833,7 +836,9 @@ class MeshOperator(_FieldModel):
             edge_inputs = self._equivariance.edge_features
             heads = self._equivariance.head_shapes(width)
         level_feature = int(graph_levels > 1)
-        shapes = ((node_inputs + level_feature, width), (width,), (edge_inputs + level_feature, width), (width,),
+        time_feature = int(time_axis is not None)
+        shapes = ((node_inputs + level_feature + time_feature, width), (width,),
+                  (edge_inputs + level_feature + time_feature, width), (width,),
                   *((width, 2*width), (width, width), (width,), (width, width), (width, width), (width,)) * layers,
                   *heads)
         if parameters is None:
@@ -846,21 +851,23 @@ class MeshOperator(_FieldModel):
                     radius = math.sqrt(6 / sum(shape)) * (.5 if 4 <= i < 4+6*layers else 1.)
                     parameters.append(rng.uniform(-radius, radius, shape))
         self._initialize((), device, dtype, seed, parameters, coefficients, hard_constraints, extras=shapes,
-                         constraint_dimensions=self.spatial_dimensions)
+                         constraint_dimensions=len(self.coordinate_names))
 
     def training_points(self, inputs: MeshData | Sequence[MeshData]) -> _MeshBatch:
         """Pack complete mesh graphs for use in one or more explicit terms."""
         if isinstance(inputs, _MeshBatch):
-            if inputs.points.shape[1] != self.input_dimensions or inputs.input_fields != self.input_fields:
-                raise ValueError("mesh batch dimensions or input field order differ from the operator")
+            if (inputs.points.shape[1] != self.input_dimensions or inputs.input_fields != self.input_fields
+                    or bool(inputs.timelines) != (self.time_axis is not None)):
+                raise ValueError("mesh batch dimensions, time axis or input field order differ from the operator")
             return inputs
-        return _pack_mesh_data(inputs, self.coordinate_names, self.input_fields)
+        return _pack_mesh_data(inputs, self.coordinate_names[:self.spatial_dimensions], self.input_fields,
+                               timed=self.time_axis is not None)
 
     def derivatives(self, points, derivatives):
         """Evaluate discrete nodal partials keyed by coordinate index tuples."""
         batch = self.training_points(points)
         requested = tuple(tuple(sorted(key)) for key in derivatives)
-        plan = grid_plan(requested, self.spatial_dimensions)
+        plan = grid_plan(requested, len(self.coordinate_names))
         with self.backend.scope():
             bound = MeshJets(self, batch, self.backend.array(batch.points), plan, with_input_jets=False)
             jet = bound.predict(self.parameters)
@@ -868,11 +875,14 @@ class MeshOperator(_FieldModel):
             result = {}
             for key in requested:
                 value = self.backend.host(jet[plan.keys.index(key)])
-                result[key] = value if isinstance(points, MeshData) else batch.split(value)
+                if isinstance(points, MeshData):
+                    result[key] = batch.unpack(value)[0] if batch.timelines else value
+                else:
+                    result[key] = batch.unpack(value)
             return result
 
     def predict(self, points: MeshData | Sequence[MeshData]) -> np.ndarray | tuple[np.ndarray, ...]:
-        """Return nodal fields, in mesh order for a batch of different meshes."""
+        """Return nodal fields in mesh order, with a leading time axis for trajectories."""
         return self.derivatives(points, ((),))[()]
 
     @property
@@ -883,8 +893,8 @@ class MeshOperator(_FieldModel):
     def _architecture(self):
         return (self.coordinate_names, self.input_fields, self.fields, self.width, self.layers, self.activation,
                 self.positional_encoding, self.graph_levels, self.stencil_degree, self.stencil_rings,
-                tuple(c.to_spec(self.spatial_dimensions) for c in self.hard_constraints), self.coefficient_names,
-                self.equivariance)
+                tuple(c.to_spec(len(self.coordinate_names)) for c in self.hard_constraints), self.coefficient_names,
+                self.equivariance, self.time_axis)
 
     def _checkpoint_spec(self):
         version = "nexde-mesh-2" if self.graph_levels > 1 else "nexde-mesh-1"
@@ -892,7 +902,11 @@ class MeshOperator(_FieldModel):
         if self._equivariance is not None:
             version = "nexde-mesh-3"
             levels = {"graph_levels": self.graph_levels, "equivariance": self.equivariance}
-        return {"format": version, **self._checkpoint_data(), **levels, "coordinates": self.coordinate_names,
+        if self.time_axis is not None:
+            version = "nexde-mesh-4"
+            levels = {"graph_levels": self.graph_levels, "equivariance": self.equivariance, "time_axis": self.time_axis}
+        return {"format": version, **self._checkpoint_data(), **levels,
+                "coordinates": self.coordinate_names[:self.spatial_dimensions],
                 "input_fields": self.input_fields, "fields": self.fields, "width": self.width,
                 "layers": self.layers, "activation": self.activation, "positional_encoding": self.positional_encoding,
                 "stencil_degree": self.stencil_degree, "stencil_rings": self.stencil_rings}
@@ -901,18 +915,22 @@ class MeshOperator(_FieldModel):
     def _from_checkpoint(cls, file, spec, device, dtype):
         try:
             version = spec.get("format")
-            if version not in ("nexde-mesh-1", "nexde-mesh-2", "nexde-mesh-3"):
+            if version not in ("nexde-mesh-1", "nexde-mesh-2", "nexde-mesh-3", "nexde-mesh-4"):
                 raise ValueError("checkpoint does not contain a MeshOperator")
-            symmetry = spec["equivariance"] if version == "nexde-mesh-3" else None
-            if version == "nexde-mesh-3" and not isinstance(symmetry, Mapping):
+            symmetry = spec["equivariance"] if version in ("nexde-mesh-3", "nexde-mesh-4") else None
+            time_axis = spec["time_axis"] if version == "nexde-mesh-4" else None
+            if (symmetry is not None or version == "nexde-mesh-3") and not isinstance(symmetry, Mapping):
                 raise ValueError("equivariant mesh checkpoint needs an equivariance object")
+            if version == "nexde-mesh-4" and not isinstance(time_axis, str):
+                raise ValueError("space-time mesh checkpoint needs a named time axis")
             vector_weights = 2 if symmetry is not None and symmetry.get("vector_outputs") else 0
             kwargs = cls._restore_kwargs(file, spec, device, dtype, 6 + 6*spec["layers"] + vector_weights, "features")
             kwargs.pop("features")
             return cls(spec["coordinates"], spec["input_fields"], spec["fields"], width=spec["width"],
                        layers=spec["layers"], activation=spec["activation"], positional_encoding=spec["positional_encoding"],
                        graph_levels=1 if version == "nexde-mesh-1" else spec["graph_levels"], equivariance=symmetry,
-                       stencil_degree=spec["stencil_degree"], stencil_rings=spec["stencil_rings"], **kwargs)
+                       time_axis=time_axis, stencil_degree=spec["stencil_degree"],
+                       stencil_rings=spec["stencil_rings"], **kwargs)
         except (KeyError, TypeError) as error:
             raise ValueError("checkpoint contains incomplete mesh operator metadata") from error
 
@@ -920,7 +938,8 @@ class MeshOperator(_FieldModel):
 def _model_from_checkpoint(file, spec, device, dtype):
     architectures = {"nexde-operator-1": DeepONet, "nexde-multifidelity-1": MultiFidelity, "nexde-dgm-1": DeepGalerkin,
                      "nexde-fourier-1": FourierOperator, "nexde-fourier-2": FourierOperator,
-                     "nexde-mesh-1": MeshOperator, "nexde-mesh-2": MeshOperator, "nexde-mesh-3": MeshOperator}
+                     "nexde-mesh-1": MeshOperator, "nexde-mesh-2": MeshOperator, "nexde-mesh-3": MeshOperator,
+                     "nexde-mesh-4": MeshOperator}
     model_type = architectures.get(spec.get("format"), MLP)
     return model_type._from_checkpoint(file, spec, device, dtype)
 
@@ -953,6 +972,7 @@ class _PreparedTerm:
         self.xp = model.backend.xp
         self.components = model.output_dimensions
         is_coupled = isinstance(model, (FourierOperator, MeshOperator))
+        dimensions = len(model.coordinate_names) if is_coupled else model.input_dimensions
         if is_coupled:
             self.components = model.residual_dimensions
         if not math.isfinite(term.weight) or term.weight <= 0:
@@ -976,7 +996,6 @@ class _PreparedTerm:
         else:
             cloud = model._validated_cloud(term.points) if is_coupled else term.points
             points = _point_array(cloud, model.backend, model.input_dimensions)
-            dimensions = model.spatial_dimensions if is_coupled else model.input_dimensions
             derivatives = (axes for _, axes in used_fields)
             plan = grid_plan(derivatives, dimensions) if is_coupled else JetPlan.from_derivatives(derivatives, dimensions)
         if type(term.paired) is not bool or (term.paired and points.shape[0] % 2):
@@ -1009,9 +1028,9 @@ class _PreparedTerm:
         self.transform = (None if affine_parameters or is_coupled else
                           model._output_transform(field_points, self.plan, used_fields))
         coefficient_names = (*affine_parameters, *model.coefficient_names)
-        coordinates = points[:, :model.spatial_dimensions] if is_coupled else points
+        coordinates = points[:, :dimensions] if is_coupled else points
         if is_coupled and normals is not None:
-            normals = normals[:, :model.spatial_dimensions]
+            normals = normals[:, :dimensions]
         for graph in self.graphs:
             graph.bind(coordinates, model.backend, self.plan, self.components, coefficient_names,
                        normals=normals, paired=term.paired, field_span=field_span)
@@ -1205,7 +1224,7 @@ def _prepare_coupled_terms(terms, model):
         cloud = model._validated_cloud(first)
     expressions = [eq for term in terms for eq in
                    (term.residual if isinstance(term.residual, (list, tuple)) else (term.residual,))]
-    plan = grid_plan((axes for eq in expressions for _, axes in EquationGraph(eq).fields), model.spatial_dimensions)
+    plan = grid_plan((axes for eq in expressions for _, axes in EquationGraph(eq).fields), len(model.coordinate_names))
     with model.backend.scope():
         points = model.backend.array(cloud)
         prepared = [_PreparedTerm(term, model, grid_data=(points, plan)) for term in terms]

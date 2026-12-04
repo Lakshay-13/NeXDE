@@ -25,13 +25,24 @@ _FIT_OPTIONS = ("steps", "device", "dtype", "compile", "seed", "lr", "lr_schedul
 
 @dataclass(frozen=True)
 class MeshCondition:
-    """Apply a residual at vertices of all exterior facets or a named facet group."""
+    """Apply a residual on exterior facets or all vertices, optionally at a time endpoint."""
 
     residual: Residual
-    boundary: str = "boundary"
+    boundary: str | None = "boundary"
     name: str | None = None
     weight: float = 10.
     loss: str = "mse"
+    time: str | None = None
+
+    @classmethod
+    def initial(cls, residual: Residual, *, boundary: str | None = None, **options) -> "MeshCondition":
+        """Apply an equation on the first frame of each trajectory."""
+        return cls(residual, boundary, time="initial", **options)
+
+    @classmethod
+    def final(cls, residual: Residual, *, boundary: str | None = None, **options) -> "MeshCondition":
+        """Apply an equation on the last frame of each trajectory."""
+        return cls(residual, boundary, time="final", **options)
 
 
 @dataclass(frozen=True)
@@ -102,7 +113,7 @@ def _boundary_data(data, name, with_normals):
     return normalized_weights(weights), normals
 
 
-def _condition(value, index, axes, variables, coefficients):
+def _condition(value, index, axes, variables, coefficients, *, timed):
     if isinstance(value, Mapping):
         value = MeshCondition(**value)
     if not isinstance(value, MeshCondition):
@@ -110,18 +121,42 @@ def _condition(value, index, axes, variables, coefficients):
     tag = value.boundary
     name = f"condition_{index+1}" if value.name is None else value.name
     weight = _number(value.weight, f"condition {name!r} weight")
-    if not isinstance(tag, str) or not tag or not isinstance(name, str) or not name or weight <= 0:
-        raise ValueError("a mesh condition needs a name, a boundary label, and positive weight")
+    if (tag is not None and (not isinstance(tag, str) or not tag) or not isinstance(name, str) or not name
+            or weight <= 0):
+        raise ValueError("a mesh condition needs a name, an optional boundary label, and positive weight")
+    if value.time is not None and (not timed or value.time not in ("initial", "final")):
+        raise ValueError("a mesh time condition needs a declared time axis and time='initial' or 'final'")
     loss = _loss_name(value.loss)
     if isinstance(loss, Loss):
         raise ValueError("a mesh boundary condition needs a built-in pointwise loss for its facet weights")
     equations = _expressions(value.residual, f"mesh condition {name!r}", axes, variables,
                              normals=True, coefficients=coefficients)
     normals = any(node.op == "normal" for eq in equations for node, _ in EquationGraph(eq).nodes)
-    return name, tag, equations, weight, loss, normals
+    if normals and tag is None:
+        raise ValueError("mesh normal derivatives need an exterior boundary condition")
+    return name, tag, equations, weight, loss, normals, value.time
 
 
-def _observations(data, masses, fields):
+def _condition_data(batch, tag, normals, time):
+    scales = batch.frame_weights
+    if time is not None:
+        scales = np.zeros(len(batch.data))
+        for series in batch.timelines:
+            scales[series.start if time == "initial" else series.stop-1] = 1.
+    pieces, cached = [], {}
+    for i, (entry, mass) in enumerate(zip(batch.data, batch.masses)):
+        if tag is None:
+            weights, directions = mass, None
+        else:
+            key = id(entry.mesh), id(entry.boundary_tags)
+            if key not in cached:
+                cached[key] = _boundary_data(entry, tag, normals)
+            weights, directions = cached[key]
+        pieces.append((weights if scales is None else weights * scales[i], directions))
+    return pieces
+
+
+def _observations(data, masses, fields, frame_weights=None):
     parsed = []
     for sample, entry in enumerate(data):
         targets = _mapping(entry.observations, "observations") if entry.observations is not None else {}
@@ -140,6 +175,8 @@ def _observations(data, masses, fields):
             else:
                 values.append(np.zeros(len(mass)))
                 weights.append(np.zeros(len(mass)))
+        if frame_weights is not None:
+            weights = [weight * scale for weight, scale in zip(weights, frame_weights)]
         yield name, np.concatenate(values), normalized_weights(np.concatenate(weights))
 
 
@@ -148,10 +185,10 @@ def _held_out(model, data, target):
         return {"meshes": 0, "mesh_vertex_counts": (), "fields": {}, "relative_l2_error": None,
                 "absolute_field_rms": None, "target_met": None, "target": target}
     batch = model.training_points(data)
-    reference = tuple(_observations(batch.data, batch.masses, model.fields))
+    reference = tuple(_observations(batch.data, batch.masses, model.fields, batch.frame_weights))
     if not reference:
         raise ValueError("mesh validation needs held-out observations")
-    prediction = np.concatenate(model.predict(batch))
+    prediction = np.concatenate([value.reshape(-1, model.output_dimensions) for value in model.predict(batch)])
     if not np.isfinite(prediction).all():
         raise FloatingPointError("mesh prediction contains nonfinite values")
     errors, magnitudes, info = [], [], {}
@@ -167,7 +204,7 @@ def _held_out(model, data, target):
     relative = math.sqrt(sum(errors)/magnitude) if magnitude else None
     if target is not None and relative is None:
         raise ValueError("a relative accuracy target needs a nonzero held-out reference")
-    return {"meshes": len(batch.data), "mesh_vertex_counts": tuple(map(len, batch.masses)), "fields": info,
+    return {"meshes": len(batch.vertex_counts), "mesh_vertex_counts": batch.vertex_counts, "fields": info,
             "relative_l2_error": relative, "absolute_field_rms": math.sqrt(sum(errors)/len(errors)),
             "target_met": None if target is None else relative <= target, "target": target}
 
@@ -179,34 +216,38 @@ class MeshSolver:
                  fields: Sequence[str] = ("u",), conditions: Sequence[MeshCondition | Mapping] = (),
                  hard_constraints: Mapping | None = None, coefficients: Mapping[str, float] | None = None,
                  width: int = 32, layers: int = 2, activation: str = "tanh", positional_encoding: bool | None = None,
-                 graph_levels: int = 1, equivariance: MeshEquivariance | None = None,
+                 graph_levels: int = 1, equivariance: MeshEquivariance | None = None, time_axis: str | None = None,
                  stencil_degree: int | None = None, stencil_rings: int = 4, equation_weight: float = 1.,
                  observation_weight: float = 1., loss: str | Loss = "mse",
                  observation_loss: str | Loss = "mse", training: Mapping | None = None):
         self.coordinates = FourierOperator._names(coordinates, "coordinates")
         if len(self.coordinates) not in (2, 3):
             raise ValueError("a mesh operator needs two triangle or three tetrahedron coordinates")
+        self.axes = self.coordinates if time_axis is None else (*self.coordinates, time_axis)
         self.input_fields = () if isinstance(input_fields, (tuple, list)) and not input_fields else (
             FourierOperator._names(input_fields, "input fields"))
         self.fields = FourierOperator._names(fields, "fields")
         self.coefficients = {} if coefficients is None else {name: _number(value, f"coefficient {name!r}")
                             for name, value in _mapping(coefficients, "coefficients").items()}
         variables = (*self.fields, *self.input_fields)
-        names = (*self.coordinates, *variables, *self.coefficients)
+        names = (*self.axes, *variables, *self.coefficients)
         if any(not _name(name) for name in names) or len(set(names)) != len(names):
             raise ValueError("coordinates, fields and coefficients need distinct valid names")
         self.equations = (() if equations is None else _expressions(
-            equations, "mesh equations", self.coordinates, variables, coefficients=self.coefficients))
-        self.conditions = tuple(_condition(value, index, self.coordinates, variables, self.coefficients)
-                                for index, value in enumerate(conditions))
+            equations, "mesh equations", self.axes, variables, coefficients=self.coefficients))
+        parsed_conditions = tuple(_condition(value, index, self.axes, variables, self.coefficients,
+                                             timed=time_axis is not None)
+                                  for index, value in enumerate(conditions))
+        self.conditions = tuple(record[:-1] for record in parsed_conditions)
+        self._condition_times = tuple(record[-1] for record in parsed_conditions)
         self.constraints = (() if hard_constraints is None else
-                            _hard_constraints(hard_constraints, self.coordinates, self.fields))
+                            _hard_constraints(hard_constraints, self.axes, self.fields))
         layout = _MeshEquivariance.parse(equivariance, self.input_fields, self.fields, len(self.coordinates))
         self.architecture = {"width": width, "layers": layers, "activation": activation,
                              "graph_levels": graph_levels, "equivariance": None if layout is None else
                              layout.spec(self.input_fields, self.fields),
                              "positional_encoding": _mesh_positional_encoding(positional_encoding, layout),
-                             "stencil_degree": stencil_degree,
+                             "stencil_degree": stencil_degree, "time_axis": time_axis,
                              "stencil_rings": stencil_rings}
         self.equation_weight = _number(equation_weight, "equation_weight")
         self.observation_weight = _number(observation_weight, "observation_weight")
@@ -237,13 +278,8 @@ class MeshSolver:
         return _fit_one(request, {**cfg, "seed": chosen[0]}, resume)
 
 
-def _fit_one(request, cfg, resume):
-    solver, train, validation = request
-    start = perf_counter()
-    model = MeshOperator(solver.coordinates, solver.input_fields, solver.fields, **solver.architecture,
-                         coefficients=solver.coefficients, hard_constraints=solver.constraints,
-                         device=cfg["device"], dtype=cfg["dtype"], seed=cfg["seed"])
-    batch = model.training_points(train)
+def _mesh_terms(solver, model, batch):
+    frame_weights = batch.frame_weights
     terms = []
     if solver.equations:
         if isinstance(solver.loss, Loss):
@@ -251,21 +287,23 @@ def _fit_one(request, cfg, resume):
                 raise ValueError("physics_weights for a custom loss must be applied in its value_and_gradient callable")
             weights = None
         else:
-            weights = np.concatenate([_mass_weights(mass, entry.physics_weights, "physics_weights")
-                                      for entry, mass in zip(batch.data, batch.masses)])
+            pieces = [_mass_weights(mass, entry.physics_weights, "physics_weights")
+                      for entry, mass in zip(batch.data, batch.masses)]
+            weights = np.concatenate(pieces if frame_weights is None else
+                                     [w * scale for w, scale in zip(pieces, frame_weights)])
         terms.append(Term(batch, solver.equations, solver.equation_weight, "physics", loss=solver.loss,
                           sample_weights=weights))
     elif any(entry.physics_weights is not None for entry in batch.data):
         raise ValueError("physics_weights requires mesh equations")
-    for name, tag, equations, weight, loss, with_normals in solver.conditions:
-        pieces = [_boundary_data(entry, tag, with_normals) for entry in batch.data]
+    for (name, tag, equations, weight, loss, with_normals), time in zip(solver.conditions, solver._condition_times):
+        pieces = _condition_data(batch, tag, with_normals, time)
         weights = np.concatenate([piece[0] for piece in pieces])
         normals = None
         if with_normals:
             spatial = np.concatenate([piece[1] for piece in pieces])
-            normals = np.pad(spatial, ((0, 0), (0, len(model.input_fields))))
+            normals = np.pad(spatial, ((0, 0), (0, model.input_dimensions - model.spatial_dimensions)))
         terms.append(Term(batch, equations, weight, name, normals=normals, loss=loss, sample_weights=weights))
-    for name, observations, weights in _observations(batch.data, batch.masses, model.fields):
+    for name, observations, weights in _observations(batch.data, batch.masses, model.fields, frame_weights):
         residual = field(model.fields.index(name)) - observations
         if isinstance(solver.observation_loss, Loss):
             if any(name not in (entry.observations or {}) or name in (entry.observation_weights or {})
@@ -276,6 +314,17 @@ def _fit_one(request, cfg, resume):
                           loss=solver.observation_loss, sample_weights=weights))
     if not terms:
         raise ValueError("mesh training needs equations, conditions, or observations")
+    return tuple(terms)
+
+
+def _fit_one(request, cfg, resume):
+    solver, train, validation = request
+    start = perf_counter()
+    model = MeshOperator(solver.coordinates, solver.input_fields, solver.fields, **solver.architecture,
+                         coefficients=solver.coefficients, hard_constraints=solver.constraints,
+                         device=cfg["device"], dtype=cfg["dtype"], seed=cfg["seed"])
+    batch = model.training_points(train)
+    terms = _mesh_terms(solver, model, batch)
     if resume is None:
         trainer = Trainer(model, terms, compile=cfg["compile"], optimizer=cfg["optimizer"], lr=cfg["lr"],
                           history_size=cfg["history_size"], lr_schedule=cfg["lr_schedule"])
@@ -300,7 +349,7 @@ def _fit_one(request, cfg, resume):
     report = {"version": 1, "status": "completed", "device": model.backend.device, "dtype": model.backend.dtype_name,
               "compile": trainer.compiled, "optimizer": trainer.optimizer, "seed": cfg["seed"], **trainer._schedule_report(),
               "coordinate_order": model.coordinate_names, "input_fields": model.input_fields, "fields": model.fields,
-              "mesh_vertex_counts": tuple(map(len, batch.masses)), "coefficients": model.coefficients,
+              "mesh_vertex_counts": batch.vertex_counts, "coefficients": model.coefficients,
               "steps": trainer.iteration, "initial_training_loss": initial, "final_training_loss": final,
               "validation": validated, "time_seconds": {"prepare": setup, "fit": fit_time,
                                                         "total": perf_counter()-start}}
@@ -310,6 +359,8 @@ def _fit_one(request, cfg, resume):
         report["graph_levels"] = model.graph_levels
     if model._equivariance is not None:
         report["equivariance"] = model.equivariance
+    if batch.timelines:
+        report["mesh_time_counts"] = tuple(len(series.times) for series in batch.timelines)
     return MeshSolution(model, report, tuple(history), trainer)
 
 

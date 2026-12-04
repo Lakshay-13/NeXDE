@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev57
+
+- Fit time-dependent graph operators on irregular trajectories over triangular and tetrahedral meshes. Use named time derivatives, initial and final conditions, per-frame data, and one saved optimizer across Python, the CLI, and MCP. Spatial rotations and reflections remain equivariant. [Coupled diffusion trajectories](examples/temporal_mesh.py)
+
 ## 0.9.4.dev56
 
 - Add rotation-equivariant mesh operators with named scalar and vector fields, multiscale message passing, and portable optimizer checkpoints. Python, JSON, CLI, and MCP accept the same equivariance options. [Rotated 2D and 3D examples](examples/equivariant_mesh.py)

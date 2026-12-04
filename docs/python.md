@@ -267,6 +267,35 @@ python examples/equivariant_mesh.py --request | nexde fit-mesh-predict -
 
 [2D and 3D analytic examples](../examples/equivariant_mesh.py) · [Rigid-motion and adjoint tests](../tests/test_mesh_equivariance.py)
 
+### Fit a time-dependent mesh system
+
+Pass `time_axis="t"` to append a time coordinate after the spatial axes. Each `MeshData` trajectory supplies its own strictly increasing `times` on a fixed triangular or tetrahedral mesh. Named inputs can contain one array of shape `(vertices,)` shared across frames, or a different field at each time with shape `(times, vertices)`. Include a trailing field dimension for packed inputs. Predictions on one trajectory have shape `(times, vertices, fields)`. A batch of different trajectories returns a tuple in input order. Repeats add a leading seed axis to each predicted array.
+
+```python
+from nexde import MeshCondition, MeshData, mesh_operator_solver
+
+solver = mesh_operator_solver(
+    ("x", "y"), ("temperature0",),
+    "D(u,t) - .05*(D(u,x,x) + D(u,y,y))",
+    time_axis="t",
+    conditions=[MeshCondition.initial("u - temperature0"), MeshCondition("u")],
+)
+data = MeshData(mesh, inputs={"temperature0": initial_values}, times=[0., .15, .40, .68, 1.])
+fit = solver.fit(data, 600, repeats=2, workers=2)
+values = fit.predict(data)
+```
+
+`MeshCondition.initial` and `MeshCondition.final` select the first or last frame of each trajectory. Their default evaluates every vertex. Pass a named `boundary` to select exterior facets. Normals on lateral boundaries are spatial. Physics and observations use lumped spatial volumes and trapezoidal time weights. A zero observation or physics weight can mask individual rows.
+
+Time differences use local polynomial stencils, including one-sided stencils at the two ends. A derivative of order (k) needs at least (k+1) time samples in each trajectory. Combine time and space in a residual such as `D(u,x,t)`. The graph connects corresponding vertices across adjacent times and keeps the declared spatial equivariance. A trajectory can include future forcing values when those values are known.
+
+```sh
+python examples/temporal_mesh.py --dimensions 3 --device cpu
+python examples/temporal_mesh.py --request | nexde fit-mesh-predict -
+```
+
+JSON uses `problem.time_axis` and each sample's `times`. Set `time` to `"initial"` or `"final"` on a JSON condition. Set `boundary` to `null` for all vertices at the selected time. `fit_mesh_and_predict`, the CLI, and MCP accept the same request. [Coupled diffusion example and reference](../examples/temporal_mesh.py) · [Derivative, checkpoint, and tool tests](../tests/test_mesh_time.py)
+
 ## Fit a stacked multi-fidelity model
 
 `multifidelity_solver` uses independent measurements at each level. Higher levels receive the input features and the preceding level's constrained predictions. The network learns an affine readout and a gated nonlinear correction at each stage. Set `residual=True` to learn corrections around the preceding prediction. Each level can contain multiple fields and refer to any level in an equation, condition, observation, or analytic reference. Training and validation generators follow the same interface as `solver_nd`.

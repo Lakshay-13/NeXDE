@@ -82,6 +82,7 @@ Use `solver_2d` or `solver_nd` for space–time and higher-dimensional systems, 
 | Complex domains, interfaces, conditions, adaptive and nonlocal residuals | [Interface](https://github.com/Lakshay-13/NeXDE/blob/main/src/nexde/data/interface.json) · [Collocation generators](https://github.com/Lakshay-13/NeXDE/blob/main/examples/collocation_generators.py) · [Nonlocal equations](https://github.com/Lakshay-13/NeXDE/blob/main/examples/nonlocal_equations.py) · [Adaptive quadrature](https://github.com/Lakshay-13/NeXDE/blob/main/examples/adaptive_quadrature.py) |
 | DeepONet, Fourier and unstructured mesh operators | [DeepONet](https://github.com/Lakshay-13/NeXDE/blob/main/examples/neural_operator.py) · [Fourier](https://github.com/Lakshay-13/NeXDE/blob/main/examples/fourier_operator.py) · [Mesh](https://github.com/Lakshay-13/NeXDE/blob/main/examples/mesh_operator.py) |
 | Rotation-equivariant scalar and vector mesh fields | [Rotated triangle and tetrahedron examples](https://github.com/Lakshay-13/NeXDE/blob/main/examples/equivariant_mesh.py) · [Mesh equivariance API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#rotate-scalar-and-vector-mesh-fields) |
+| Time-dependent mesh systems and trajectory prediction | [Coupled diffusion on irregular time grids](https://github.com/Lakshay-13/NeXDE/blob/main/examples/temporal_mesh.py) · [Space-time mesh API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#fit-a-time-dependent-mesh-system) |
 | Multi-fidelity, stochastic paths and posterior uncertainty | [Multi-fidelity](https://github.com/Lakshay-13/NeXDE/blob/main/examples/multifidelity.py) · [Stochastic paths](https://github.com/Lakshay-13/NeXDE/blob/main/examples/stochastic_process.py) · [Bayesian inverse problem](https://github.com/Lakshay-13/NeXDE/blob/main/examples/bayesian_inverse.py) |
 
 The feature matrix compares public workflows and known gaps against DeepXDE, NeuroDiffEq, PINA, TorchPhysics, NVIDIA PhysicsNeMo, PINNx, and NeuralPDE.jl. It links to tests and worked examples. [Feature matrix](https://github.com/Lakshay-13/NeXDE/blob/main/docs/feature-matrix.md)
@@ -253,6 +254,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev57 preview** fits time-dependent PDE systems on fixed spatial meshes. Pass `time_axis="t"` and sample times to learn trajectories with initial, final, and lateral conditions. [Python and JSON example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/temporal_mesh.py)
 - **0.9.4.dev56 preview** adds rotation-equivariant mesh fitting. Declare vector components in coordinate order to fit coupled scalar and vector fields on triangles and tetrahedra in different frames. [Runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/equivariant_mesh.py) · [Fixed-update results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/equivariance/RESULTS.md)
 - **0.9.4.dev55 preview** speeds up multiscale mesh training on CPU and CUDA XLA. At the same 600 updates, total time fell 20.2% to 26.7% against compiled JAX, with matched final loss and field error. [XLA replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/multiscale/XLA_REPLAY_RESULTS.md)
 - **0.9.4.dev54 preview** adds multiscale mesh operators. Set `graph_levels` to pass messages across coarse and fine resolutions of each mesh. [Mesh API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#fit-a-physics-informed-mesh-operator) · [Fixed-update comparison](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/multiscale/RESULTS.md)
@@ -319,7 +321,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 - Improve steady-state throughput on 4,096-plus collocation workloads against compiled CPU and GPU controls, and close the CUDA XLA warm-fit gap to the 15% mesh target.
 - Shorten warm CUDA fits on the beam and condition bundle, and reduce fresh setup time on inverse and coupled systems.
-- Extend rotation-equivariant mesh operators to temporal models, support more operator activation modules, and measure single-fit scaling across physical GPUs.
+- Extend temporal mesh operators to moving geometry and spectral time mixing, support more operator activation modules, and measure single-fit scaling across physical GPUs.
 
 ## License and artwork
 

@@ -148,7 +148,7 @@ class SimplexMesh(Geometry):
 
 @dataclass(frozen=True)
 class MeshData:
-    """One simplex mesh with per-vertex data and optional named exterior facets."""
+    """Per-vertex data on a simplex mesh, optionally sampled at several times."""
 
     mesh: SimplexMesh
     inputs: Mapping[str, ArrayLike] | ArrayLike | None = None
@@ -156,6 +156,7 @@ class MeshData:
     observation_weights: Mapping[str, ArrayLike] | None = None
     physics_weights: ArrayLike | None = None
     boundary_tags: Mapping[str, ArrayLike] | None = None
+    times: ArrayLike | None = None
 
 
 def _real_array(values, label):
@@ -180,6 +181,17 @@ def _mesh_edges(mesh):
     return edges, degree
 
 
+@dataclass(frozen=True)
+class _MeshTimeline:
+    start: int
+    times: np.ndarray
+    weights: np.ndarray
+
+    @property
+    def stop(self):
+        return self.start + len(self.times)
+
+
 @dataclass(frozen=True, eq=False)
 class _MeshBatch:
     data: tuple[MeshData, ...]
@@ -190,6 +202,7 @@ class _MeshBatch:
     degree: np.ndarray
     boundary: np.ndarray
     masses: tuple[np.ndarray, ...]
+    timelines: tuple[_MeshTimeline, ...] = ()
 
     def __len__(self):
         return len(self.points)
@@ -197,22 +210,97 @@ class _MeshBatch:
     def split(self, values):
         return tuple(values[a:b] for a, b in zip(self.offsets, self.offsets[1:]))
 
+    def unpack(self, values):
+        if not self.timelines:
+            return self.split(values)
+        return tuple(values[self.offsets[series.start]:self.offsets[series.stop]].reshape(
+            len(series.times), len(self.masses[series.start]), *values.shape[1:]) for series in self.timelines)
+
+    @property
+    def vertex_counts(self):
+        return (tuple(len(self.masses[series.start]) for series in self.timelines) if self.timelines
+                else tuple(map(len, self.masses)))
+
+    @property
+    def frame_weights(self):
+        return np.concatenate([series.weights for series in self.timelines]) if self.timelines else None
+
     def topology_arrays(self):
         """Describe the graph in the training objective signature."""
-        return (self.points, self.edges, np.asarray(self.offsets, dtype=np.int64),
-                *(item.mesh.cells for item in self.data))
+        spatial = self.points, self.edges, np.asarray(self.offsets, dtype=np.int64), *(row.mesh.cells for row in self.data)
+        if not self.timelines:
+            return spatial
+        starts = np.asarray([series.start for series in self.timelines], dtype=np.int64)
+        return *spatial, starts
 
 
-def _pack_mesh_data(data, axes, fields):
+def _time_array(raw, frames, shape, label):
+    array = _real_array(raw, label)
+    if array.shape == shape:
+        return np.broadcast_to(array, (frames, *shape))
+    if array.shape != (frames, *shape):
+        raise ValueError(f"{label} needs shape {shape} or {(frames, *shape)}")
+    return array
+
+
+def _time_fields(raw, frames, vertices, label, input_count=None):
+    if raw is None:
+        return (None,) * frames
+    if isinstance(raw, Mapping):
+        columns = {key: _time_array(value, frames, (vertices,), f"{label} {key!r}") for key, value in raw.items()}
+        return tuple({key: column[i] for key, column in columns.items()} for i in range(frames))
+    if input_count is None:
+        raise ValueError(f"{label} must map output field names to nodal values")
+    return _time_array(raw, frames, (vertices, input_count), label)
+
+
+def _mesh_frames(rows, input_count):
+    frames, timelines = [], []
+    for sample, row in enumerate(rows):
+        if row.times is None:
+            raise ValueError(f"mesh {sample} needs times for the declared time axis")
+        times = np.array(_real_array(row.times, f"mesh {sample} times"), dtype=float, copy=True)
+        if times.ndim != 1 or not len(times) or not np.isfinite(times).all():
+            raise ValueError(f"mesh {sample} times must be a nonempty vector of finite values")
+        if not math.isfinite(float(times[-1]) - float(times[0])):
+            raise ValueError(f"mesh {sample} needs a finite time span")
+        gaps = np.diff(times)
+        if not np.isfinite(gaps).all() or np.any(gaps <= 0):
+            raise ValueError(f"mesh {sample} times must be strictly increasing with finite intervals")
+        count, vertices = len(times), len(row.mesh.vertices)
+        weights = np.ones(1)
+        if len(gaps):
+            scaled = gaps / gaps.max()
+            weights = (np.r_[0., scaled] + np.r_[scaled, 0.]) / (2 * scaled.sum())
+        times.flags.writeable = weights.flags.writeable = False
+        timelines.append(_MeshTimeline(len(frames), times, weights))
+        inputs = _time_fields(row.inputs, count, vertices, f"mesh {sample} inputs", input_count)
+        observations = _time_fields(row.observations, count, vertices, f"mesh {sample} observations")
+        target_weights = _time_fields(row.observation_weights, count, vertices, f"mesh {sample} observation weights")
+        physics = ((None,) * count if row.physics_weights is None else
+                   _time_array(row.physics_weights, count, (vertices,), f"mesh {sample} physics weights"))
+        frames.extend(MeshData(row.mesh, x, y, w, p, row.boundary_tags)
+                      for x, y, w, p in zip(inputs, observations, target_weights, physics))
+    return frames, tuple(timelines)
+
+
+def _pack_mesh_data(data, axes, fields, *, timed=False):
     rows = (data,) if isinstance(data, MeshData) else data
     if not isinstance(rows, (list, tuple)) or not rows or any(not isinstance(row, MeshData) for row in rows):
         raise ValueError("mesh input must be a MeshData or a nonempty list or tuple of MeshData")
+    for sample, row in enumerate(rows):
+        if not isinstance(row.mesh, SimplexMesh) or row.mesh.vertices.shape[1] != len(axes):
+            raise ValueError(f"mesh {sample} needs a SimplexMesh with {len(axes)} coordinate columns")
+        if not timed and row.times is not None:
+            raise ValueError(f"mesh {sample} provides times without a declared time axis")
+    timelines, times = (), None
+    if timed:
+        rows, timelines = _mesh_frames(rows, len(fields))
+        times = np.concatenate([series.times for series in timelines])
     points, edges, degrees, boundaries, masses = [], [], [], [], []
     offsets = [0]
     topology = {}
     for sample, row in enumerate(rows):
-        if not isinstance(row.mesh, SimplexMesh) or row.mesh.vertices.shape[1] != len(axes):
-            raise ValueError(f"mesh {sample} needs a SimplexMesh with {len(axes)} coordinate columns")
         mesh = row.mesh
         count = len(mesh.vertices)
         raw = row.inputs
@@ -240,7 +328,8 @@ def _pack_mesh_data(data, axes, fields):
             mass.flags.writeable = False
             topology[id(mesh)] = local_edges, degree, boundary, mass
         local_edges, degree, boundary, mass = topology[id(mesh)]
-        points.append(np.column_stack((mesh.vertices, inputs)))
+        coordinates = (mesh.vertices,) if times is None else (mesh.vertices, np.full(count, times[sample]))
+        points.append(np.column_stack((*coordinates, inputs)))
         edges.append(local_edges + offsets[-1])
         degrees.append(degree)
         boundaries.append(boundary)
@@ -250,4 +339,4 @@ def _pack_mesh_data(data, axes, fields):
     for array in arrays:
         array.flags.writeable = False
     points, edges, degree, boundary = arrays
-    return _MeshBatch(tuple(rows), fields, points, tuple(offsets), edges, degree, boundary, tuple(masses))
+    return _MeshBatch(tuple(rows), fields, points, tuple(offsets), edges, degree, boundary, tuple(masses), timelines)

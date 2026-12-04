@@ -189,6 +189,15 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert not vector_fit.isError and vector_fit.structuredContent["report"]["validation"]["target_met"]
             assert vector_fit.structuredContent["report"]["equivariance"] == vector_mesh["problem"]["equivariance"]
             assert vector_fit.structuredContent["values"] == fit_mesh_and_predict(**vector_mesh)["values"]
+            from test_mesh_time import temporal_request
+            temporal = temporal_request()
+            Draft202012Validator(listing["fit_mesh_and_predict"].inputSchema).validate(temporal)
+            temporal_fit = await session.call_tool("fit_mesh_and_predict", temporal)
+            assert not temporal_fit.isError and temporal_fit.structuredContent["report"]["validation"]["target_met"]
+            assert temporal_fit.structuredContent["coordinate_order"] == ["x", "y", "t"]
+            assert temporal_fit.structuredContent["report"]["mesh_time_counts"] == [4]
+            np.testing.assert_array_equal(temporal_fit.structuredContent["values"],
+                                          fit_mesh_and_predict(**temporal)["values"])
             stacked_request = {"problem": example("multifidelity"), "points": [{"x": .25}, {"x": .5}]}
             Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(stacked_request)
             stacked = await session.call_tool("fit_and_predict", stacked_request)

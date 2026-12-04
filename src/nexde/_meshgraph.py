@@ -9,6 +9,7 @@ import sys
 import numpy as np
 
 from ._activation import activation_derivatives, bind_activation
+from ._fourier import grid_plan
 from ._gpu_mesh import launch_mesh_kernel, mesh_kernel
 from ._mesh_equivariance import _equivariant_features, _VectorReadout
 from .constraints import BoundConstraints
@@ -263,6 +264,85 @@ class _MeshDerivatives:
         return adjoint[0] + self.neighbor(edge_bar) - self.center(edge_bar)
 
 
+def _time_stencil(times, order, width):
+    count = len(times)
+    taps = min(width, count)
+    if taps <= order:
+        raise ValueError(f"a time derivative of order {order} needs at least {order+1} frames per mesh")
+    centers = np.arange(count)
+    start = np.clip(centers - taps//2, 0, count - taps)
+    neighbors = start[:, None] + np.arange(taps)
+    offsets = times[neighbors] - times[:, None]
+    scale = np.max(np.abs(offsets), axis=1)
+    moments = (offsets[:, None, :] / scale[:, None, None]) ** np.arange(taps)[None, :, None]
+    target = np.zeros((count, taps, 1))
+    target[:, order, 0] = math.factorial(order)
+    try:
+        with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
+            weights = np.linalg.solve(moments, target)[..., 0] / scale[:, None]**order
+    except np.linalg.LinAlgError as error:
+        raise ValueError("mesh time samples do not define a stable derivative stencil") from error
+    if not np.isfinite(weights).all():
+        raise ValueError("mesh time samples do not define finite derivative weights")
+    if taps < width:
+        extra = np.broadcast_to(centers[:, None], (count, width-taps))
+        neighbors = np.concatenate((neighbors, extra), axis=1)
+        weights = np.pad(weights, ((0, 0), (0, width-taps)))
+    return neighbors, weights
+
+
+class _TimeDerivative:
+    def __init__(self, batch, order, backend):
+        width = order + 3
+        neighbors, weights = [], []
+        for series in batch.timelines:
+            rows = len(batch.masses[series.start])
+            index, coefficient = _time_stencil(series.times, order, width)
+            neighbor = batch.offsets[series.start] + rows * index[:, None, :] + np.arange(rows)[None, :, None]
+            neighbors.append(neighbor.reshape(-1))
+            weights.append(np.repeat(coefficient, rows, axis=0))
+        self.transpose = _RowSum(np.concatenate(neighbors), len(batch), backend)
+        self.neighbors = self.transpose.groups.reshape(len(batch), width)
+        self.weights = backend.array(np.concatenate(weights)[..., None])
+        self.xp = backend.xp
+        backend.evaluate(self.neighbors, self.weights)
+
+    def forward(self, values):
+        return self.xp.sum(self.weights * (values[self.neighbors] - values[:, None, :]), axis=1)
+
+    def pullback(self, adjoint):
+        edge = self.weights * adjoint[:, None, :]
+        return self.transpose(edge.reshape(-1, adjoint.shape[1])) - self.xp.sum(edge, axis=1)
+
+
+class _SpaceTimeDerivatives:
+    """Compose spatial Taylor stencils with physical-time nodal differences."""
+
+    def __init__(self, batch, plan, backend, dimensions, degree, rings, *, prescribed=None):
+        parts = [(tuple(axis for axis in key if axis < dimensions), key.count(dimensions)) for key in plan.keys]
+        spatial_plan = grid_plan((key for key, _ in parts), dimensions)
+        self.slots = tuple((spatial_plan.keys.index(key), order) for key, order in parts)
+        self.spatial = _MeshDerivatives(batch, spatial_plan, backend, degree, rings, prescribed=prescribed)
+        self.time = {order: _TimeDerivative(batch, order, backend) for order in sorted({o for _, o in parts} - {0})}
+        self.xp = backend.xp
+        self.fixed = None if self.spatial.fixed is None else self._assemble(self.spatial.fixed)
+
+    def _assemble(self, spatial):
+        values = [self.time[order].forward(spatial[slot]) if order else spatial[slot] for slot, order in self.slots]
+        return self.xp.stack(values)
+
+    def forward(self, values):
+        return self._assemble(self.spatial.forward(values))
+
+    def pullback(self, adjoint):
+        contributions = [None] * (1 + max(slot for slot, _ in self.slots))
+        for index, (slot, order) in enumerate(self.slots):
+            value = self.time[order].pullback(adjoint[index]) if order else adjoint[index]
+            prior = contributions[slot]
+            contributions[slot] = value if prior is None else prior + value
+        return self.spatial.pullback(self.xp.stack(contributions))
+
+
 @dataclass(frozen=True)
 class _MeshLevel:
     parents: np.ndarray
@@ -340,6 +420,18 @@ def _coarse_levels(points, edges, mass, count, *, equivariant=False):
     return tuple(levels)
 
 
+def _time_edges(batch, start, stop, frame_levels):
+    for series in batch.timelines:
+        if start <= series.start and series.stop <= stop:
+            levels = frame_levels[series.start-start:series.stop-start]
+            for previous, current in zip(levels, levels[1:]):
+                for (left, size), (right, _) in zip(previous, current):
+                    rows = np.arange(size)
+                    edges = np.column_stack((left + rows, right + rows))
+                    yield edges
+                    yield edges[:, ::-1]
+
+
 def _hierarchical_graph(batch, start, stop, degree_offsets, partitions, graph_levels, *, equivariant=False):
     """Append per-mesh coarse graphs after the fine vertices used for readout."""
     first, last = batch.offsets[start], batch.offsets[stop]
@@ -347,12 +439,14 @@ def _hierarchical_graph(batch, start, stop, degree_offsets, partitions, graph_le
     fine = np.column_stack((batch.points[first:last], batch.boundary[first:last]))
     nodes, levels = [fine], [np.zeros((readout_size, 1))]
     edges = [batch.edges[degree_offsets[first]:degree_offsets[last]] - first]
+    frame_levels = []
     offset = readout_size
     for sample in range(start, stop):
         entry = batch.data[sample]
         a, b = batch.offsets[sample:sample+2]
         level_start = a - first
         vertices = fine[level_start:b-first]
+        frame = [(level_start, len(vertices))]
         if equivariant:
             dims = entry.mesh.vertices.shape[1]
             vertices[:, :dims] -= entry.mesh.vertices[0]
@@ -362,6 +456,10 @@ def _hierarchical_graph(batch, start, stop, degree_offsets, partitions, graph_le
                                                          graph_levels, equivariant=equivariant)
         for level, partition in enumerate(partitions[id(entry.mesh)], 1):
             pooled = _pool_mesh_rows(vertices, partition.parents, partition.weights, partition.size)
+            if batch.timelines:
+                axis = entry.mesh.vertices.shape[1]
+                pooled[:, axis] = vertices[0, axis]
+                frame.append((offset, partition.size))
             nodes.append(pooled)
             levels.append(np.full((partition.size, 1), level))
             transfers = np.column_stack((np.arange(level_start, level_start+len(vertices)),
@@ -369,10 +467,22 @@ def _hierarchical_graph(batch, start, stop, degree_offsets, partitions, graph_le
             edges.extend((partition.edges + offset, transfers, transfers[:, ::-1]))
             vertices, level_start = pooled, offset
             offset += partition.size
-
+        if batch.timelines:
+            frame_levels.append(frame)
+    edges.extend(_time_edges(batch, start, stop, frame_levels))
     edges = np.concatenate(edges)
     degree = np.bincount(edges[:, 0], minlength=offset)
     return np.concatenate(nodes), np.concatenate(levels), edges, degree
+
+
+def _mesh_features(model, rows, xp):
+    dimensions = model.spatial_dimensions
+    positions = rows[:, :dimensions]
+    fields = rows[:, len(model.coordinate_names):]
+    if model.time_axis is None:
+        return (rows if model.positional_encoding else fields), positions, None
+    features = xp.concatenate((positions, fields), axis=1) if model.positional_encoding else fields
+    return features, positions, rows[:, dimensions:dimensions+1]
 
 
 def _hierarchical_message(model, batch, start, stop, degree_offsets, partitions):
@@ -385,15 +495,14 @@ def _hierarchical_message(model, batch, start, stop, degree_offsets, partitions)
     else:
         xp = backend.xp
         nodes, levels = backend.array(nodes), backend.array(levels)
-    positions = nodes[:, :model.spatial_dimensions]
-    features = nodes if model.positional_encoding else nodes[:, model.spatial_dimensions:]
+    features, positions, times = _mesh_features(model, nodes, xp)
     readout_size = batch.offsets[stop] - batch.offsets[start]
     return _MessagePassing(model, xp.concatenate((features, levels), axis=1), positions, edges, degree,
-                           levels=levels, readout_size=readout_size)
+                           levels=levels, readout_size=readout_size, times=times)
 
 
 class _MessagePassing:
-    def __init__(self, model, nodes, positions, edges, degree, *, levels=None, readout_size=None):
+    def __init__(self, model, nodes, positions, edges, degree, *, levels=None, readout_size=None, times=None):
         backend, self.width = model.backend, model.width
         self.xp, self.layers = backend.xp, model.layers
         self.readout_size = readout_size
@@ -424,6 +533,10 @@ class _MessagePassing:
             if node_basis is not None:
                 self.vector_readout = _VectorReadout(equivariance, backend.array(node_basis), backend.array(edge_basis),
                                                      self.mean_scale, self.receiver, _index)
+        if times is not None:
+            times = xp.asarray(times, dtype=positions.dtype)
+            nodes = xp.concatenate((nodes, times), axis=1)
+            features = xp.concatenate((features, times[source] - times[target]), axis=1)
         self.nodes = backend.array(nodes) if host else nodes
         self.edges = backend.array(features) if host else features
         self.fold_edge_input = (host and backend.device.startswith("cuda-xla") and levels is not None
@@ -561,7 +674,19 @@ def _cpu_edge_block(model):
     return None
 
 
-def _message_blocks(model, batch, nodes, positions):
+def _single_level_message(model, batch, nodes, positions, times, start, stop, edge_offsets):
+    first, last = batch.offsets[start], batch.offsets[stop]
+    edges = batch.edges[edge_offsets[first]:edge_offsets[last]] - first
+    degree = batch.degree[first:last]
+    if times is not None:
+        frames = [((batch.offsets[i]-first, len(batch.masses[i])),) for i in range(start, stop)]
+        edges = np.concatenate((edges, *_time_edges(batch, start, stop, frames)))
+        degree = np.bincount(edges[:, 0], minlength=last-first)
+    return _MessagePassing(model, nodes[first:last], positions[first:last], edges, degree,
+                           times=None if times is None else times[first:last])
+
+
+def _message_blocks(model, batch, nodes, positions, times):
     limit = _cpu_edge_block(model)
     cpu_xla = model.backend.device == "cpu-xla"
     if cpu_xla and limit is not None:
@@ -569,12 +694,15 @@ def _message_blocks(model, batch, nodes, positions):
         limit = max(limit, math.ceil(len(batch.edges) / _XLA_CPU_MAX_BLOCKS))
     split = limit is not None and len(batch.edges) > limit and len(batch.data) > 1
     multilevel = model.graph_levels > 1
-    if not split and not multilevel:
+    if not split and not multilevel and times is None:
         return ((0, len(batch), _MessagePassing(model, nodes, positions, batch.edges, batch.degree)),)
     edges = np.r_[0, np.cumsum(batch.degree)]
     cuts = [0]
     if split:
-        for i, end in enumerate(batch.offsets[1:]):
+        boundaries = ((series.start, batch.offsets[series.stop]) for series in batch.timelines)
+        if not batch.timelines:
+            boundaries = enumerate(batch.offsets[1:])
+        for i, end in boundaries:
             if i > cuts[-1] and edges[end] - edges[batch.offsets[cuts[-1]]] > limit:
                 cuts.append(i)
                 if cpu_xla and len(cuts) == _XLA_CPU_MAX_BLOCKS:
@@ -585,8 +713,7 @@ def _message_blocks(model, batch, nodes, positions):
     for start, stop in zip(cuts, cuts[1:]):
         a, b = batch.offsets[start], batch.offsets[stop]
         message = (_hierarchical_message(model, batch, start, stop, edges, partitions) if multilevel
-                   else _MessagePassing(model, nodes[a:b], positions[a:b],
-                                        batch.edges[edges[a]:edges[b]] - a, batch.degree[a:b]))
+                   else _single_level_message(model, batch, nodes, positions, times, start, stop, edges))
         blocks.append((a, b, message))
     return tuple(blocks)
 
@@ -599,25 +726,29 @@ class MeshJets:
         self.xp = backend.xp
         self.outputs = model.output_dimensions
         dimensions = model.spatial_dimensions
+        coordinates = len(model.coordinate_names)
         host = backend.kind == "jax"
-        nodes = positions = None
+        nodes = positions = times = None
         if model.graph_levels == 1:
             graph_host = host or model._equivariance is not None
             graph_points = batch.points if graph_host else points
-            positions = graph_points[:, :dimensions]
-            features = graph_points if model.positional_encoding else graph_points[:, dimensions:]
+            features, positions, times = _mesh_features(model, graph_points, np if graph_host else self.xp)
             boundary = batch.boundary[:, None]
             nodes = (np.column_stack((features, boundary)) if graph_host else
                      self.xp.concatenate((features, backend.array(boundary)), axis=1))
-        self.messages = _message_blocks(model, batch, nodes, positions)
-        with_fields = with_input_jets and batch.points.shape[1] > dimensions
-        prescribed = batch.points[:, dimensions:] if host and with_fields else None
-        self.derivatives = _MeshDerivatives(batch, plan, backend, model.stencil_degree, model.stencil_rings,
-                                            prescribed=prescribed)
+        self.messages = _message_blocks(model, batch, nodes, positions, times)
+        with_fields = with_input_jets and batch.points.shape[1] > coordinates
+        prescribed = batch.points[:, coordinates:] if host and with_fields else None
+        if batch.timelines:
+            self.derivatives = _SpaceTimeDerivatives(batch, plan, backend, dimensions, model.stencil_degree,
+                                                    model.stencil_rings, prescribed=prescribed)
+        else:
+            self.derivatives = _MeshDerivatives(batch, plan, backend, model.stencil_degree, model.stencil_rings,
+                                                prescribed=prescribed)
         self.fixed = self.derivatives.fixed if host else (
-            self.derivatives.forward(points[:, dimensions:]) if with_fields else None)
-        value_plan = JetPlan.from_derivatives((), dimensions)
-        self.boundary = (BoundConstraints(model.hard_constraints, points[:, :dimensions], value_plan, backend)
+            self.derivatives.forward(points[:, coordinates:]) if with_fields else None)
+        value_plan = JetPlan.from_derivatives((), coordinates)
+        self.boundary = (BoundConstraints(model.hard_constraints, points[:, :coordinates], value_plan, backend)
                          if model.hard_constraints else None)
         if self.fixed is not None:
             backend.evaluate(self.fixed)
