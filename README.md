@@ -243,6 +243,19 @@ The 3D Metal rerun saved 15.8% warm time. The 2D Metal total-time reduction was 
 
 Dev58 reuses the compiled CUDA Adam executable to read the mesh objective. The public 2D and 3D fits used 30.8% and 28.0% less total time than dev57. All seeds completed the same 1,500 updates, and the maximum absolute relative loss difference across all controls was 0.000472%. Against the fastest compiled JAX control, dev58 saved 3.1% and 6.6% total time and 8.4% and 7.4% warm time. [Both JAX controls, final losses, and per-seed results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/LOSS_RESULTS.md)
 
+### Moving meshes at 1,500 updates
+
+Dev59 fits coupled diffusion and Robin conditions on prescribed moving triangles and tetrahedra. All 42 same-seed pairs met the common loss and independent accuracy checks at exactly 1,500 updates. The largest relative final-loss difference was 0.000511%. Negative values indicate longer time for NeXDE.
+
+| Device | 2D total / warm time saved | 3D total / warm time saved |
+|---|---:|---:|
+| Apple CPU | 27.5% / 33.7% | 62.0% / 67.3% |
+| Linux CPU | 21.1% / 27.9% | 38.3% / 45.7% |
+| Apple Metal | 3.0% / 8.7% | 3.0% / 6.5% |
+| NVIDIA CUDA XLA | 8.5% / 26.7% | 2.4% / −6.7% |
+
+The report includes both NeXDE CPU routes, both compiled CUDA controls, and each method's final loss, held-out error, and memory. [Moving mesh results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/MOVING_RESULTS.md)
+
 ## Use from an LLM or another program
 
 The local MCP server exposes capability discovery, schemas, validation, fitting, and prediction. JSON requests and result fields are shared by Python, CLI, and MCP.

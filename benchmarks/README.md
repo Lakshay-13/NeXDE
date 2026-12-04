@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The installed dev59 moving mesh replay qualified 42 same-seed pairs at exactly 1,500 Adam updates. CPU total time fell 21.1–62.0% against compiled JAX. CUDA saved 26.7% warm time in 2D and used 6.7% more in 3D. The tables retain the Metal and NumPy timings, all final losses, and every field check. [Moving mesh results](graph/temporal/MOVING_RESULTS.md)
+
 The installed dev58 temporal CUDA replay completed 36 fits at exactly 1,500 Adam updates. All 24 pairs passed the final-loss and independent accuracy checks. Reusing compiled Adam to read the objective cut total public Python fit time by 28.0–30.8% from dev57. The timing reductions against the fastest JAX controls remained below 15%. [Both controls, warm and total timing, loss, and memory](graph/temporal/LOSS_RESULTS.md)
 
 The installed dev57 temporal mesh comparison qualified all 24 same-seed pairs at exactly 1,500 Adam updates. The 3D fit used 46.7% less total time on Apple CPU and 24.0% less on Linux CPU. Its Metal warm fit used 16.1% less time against compiled autodiff. [Timings, loss, memory, and misses](graph/temporal/RESULTS.md)

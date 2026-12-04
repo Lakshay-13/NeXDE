@@ -97,6 +97,8 @@ Set `problem.equivariance` to `{"vector_inputs":[["fx","fy"]],"vector_outputs":[
 
 For a mesh trajectory, set `problem.time_axis` to `"t"` and include a strictly increasing `times` array in each mesh sample. Named fields can be shared across frames or carry a leading time dimension. Set a condition's `time` to `"initial"` or `"final"`, with `boundary: null` for all vertices. The tool returns time, vertex, and field axes for each mesh. Run `python examples/temporal_mesh.py --request` for a runnable coupled example. [Time-dependent mesh API](docs/python.md#fit-a-time-dependent-mesh-system)
 
+For prescribed motion, include `frame_vertices` with shape `(frames, vertices, spatial_dimensions)` in each moving sample. Keep cell connectivity and vertex IDs consistent across frames. `D(u,t)` evaluates at a fixed physical location. Run `python examples/moving_mesh.py --request` to generate a coupled moving-mesh request. [Moving mesh API](docs/python.md#fit-on-prescribed-moving-meshes)
+
 ## CLI contract
 
 1. Run `nexde schema` to read the schema and `nexde example inverse` to retrieve a runnable example.

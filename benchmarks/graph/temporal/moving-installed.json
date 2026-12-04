@@ -1,0 +1,825 @@
+{
+  "version": "0.9.4.dev59",
+  "build": {
+    "commit": "5a94b5f69dd9f30048f872fbc68a21271b45e877",
+    "git_tree": "58bd39b4f9b36b4815661f6a2fb89685b1f9cdf5",
+    "source_snapshot_sha256": "9c2e819319ab3bd7ea466c402bc9dd11ae0d353a6b899a020ac4e2efbbb366f2",
+    "distributions": {
+      "nexde-0.9.4.dev59-cp313-cp313-macosx_11_0_arm64.whl": "c0dff8d921f05bcd7f7edabc1e0fd690c481e35b29d8bfb043392de66533b2b2",
+      "nexde-0.9.4.dev59.tar.gz": "50276e9333ca3eee7928f3f2d78a8c378c34092c950bac9d2d9b5d1d52e99fb8",
+      "nexde-0.9.4.dev59-cp312-cp312-linux_x86_64.whl": "28f1d1ce85bddca63de4e04855a7ef9b86ffea17513baf1afc5afbfdfd979638"
+    }
+  },
+  "distribution_check": {
+    "tool": "twine check --strict",
+    "passed": [
+      "nexde-0.9.4.dev59-cp312-cp312-linux_x86_64.whl",
+      "nexde-0.9.4.dev59-cp313-cp313-macosx_11_0_arm64.whl",
+      "nexde-0.9.4.dev59.tar.gz"
+    ]
+  },
+  "tests": {
+    "apple_full": "642 passed, 136 skipped in 247.36s (0:04:07)",
+    "apple_mesh_fourier_and_tools": "90 passed, 5 skipped in 15.19s",
+    "linux_mesh_fourier_and_tools": "92 passed, 3 skipped in 39.55s"
+  },
+  "clean_install": {
+    "apple_source_distribution": {
+      "status": "passed",
+      "install_kind": "source-distribution",
+      "python": "3.11.15",
+      "numpy": "1.26.4",
+      "name": "nexde",
+      "version": "0.9.4.dev59",
+      "legacy_imports": true,
+      "entry_points": {
+        "nexde": "nexde.cli:main",
+        "nexde-mcp": "nexde.mcp_server:main"
+      },
+      "schema_valid": true,
+      "temporal_checkpoint_sha256": "e6fd5db8664f9952149373c77f11d6d79dc79bfedd19a895ba253e956776d4ef",
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          42,
+          30
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.007255725357253187,
+            "relative_l2_error": 0.019205161182028214
+          },
+          "v": {
+            "absolute_field_rms": 0.005386154610474286,
+            "relative_l2_error": 0.012746237645227218
+          }
+        },
+        "relative_l2_error": 0.015941935909344996,
+        "absolute_field_rms": 0.006389687470753961,
+        "target_met": true,
+        "target": 0.1
+      }
+    },
+    "linux_wheel": {
+      "status": "passed",
+      "install_kind": "wheel",
+      "python": "3.12.3",
+      "numpy": "1.26.4",
+      "name": "nexde",
+      "version": "0.9.4.dev59",
+      "legacy_imports": true,
+      "entry_points": {
+        "nexde": "nexde.cli:main",
+        "nexde-mcp": "nexde.mcp_server:main"
+      },
+      "schema_valid": true,
+      "temporal_checkpoint_sha256": "26238b2b6f524a92214fe25e3d9bec0c8b2edb3e52627662f7370e4079be2894",
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          42,
+          30
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.006393232026285786,
+            "relative_l2_error": 0.01692222975559339
+          },
+          "v": {
+            "absolute_field_rms": 0.004811064997662414,
+            "relative_l2_error": 0.011385298459050317
+          }
+        },
+        "relative_l2_error": 0.014115734216016059,
+        "absolute_field_rms": 0.005657727554135967,
+        "target_met": true,
+        "target": 0.1
+      }
+    }
+  },
+  "analytic_device_routes": {
+    "Apple": [
+      {
+        "configuration": "cpu:float64:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.014437113436239171,
+        "held_out_fields": {
+          "u": 0.01567201807202049,
+          "v": 0.013368216720310442
+        },
+        "rigid_motion_max_absolute_error": 3.3306690738754696e-16,
+        "observed_updates": 170,
+        "final_loss": 0.0003682661075206969,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu:float64:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.022082046197342775,
+        "held_out_fields": {
+          "u": 0.023559189427592504,
+          "v": 0.020156680035848844
+        },
+        "rigid_motion_max_absolute_error": 5.551115123125783e-16,
+        "observed_updates": 170,
+        "final_loss": 0.0004348996698282034,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu:float32:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.014127426477341751,
+        "held_out_fields": {
+          "u": 0.01711326232193472,
+          "v": 0.01118132304669429
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 170,
+        "final_loss": 0.0003838354896288365,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu:float32:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.02156051028336729,
+        "held_out_fields": {
+          "u": 0.02431204418759335,
+          "v": 0.017680511075652015
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 170,
+        "final_loss": 0.0005006319843232632,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu-xla:float64:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.01574542640852914,
+        "held_out_fields": {
+          "u": 0.01860459698248859,
+          "v": 0.013015878885491503
+        },
+        "rigid_motion_max_absolute_error": 3.885780586188048e-16,
+        "observed_updates": 170,
+        "final_loss": 0.0003787454705614366,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu-xla:float64:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.024056541652880493,
+        "held_out_fields": {
+          "u": 0.024463456876918564,
+          "v": 0.02355634084487386
+        },
+        "rigid_motion_max_absolute_error": 5.551115123125783e-16,
+        "observed_updates": 170,
+        "final_loss": 0.000423860933233844,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu-xla:float32:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.013944018141755337,
+        "held_out_fields": {
+          "u": 0.017056933272254632,
+          "v": 0.010830353752817557
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 170,
+        "final_loss": 0.00036911232746206224,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu-xla:float32:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.02102693103461275,
+        "held_out_fields": {
+          "u": 0.024199878023840604,
+          "v": 0.01640211877315996
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 170,
+        "final_loss": 0.0004978412762284279,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "metal:float32:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.013545577679210916,
+        "held_out_fields": {
+          "u": 0.017197862918507906,
+          "v": 0.009681405159769323
+        },
+        "rigid_motion_max_absolute_error": 1.7881393432617188e-07,
+        "observed_updates": 170,
+        "final_loss": 0.00035969025338999927,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "metal:float32:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.024830602456215704,
+        "held_out_fields": {
+          "u": 0.025093239690618326,
+          "v": 0.024510046696353753
+        },
+        "rigid_motion_max_absolute_error": 2.384185791015625e-07,
+        "observed_updates": 170,
+        "final_loss": 0.00043362134601920843,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "metal:float32:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.01442650227673666,
+        "held_out_fields": {
+          "u": 0.01791681142371857,
+          "v": 0.010857615661947932
+        },
+        "rigid_motion_max_absolute_error": 1.4901161193847656e-07,
+        "observed_updates": 170,
+        "final_loss": 0.0003491826355457306,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "metal:float32:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.024540860291475026,
+        "held_out_fields": {
+          "u": 0.025040492735817075,
+          "v": 0.02392428857167431
+        },
+        "rigid_motion_max_absolute_error": 2.384185791015625e-07,
+        "observed_updates": 170,
+        "final_loss": 0.000405948085244745,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "mps:float32:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.01373181061006144,
+        "held_out_fields": {
+          "u": 0.01751923711944741,
+          "v": 0.009692872237213464
+        },
+        "rigid_motion_max_absolute_error": 1.1920928955078125e-07,
+        "observed_updates": 170,
+        "final_loss": 0.00034458236768841743,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "mps:float32:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.021708813962254367,
+        "held_out_fields": {
+          "u": 0.024351099866410982,
+          "v": 0.0180129258728245
+        },
+        "rigid_motion_max_absolute_error": 1.7881393432617188e-07,
+        "observed_updates": 170,
+        "final_loss": 0.00037023794720880687,
+        "moving_meshes": 6
+      }
+    ],
+    "Linux": [
+      {
+        "configuration": "cpu:float64:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.013825977912933699,
+        "held_out_fields": {
+          "u": 0.01588350988513996,
+          "v": 0.011928762097711326
+        },
+        "rigid_motion_max_absolute_error": 3.3306690738754696e-16,
+        "observed_updates": 170,
+        "final_loss": 0.0003771608552215884,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu:float64:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.023671428026535806,
+        "held_out_fields": {
+          "u": 0.024237273820200713,
+          "v": 0.022970325108019694
+        },
+        "rigid_motion_max_absolute_error": 5.551115123125783e-16,
+        "observed_updates": 170,
+        "final_loss": 0.00042276825901761054,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu:float32:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.016093900670456053,
+        "held_out_fields": {
+          "u": 0.020192991962137433,
+          "v": 0.01183710335046053
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 170,
+        "final_loss": 0.0004105304251424968,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu:float32:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.02325369562696941,
+        "held_out_fields": {
+          "u": 0.02433769438430436,
+          "v": 0.021874737545423954
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 170,
+        "final_loss": 0.0004047382390126586,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu-xla:float64:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.013448717843614295,
+        "held_out_fields": {
+          "u": 0.015518986787024153,
+          "v": 0.011529560896322422
+        },
+        "rigid_motion_max_absolute_error": 4.440892098500626e-16,
+        "observed_updates": 170,
+        "final_loss": 0.00034271374466905436,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu-xla:float64:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.02490747299446664,
+        "held_out_fields": {
+          "u": 0.025688751451887325,
+          "v": 0.023931124359635122
+        },
+        "rigid_motion_max_absolute_error": 4.440892098500626e-16,
+        "observed_updates": 170,
+        "final_loss": 0.00042570706204267394,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu-xla:float32:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.013974488354356964,
+        "held_out_fields": {
+          "u": 0.015788326651949573,
+          "v": 0.012334259115107417
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 170,
+        "final_loss": 0.00038992834743112326,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cpu-xla:float32:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.026916859250009275,
+        "held_out_fields": {
+          "u": 0.02628073486200665,
+          "v": 0.027664739273349115
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 170,
+        "final_loss": 0.0004510717699304223,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda:float64:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.012943625136585408,
+        "held_out_fields": {
+          "u": 0.015940218208045195,
+          "v": 0.009917255707127882
+        },
+        "rigid_motion_max_absolute_error": 2.7755575615628914e-16,
+        "observed_updates": 170,
+        "final_loss": 0.0003433062816577485,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda:float64:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.02505299777422578,
+        "held_out_fields": {
+          "u": 0.02454475379919849,
+          "v": 0.025652680825467098
+        },
+        "rigid_motion_max_absolute_error": 4.440892098500626e-16,
+        "observed_updates": 170,
+        "final_loss": 0.0004167669881525044,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda:float32:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.013830246734927852,
+        "held_out_fields": {
+          "u": 0.01778245332736654,
+          "v": 0.009560654219178767
+        },
+        "rigid_motion_max_absolute_error": 1.7881393432617188e-07,
+        "observed_updates": 170,
+        "final_loss": 0.00034859267179854214,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda:float32:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.02551159032576359,
+        "held_out_fields": {
+          "u": 0.026996871007423658,
+          "v": 0.02359585903380974
+        },
+        "rigid_motion_max_absolute_error": 1.7881393432617188e-07,
+        "observed_updates": 170,
+        "final_loss": 0.0004484366509132087,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda:float32:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.015345799051058099,
+        "held_out_fields": {
+          "u": 0.01924459641775435,
+          "v": 0.011300161626401914
+        },
+        "rigid_motion_max_absolute_error": 1.7881393432617188e-07,
+        "observed_updates": 170,
+        "final_loss": 0.0003606509417295456,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda:float32:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.023691730946406392,
+        "held_out_fields": {
+          "u": 0.024763289844605643,
+          "v": 0.022330824576442348
+        },
+        "rigid_motion_max_absolute_error": 2.980232238769531e-07,
+        "observed_updates": 170,
+        "final_loss": 0.0004202389973215759,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda-mlx:float32:eager",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.013680555384441396,
+        "held_out_fields": {
+          "u": 0.016956872352481205,
+          "v": 0.010340280176184678
+        },
+        "rigid_motion_max_absolute_error": 2.384185791015625e-07,
+        "observed_updates": 170,
+        "final_loss": 0.00032731005921959877,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda-mlx:float32:eager",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.025598486203630012,
+        "held_out_fields": {
+          "u": 0.026035487595040218,
+          "v": 0.02506120708796436
+        },
+        "rigid_motion_max_absolute_error": 2.384185791015625e-07,
+        "observed_updates": 170,
+        "final_loss": 0.00041069556027650833,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda-mlx:float32:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.014997104690123293,
+        "held_out_fields": {
+          "u": 0.01834893339642933,
+          "v": 0.011643480027923234
+        },
+        "rigid_motion_max_absolute_error": 1.7881393432617188e-07,
+        "observed_updates": 170,
+        "final_loss": 0.0003548649256117642,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda-mlx:float32:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.022935068134712747,
+        "held_out_fields": {
+          "u": 0.02475137994349656,
+          "v": 0.020531396083065718
+        },
+        "rigid_motion_max_absolute_error": 2.384185791015625e-07,
+        "observed_updates": 170,
+        "final_loss": 0.0004063198284711689,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda-xla:float64:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.013406039061734118,
+        "held_out_fields": {
+          "u": 0.015352615331935398,
+          "v": 0.011617832724126365
+        },
+        "rigid_motion_max_absolute_error": 2.220446049250313e-16,
+        "observed_updates": 170,
+        "final_loss": 0.00036773554983322854,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda-xla:float64:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.024292735323562898,
+        "held_out_fields": {
+          "u": 0.024219395001774138,
+          "v": 0.024380909909935734
+        },
+        "rigid_motion_max_absolute_error": 4.440892098500626e-16,
+        "observed_updates": 170,
+        "final_loss": 0.00043133420781171696,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda-xla:float32:compiled",
+        "dimensions": 2,
+        "held_out_relative_l2": 0.015355024304368208,
+        "held_out_fields": {
+          "u": 0.02049878294025372,
+          "v": 0.009399979866910227
+        },
+        "rigid_motion_max_absolute_error": 0.0,
+        "observed_updates": 170,
+        "final_loss": 0.00037359504494816065,
+        "moving_meshes": 6
+      },
+      {
+        "configuration": "cuda-xla:float32:compiled",
+        "dimensions": 3,
+        "held_out_relative_l2": 0.02140039002180182,
+        "held_out_fields": {
+          "u": 0.024578152438141702,
+          "v": 0.016784817068097747
+        },
+        "rigid_motion_max_absolute_error": 2.980232238769531e-07,
+        "observed_updates": 170,
+        "final_loss": 0.0004534601466730237,
+        "moving_meshes": 6
+      }
+    ]
+  },
+  "public_accelerator_cli": {
+    "Apple Metal": {
+      "status": "passed",
+      "device": "metal",
+      "observed_updates": 170,
+      "held_out_relative_l2": 0.014816490559924608,
+      "final_loss": 0.00035077965003438294,
+      "moving_meshes": 6
+    },
+    "NVIDIA CUDA XLA": {
+      "status": "passed",
+      "device": "cuda-xla",
+      "observed_updates": 170,
+      "held_out_relative_l2": 0.0139517194994046,
+      "final_loss": 0.0003519185120239854,
+      "moving_meshes": 6
+    }
+  },
+  "large_derivative_checks": {
+    "Apple Metal": {
+      "status": "passed",
+      "version": "0.9.4.dev59",
+      "route": "metal",
+      "dtype": "float32",
+      "rows": 4914,
+      "max_absolute_errors": {
+        "()": 1.1868437921336294e-07,
+        "(2,)": 3.2316837648149743e-06,
+        "(0, 2)": 0.00012640241476202796
+      }
+    },
+    "NVIDIA CUDA XLA": {
+      "status": "passed",
+      "version": "0.9.4.dev59",
+      "route": "cuda-xla",
+      "dtype": "float32",
+      "rows": 4914,
+      "max_absolute_errors": {
+        "()": 1.1868437921336294e-07,
+        "(2,)": 3.4169921874216413e-06,
+        "(0, 2)": 0.00011245492788458655
+      }
+    }
+  },
+  "serial_and_two_process_fit": {
+    "Apple Metal": {
+      "status": "passed",
+      "device": "metal",
+      "dtype": "float32",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "steps": 30,
+      "max_prediction_delta": 3.5762786865234375e-07
+    },
+    "Linux CPU XLA": {
+      "status": "passed",
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "steps": 30,
+      "max_prediction_delta": 0.0
+    },
+    "NVIDIA CUDA XLA": {
+      "status": "passed",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "steps": 30,
+      "max_prediction_delta": 3.8743019104003906e-07
+    }
+  },
+  "checkpoint_resume": {
+    "Apple": {
+      "status": "passed",
+      "route": "cpu-xla",
+      "dtype": "float64",
+      "graph_levels": 4,
+      "from_version": "0.9.4.dev54",
+      "to_version": "0.9.4.dev59",
+      "saved_updates": 23,
+      "total_updates": 39,
+      "prediction_max_delta_at_load": 0.0,
+      "prediction_max_delta_after_resume": 4.440892098500626e-16,
+      "final_loss_delta": 0.0,
+      "checkpoint_sha256": "46cdb4fd35d12eafb82ca19abde8a814cdcfcdbb94dbd60a75bfa71eed980863"
+    },
+    "Linux": {
+      "status": "passed",
+      "route": "cuda-xla",
+      "dtype": "float32",
+      "graph_levels": 4,
+      "from_version": "0.9.4.dev54",
+      "to_version": "0.9.4.dev59",
+      "saved_updates": 23,
+      "total_updates": 39,
+      "prediction_max_delta_at_load": 1.341104507446289e-07,
+      "prediction_max_delta_after_resume": 1.4901161193847656e-07,
+      "final_loss_delta": 3.725290298461914e-09,
+      "checkpoint_sha256": "9017c6cc95e8c96a21f98730eab95a43d1dfc285fb16eba2e0bfbdd6706776b1"
+    }
+  },
+  "benchmark": {
+    "updates_per_fit": 1500,
+    "frozen_inputs_sha256": {
+      "MOVING_PLAN.md": "cb0b25690ce97596cb833137052a3cb8e8b74bb0019fc96d0cf042fa7056c382",
+      "compare_moving.py": "f511c4a7edc4de12cd207646faa301cedce25e8aee368542856e507612f27623",
+      "moving_plan.json": "c7ab2a6475972d03da1fe99f8ada713e8b82a629fffacea58c372054ed4d7f79",
+      "moving_mesh.py": "770de969a63371895f9eabd6e3b88d08a26e75ae7736f93ba97e66354985bbab",
+      "equivariant_mesh.py": "9a9fb875607d47be657e69bee0c8051776d37d2660a2af11f3ba5ccdcaccdfa0",
+      "mesh_operator.py": "d90afa74eaa8d439c6ee16074c8c489648e278c27bbb10393bdfd5068a881032",
+      "compare_nexde.py": "8ad0d62023b1bbc69be14ca07e77b99427aca37d5a4777da8eb8d27031d6196a",
+      "matched_targets.py": "831de7d9d8292401565174bba1b26e83cfe8a140dff51df9ad8e0bc7e290f653"
+    },
+    "panels": {
+      "Apple CPU": {
+        "fits": 18,
+        "qualified_pairs": 12,
+        "raw_records": "apple-cpu-moving.jsonl",
+        "raw_sha256": "982982857496e0f050c638f233584ccbe7150b8de7eac2a1e7d65afa5a30bf3c",
+        "versions": {
+          "nexde": "0.9.4.dev59",
+          "numpy": "2.5.5",
+          "jax": "0.10.2",
+          "jaxlib": "0.10.2",
+          "mlx": "0.32.5",
+          "jax-cuda12-plugin": null,
+          "jax-cuda13-plugin": null
+        },
+        "wheel": "nexde-0.9.4.dev59-cp313-cp313-macosx_11_0_arm64.whl",
+        "machine": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "gpu": null,
+        "largest_relative_loss_delta": 2.2093438190040615e-14,
+        "paired_timing_ratios": {
+          "moving-2d": {
+            "total_ratio": 0.7249747952307625,
+            "warm_ratio": 0.6630503927035476,
+            "target_ratio": 0.5935947782012273
+          },
+          "moving-3d": {
+            "total_ratio": 0.37993010330073024,
+            "warm_ratio": 0.3274242578149077,
+            "target_ratio": 0.5458141845963891
+          }
+        }
+      },
+      "Linux CPU": {
+        "fits": 18,
+        "qualified_pairs": 12,
+        "raw_records": "linux-cpu-moving.jsonl",
+        "raw_sha256": "4a38c4e4545d1bd4490319e284daf9db1d064e8bb44b2177d56e2539d89540cc",
+        "versions": {
+          "nexde": "0.9.4.dev59",
+          "numpy": "2.4.6",
+          "jax": "0.10.2",
+          "jaxlib": "0.10.2",
+          "mlx": "0.32.5",
+          "jax-cuda12-plugin": "0.10.2",
+          "jax-cuda13-plugin": null
+        },
+        "wheel": "nexde-0.9.4.dev59-cp312-cp312-linux_x86_64.whl",
+        "machine": "Linux-6.17.0-14-generic-x86_64-with-glibc2.39",
+        "gpu": null,
+        "largest_relative_loss_delta": 1.6986412276764895e-14,
+        "paired_timing_ratios": {
+          "moving-2d": {
+            "total_ratio": 0.7888490740093113,
+            "warm_ratio": 0.7208755453042015,
+            "target_ratio": 0.554499732810501
+          },
+          "moving-3d": {
+            "total_ratio": 0.6174300893273355,
+            "warm_ratio": 0.5426711314501723,
+            "target_ratio": 0.7654536653178399
+          }
+        }
+      },
+      "Apple Metal": {
+        "fits": 12,
+        "qualified_pairs": 6,
+        "raw_records": "apple-metal-moving.jsonl",
+        "raw_sha256": "091735dfc2fd08b25a8771a352b1d0f97225ccd011d9b2afcf696ed8746a708e",
+        "versions": {
+          "nexde": "0.9.4.dev59",
+          "numpy": "2.5.5",
+          "jax": "0.10.2",
+          "jaxlib": "0.10.2",
+          "mlx": "0.32.5",
+          "jax-cuda12-plugin": null,
+          "jax-cuda13-plugin": null
+        },
+        "wheel": "nexde-0.9.4.dev59-cp313-cp313-macosx_11_0_arm64.whl",
+        "machine": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "gpu": null,
+        "largest_relative_loss_delta": 3.7079039920673296e-06,
+        "paired_timing_ratios": {
+          "moving-2d": {
+            "total_ratio": 0.9699292797885172,
+            "warm_ratio": 0.9129264660512768,
+            "target_ratio": 0.9992021012986567
+          },
+          "moving-3d": {
+            "total_ratio": 0.9698967342784249,
+            "warm_ratio": 0.9347885763118915,
+            "target_ratio": 1.007130410711808
+          }
+        }
+      },
+      "NVIDIA CUDA": {
+        "fits": 18,
+        "qualified_pairs": 12,
+        "raw_records": "nvidia-cuda-moving.jsonl",
+        "raw_sha256": "ccc6324f9d8f3287dc37e7d8b94c0c16fdaea09cfa183fefda2231325ec9740f",
+        "versions": {
+          "nexde": "0.9.4.dev59",
+          "numpy": "2.4.6",
+          "jax": "0.10.2",
+          "jaxlib": "0.10.2",
+          "mlx": "0.32.5",
+          "jax-cuda12-plugin": "0.10.2",
+          "jax-cuda13-plugin": null
+        },
+        "wheel": "nexde-0.9.4.dev59-cp312-cp312-linux_x86_64.whl",
+        "machine": "Linux-6.17.0-14-generic-x86_64-with-glibc2.39",
+        "gpu": "NVIDIA RTX PRO 5000 Blackwell, 580.95.05, 48935 MiB",
+        "largest_relative_loss_delta": 5.106784648489793e-06,
+        "paired_timing_ratios": {
+          "moving-2d": {
+            "total_ratio": 0.9151723668472579,
+            "warm_ratio": 0.7328468455651428,
+            "target_ratio": 0.9432162755883979
+          },
+          "moving-3d": {
+            "total_ratio": 0.9763033338630821,
+            "warm_ratio": 1.0666305342518718,
+            "target_ratio": 0.9831078004519419
+          }
+        }
+      }
+    }
+  }
+}
