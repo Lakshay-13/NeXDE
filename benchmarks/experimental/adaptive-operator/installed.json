@@ -1,0 +1,222 @@
+{
+  "sources": {
+    "0.9.4.dev50": {
+      "commit": "5be3da797b8f689b9704af9f99d7369a3a072431",
+      "git_tree": "20ec70ac1204d561f69ccca03cf615a6c8efff98",
+      "source_archive_sha256": "db1fda36ce9a800ad20fa5c1092b304980e73f4c41051150039db3355611eec6",
+      "distributions_sha256": {
+        "nexde-0.9.4.dev50-cp312-cp312-linux_x86_64.whl": "a576bf89fcf176b7b49d605cd27d810169c57f4192f22c60e582f8291b37bc81",
+        "nexde-0.9.4.dev50-cp313-cp313-macosx_11_0_arm64.whl": "efc77f18a13166d7cff82d4661cbea8acadec91436a629ed32944d63b3a7ef82",
+        "nexde-0.9.4.dev50.tar.gz": "09d7939670f0cdb69201a45b7f6e9402fb911fbe00fc7a2b3e46a513a507aac6"
+      }
+    },
+    "0.9.4.dev51": {
+      "commit": "fc147040bbbe121582815066fe69e61368ffaf90",
+      "git_tree": "b2b0f484460d57852ef7794087d9738ae49b159d",
+      "source_archive_sha256": "b5d51fdb1e1095f9c0de0c273d94a4b7adfce6366e30f81e0136f2d2df333551",
+      "distributions_sha256": {
+        "nexde-0.9.4.dev51-cp313-cp313-macosx_11_0_arm64.whl": "33f971b8899507a31ed536e24f7244fa86fa5d39c925cce941534af6c7001aa1",
+        "nexde-0.9.4.dev51.tar.gz": "cdc8f3b43a7105366a27f2cdc3a861db098a201c547058fe264e088c88960c95"
+      }
+    },
+    "0.9.4.dev52": {
+      "commit": "92208b07b38f201596afc910ddb884a758c6e0f2",
+      "git_tree": "67ec6ca8a6836bbda3162b6096e5da8075ade4d6",
+      "source_archive_sha256": "f1972398bfc76c377fa14efbedcb92587349655c38e5b4a5623730edbab731a7",
+      "distributions_sha256": {
+        "nexde-0.9.4.dev52-cp312-cp312-linux_x86_64.whl": "444905f964c7030870f6f29aaae6597dfc928d360d47d4336d245d4cd5800e52",
+        "nexde-0.9.4.dev52-cp313-cp313-macosx_11_0_arm64.whl": "4ca437dccdde25608c75dca7b0a40a503669d520f83c5d41f96323485dfee65d",
+        "nexde-0.9.4.dev52.tar.gz": "0155f3f38038b251035613e33982ffbcf3590c7d4944a3d135dee82746594083"
+      }
+    }
+  },
+  "dev52_installed": {
+    "apple_tests": {
+      "passed": 595,
+      "skipped": 127
+    },
+    "linux_focused_tests": {
+      "passed": 83,
+      "skipped": 10
+    },
+    "apple_routes": {
+      "package": "0.9.4.dev52",
+      "routes": [
+        {
+          "device": "cpu",
+          "dtype": "float64",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.002448527727290067,
+            0.00446250376429297,
+            0.0001449820645897105,
+            0.0018838985072533684
+          ],
+          "final_training_loss": 0.0002238555266169607,
+          "activation_scales": {
+            "trunk": [
+              1.1348745450628683,
+              1.1242898024038412
+            ],
+            "branches": [
+              [
+                1.0517660027274573
+              ],
+              [
+                1.0442643488885672
+              ]
+            ]
+          }
+        },
+        {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.002448527727289766,
+            0.0044625037642931084,
+            0.00014498206458972234,
+            0.0018838985072534315
+          ],
+          "final_training_loss": 0.00022385552661696178,
+          "activation_scales": {
+            "trunk": [
+              1.134874545062868,
+              1.1242898024038392
+            ],
+            "branches": [
+              [
+                1.0517660027274576
+              ],
+              [
+                1.0442643488885681
+              ]
+            ]
+          }
+        },
+        {
+          "device": "metal",
+          "dtype": "float32",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.0024482087547349203,
+            0.004462615617426571,
+            0.00014496847163343008,
+            0.0018836319905466466
+          ],
+          "final_training_loss": 0.00022385572083294392,
+          "activation_scales": {
+            "trunk": [
+              1.1348786354064941,
+              1.1242974996566772
+            ],
+            "branches": [
+              [
+                1.0517607927322388
+              ],
+              [
+                1.0442596673965454
+              ]
+            ]
+          }
+        },
+        {
+          "device": "mps",
+          "dtype": "float32",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.0024485351013799,
+            0.004462444989245671,
+            0.0001449701057322766,
+            0.0018836641309906087
+          ],
+          "final_training_loss": 0.0002238552551716566,
+          "activation_scales": {
+            "trunk": [
+              1.1348782777786255,
+              1.124297857284546
+            ],
+            "branches": [
+              [
+                1.0517604351043701
+              ],
+              [
+                1.0442595481872559
+              ]
+            ]
+          }
+        }
+      ],
+      "repeats": [
+        {
+          "device": "cpu",
+          "dtype": "float64",
+          "workers": 2,
+          "seeds": [
+            187,
+            197
+          ],
+          "updates": [
+            10,
+            10
+          ],
+          "prediction_max_abs_difference": 0.0,
+          "loss_max_abs_difference": 0.0
+        },
+        {
+          "device": "metal",
+          "dtype": "float32",
+          "workers": 2,
+          "seeds": [
+            187,
+            197
+          ],
+          "updates": [
+            10,
+            10
+          ],
+          "prediction_max_abs_difference": 0.0,
+          "loss_max_abs_difference": 0.0
+        }
+      ]
+    },
+    "legacy_checkpoints": {
+      "wheel_sha256": "4ca437dccdde25608c75dca7b0a40a503669d520f83c5d41f96323485dfee65d",
+      "nexde": "0.9.4.dev52",
+      "status": "passed",
+      "weights_from": "pinnrun 0.1.6",
+      "weight_rows": 33,
+      "weight_max_delta": 0.0,
+      "optimizer_from": "pinnfit 0.6.0",
+      "optimizer_iterations": 24,
+      "resumed_rows": 29,
+      "resumed_max_delta": 0.0
+    },
+    "unscaled_dev49_operator": {
+      "from": "0.9.4.dev49",
+      "to": "0.9.4.dev52",
+      "rows": 2,
+      "updates": 28,
+      "direct_prediction_max_abs_difference": 0.0,
+      "resume_max_abs_difference": 0.0
+    },
+    "clean_source_distribution": {
+      "name": "nexde",
+      "entry_points": [
+        "nexde",
+        "nexde-mcp"
+      ],
+      "updates": 1500,
+      "worst_heldout_l2": 0.005667960589457215,
+      "training_loss": 6.971654607422526e-05
+    },
+    "twine_strict": "passed"
+  },
+  "public_install": {
+    "index": "https://pypi.org/simple",
+    "name": "nexde",
+    "version": "0.9.3",
+    "device": "cpu",
+    "poisson_update_count": 3
+  }
+}
