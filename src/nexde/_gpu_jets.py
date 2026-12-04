@@ -1,6 +1,7 @@
 """GPU kernels for tanh coordinate derivatives and their transpose."""
 
 from functools import lru_cache
+from hashlib import sha256
 from importlib.resources import files
 
 
@@ -216,19 +217,18 @@ def _univariate_source(platform, order, *, precompiled=False):
     return "\n".join(forward), "\n".join(reverse)
 
 
-def _precompiled_activation(mx, stencil):
+def _precompiled_cuda_kernels(mx, names, *, shared_image=False):
     launch = getattr(mx.fast, "precompiled_cuda_kernel", None)
     if launch is None:
         return None
     data = files(__package__).joinpath("data", "cuda_jets")
-    names = tuple(f"nexde_cuda_{action}_{stencil}" for action in ("forward", "pullback"))
-    paths = tuple(data.joinpath(f"{name}.ptx") for name in names)
-    if not all(path.is_file() for path in paths):
+    images = (names[0],) * len(names) if shared_image else names
+    paths = {name: data.joinpath(f"{name}.ptx") for name in images}
+    if not all(path.is_file() for path in paths.values()):
         return None
+    programs = {name: path.read_bytes() + b"\0" for name, path in paths.items()}
 
-    def bind(name, path):
-        program = path.read_bytes() + b"\0"
-
+    def bind(name, program):
         def kernel(*, inputs, **arguments):
             points, width = inputs[0].shape[1:]
             return launch(name=name, compiled_source=program, inputs=inputs, scalars=(width, points * width),
@@ -236,7 +236,23 @@ def _precompiled_activation(mx, stencil):
 
         return kernel
 
-    return _GPUActivation(*(bind(name, path) for name, path in zip(names, paths)))
+    return tuple(bind(name, programs[image]) for name, image in zip(names, images, strict=True))
+
+
+def _precompiled_activation(mx, stencil):
+    names = tuple(f"nexde_cuda_{action}_{stencil}" for action in ("forward", "pullback"))
+    kernels = _precompiled_cuda_kernels(mx, names)
+    return None if kernels is None else _GPUActivation(*kernels)
+
+
+@lru_cache(maxsize=32)
+def eager_cuda_activation(mx, plan):
+    # The layout encodes the recurrence independently of the coordinate names.
+    layout = plan.first_count, plan.pairs, plan.products, plan.chain, plan.last_slope
+    tag = sha256(repr(layout).encode()).hexdigest()[:16]
+    names = tuple(f"nexde_ordered_{action}_{tag}" for action in ("forward", "pullback"))
+    kernels = _precompiled_cuda_kernels(mx, names, shared_image=True)
+    return None if kernels is None else _GPUActivationWithPrimal(mx, *kernels)
 
 
 @lru_cache(maxsize=32)

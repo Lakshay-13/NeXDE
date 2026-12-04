@@ -15,7 +15,7 @@ from ._checkpoint import encode_npz, objective_signature, read_spec, save_npz
 from ._dgm import DGMJets
 from ._fourier import FourierJets, GridLayout, grid_plan
 from ._fractional_affine import compact as compact_fractional
-from ._gpu_jets import eager_metal_activation, gpu_activation
+from ._gpu_jets import eager_cuda_activation, eager_metal_activation, gpu_activation
 from ._lbfgs import LBFGS
 from ._meshgraph import MeshJets
 from ._multifidelity import MultiFidelityJets
@@ -986,7 +986,7 @@ def _group_points(terms, backend):
 
 class _TermGroup:
     def __init__(self, plan, terms, backend, *, kernel_platform=None, operator=None, shared_points=False,
-                 bound_operator=None, activations=(), eager_metal=False):
+                 bound_operator=None, activations=(), eager_platform=None):
         self.plan = plan
         self.terms = tuple(terms)
         self.xp = backend.xp
@@ -1000,7 +1000,9 @@ class _TermGroup:
         self.accelerator = None
         if operator is None and "tanh" in activations and 1 < len(plan.keys) <= 16:
             # Amortize the eager shader startup on second- and higher-order plans.
-            if eager_metal and 2 <= len(plan.keys[-1]) <= 4:
+            if eager_platform == "cuda":
+                self.accelerator = eager_cuda_activation(self.xp, plan)
+            elif eager_platform == "metal" and 2 <= len(plan.keys[-1]) <= 4:
                 self.accelerator = eager_metal_activation(self.xp, plan)
             elif kernel_platform and (not plan.chain or plan.univariate_order):
                 self.accelerator = gpu_activation(self.xp, kernel_platform, plan.first_count, plan.pairs,
@@ -1360,8 +1362,8 @@ class Trainer:
         kernel = self.backend.gpu_kernel if self.compiled and self.model._has_hidden else None
         operator = self.model if isinstance(self.model, (DeepONet, MultiFidelity, DeepGalerkin)) else None
         activations = self.model.activations if operator is None else ()
-        eager_metal = (not self.compiled and self.backend.gpu_kernel == "metal" and type(self.model) is MLP
-                       and self.optimizer == "adam")
+        eager_platform = (self.backend.gpu_kernel if not self.compiled and type(self.model) is MLP
+                          and self.optimizer == "adam" else None)
         bind_mse = None
         if (self.optimizer == "adam" and type(self.model) is MLP
                 and not self.model.coefficient_names and not self._dynamic_weights):
@@ -1396,7 +1398,7 @@ class Trainer:
                     group = _SharedFidelityGroup(plan, prepared, self.model, kernel)
                 else:
                     group = _TermGroup(plan, prepared, self.backend, kernel_platform=kernel, operator=operator,
-                                       activations=activations, eager_metal=eager_metal)
+                                       activations=activations, eager_platform=eager_platform)
                     if bind_mse is not None:
                         group.affine_mse = bind_mse(group.terms, group.ranges, self.backend)
                 groups.append(group)

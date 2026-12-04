@@ -277,7 +277,7 @@ nexde demo poisson --device metal --no-compile
 
 ## Choose CUDA compilation
 
-The `cuda-mlx` device uses MLX graph compilation by default. A dense fit with `compile=False` differentiates the model through eager MLX array operations and uses the packaged CUDA kernel for eligible affine residuals. The CLI uses the same option through `--no-compile`.
+The `cuda-mlx` device uses MLX graph compilation by default. With `compile=False`, a dense tanh Adam fit uses the preview wheel's precompiled CUDA stencils for supported coordinate derivative patterns and eager array operations for other patterns. The stencils preserve eager float32 operation order. Eligible affine residuals also use a packaged kernel. The CLI uses the same option through `--no-compile`. [CUDA timing and same-seed loss checks](../benchmarks/experimental/eager-derivatives/README.md)
 
 ```python
 from nexde import example, solve

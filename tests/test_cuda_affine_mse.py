@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from nexde import HardConstraint, MLP, Term, Trainer, coordinate, device_info, example, field, solve
+from nexde._gpu_jets import eager_cuda_activation
 
 
 @pytest.mark.parametrize("compiled", [True, False])
@@ -66,7 +67,9 @@ def test_cuda_eager_affine_residual_reuses_packaged_kernel_and_resumes(tmp_path,
     monkeypatch.setattr(model.backend.xp.fast, "cuda_kernel", unexpected_compile)
     monkeypatch.setattr(model.backend.xp, "compile", unexpected_compile)
     trainer = Trainer(model, terms, compile=False)
-    assert all(group.accelerator is None for group in trainer.groups)
+    assert trainer.groups[0].accelerator is not None
+    assert all(group.accelerator is eager_cuda_activation(model.backend.xp, group.plan)
+               for group in trainer.groups)
     assert all(group.affine_mse is not None for group in trainer.groups)
     trainer.fit(9, record_every=9)
     checkpoint = tmp_path / "cuda-eager.npz"
@@ -91,3 +94,26 @@ def test_cuda_eager_poisson_retains_accuracy_at_the_public_budget(monkeypatch):
     assert result.report["validation"]["target_met"]
     np.testing.assert_allclose(result.report["validation"]["relative_l2_error"],
                                reference.report["validation"]["relative_l2_error"], rtol=.05, atol=2e-4)
+
+
+def test_cuda_eager_ordered_beam_reproduces_the_array_adam_state(monkeypatch):
+    if not device_info("cuda-mlx")["available"]:
+        pytest.skip("requires the MLX CUDA runtime and GPU")
+
+    options = {"device": "cuda-mlx", "compile": False, "seed": 81, "steps": 30, "optimizer": "adam"}
+    problem = example("beam")
+    with monkeypatch.context() as ordinary:
+        ordinary.setattr("nexde.solver.eager_cuda_activation", lambda *_: None)
+        reference = solve(problem, **options)
+    actual = solve(problem, **options)
+    assert actual.report["device"] == "cuda-mlx"
+    assert actual.report["iterations"] == reference.report["iterations"] == options["steps"]
+    assert any(group.accelerator is not None and len(group.plan.keys[-1]) == 4 for group in actual.trainer.groups)
+    assert actual.report["final_training_loss"] == reference.report["final_training_loss"]
+    assert actual.report["validation"] == reference.report["validation"]
+    with actual.model.backend.scope():
+        for name in ("m", "v"):
+            for left, right in zip(getattr(actual.trainer, name), getattr(reference.trainer, name), strict=True):
+                np.testing.assert_array_equal(actual.model.backend.host(left), reference.model.backend.host(right))
+    for left, right in zip(actual.model.host_parameters(), reference.model.host_parameters(), strict=True):
+        np.testing.assert_array_equal(left, right)

@@ -1,0 +1,2 @@
+# Preserve verified NVRTC output bytes, including its final blank line.
+src/nexde/data/cuda_jets/nexde_ordered_forward_*.ptx -text whitespace=-blank-at-eof

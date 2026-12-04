@@ -1,0 +1,57 @@
+--- a/benchmarks/experimental/eager-derivatives/cuda_timing.py
++++ b/benchmarks/experimental/eager-derivatives/cuda_timing.py
+@@ -5 +4,0 @@
+-from importlib.resources import files
+@@ -33 +32 @@
+-    import nexde.solver as solver
++    from nexde.solver import _TermGroup
+@@ -35,2 +34 @@
+-    installed = os.environ["NEXDE_ORDERED_MODE"] == "installed"
+-    ptx = None if installed else Path(os.environ["NEXDE_ORDERED_PTX"])
++    ptx = Path(os.environ["NEXDE_ORDERED_PTX"])
+@@ -46 +43,0 @@
+-        loader = getattr(solver, "eager_cuda_activation", None)
+@@ -52,2 +48,0 @@
+-        if installed and method == "public-eager":
+-            solver.eager_cuda_activation = lambda *_: None
+@@ -58,2 +52,0 @@
+-            if installed:
+-                solver.eager_cuda_activation = loader
+@@ -62,8 +55,2 @@
+-        if installed:
+-            count = sum(group.accelerator is not None for group in fit.trainer.groups
+-                        if isinstance(group, solver._TermGroup))
+-            if bool(count) != (method == "ordered-eager"):
+-                raise RuntimeError("unexpected packaged CUDA stencil selection")
+-        else:
+-            count = 0
+-        if not installed and method == "ordered-eager":
++        count = 0
++        if method == "ordered-eager":
+@@ -71 +58 @@
+-                if type(group) is not solver._TermGroup or len(group.plan.keys) < 2:
++                if type(group) is not _TermGroup or len(group.plan.keys) < 2:
+@@ -101,5 +88 @@
+-    seeds = tuple(cfg["seeds"]) if args.frozen_seeds else SEEDS
+-    ptx = files("nexde").joinpath("data", "cuda_jets") if args.installed else args.ptx.resolve()
+-    mode = "installed" if args.installed else "prototype"
+-    matched.emit({"kind":"metadata", "cases":CASES, "seeds":seeds, "methods":METHODS, "device":"cuda",
+-                  "mode":mode, "wheel":args.wheel.name,
++    matched.emit({"kind":"metadata", "cases":CASES, "seeds":SEEDS, "methods":METHODS, "device":"cuda",
+@@ -107 +90 @@
+-                  "stencil_compilation_sha256":_check_files(ptx, args.compile_report),
++                  "stencil_compilation_sha256":_check_files(args.ptx, args.compile_report),
+@@ -111,3 +94 @@
+-    os.environ["NEXDE_ORDERED_MODE"] = mode
+-    if not args.installed:
+-        os.environ["NEXDE_ORDERED_PTX"] = str(ptx)
++    os.environ["NEXDE_ORDERED_PTX"] = str(args.ptx.resolve())
+@@ -117 +98 @@
+-        for j, seed in enumerate(seeds):
++        for j, seed in enumerate(SEEDS):
+@@ -151,4 +132 @@
+-    source = parser.add_mutually_exclusive_group(required=True)
+-    source.add_argument("--ptx", type=Path)
+-    source.add_argument("--installed", action="store_true")
+-    parser.add_argument("--frozen-seeds", action="store_true")
++    parser.add_argument("--ptx", type=Path, required=True)

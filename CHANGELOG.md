@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev30
+
+- Use packaged CUDA stencils to evaluate and backpropagate common coordinate derivatives in eager tanh Adam fits. Preserve float32 operation order and use the array implementation for other derivative layouts.
+
 ## 0.9.4.dev29
 
 - Integrate pointwise residuals on affine moving domains with fixed or adaptive quadrature. Use physical volume weights through time and sample fixed-time sections for initial or terminal conditions. [Moving heat example](examples/moving_quadrature.py)

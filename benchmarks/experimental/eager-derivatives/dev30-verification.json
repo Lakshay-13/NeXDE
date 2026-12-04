@@ -1,0 +1,65 @@
+{
+  "version": "0.9.4.dev30",
+  "artifacts_sha256": {
+    "nexde-0.9.4.dev30-cp312-cp312-linux_x86_64.whl": "e0699151be0aed7ec133d182d1d560c1ec55d94fcbcae25f4692af20f68a4372",
+    "nexde-0.9.4.dev30-cp313-cp313-macosx_11_0_arm64.whl": "8a1071b767b1e6dc44e29a41b726b6d67b3eed6552eff6346d24a3ee451d0703",
+    "nexde-0.9.4.dev30.tar.gz": "89d0db8a3faf53e47a9d717aa43fc350d83f0fe9fac13a08d5b6fbd70c2006a7"
+  },
+  "test_fixture_updates": [
+    "Select Adam in the fourth-order beam regression",
+    "Disable both eager stencil loaders in the array reference",
+    "Count derivative launches separately from affine residuals"
+  ],
+  "source_verification": {
+    "runtime_unchanged_after_fixture_fix": true,
+    "cpu_demo_relative_l2": 0.0
+  },
+  "apple": {
+    "pytest": {
+      "passed": 474,
+      "skipped": 110,
+      "duration_s": 156.79
+    },
+    "metal_demo_relative_l2": 3.3856052182392854e-08,
+    "migration": {
+      "wheel_sha256": "8a1071b767b1e6dc44e29a41b726b6d67b3eed6552eff6346d24a3ee451d0703",
+      "nexde": "0.9.4.dev30",
+      "status": "passed",
+      "weights_from": "pinnrun 0.1.6",
+      "weight_rows": 33,
+      "weight_max_delta": 0.0,
+      "optimizer_from": "pinnfit 0.6.0",
+      "optimizer_iterations": 24,
+      "resumed_rows": 29,
+      "resumed_max_delta": 0.0
+    }
+  },
+  "linux": {
+    "pytest": {
+      "passed": 510,
+      "skipped": 74,
+      "duration_s": 404.74
+    },
+    "focused_pytest": {
+      "passed": 23,
+      "skipped": 2,
+      "duration_s": 15.19
+    },
+    "cuda_mlx_demo_relative_l2": 2.332263701188843e-08,
+    "eager_cuda_cli": {
+      "device": "cuda-mlx",
+      "iterations": 1500,
+      "final_training_loss": 0.0008263476775027812
+    },
+    "corrected_stencil_recheck": {
+      "passed": 5,
+      "skipped": 1
+    },
+    "eager_cuda_cli_relative_l2": 0.00023801308839464604,
+    "speed_trials_sha256": "a0cdc66ff6933041e38ff4f280ade66c690677a155e557ff25ae72baf1eb9c81",
+    "device": "NVIDIA RTX PRO 5000 Blackwell, 580.95.05",
+    "observed_updates": 1500,
+    "exact_paired_runs": 12,
+    "measured_trials": 36
+  }
+}

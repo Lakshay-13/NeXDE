@@ -245,7 +245,9 @@ def test_cuda_shipped_kernels_match_host_loss_and_pullback(monkeypatch, dimensio
     observed = set()
 
     def capture(**arguments):
-        observed.add(arguments["name"])
+        name = arguments["name"]
+        if name.startswith(("nexde_cuda_forward_", "nexde_cuda_pullback_")):
+            observed.add(name)
         return launch(**arguments)
 
     monkeypatch.setattr(mx.fast, "precompiled_cuda_kernel", capture)
@@ -261,7 +263,8 @@ def test_cuda_shipped_kernels_match_host_loss_and_pullback(monkeypatch, dimensio
         reference, pullback = expected.loss_and_gradient()
         loss, gradient = candidate.loss_and_gradient()
         assert len(observed) == 2
-        assert {name.split("_")[2] for name in observed} == {"forward", "pullback"}
+        assert {name.split("_", 3)[2] for name in observed} == {"forward", "pullback"}
+        assert len({name.split("_", 3)[3] for name in observed}) == 1
         assert loss == pytest.approx(reference, rel=5e-6)
         for actual, answer in zip(gradient, pullback):
             np.testing.assert_allclose(actual, answer, atol=3e-6, rtol=3e-5)

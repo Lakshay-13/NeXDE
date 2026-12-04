@@ -100,7 +100,7 @@ Run `nexde device-info --device metal` to check a route. An explicit GPU request
 
 With MLX 0.32.5 and later, NeXDE uses full float32 matrix multiplication within each fit and prediction. For older MLX versions on Metal, launch Python with `MLX_ENABLE_TF32=0` to request the same precision. [MLX numerical precision](https://ml-explore.github.io/mlx/build/html/usage/precision.html)
 
-On `cuda-mlx`, pass `compile=False` in Python or `--no-compile` on the CLI to skip graph compilation. Dense fits differentiate the network through MLX array operations and can use the wheel's packaged CUDA affine-residual kernel. [Python example](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#choose-cuda-compilation)
+On `cuda-mlx`, pass `compile=False` in Python or `--no-compile` on the CLI to skip graph compilation. The preview wheel packages CUDA kernels for common tanh derivative patterns and fixed affine residuals on this route. The derivative kernels preserve the eager solver's float32 operation order. [Python example](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#choose-cuda-compilation)
 
 ## What makes it fast
 
@@ -201,6 +201,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev30 preview** uses precompiled, operation-ordered CUDA derivative kernels in eager tanh Adam fits. [Paired CUDA results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/eager-derivatives/README.md)
 - **0.9.4.dev29 preview** adds fixed and adaptive physical volume quadrature on affine moving domains. Run `nexde demo moving-quadrature` to fit a forced heat equation on an expanding interval. [Python example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/moving_quadrature.py)
 - **0.9.4.dev28 preview** reuses the fixed affine residual plan in CPU Adam fits. The installed benchmark reports time, final loss, and held-out error at the same 1,500 updates. [CPU replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/cpu-affine-mse/README.md)
 - **0.9.4.dev27 preview** combines readout optimization with adaptive sampling, quadrature, and loss weighting. Run `nexde demo adaptive-readout` to fit a localized annulus problem. [Runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/adaptive_readout.py)

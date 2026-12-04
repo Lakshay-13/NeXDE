@@ -545,6 +545,7 @@ def test_gpu_kernel_fusion_matches_eager_for_distinct_stencils(device, monkeypat
     with monkeypatch.context() as unfused:
         unfused.setattr("nexde._cuda_affine_mse.bind_affine_mse", lambda *args: None)
         unfused.setattr("nexde.solver.eager_metal_activation", lambda *args: None)
+        unfused.setattr("nexde.solver.eager_cuda_activation", lambda *args: None)
         eager = Trainer(model, terms, compile=False)
     assert [g.accelerator is not None for g in fused.groups] == [True, True, True, False]
     assert all(g.accelerator is None for g in eager.groups)

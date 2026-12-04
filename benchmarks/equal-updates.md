@@ -18,6 +18,10 @@ The current scorer gives the two staged inverse fits in dev12 a target-time resu
 
 The dev22 CUDA follow-up replayed both inverse problems using 1,500 Adam iterations and three paired seeds per problem. Eager NeXDE used 34.0% less fresh time than compiled JAX jet AD and took 22.32 times the warm fit time. Final common loss was within 0.34% for every eager pair. [CUDA inverse times and losses](experimental/cuda-affine-mse/eager-dev22-inverse-adam.md)
 
+On the dev28 CUDA heat and inverse replay, both NeXDE routes and PINNx reported 1,500 completed updates. NeXDE MLX took 1.81 and 4.66 times PINNx’s warm fit time on heat and inverse diffusion respectively. The per-seed paired loss and independent field and coefficient gates passed on both cases against PINNx. [Installed wheel results](cuda-dev28/README.md)
+
+The installed dev30 CUDA stencil replay records 1,500 optimizer updates on every arm. Across 12 same-seed pairs, the packaged stencils reduced warm time by 38.7% against the eager array route at identical loss. Compiled JAX led the warm clock, and its final losses were within 1.88% of the ordered CUDA route. [Installed stencil comparisons](experimental/eager-derivatives/cuda-installed.md)
+
 ## Reproduce
 
 ```sh
