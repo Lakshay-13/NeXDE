@@ -1,0 +1,2602 @@
+{
+  "device": "metal",
+  "summary": {
+    "fixed_total": {
+      "qualified": 39,
+      "planned": 39,
+      "median_ratio": 0.7524872025725317,
+      "upper_ratio": 0.852290256670615,
+      "passes_15_percent": false
+    },
+    "warm": {
+      "qualified": 39,
+      "planned": 39,
+      "median_ratio": 0.6200087712004295,
+      "upper_ratio": 0.6232079969576619,
+      "passes_15_percent": true
+    },
+    "target": {
+      "qualified": 39,
+      "planned": 39,
+      "median_ratio": 0.9416029515747154,
+      "upper_ratio": 1.0392568677151053,
+      "passes_15_percent": false
+    }
+  },
+  "pairs": [
+    {
+      "case": "poisson1d",
+      "seed": 80311,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.8268031539400517,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.00024375278735533357,
+        "comparator_loss": 0.0002428003936074674,
+        "field_l2": [
+          5.29714480400462e-05,
+          5.296897271649423e-05
+        ],
+        "host_peak_bytes": [
+          75497472,
+          76218368
+        ],
+        "device_peak_bytes": [
+          49505488,
+          69552668
+        ]
+      },
+      "warm": {
+        "ratio": 0.6326691125554511,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.00024375278735533357,
+        "comparator_loss": 0.0002439335803501308,
+        "field_l2": [
+          5.29714480400462e-05,
+          5.312317756385238e-05
+        ],
+        "host_peak_bytes": [
+          75497472,
+          79904768
+        ],
+        "device_peak_bytes": [
+          49505488,
+          47940864
+        ]
+      },
+      "target": {
+        "ratio": 0.9416029515747154,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.00024375278735533357,
+        "comparator_loss": 0.0002428003936074674,
+        "field_l2": [
+          5.29714480400462e-05,
+          5.296897271649423e-05
+        ],
+        "host_peak_bytes": [
+          75497472,
+          76218368
+        ],
+        "device_peak_bytes": [
+          49505488,
+          69552668
+        ]
+      }
+    },
+    {
+      "case": "poisson1d",
+      "seed": 80317,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.852290256670615,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0002024355053436011,
+        "comparator_loss": 0.0002029958850471303,
+        "field_l2": [
+          4.3003540861660236e-05,
+          4.3116285186297434e-05
+        ],
+        "host_peak_bytes": [
+          74678272,
+          77234176
+        ],
+        "device_peak_bytes": [
+          49509448,
+          83064012
+        ]
+      },
+      "warm": {
+        "ratio": 0.6407342124923424,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.0002024355053436011,
+        "comparator_loss": 0.0002034639910561964,
+        "field_l2": [
+          4.3003540861660236e-05,
+          4.332567301376217e-05
+        ],
+        "host_peak_bytes": [
+          74678272,
+          78331904
+        ],
+        "device_peak_bytes": [
+          49509448,
+          33368484
+        ]
+      },
+      "target": {
+        "ratio": 1.0392568677151053,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0002024355053436011,
+        "comparator_loss": 0.0002029958850471303,
+        "field_l2": [
+          4.3003540861660236e-05,
+          4.3116285186297434e-05
+        ],
+        "host_peak_bytes": [
+          74678272,
+          77234176
+        ],
+        "device_peak_bytes": [
+          49509448,
+          83064012
+        ]
+      }
+    },
+    {
+      "case": "poisson1d",
+      "seed": 80329,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.7316940403638528,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0002920148253906518,
+        "comparator_loss": 0.00029392706346698105,
+        "field_l2": [
+          8.008466119253222e-05,
+          7.98919783523871e-05
+        ],
+        "host_peak_bytes": [
+          74924032,
+          75923456
+        ],
+        "device_peak_bytes": [
+          49485452,
+          59498292
+        ]
+      },
+      "warm": {
+        "ratio": 0.6287275813509332,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.0002920148253906518,
+        "comparator_loss": 0.00029196831746958196,
+        "field_l2": [
+          8.008466119253222e-05,
+          7.960321951410868e-05
+        ],
+        "host_peak_bytes": [
+          74924032,
+          79052800
+        ],
+        "device_peak_bytes": [
+          49485452,
+          39069376
+        ]
+      },
+      "target": {
+        "ratio": 0.8106118601516338,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0002920148253906518,
+        "comparator_loss": 0.00029392706346698105,
+        "field_l2": [
+          8.008466119253222e-05,
+          7.98919783523871e-05
+        ],
+        "host_peak_bytes": [
+          74924032,
+          75923456
+        ],
+        "device_peak_bytes": [
+          49485452,
+          59498292
+        ]
+      }
+    },
+    {
+      "case": "poisson2d-4096",
+      "seed": 80311,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.5204177035290681,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.024606477469205856,
+        "comparator_loss": 0.02443697303533554,
+        "field_l2": [
+          0.011255819972256042,
+          0.011233174834501067
+        ],
+        "host_peak_bytes": [
+          76578816,
+          83476480
+        ],
+        "device_peak_bytes": [
+          221943672,
+          210089292
+        ]
+      },
+      "warm": {
+        "ratio": 0.5311263166658741,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.024606477469205856,
+        "comparator_loss": 0.02443697303533554,
+        "field_l2": [
+          0.011255819972256042,
+          0.011233174834501067
+        ],
+        "host_peak_bytes": [
+          76578816,
+          83476480
+        ],
+        "device_peak_bytes": [
+          221943672,
+          210089292
+        ]
+      },
+      "target": {
+        "ratio": 0.602087964638542,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.024606477469205856,
+        "comparator_loss": 0.024770943447947502,
+        "field_l2": [
+          0.011255819972256042,
+          0.011288805810502237
+        ],
+        "host_peak_bytes": [
+          76578816,
+          80281600
+        ],
+        "device_peak_bytes": [
+          221943672,
+          497439364
+        ]
+      }
+    },
+    {
+      "case": "poisson2d-4096",
+      "seed": 80317,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.5920147807696007,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.03400646522641182,
+        "comparator_loss": 0.03395579010248184,
+        "field_l2": [
+          0.015558600166611583,
+          0.015541722288627652
+        ],
+        "host_peak_bytes": [
+          76267520,
+          83476480
+        ],
+        "device_peak_bytes": [
+          221932744,
+          210029392
+        ]
+      },
+      "warm": {
+        "ratio": 0.529188754505583,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.03400646522641182,
+        "comparator_loss": 0.03395579010248184,
+        "field_l2": [
+          0.015558600166611583,
+          0.015541722288627652
+        ],
+        "host_peak_bytes": [
+          76267520,
+          83476480
+        ],
+        "device_peak_bytes": [
+          221932744,
+          210029392
+        ]
+      },
+      "target": {
+        "ratio": 0.6279382142504281,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.03400646522641182,
+        "comparator_loss": 0.03395579010248184,
+        "field_l2": [
+          0.015558600166611583,
+          0.015541722288627652
+        ],
+        "host_peak_bytes": [
+          76267520,
+          83476480
+        ],
+        "device_peak_bytes": [
+          221932744,
+          210029392
+        ]
+      }
+    },
+    {
+      "case": "poisson2d-4096",
+      "seed": 80329,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.5533086049770801,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.015001192688941956,
+        "comparator_loss": 0.01521178986877203,
+        "field_l2": [
+          0.010777524735590066,
+          0.010894454937778963
+        ],
+        "host_peak_bytes": [
+          76496896,
+          83607552
+        ],
+        "device_peak_bytes": [
+          221952200,
+          206144500
+        ]
+      },
+      "warm": {
+        "ratio": 0.530323900123776,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.015001192688941956,
+        "comparator_loss": 0.01521178986877203,
+        "field_l2": [
+          0.010777524735590066,
+          0.010894454937778963
+        ],
+        "host_peak_bytes": [
+          76496896,
+          83607552
+        ],
+        "device_peak_bytes": [
+          221952200,
+          206144500
+        ]
+      },
+      "target": {
+        "ratio": 0.5686978332604635,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.015001192688941956,
+        "comparator_loss": 0.01521178986877203,
+        "field_l2": [
+          0.010777524735590066,
+          0.010894454937778963
+        ],
+        "host_peak_bytes": [
+          76496896,
+          83607552
+        ],
+        "device_peak_bytes": [
+          221952200,
+          206144500
+        ]
+      }
+    },
+    {
+      "case": "poisson2d-8192",
+      "seed": 80311,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.6306945072361742,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.02284276857972145,
+        "comparator_loss": 0.023075580596923828,
+        "field_l2": [
+          0.010943777643540091,
+          0.01102454265713478
+        ],
+        "host_peak_bytes": [
+          77381632,
+          83443712
+        ],
+        "device_peak_bytes": [
+          439538824,
+          406534484
+        ]
+      },
+      "warm": {
+        "ratio": 0.5607533731594246,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.02284276857972145,
+        "comparator_loss": 0.023075580596923828,
+        "field_l2": [
+          0.010943777643540091,
+          0.01102454265713478
+        ],
+        "host_peak_bytes": [
+          77381632,
+          83443712
+        ],
+        "device_peak_bytes": [
+          439538824,
+          406534484
+        ]
+      },
+      "target": {
+        "ratio": 0.7010553146692008,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.02284276857972145,
+        "comparator_loss": 0.023075580596923828,
+        "field_l2": [
+          0.010943777643540091,
+          0.01102454265713478
+        ],
+        "host_peak_bytes": [
+          77381632,
+          83443712
+        ],
+        "device_peak_bytes": [
+          439538824,
+          406534484
+        ]
+      }
+    },
+    {
+      "case": "poisson2d-8192",
+      "seed": 80317,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.6218181808562294,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.02198389545083046,
+        "comparator_loss": 0.021981988102197647,
+        "field_l2": [
+          0.012895065730936812,
+          0.012897124996528859
+        ],
+        "host_peak_bytes": [
+          77283328,
+          83558400
+        ],
+        "device_peak_bytes": [
+          439545288,
+          411251612
+        ]
+      },
+      "warm": {
+        "ratio": 0.5621310453003443,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.02198389545083046,
+        "comparator_loss": 0.021981988102197647,
+        "field_l2": [
+          0.012895065730936812,
+          0.012897124996528859
+        ],
+        "host_peak_bytes": [
+          77283328,
+          83558400
+        ],
+        "device_peak_bytes": [
+          439545288,
+          411251612
+        ]
+      },
+      "target": {
+        "ratio": 0.6133532399373527,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.02198389545083046,
+        "comparator_loss": 0.021981988102197647,
+        "field_l2": [
+          0.012895065730936812,
+          0.012897124996528859
+        ],
+        "host_peak_bytes": [
+          77283328,
+          83558400
+        ],
+        "device_peak_bytes": [
+          439545288,
+          411251612
+        ]
+      }
+    },
+    {
+      "case": "poisson2d-8192",
+      "seed": 80329,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.6803782407138557,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.017418524250388145,
+        "comparator_loss": 0.017309091985225677,
+        "field_l2": [
+          0.012854961354434868,
+          0.012792941860873597
+        ],
+        "host_peak_bytes": [
+          77283328,
+          83345408
+        ],
+        "device_peak_bytes": [
+          439548360,
+          411244508
+        ]
+      },
+      "warm": {
+        "ratio": 0.5605147154008442,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.017418524250388145,
+        "comparator_loss": 0.017309091985225677,
+        "field_l2": [
+          0.012854961354434868,
+          0.012792941860873597
+        ],
+        "host_peak_bytes": [
+          77283328,
+          83345408
+        ],
+        "device_peak_bytes": [
+          439548360,
+          411244508
+        ]
+      },
+      "target": {
+        "ratio": 0.6584572189300374,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.017418524250388145,
+        "comparator_loss": 0.017309091985225677,
+        "field_l2": [
+          0.012854961354434868,
+          0.012792941860873597
+        ],
+        "host_peak_bytes": [
+          77283328,
+          83345408
+        ],
+        "device_peak_bytes": [
+          439548360,
+          411244508
+        ]
+      }
+    },
+    {
+      "case": "heat1d-4096",
+      "seed": 80311,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.6330540037671254,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.005048578605055809,
+        "comparator_loss": 0.005065458361059427,
+        "field_l2": [
+          0.011451296482359855,
+          0.011459719344431936
+        ],
+        "host_peak_bytes": [
+          77053952,
+          80510976
+        ],
+        "device_peak_bytes": [
+          195568456,
+          384853860
+        ]
+      },
+      "warm": {
+        "ratio": 0.6184337858794464,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.005048578605055809,
+        "comparator_loss": 0.0050718048587441444,
+        "field_l2": [
+          0.011451296482359855,
+          0.01146257731272555
+        ],
+        "host_peak_bytes": [
+          77053952,
+          83525632
+        ],
+        "device_peak_bytes": [
+          195568456,
+          171089912
+        ]
+      },
+      "target": {
+        "ratio": 0.9546062224391173,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.005048578605055809,
+        "comparator_loss": 0.005065458361059427,
+        "field_l2": [
+          0.011451296482359855,
+          0.011459719344431936
+        ],
+        "host_peak_bytes": [
+          77053952,
+          80510976
+        ],
+        "device_peak_bytes": [
+          195568456,
+          384853860
+        ]
+      }
+    },
+    {
+      "case": "heat1d-4096",
+      "seed": 80317,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.7494666302446605,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.0052253855392336845,
+        "comparator_loss": 0.005363722797483206,
+        "field_l2": [
+          0.011281084010228416,
+          0.011404085585318437
+        ],
+        "host_peak_bytes": [
+          76906496,
+          83918848
+        ],
+        "device_peak_bytes": [
+          195527484,
+          171363308
+        ]
+      },
+      "warm": {
+        "ratio": 0.6232079969576619,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.0052253855392336845,
+        "comparator_loss": 0.005363722797483206,
+        "field_l2": [
+          0.011281084010228416,
+          0.011404085585318437
+        ],
+        "host_peak_bytes": [
+          76906496,
+          83918848
+        ],
+        "device_peak_bytes": [
+          195527484,
+          171363308
+        ]
+      },
+      "target": {
+        "ratio": 0.9598055710437235,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0052253855392336845,
+        "comparator_loss": 0.0052743954584002495,
+        "field_l2": [
+          0.011281084010228416,
+          0.011329408014102326
+        ],
+        "host_peak_bytes": [
+          76906496,
+          80560128
+        ],
+        "device_peak_bytes": [
+          195527484,
+          384851816
+        ]
+      }
+    },
+    {
+      "case": "heat1d-4096",
+      "seed": 80329,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.790074407620009,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.005285231396555901,
+        "comparator_loss": 0.005284405313432217,
+        "field_l2": [
+          0.011846387483982241,
+          0.011845972823045206
+        ],
+        "host_peak_bytes": [
+          77053952,
+          83673088
+        ],
+        "device_peak_bytes": [
+          195522368,
+          171410432
+        ]
+      },
+      "warm": {
+        "ratio": 0.624189214797627,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.005285231396555901,
+        "comparator_loss": 0.005284405313432217,
+        "field_l2": [
+          0.011846387483982241,
+          0.011845972823045206
+        ],
+        "host_peak_bytes": [
+          77053952,
+          83673088
+        ],
+        "device_peak_bytes": [
+          195522368,
+          171410432
+        ]
+      },
+      "target": {
+        "ratio": 0.9180633183864524,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.005285231396555901,
+        "comparator_loss": 0.005284405313432217,
+        "field_l2": [
+          0.011846387483982241,
+          0.011845972823045206
+        ],
+        "host_peak_bytes": [
+          77053952,
+          83673088
+        ],
+        "device_peak_bytes": [
+          195522368,
+          171410432
+        ]
+      }
+    },
+    {
+      "case": "heat1d-8192",
+      "seed": 80311,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.7524872025725317,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.004938623867928982,
+        "comparator_loss": 0.004949335008859634,
+        "field_l2": [
+          0.011558770980751922,
+          0.0115788528801978
+        ],
+        "host_peak_bytes": [
+          77627392,
+          83640320
+        ],
+        "device_peak_bytes": [
+          388110004,
+          334696512
+        ]
+      },
+      "warm": {
+        "ratio": 0.6453583345800521,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.004938623867928982,
+        "comparator_loss": 0.004949335008859634,
+        "field_l2": [
+          0.011558770980751922,
+          0.0115788528801978
+        ],
+        "host_peak_bytes": [
+          77627392,
+          83640320
+        ],
+        "device_peak_bytes": [
+          388110004,
+          334696512
+        ]
+      },
+      "target": {
+        "ratio": 0.8933108913577666,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.004938623867928982,
+        "comparator_loss": 0.004949335008859634,
+        "field_l2": [
+          0.011558770980751922,
+          0.0115788528801978
+        ],
+        "host_peak_bytes": [
+          77627392,
+          83640320
+        ],
+        "device_peak_bytes": [
+          388110004,
+          334696512
+        ]
+      }
+    },
+    {
+      "case": "heat1d-8192",
+      "seed": 80317,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.6853161823388793,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.004913949407637119,
+        "comparator_loss": 0.004951707553118467,
+        "field_l2": [
+          0.010703249151961887,
+          0.01073083451611382
+        ],
+        "host_peak_bytes": [
+          77660160,
+          83968000
+        ],
+        "device_peak_bytes": [
+          388115116,
+          334672920
+        ]
+      },
+      "warm": {
+        "ratio": 0.6441259968108705,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.004913949407637119,
+        "comparator_loss": 0.004951707553118467,
+        "field_l2": [
+          0.010703249151961887,
+          0.01073083451611382
+        ],
+        "host_peak_bytes": [
+          77660160,
+          83968000
+        ],
+        "device_peak_bytes": [
+          388115116,
+          334672920
+        ]
+      },
+      "target": {
+        "ratio": 0.7296447332657473,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.004913949407637119,
+        "comparator_loss": 0.004951707553118467,
+        "field_l2": [
+          0.010703249151961887,
+          0.01073083451611382
+        ],
+        "host_peak_bytes": [
+          77660160,
+          83968000
+        ],
+        "device_peak_bytes": [
+          388115116,
+          334672920
+        ]
+      }
+    },
+    {
+      "case": "heat1d-8192",
+      "seed": 80329,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.6420045427523596,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.005348476115614176,
+        "comparator_loss": 0.00537093635648489,
+        "field_l2": [
+          0.011766125098568109,
+          0.011776515310629366
+        ],
+        "host_peak_bytes": [
+          77529088,
+          83886080
+        ],
+        "device_peak_bytes": [
+          388116148,
+          334680168
+        ]
+      },
+      "warm": {
+        "ratio": 0.6420896274038044,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.005348476115614176,
+        "comparator_loss": 0.00537093635648489,
+        "field_l2": [
+          0.011766125098568109,
+          0.011776515310629366
+        ],
+        "host_peak_bytes": [
+          77529088,
+          83886080
+        ],
+        "device_peak_bytes": [
+          388116148,
+          334680168
+        ]
+      },
+      "target": {
+        "ratio": 0.6452538374560632,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.005348476115614176,
+        "comparator_loss": 0.00537093635648489,
+        "field_l2": [
+          0.011766125098568109,
+          0.011776515310629366
+        ],
+        "host_peak_bytes": [
+          77529088,
+          83886080
+        ],
+        "device_peak_bytes": [
+          388116148,
+          334680168
+        ]
+      }
+    },
+    {
+      "case": "inverse-diffusion",
+      "seed": 80311,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.8085294216197236,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.0022439786698669195,
+        "comparator_loss": 0.0022359066642820835,
+        "field_l2": [
+          0.0009858866936241432,
+          0.0009827208193730712
+        ],
+        "host_peak_bytes": [
+          76546048,
+          79380480
+        ],
+        "device_peak_bytes": [
+          44914256,
+          35842284
+        ]
+      },
+      "warm": {
+        "ratio": 0.6683579860518827,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.0022439786698669195,
+        "comparator_loss": 0.0022359066642820835,
+        "field_l2": [
+          0.0009858866936241432,
+          0.0009827208193730712
+        ],
+        "host_peak_bytes": [
+          76546048,
+          79380480
+        ],
+        "device_peak_bytes": [
+          44914256,
+          35842284
+        ]
+      },
+      "target": {
+        "ratio": 0.8441922641677314,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.0022439786698669195,
+        "comparator_loss": 0.0022359066642820835,
+        "field_l2": [
+          0.0009858866936241432,
+          0.0009827208193730712
+        ],
+        "host_peak_bytes": [
+          76546048,
+          79380480
+        ],
+        "device_peak_bytes": [
+          44914256,
+          35842284
+        ]
+      }
+    },
+    {
+      "case": "inverse-diffusion",
+      "seed": 80317,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 1.0437965108606628,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.004197663627564907,
+        "comparator_loss": 0.004196398891508579,
+        "field_l2": [
+          0.0018833425191438072,
+          0.0018837874934792517
+        ],
+        "host_peak_bytes": [
+          76464128,
+          79593472
+        ],
+        "device_peak_bytes": [
+          44944568,
+          38382604
+        ]
+      },
+      "warm": {
+        "ratio": 0.6348141116110153,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.004197663627564907,
+        "comparator_loss": 0.004196398891508579,
+        "field_l2": [
+          0.0018833425191438072,
+          0.0018837874934792517
+        ],
+        "host_peak_bytes": [
+          76464128,
+          79593472
+        ],
+        "device_peak_bytes": [
+          44944568,
+          38382604
+        ]
+      },
+      "target": {
+        "ratio": 1.1996666680008863,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.004197663627564907,
+        "comparator_loss": 0.004196398891508579,
+        "field_l2": [
+          0.0018833425191438072,
+          0.0018837874934792517
+        ],
+        "host_peak_bytes": [
+          76464128,
+          79593472
+        ],
+        "device_peak_bytes": [
+          44944568,
+          38382604
+        ]
+      }
+    },
+    {
+      "case": "inverse-diffusion",
+      "seed": 80329,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 1.0372443776083184,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.002683970844373107,
+        "comparator_loss": 0.0026619737036526203,
+        "field_l2": [
+          0.0012260494548518828,
+          0.0012157245899360196
+        ],
+        "host_peak_bytes": [
+          74989568,
+          78151680
+        ],
+        "device_peak_bytes": [
+          38887252,
+          70863148
+        ]
+      },
+      "warm": {
+        "ratio": 0.6324738388133385,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.002683970844373107,
+        "comparator_loss": 0.00266496604308486,
+        "field_l2": [
+          0.0012260494548518828,
+          0.0012161701918081233
+        ],
+        "host_peak_bytes": [
+          74989568,
+          79364096
+        ],
+        "device_peak_bytes": [
+          38887252,
+          32886792
+        ]
+      },
+      "target": {
+        "ratio": 1.2412802233762639,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.002683970844373107,
+        "comparator_loss": 0.0026619737036526203,
+        "field_l2": [
+          0.0012260494548518828,
+          0.0012157245899360196
+        ],
+        "host_peak_bytes": [
+          74989568,
+          78151680
+        ],
+        "device_peak_bytes": [
+          38887252,
+          70863148
+        ]
+      }
+    },
+    {
+      "case": "damped-oscillator",
+      "seed": 80311,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 1.8875355252028663,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 5.4112148063723e-05,
+        "comparator_loss": 5.414647966972552e-05,
+        "field_l2": [
+          0.0010199446554823653,
+          0.0010205984636297467
+        ],
+        "host_peak_bytes": [
+          77021184,
+          78020608
+        ],
+        "device_peak_bytes": [
+          32961604,
+          46063044
+        ]
+      },
+      "warm": {
+        "ratio": 0.6936023528146428,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 5.4112148063723e-05,
+        "comparator_loss": 5.414647966972552e-05,
+        "field_l2": [
+          0.0010199446554823653,
+          0.0010205984636297467
+        ],
+        "host_peak_bytes": [
+          77021184,
+          78020608
+        ],
+        "device_peak_bytes": [
+          32961604,
+          46063044
+        ]
+      },
+      "target": {
+        "ratio": 2.6697884691410825,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 5.4112148063723e-05,
+        "comparator_loss": 5.414647966972552e-05,
+        "field_l2": [
+          0.0010199446554823653,
+          0.0010205984636297467
+        ],
+        "host_peak_bytes": [
+          77021184,
+          78020608
+        ],
+        "device_peak_bytes": [
+          32961604,
+          46063044
+        ]
+      }
+    },
+    {
+      "case": "damped-oscillator",
+      "seed": 80317,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 1.1278074225123438,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 2.322604996152222e-05,
+        "comparator_loss": 2.329275412193965e-05,
+        "field_l2": [
+          0.0007199137389529977,
+          0.0007221056904381453
+        ],
+        "host_peak_bytes": [
+          76726272,
+          77758464
+        ],
+        "device_peak_bytes": [
+          33202292,
+          42569244
+        ]
+      },
+      "warm": {
+        "ratio": 0.7004900805116067,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 2.322604996152222e-05,
+        "comparator_loss": 2.329275412193965e-05,
+        "field_l2": [
+          0.0007199137389529977,
+          0.0007221056904381453
+        ],
+        "host_peak_bytes": [
+          76726272,
+          77758464
+        ],
+        "device_peak_bytes": [
+          33202292,
+          42569244
+        ]
+      },
+      "target": {
+        "ratio": 1.526169458476142,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 2.322604996152222e-05,
+        "comparator_loss": 2.319567465747241e-05,
+        "field_l2": [
+          0.0007199137389529977,
+          0.0007189052267400941
+        ],
+        "host_peak_bytes": [
+          76726272,
+          80150528
+        ],
+        "device_peak_bytes": [
+          33202292,
+          29819196
+        ]
+      }
+    },
+    {
+      "case": "damped-oscillator",
+      "seed": 80329,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 1.573748428905919,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.00027223219512961805,
+        "comparator_loss": 0.00027223193319514394,
+        "field_l2": [
+          0.00254466910844666,
+          0.0025446663733903582
+        ],
+        "host_peak_bytes": [
+          77021184,
+          78331904
+        ],
+        "device_peak_bytes": [
+          33261724,
+          47857144
+        ]
+      },
+      "warm": {
+        "ratio": 0.6923449395387777,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.00027223219512961805,
+        "comparator_loss": 0.00027223193319514394,
+        "field_l2": [
+          0.00254466910844666,
+          0.0025446663733903582
+        ],
+        "host_peak_bytes": [
+          77021184,
+          78331904
+        ],
+        "device_peak_bytes": [
+          33261724,
+          47857144
+        ]
+      },
+      "target": {
+        "ratio": 2.424167419985544,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.00027223219512961805,
+        "comparator_loss": 0.00027223193319514394,
+        "field_l2": [
+          0.00254466910844666,
+          0.0025446663733903582
+        ],
+        "host_peak_bytes": [
+          77021184,
+          78331904
+        ],
+        "device_peak_bytes": [
+          33261724,
+          47857144
+        ]
+      }
+    },
+    {
+      "case": "clamped-beam",
+      "seed": 80311,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.20863571533906694,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 4.2657688027247787e-05,
+        "comparator_loss": 4.265773532097228e-05,
+        "field_l2": [
+          0.0008057257676684255,
+          0.0008057289331539777
+        ],
+        "host_peak_bytes": [
+          74776576,
+          87293952
+        ],
+        "device_peak_bytes": [
+          132306540,
+          119816416
+        ]
+      },
+      "warm": {
+        "ratio": 0.22344256548679248,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 4.2657688027247787e-05,
+        "comparator_loss": 4.265773532097228e-05,
+        "field_l2": [
+          0.0008057257676684255,
+          0.0008057289331539777
+        ],
+        "host_peak_bytes": [
+          74776576,
+          87293952
+        ],
+        "device_peak_bytes": [
+          132306540,
+          119816416
+        ]
+      },
+      "target": {
+        "ratio": 1.324763366218624,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad-eager",
+        "candidate_loss": 4.2657688027247787e-05,
+        "comparator_loss": 4.26577462349087e-05,
+        "field_l2": [
+          0.0008057257676684255,
+          0.000805720732437279
+        ],
+        "host_peak_bytes": [
+          74776576,
+          88162304
+        ],
+        "device_peak_bytes": [
+          132306540,
+          96854492
+        ]
+      }
+    },
+    {
+      "case": "clamped-beam",
+      "seed": 80317,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.5246096737785954,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 5.5662618251517415e-05,
+        "comparator_loss": 5.5662516388110816e-05,
+        "field_l2": [
+          0.0009647375941378518,
+          0.0009647181422376069
+        ],
+        "host_peak_bytes": [
+          74416128,
+          87605248
+        ],
+        "device_peak_bytes": [
+          132302444,
+          124700628
+        ]
+      },
+      "warm": {
+        "ratio": 0.2221790686741292,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 5.5662618251517415e-05,
+        "comparator_loss": 5.5662516388110816e-05,
+        "field_l2": [
+          0.0009647375941378518,
+          0.0009647181422376069
+        ],
+        "host_peak_bytes": [
+          74416128,
+          87605248
+        ],
+        "device_peak_bytes": [
+          132302444,
+          124700628
+        ]
+      },
+      "target": {
+        "ratio": 1.1760844981402054,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad-eager",
+        "candidate_loss": 5.5662618251517415e-05,
+        "comparator_loss": 5.5662567319814116e-05,
+        "field_l2": [
+          0.0009647375941378518,
+          0.0009647227976866474
+        ],
+        "host_peak_bytes": [
+          74416128,
+          87801856
+        ],
+        "device_peak_bytes": [
+          132302444,
+          96188704
+        ]
+      }
+    },
+    {
+      "case": "clamped-beam",
+      "seed": 80329,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.18388792423131606,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 5.817420060338918e-06,
+        "comparator_loss": 5.817460532853147e-06,
+        "field_l2": [
+          0.0002829020232762313,
+          0.00028291365267036955
+        ],
+        "host_peak_bytes": [
+          74465280,
+          87244800
+        ],
+        "device_peak_bytes": [
+          132298348,
+          118442208
+        ]
+      },
+      "warm": {
+        "ratio": 0.21771176313748006,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 5.817420060338918e-06,
+        "comparator_loss": 5.817460532853147e-06,
+        "field_l2": [
+          0.0002829020232762313,
+          0.00028291365267036955
+        ],
+        "host_peak_bytes": [
+          74465280,
+          87244800
+        ],
+        "device_peak_bytes": [
+          132298348,
+          118442208
+        ]
+      },
+      "target": {
+        "ratio": 0.14583453845749567,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 5.817420060338918e-06,
+        "comparator_loss": 5.817460532853147e-06,
+        "field_l2": [
+          0.0002829020232762313,
+          0.00028291365267036955
+        ],
+        "host_peak_bytes": [
+          74465280,
+          87244800
+        ],
+        "device_peak_bytes": [
+          132298348,
+          118442208
+        ]
+      }
+    },
+    {
+      "case": "caputo",
+      "seed": 80311,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.642078681944209,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 1.7833533547673142e-06,
+        "comparator_loss": 1.7833560832514195e-06,
+        "field_l2": [
+          0.0012877712378773208,
+          0.0012877439179272115
+        ],
+        "host_peak_bytes": [
+          74301440,
+          74924032
+        ],
+        "device_peak_bytes": [
+          105641784,
+          48827864
+        ]
+      },
+      "warm": {
+        "ratio": 0.5786476978101718,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 1.7833533547673142e-06,
+        "comparator_loss": 1.7833560832514195e-06,
+        "field_l2": [
+          0.0012877712378773208,
+          0.0012877439179272115
+        ],
+        "host_peak_bytes": [
+          74301440,
+          74924032
+        ],
+        "device_peak_bytes": [
+          105641784,
+          48827864
+        ]
+      },
+      "target": {
+        "ratio": 0.6657115020083055,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 1.7833533547673142e-06,
+        "comparator_loss": 1.7833551737567177e-06,
+        "field_l2": [
+          0.0012877712378773208,
+          0.0012877496263225987
+        ],
+        "host_peak_bytes": [
+          74301440,
+          76120064
+        ],
+        "device_peak_bytes": [
+          105641784,
+          104845092
+        ]
+      }
+    },
+    {
+      "case": "caputo",
+      "seed": 80317,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 1.058197774618847,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 4.253081897331867e-06,
+        "comparator_loss": 4.253090082784183e-06,
+        "field_l2": [
+          0.001984428146016162,
+          0.001984421874584153
+        ],
+        "host_peak_bytes": [
+          74350592,
+          75988992
+        ],
+        "device_peak_bytes": [
+          107652524,
+          65788212
+        ]
+      },
+      "warm": {
+        "ratio": 0.5817194753061693,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 4.253081897331867e-06,
+        "comparator_loss": 4.253090082784183e-06,
+        "field_l2": [
+          0.001984428146016162,
+          0.001984421874584153
+        ],
+        "host_peak_bytes": [
+          74350592,
+          75988992
+        ],
+        "device_peak_bytes": [
+          107652524,
+          65788212
+        ]
+      },
+      "target": {
+        "ratio": 1.2815124438589471,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 4.253081897331867e-06,
+        "comparator_loss": 4.253090082784183e-06,
+        "field_l2": [
+          0.001984428146016162,
+          0.001984421874584153
+        ],
+        "host_peak_bytes": [
+          74350592,
+          75988992
+        ],
+        "device_peak_bytes": [
+          107652524,
+          65788212
+        ]
+      }
+    },
+    {
+      "case": "caputo",
+      "seed": 80329,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.9177482957307415,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 4.342133706813911e-06,
+        "comparator_loss": 4.342153260949999e-06,
+        "field_l2": [
+          0.001999997344492086,
+          0.0019999893877118173
+        ],
+        "host_peak_bytes": [
+          74121216,
+          75595776
+        ],
+        "device_peak_bytes": [
+          107649452,
+          105939028
+        ]
+      },
+      "warm": {
+        "ratio": 0.5427897915501105,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 4.342133706813911e-06,
+        "comparator_loss": 4.342148258729139e-06,
+        "field_l2": [
+          0.001999997344492086,
+          0.0020000007778706603
+        ],
+        "host_peak_bytes": [
+          74121216,
+          75644928
+        ],
+        "device_peak_bytes": [
+          107649452,
+          59546140
+        ]
+      },
+      "target": {
+        "ratio": 1.2704745491558358,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 4.342133706813911e-06,
+        "comparator_loss": 4.342153260949999e-06,
+        "field_l2": [
+          0.001999997344492086,
+          0.0019999893877118173
+        ],
+        "host_peak_bytes": [
+          74121216,
+          75595776
+        ],
+        "device_peak_bytes": [
+          107649452,
+          105939028
+        ]
+      }
+    },
+    {
+      "case": "condition-bundle",
+      "seed": 80311,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.22468941858308164,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.000923745334148407,
+        "comparator_loss": 0.0009237457998096943,
+        "field_l2": [
+          0.015440043643997899,
+          0.015440030217323179
+        ],
+        "host_peak_bytes": [
+          73908224,
+          76300288
+        ],
+        "device_peak_bytes": [
+          102804172,
+          102717396
+        ]
+      },
+      "warm": {
+        "ratio": 0.5188683120368474,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.000923745334148407,
+        "comparator_loss": 0.0009237452759407461,
+        "field_l2": [
+          0.015440043643997899,
+          0.015440029939646873
+        ],
+        "host_peak_bytes": [
+          73908224,
+          75907072
+        ],
+        "device_peak_bytes": [
+          102804172,
+          52397304
+        ]
+      },
+      "target": {
+        "ratio": 0.16765643964526222,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.000923745334148407,
+        "comparator_loss": 0.0009237457998096943,
+        "field_l2": [
+          0.015440043643997899,
+          0.015440030217323179
+        ],
+        "host_peak_bytes": [
+          73908224,
+          76300288
+        ],
+        "device_peak_bytes": [
+          102804172,
+          102717396
+        ]
+      }
+    },
+    {
+      "case": "condition-bundle",
+      "seed": 80317,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.8540596665645287,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0007138539804145694,
+        "comparator_loss": 0.000713854213245213,
+        "field_l2": [
+          0.01486941941027313,
+          0.01486941325357158
+        ],
+        "host_peak_bytes": [
+          74743808,
+          74907648
+        ],
+        "device_peak_bytes": [
+          112711856,
+          78278252
+        ]
+      },
+      "warm": {
+        "ratio": 0.5271430901131795,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.0007138539804145694,
+        "comparator_loss": 0.0007138539804145694,
+        "field_l2": [
+          0.01486941941027313,
+          0.014869411878791441
+        ],
+        "host_peak_bytes": [
+          74743808,
+          76283904
+        ],
+        "device_peak_bytes": [
+          112711856,
+          54664856
+        ]
+      },
+      "target": {
+        "ratio": 1.0195137683536244,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0007138539804145694,
+        "comparator_loss": 0.000713854213245213,
+        "field_l2": [
+          0.01486941941027313,
+          0.01486941325357158
+        ],
+        "host_peak_bytes": [
+          74743808,
+          74907648
+        ],
+        "device_peak_bytes": [
+          112711856,
+          78278252
+        ]
+      }
+    },
+    {
+      "case": "condition-bundle",
+      "seed": 80329,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.5394704376797007,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.0005063064163550735,
+        "comparator_loss": 0.0004907900583930314,
+        "field_l2": [
+          0.009442525947679706,
+          0.00930127156896019
+        ],
+        "host_peak_bytes": [
+          74481664,
+          76627968
+        ],
+        "device_peak_bytes": [
+          112700592,
+          58485032
+        ]
+      },
+      "warm": {
+        "ratio": 0.5226018571748503,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.0005063064163550735,
+        "comparator_loss": 0.0004907900583930314,
+        "field_l2": [
+          0.009442525947679706,
+          0.00930127156896019
+        ],
+        "host_peak_bytes": [
+          74481664,
+          76627968
+        ],
+        "device_peak_bytes": [
+          112700592,
+          58485032
+        ]
+      },
+      "target": {
+        "ratio": 0.5529673080366813,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0005063064163550735,
+        "comparator_loss": 0.0005013167392462492,
+        "field_l2": [
+          0.009442525947679706,
+          0.00939784994267423
+        ],
+        "host_peak_bytes": [
+          74481664,
+          75104256
+        ],
+        "device_peak_bytes": [
+          112700592,
+          77059996
+        ]
+      }
+    },
+    {
+      "case": "spherical-shell",
+      "seed": 80311,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.5902191472037535,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0010191285982728004,
+        "comparator_loss": 0.0010191285982728004,
+        "field_l2": [
+          0.005787603023463775,
+          0.005787614035946603
+        ],
+        "host_peak_bytes": [
+          79740928,
+          84672512
+        ],
+        "device_peak_bytes": [
+          45861652,
+          127930256
+        ]
+      },
+      "warm": {
+        "ratio": 0.5224170112595586,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0010191285982728004,
+        "comparator_loss": 0.0010191285982728004,
+        "field_l2": [
+          0.005787603023463775,
+          0.005787614035946603
+        ],
+        "host_peak_bytes": [
+          79740928,
+          84672512
+        ],
+        "device_peak_bytes": [
+          45861652,
+          127930256
+        ]
+      },
+      "target": {
+        "ratio": 0.6174851451261903,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0010191285982728004,
+        "comparator_loss": 0.0010191285982728004,
+        "field_l2": [
+          0.005787603023463775,
+          0.005787614035946603
+        ],
+        "host_peak_bytes": [
+          79740928,
+          84672512
+        ],
+        "device_peak_bytes": [
+          45861652,
+          127930256
+        ]
+      }
+    },
+    {
+      "case": "spherical-shell",
+      "seed": 80317,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.9110518487518708,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0020031549502164125,
+        "comparator_loss": 0.0020031582098454237,
+        "field_l2": [
+          0.008223044282732609,
+          0.008223039975378165
+        ],
+        "host_peak_bytes": [
+          80723968,
+          85049344
+        ],
+        "device_peak_bytes": [
+          49238772,
+          140656460
+        ]
+      },
+      "warm": {
+        "ratio": 0.5275500405597172,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0020031549502164125,
+        "comparator_loss": 0.0020031582098454237,
+        "field_l2": [
+          0.008223044282732609,
+          0.008223039975378165
+        ],
+        "host_peak_bytes": [
+          80723968,
+          85049344
+        ],
+        "device_peak_bytes": [
+          49238772,
+          140656460
+        ]
+      },
+      "target": {
+        "ratio": 1.1243199571144573,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0020031549502164125,
+        "comparator_loss": 0.0020031582098454237,
+        "field_l2": [
+          0.008223044282732609,
+          0.008223039975378165
+        ],
+        "host_peak_bytes": [
+          80723968,
+          85049344
+        ],
+        "device_peak_bytes": [
+          49238772,
+          140656460
+        ]
+      }
+    },
+    {
+      "case": "spherical-shell",
+      "seed": 80329,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.5329671495801667,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0012022790033370256,
+        "comparator_loss": 0.001202280167490244,
+        "field_l2": [
+          0.006377572668811544,
+          0.006377586410553692
+        ],
+        "host_peak_bytes": [
+          80592896,
+          85229568
+        ],
+        "device_peak_bytes": [
+          51504600,
+          141331220
+        ]
+      },
+      "warm": {
+        "ratio": 0.527337537237204,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0012022790033370256,
+        "comparator_loss": 0.001202280167490244,
+        "field_l2": [
+          0.006377572668811544,
+          0.006377586410553692
+        ],
+        "host_peak_bytes": [
+          80592896,
+          85229568
+        ],
+        "device_peak_bytes": [
+          51504600,
+          141331220
+        ]
+      },
+      "target": {
+        "ratio": 0.5334519735866992,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.0012022790033370256,
+        "comparator_loss": 0.001202280167490244,
+        "field_l2": [
+          0.006377572668811544,
+          0.006377586410553692
+        ],
+        "host_peak_bytes": [
+          80592896,
+          85229568
+        ],
+        "device_peak_bytes": [
+          51504600,
+          141331220
+        ]
+      }
+    },
+    {
+      "case": "inverse-field",
+      "seed": 80311,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 0.8074817612876799,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.006369554903358221,
+        "comparator_loss": 0.0063695446588099,
+        "field_l2": [
+          0.00771644660036252,
+          0.007716442141007573
+        ],
+        "host_peak_bytes": [
+          77365248,
+          79380480
+        ],
+        "device_peak_bytes": [
+          21804520,
+          36824580
+        ]
+      },
+      "warm": {
+        "ratio": 0.7132244790329221,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.006369554903358221,
+        "comparator_loss": 0.0063695446588099,
+        "field_l2": [
+          0.00771644660036252,
+          0.007716442141007573
+        ],
+        "host_peak_bytes": [
+          77365248,
+          79380480
+        ],
+        "device_peak_bytes": [
+          21804520,
+          36824580
+        ]
+      },
+      "target": {
+        "ratio": 0.8321768301801964,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.006369554903358221,
+        "comparator_loss": 0.0063695446588099,
+        "field_l2": [
+          0.00771644660036252,
+          0.007716442141007573
+        ],
+        "host_peak_bytes": [
+          77365248,
+          79380480
+        ],
+        "device_peak_bytes": [
+          21804520,
+          36824580
+        ]
+      }
+    },
+    {
+      "case": "inverse-field",
+      "seed": 80317,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 1.289852832573354,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.006737992167472839,
+        "comparator_loss": 0.006737991236150265,
+        "field_l2": [
+          0.00861823462723987,
+          0.00861815287681521
+        ],
+        "host_peak_bytes": [
+          77938688,
+          78823424
+        ],
+        "device_peak_bytes": [
+          23759752,
+          32933228
+        ]
+      },
+      "warm": {
+        "ratio": 0.7413936756574095,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.006737992167472839,
+        "comparator_loss": 0.006737991236150265,
+        "field_l2": [
+          0.00861823462723987,
+          0.00861815287681521
+        ],
+        "host_peak_bytes": [
+          77938688,
+          78823424
+        ],
+        "device_peak_bytes": [
+          23759752,
+          32933228
+        ]
+      },
+      "target": {
+        "ratio": 1.5916638654513349,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 0.006737992167472839,
+        "comparator_loss": 0.006737981457263231,
+        "field_l2": [
+          0.00861823462723987,
+          0.008618171787879032
+        ],
+        "host_peak_bytes": [
+          77938688,
+          81248256
+        ],
+        "device_peak_bytes": [
+          23759752,
+          24491368
+        ]
+      }
+    },
+    {
+      "case": "inverse-field",
+      "seed": 80329,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 1.192626676305642,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.010926581919193268,
+        "comparator_loss": 0.010926572605967522,
+        "field_l2": [
+          0.012529672141579903,
+          0.01252967879201355
+        ],
+        "host_peak_bytes": [
+          78135296,
+          79183872
+        ],
+        "device_peak_bytes": [
+          23811796,
+          37368236
+        ]
+      },
+      "warm": {
+        "ratio": 0.7291511809338881,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.010926581919193268,
+        "comparator_loss": 0.010926572605967522,
+        "field_l2": [
+          0.012529672141579903,
+          0.01252967879201355
+        ],
+        "host_peak_bytes": [
+          78135296,
+          79183872
+        ],
+        "device_peak_bytes": [
+          23811796,
+          37368236
+        ]
+      },
+      "target": {
+        "ratio": 1.4374081798513647,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 0.010926581919193268,
+        "comparator_loss": 0.010926572605967522,
+        "field_l2": [
+          0.012529672141579903,
+          0.01252967879201355
+        ],
+        "host_peak_bytes": [
+          78135296,
+          79183872
+        ],
+        "device_peak_bytes": [
+          23811796,
+          37368236
+        ]
+      }
+    },
+    {
+      "case": "index1-dae",
+      "seed": 80311,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 1.472204869476528,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 1.3962960110802669e-05,
+        "comparator_loss": 1.3962953744339757e-05,
+        "field_l2": [
+          0.0039019050640872162,
+          0.0039019058128333325
+        ],
+        "host_peak_bytes": [
+          76414976,
+          76005376
+        ],
+        "device_peak_bytes": [
+          35264316,
+          38112804
+        ]
+      },
+      "warm": {
+        "ratio": 0.6301478533344171,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 1.3962960110802669e-05,
+        "comparator_loss": 1.3962953744339757e-05,
+        "field_l2": [
+          0.0039019050640872162,
+          0.0039019058128333325
+        ],
+        "host_peak_bytes": [
+          76414976,
+          76005376
+        ],
+        "device_peak_bytes": [
+          35264316,
+          38112804
+        ]
+      },
+      "target": {
+        "ratio": 2.6435778801652123,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 1.3962960110802669e-05,
+        "comparator_loss": 1.3962953744339757e-05,
+        "field_l2": [
+          0.0039019050640872162,
+          0.0039019058128333325
+        ],
+        "host_peak_bytes": [
+          76414976,
+          76005376
+        ],
+        "device_peak_bytes": [
+          35264316,
+          38112804
+        ]
+      }
+    },
+    {
+      "case": "index1-dae",
+      "seed": 80317,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 1.2049489941858709,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 2.67777268163627e-05,
+        "comparator_loss": 2.6777768653118983e-05,
+        "field_l2": [
+          0.005457127517825913,
+          0.005457127843999814
+        ],
+        "host_peak_bytes": [
+          76038144,
+          75825152
+        ],
+        "device_peak_bytes": [
+          34454220,
+          16113948
+        ]
+      },
+      "warm": {
+        "ratio": 0.6247199815374592,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 2.67777268163627e-05,
+        "comparator_loss": 2.6777768653118983e-05,
+        "field_l2": [
+          0.005457127517825913,
+          0.005457127843999814
+        ],
+        "host_peak_bytes": [
+          76038144,
+          75825152
+        ],
+        "device_peak_bytes": [
+          34454220,
+          16113948
+        ]
+      },
+      "target": {
+        "ratio": 1.589878249319252,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 2.67777268163627e-05,
+        "comparator_loss": 2.6777768653118983e-05,
+        "field_l2": [
+          0.005457127517825913,
+          0.005457127843999814
+        ],
+        "host_peak_bytes": [
+          76038144,
+          75825152
+        ],
+        "device_peak_bytes": [
+          34454220,
+          16113948
+        ]
+      }
+    },
+    {
+      "case": "index1-dae",
+      "seed": 80329,
+      "method": "nexde",
+      "fixed_qualified": true,
+      "fixed_total": {
+        "ratio": 1.2761464947637091,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 4.475323294172995e-05,
+        "comparator_loss": 4.4753323891200125e-05,
+        "field_l2": [
+          0.00588739892335113,
+          0.005887396236212867
+        ],
+        "host_peak_bytes": [
+          76218368,
+          76906496
+        ],
+        "device_peak_bytes": [
+          35241596,
+          44691572
+        ]
+      },
+      "warm": {
+        "ratio": 0.6200087712004295,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-ad",
+        "candidate_loss": 4.475323294172995e-05,
+        "comparator_loss": 4.4753236579708755e-05,
+        "field_l2": [
+          0.00588739892335113,
+          0.00588740112873398
+        ],
+        "host_peak_bytes": [
+          76218368,
+          77660160
+        ],
+        "device_peak_bytes": [
+          35241596,
+          24569776
+        ]
+      },
+      "target": {
+        "ratio": 1.9618619773932706,
+        "qualifies": true,
+        "matched_final_loss": true,
+        "comparator": "mlx-jet-ad",
+        "candidate_loss": 4.475323294172995e-05,
+        "comparator_loss": 4.4753323891200125e-05,
+        "field_l2": [
+          0.00588739892335113,
+          0.005887396236212867
+        ],
+        "host_peak_bytes": [
+          76218368,
+          76906496
+        ],
+        "device_peak_bytes": [
+          35241596,
+          44691572
+        ]
+      }
+    }
+  ]
+}

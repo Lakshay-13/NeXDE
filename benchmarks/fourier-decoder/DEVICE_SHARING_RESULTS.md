@@ -89,6 +89,14 @@ Each row gives medians over completed seeds. Total time includes process startup
 | NVIDIA CUDA | 48² float32 | jax-single | 3/3 | 9216 | 7.090 | 0.460 | 6.555 | 7.89112789e-07 | 0.072% | 1455.2 | 162.8 |
 | NVIDIA CUDA | 48² float32 | mlx-single | 3/3 | 9216 | 81.016 | 1.621 | 79.421 | 7.8918481e-07 | 0.072% | 1705.0 | 23.5 |
 
+## Installed verification
+
+The macOS wheel passed 655 tests with 137 skips. The Linux wheel passed 694 tests with 98 skips. Fresh wheel installs validated lowercase imports, console scripts, the grid JSON Schema, and checkpoint prediction. The macOS source distribution passed the install check with NumPy 1.26.4. The Fourier tests also passed with JAX 0.4.38.
+
+The Darcy example passed on CPU, CPU-XLA, Apple Metal, PyTorch MPS, CUDA-XLA, CUDA MLX, and PyTorch CUDA. CPU-XLA used three logical devices in float64 and float32 on both hosts. The largest independent pressure error was 2.50% and the largest checked derivative error was 12.87%. The installed tests compared Python, CLI, and live MCP predictions, checked gradients against float64 autodiff, and checked Adam and L-BFGS state when switching device layouts.
+
+Two-worker and serial Fourier fits produced identical final losses and predictions on Linux CPU-XLA, Apple Metal, and NVIDIA CUDA-XLA at the same seed and 1,500 updates. The legacy `pinnrun` and `pinnfit` checkpoints reproduced their reference predictions exactly. Physical two-GPU scaling requires a second authorized NVIDIA device. [Installed route and compatibility records](device-sharing-installed-dev62.json)
+
 ## Reproduce
 
 Use the exact wheel shown in each raw file. The Apple and Linux CPU and Metal records use the [frozen worker](https://github.com/Lakshay-13/NeXDE/blob/bcadc18be557731b2cc6ae22effec7df3551c750/benchmarks/fourier-decoder/compare_device_sharing.py). The CUDA replay uses the [CUDA MLX comparison revision](https://github.com/Lakshay-13/NeXDE/commit/1ac5b40ddd4b497ff5496ac45b2851ac318cb7e1), with the same measured NeXDE package. Select the authorized GPU UUID with `CUDA_VISIBLE_DEVICES`. The two-GPU protocol uses `--device cuda-shared`.

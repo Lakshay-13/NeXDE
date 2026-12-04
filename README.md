@@ -151,15 +151,15 @@ The installed NeXDE 0.9.4.dev62 preview ran two PDEs against seven released libr
 
 ### Representative equal-update benchmarks
 
-All three dev47 panels use the same 13 ODE, PDE and DAE workloads, three seeds and 1,500 observed Adam updates. Bold values cleared the 15% confidence gate against the fastest eligible independent control for each clock.
+All three panels use the same 13 ODE, PDE and DAE workloads, three seeds and 1,500 observed Adam updates. Bold values cleared the 15% confidence gate against the fastest eligible independent control for each clock.
 
 | Device and preview | Fresh pairs qualified | Fresh time change | Warm fit change | Time to common target change |
 |---|---:|---:|---:|---:|
-| Apple CPU dev47 | 39/39 | **−39.9%** | **−17.4%** | **−70.1%** |
-| Apple Metal dev47 | 39/39 | **−33.8%** | **−42.1%** | **−25.8%** |
+| Apple CPU dev62 | 39/39 | **−39.3%** | **−18.7%** | **−69.5%** |
+| Apple Metal dev62 | 39/39 | −24.8% | **−38.0%** | −5.8% |
 | NVIDIA CUDA XLA dev47 | 39/39 | **−18.7%** | **−17.8%** | **−17.7%** |
 
-The largest absolute final loss difference against the selected controls was 0.31% on Apple CPU, 3.16% on Metal, and 2.73% on CUDA XLA. Across four large PDEs, warm time was 19.3–26.0% lower on Apple CPU-XLA and 23.2–33.6% lower on CUDA XLA against compiled JAX. Compiled JAX still leads warm fitting on some native CPU workloads and on the CUDA beam and condition bundle. [Apple CPU and Metal results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev47-apple.md) · [CUDA results and slower cases](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev47-cuda-xla.md) · [Earlier CUDA timeouts and recovery](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-beam-control/README.md)
+The largest absolute final-loss difference against the selected controls was 0.31% on Apple CPU, 3.16% on Metal, and 2.73% on CUDA XLA. Across four large PDEs, warm time was 17.3–23.8% lower on Apple CPU-XLA and 23.2–33.6% lower on CUDA XLA against compiled JAX. Apple Metal's total-time and target-time scores missed the confidence gate in dev62. Compiled JAX leads warm fitting on some native CPU workloads and on the tested CUDA beam and condition bundle. [Apple CPU and Metal results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev62-apple.md) · [CUDA results and slower cases](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev47-cuda-xla.md) · [Dev47 Apple replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev47-apple.md)
 
 ### Adaptive DeepONet at 1,500 updates
 

@@ -1,0 +1,325 @@
+{
+  "apple": {
+    "wheel_install": {
+      "status": "passed",
+      "install_kind": "wheel",
+      "name": "nexde",
+      "version": "0.9.4.dev62",
+      "python": "3.13.8",
+      "numpy": "2.5.5",
+      "legacy_imports": true,
+      "console_scripts": {
+        "nexde": "nexde.cli:main",
+        "nexde-mcp": "nexde.mcp_server:main"
+      },
+      "schema_matches": true,
+      "checkpoint_sha256": "79f920008362b6a67420798826638e378a9311651ad6053c9f96a102499d00ed",
+      "validation": {
+        "samples": 1,
+        "grid_shape": [
+          8
+        ],
+        "relative_l2_error": 0.027554095513782295,
+        "absolute_field_rms": 0.015586950229805831,
+        "target": 0.12,
+        "target_met": true,
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.015586950229805831,
+            "relative_l2_error": 0.027554095513782295
+          }
+        }
+      }
+    },
+    "schema_matches": true,
+    "runtime_versions": {
+      "python": "3.13.8",
+      "nexde": "0.9.4.dev62",
+      "numpy": "2.5.5",
+      "jax": "0.10.2",
+      "jaxlib": "0.10.2",
+      "mcp": "1.30.0",
+      "mlx": "0.32.5",
+      "torch": "2.15.0",
+      "jsonschema": "4.26.0",
+      "pytest": "9.2.0"
+    },
+    "focused_tests": {
+      "passed": 29,
+      "skipped": 0
+    },
+    "full_tests": {
+      "passed": 655,
+      "skipped": 137
+    },
+    "darcy": {
+      "single-cpu": {
+        "device": "cpu",
+        "dtype": "float64",
+        "updates": 300,
+        "logical_devices": null,
+        "field_relative_l2": 0.025037248220086652,
+        "max_partial_relative_l2": 0.12874463291120658
+      },
+      "shared-cpu-f64": {
+        "device": "cpu-xla",
+        "dtype": "float64",
+        "updates": 300,
+        "logical_devices": [
+          0,
+          1,
+          2
+        ],
+        "field_relative_l2": 0.02503724822008719,
+        "max_partial_relative_l2": 0.12874463291120652
+      },
+      "shared-cpu-f32": {
+        "device": "cpu-xla",
+        "dtype": "float32",
+        "updates": 300,
+        "logical_devices": [
+          0,
+          1,
+          2
+        ],
+        "field_relative_l2": 0.025037331263348905,
+        "max_partial_relative_l2": 0.1287445302135679
+      },
+      "single-metal": {
+        "device": "metal",
+        "dtype": "float32",
+        "updates": 300,
+        "logical_devices": null,
+        "field_relative_l2": 0.025037430863637997,
+        "max_partial_relative_l2": 0.12874426933497052
+      },
+      "single-mps": {
+        "device": "mps",
+        "dtype": "float32",
+        "updates": 300,
+        "logical_devices": null,
+        "field_relative_l2": 0.02503743082808041,
+        "max_partial_relative_l2": 0.1287437625076337
+      }
+    },
+    "repeats": [
+      {
+        "status": "passed",
+        "device": "metal",
+        "dtype": "float32",
+        "seeds": [
+          312,
+          313
+        ],
+        "updates_per_seed": 1500,
+        "workers": 2,
+        "max_prediction_difference": 0.0,
+        "max_final_loss_difference": 0.0
+      }
+    ],
+    "source_install": {
+      "status": "passed",
+      "install_kind": "source-distribution",
+      "name": "nexde",
+      "version": "0.9.4.dev62",
+      "python": "3.11.15",
+      "numpy": "1.26.4",
+      "legacy_imports": true,
+      "console_scripts": {
+        "nexde": "nexde.cli:main",
+        "nexde-mcp": "nexde.mcp_server:main"
+      },
+      "schema_matches": true,
+      "checkpoint_sha256": "d61aaf77c9763a35eea57507e76d75fa012a1c6506b1deb10aa9b65102e57ee9",
+      "validation": {
+        "samples": 1,
+        "grid_shape": [
+          8
+        ],
+        "relative_l2_error": 0.027552080767606315,
+        "absolute_field_rms": 0.015585810517259109,
+        "target": 0.12,
+        "target_met": true,
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.015585810517259109,
+            "relative_l2_error": 0.027552080767606315
+          }
+        }
+      }
+    },
+    "minimum_jax": {
+      "passed": 18,
+      "skipped": 0
+    },
+    "compatibility": {
+      "wheel_sha256": "ec3e10c03cbff95a5375de17c3c2ede00a75ea1af20b4c0ae281545728463b93",
+      "nexde": "0.9.4.dev62",
+      "status": "passed",
+      "weights_from": "pinnrun 0.1.6",
+      "weight_rows": 33,
+      "weight_max_delta": 0.0,
+      "optimizer_from": "pinnfit 0.6.0",
+      "optimizer_iterations": 24,
+      "resumed_rows": 29,
+      "resumed_max_delta": 0.0
+    }
+  },
+  "linux": {
+    "wheel_install": {
+      "status": "passed",
+      "install_kind": "wheel",
+      "name": "nexde",
+      "version": "0.9.4.dev62",
+      "python": "3.12.3",
+      "numpy": "2.5.5",
+      "legacy_imports": true,
+      "console_scripts": {
+        "nexde": "nexde.cli:main",
+        "nexde-mcp": "nexde.mcp_server:main"
+      },
+      "schema_matches": true,
+      "checkpoint_sha256": "717d7323d4987ccb0f903668b66564a14cc7b1a616d71c27e75b60bd33bc65b3",
+      "validation": {
+        "samples": 1,
+        "grid_shape": [
+          8
+        ],
+        "relative_l2_error": 0.02755758395838581,
+        "absolute_field_rms": 0.015588923592073782,
+        "target": 0.12,
+        "target_met": true,
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.015588923592073782,
+            "relative_l2_error": 0.02755758395838581
+          }
+        }
+      }
+    },
+    "schema_matches": true,
+    "runtime_versions": {
+      "python": "3.12.3",
+      "nexde": "0.9.4.dev62",
+      "numpy": "2.4.6",
+      "jax": "0.10.2",
+      "jaxlib": "0.10.2",
+      "mcp": "1.30.0",
+      "mlx": "0.32.5",
+      "torch": "2.10.0+cu130",
+      "jsonschema": "4.25.1",
+      "pytest": "9.2.0"
+    },
+    "focused_tests": {
+      "passed": 29,
+      "skipped": 0
+    },
+    "full_tests": {
+      "passed": 694,
+      "skipped": 98
+    },
+    "darcy": {
+      "single-cpu": {
+        "device": "cpu",
+        "dtype": "float64",
+        "updates": 300,
+        "logical_devices": null,
+        "field_relative_l2": 0.025037248220087283,
+        "max_partial_relative_l2": 0.128744632911207
+      },
+      "shared-cpu-f64": {
+        "device": "cpu-xla",
+        "dtype": "float64",
+        "updates": 300,
+        "logical_devices": [
+          0,
+          1,
+          2
+        ],
+        "field_relative_l2": 0.025037248220087172,
+        "max_partial_relative_l2": 0.1287446329112055
+      },
+      "shared-cpu-f32": {
+        "device": "cpu-xla",
+        "dtype": "float32",
+        "updates": 300,
+        "logical_devices": [
+          0,
+          1,
+          2
+        ],
+        "field_relative_l2": 0.025037384663760494,
+        "max_partial_relative_l2": 0.1287449360007323
+      },
+      "single-cuda-xla": {
+        "device": "cuda-xla",
+        "dtype": "float32",
+        "updates": 300,
+        "logical_devices": null,
+        "field_relative_l2": 0.025037404433099486,
+        "max_partial_relative_l2": 0.1287447780289499
+      },
+      "single-cuda-xla-f64": {
+        "device": "cuda-xla",
+        "dtype": "float64",
+        "updates": 300,
+        "logical_devices": null,
+        "field_relative_l2": 0.025037248220087367,
+        "max_partial_relative_l2": 0.12874463291120705
+      },
+      "single-cuda-mlx": {
+        "device": "cuda-mlx",
+        "dtype": "float32",
+        "updates": 300,
+        "logical_devices": null,
+        "field_relative_l2": 0.025037281464891165,
+        "max_partial_relative_l2": 0.12874458772702552
+      },
+      "single-cuda-torch": {
+        "device": "cuda",
+        "dtype": "float32",
+        "updates": 300,
+        "logical_devices": null,
+        "field_relative_l2": 0.025037451107560192,
+        "max_partial_relative_l2": 0.12874450372247212
+      }
+    },
+    "repeats": [
+      {
+        "status": "passed",
+        "device": "cpu-xla",
+        "dtype": "float64",
+        "seeds": [
+          312,
+          313
+        ],
+        "updates_per_seed": 1500,
+        "workers": 2,
+        "max_prediction_difference": 0.0,
+        "max_final_loss_difference": 0.0
+      },
+      {
+        "status": "passed",
+        "device": "cuda-xla",
+        "dtype": "float32",
+        "seeds": [
+          312,
+          313
+        ],
+        "updates_per_seed": 1500,
+        "workers": 2,
+        "max_prediction_difference": 0.0,
+        "max_final_loss_difference": 0.0
+      }
+    ],
+    "cuda_sharing_preflight": {
+      "status": "passed",
+      "visible_cuda_devices": 1,
+      "requested_ordinals": [
+        0,
+        1
+      ],
+      "error": "requested devices (0, 1), but only 1 local CUDA XLA device(s) are visible. Check CUDA_VISIBLE_DEVICES."
+    }
+  }
+}
