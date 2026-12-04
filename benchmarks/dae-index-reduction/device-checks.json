@@ -1989,5 +1989,122 @@
     "optimizer_iterations": 24,
     "resumed_rows": 29,
     "resumed_max_delta": 0.0
+  },
+  "python_numpy_floor": {
+    "python": "3.10.20",
+    "numpy": "1.26.4",
+    "nexde": "0.9.4.dev37",
+    "wheel_sha256": "83cc88c38bea3723b92ea3bee174f1edc9704b865bc59af6dbe74e4967a30955",
+    "cli_validation": {
+      "points_per_term": 97,
+      "sample_counts": {
+        "interior": {
+          "train": 64,
+          "validation": 97
+        },
+        "regions": {},
+        "conditions": {}
+      },
+      "interior_rms": [
+        0.0005517109816642393,
+        0.0003412670080864134,
+        0.00023561422210482505,
+        0.0008236260863651332,
+        6.449115382537665e-05,
+        3.3390442008566416e-05,
+        0.00017299762262956773
+      ],
+      "condition_rms": {},
+      "field_errors": {
+        "x": {
+          "rms": 4.195105938883137e-05,
+          "relative_l2": 4.769479479523462e-05
+        },
+        "y": {
+          "rms": 2.3550241350992807e-05,
+          "relative_l2": 4.949986669692038e-05
+        },
+        "vx": {
+          "rms": 2.2731524716764728e-05,
+          "relative_l2": 4.7779019608653376e-05
+        },
+        "vy": {
+          "rms": 7.967893580492107e-05,
+          "relative_l2": 9.058818890590706e-05
+        },
+        "lam": {
+          "rms": 6.964063069381777e-05,
+          "relative_l2": 6.964063069381777e-05
+        }
+      },
+      "absolute_field_rms": 5.297127093419903e-05,
+      "relative_l2_error": 6.838561671853128e-05,
+      "accuracy_target": 0.001,
+      "target_met": true
+    }
+  },
+  "test_suites": {
+    "apple": {
+      "passed": 527,
+      "skipped": 119
+    },
+    "linux": {
+      "passed": 568,
+      "skipped": 78
+    }
+  },
+  "seeded_process_checks": {
+    "apple-cpu": {
+      "device": "cpu",
+      "seeds": [
+        1021,
+        1033
+      ],
+      "workers": 2,
+      "steps": [
+        31,
+        31
+      ],
+      "max_absolute_prediction_delta": 0.0
+    },
+    "apple-metal": {
+      "device": "metal",
+      "seeds": [
+        1021,
+        1033
+      ],
+      "workers": 2,
+      "steps": [
+        31,
+        31
+      ],
+      "max_absolute_prediction_delta": 0.0
+    },
+    "linux-cpu": {
+      "device": "cpu",
+      "seeds": [
+        1021,
+        1033
+      ],
+      "workers": 2,
+      "steps": [
+        31,
+        31
+      ],
+      "max_absolute_prediction_delta": 0.0
+    },
+    "linux-cuda-mlx": {
+      "device": "cuda-mlx",
+      "seeds": [
+        1021,
+        1033
+      ],
+      "workers": 2,
+      "steps": [
+        31,
+        31
+      ],
+      "max_absolute_prediction_delta": 0.0
+    }
   }
 }

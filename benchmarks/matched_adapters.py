@@ -177,6 +177,14 @@ class ArrayAD:
                         if transform is not None:
                             values = transform.forward(values)
                         return tuple(values[plan.keys.index(axes), :, component] for component, axes in members)
+                elif method == "mlx-jvp-1d":
+                    if device == "cpu" or case.widths[0] != 1 or any(axes not in ((), (0,)) for _, axes in members):
+                        raise ValueError("the compiled MLX JVP control requires first-order terms in one coordinate")
+                    ones = xp.ones_like(points)
+
+                    def evaluate(params, points=points, ones=ones, members=members):
+                        (values,), (tangents,) = xp.jvp(lambda x: network(params, x), (points,), (ones,))
+                        return tuple((tangents if axes else values)[:, component] for component, axes in members)
                 else:
                     derivatives = {}
 
