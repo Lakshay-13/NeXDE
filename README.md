@@ -145,15 +145,15 @@ All 14 pairs qualified and NeXDE used less fresh and warm time in every pair. Wa
 
 ### Representative equal-update benchmarks
 
-Each panel uses the same 13 ODE, PDE and DAE workloads, three seeds and 1,500 observed Adam updates. The Apple panels use dev44. The earlier CUDA MLX dev33 panel is included for comparison. Bold values cleared the 15% confidence gate against the fastest eligible independent control for each clock.
+Each panel uses the same 13 ODE, PDE and DAE workloads, three seeds and 1,500 observed Adam updates. The Apple panels use dev44 and the CUDA XLA panel uses dev43. Bold values cleared the 15% confidence gate against the fastest eligible independent control for each clock.
 
 | Device and preview | Fresh pairs qualified | Fresh time change | Warm fit change | Time to common target change |
 |---|---:|---:|---:|---:|
 | Apple CPU dev44 | 39/39 | **−40.4%** | **−17.5%** | **−70.6%** |
 | Apple Metal dev44 | 39/39 | **−27.6%** | **−36.4%** | −17.0% |
-| NVIDIA CUDA MLX dev33 | 38/39 | −34.3% | +112.7% | −16.1% |
+| NVIDIA CUDA XLA dev43 | 39/39 | −17.6% | −12.5% | −16.8% |
 
-The largest absolute final loss difference against the selected controls was 0.31% on Apple CPU and 2.58% on Metal. The Apple CPU-XLA route used 17.5–25.7% less warm time than compiled JAX across the four 4,096- and 8,192-point Poisson and heat workloads. The native CPU route still trails on some warm workloads. In the earlier CUDA MLX replay, PINNx led all warm pairs and one NeXDE inverse-diffusion fit missed the paired coefficient check. [Dev44 CPU results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev44-cpu.md) · [Dev44 Metal results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev44-metal.md) · [Earlier CUDA results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev33-counted.md#nvidia-cuda)
+The largest absolute final loss difference against the selected controls was 0.31% on Apple CPU, 2.58% on Metal, and 2.13% on CUDA XLA. Three compiled MLX autodiff beam runs timed out on CUDA, so its medians use completed controls and the formal CUDA confidence result remains open. The Apple CPU-XLA route used 17.5–25.7% less warm time than compiled JAX across four large PDEs. Some native CPU warm fits still take longer. [Dev44 CPU results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev44-cpu.md) · [Dev44 Metal results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev44-metal.md) · [CUDA XLA results and timeouts](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev43-cuda-xla.md) · [Earlier CUDA MLX results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev33-counted.md#nvidia-cuda)
 
 The dev17 CUDA follow-up tested both MLX launch policies and staged readout on the two inverse problems. It reached common held-out targets 11.3% sooner with direct launches, below the 15% target-time gate. PINNx led each warm comparison. [318-run CUDA replay with losses and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev17-cuda.md)
 

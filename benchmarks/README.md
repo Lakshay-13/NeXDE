@@ -6,6 +6,8 @@ The dev44 Apple CPU replay qualified all 39 pairs at exactly 1,500 observed Adam
 
 The dev44 Apple Metal replay qualified all 39 pairs at 1,500 observed Adam updates. It used 27.6% less fresh time and 36.4% less warm time, and both cleared the 15% confidence gate. The time-to-target bound missed by 0.16 percentage points. [Metal results, losses and raw measurements](representative-dev44-metal.md)
 
+The dev43 CUDA XLA replay qualified all 39 pairs against the fastest completed controls at 1,500 observed Adam updates. It used 17.6% less fresh time and 12.5% less warm time. Three compiled MLX autodiff beam controls timed out and the formal confidence score remains open. [CUDA per-case times, losses, memory and timeouts](representative-dev43-cuda-xla.md)
+
 On Apple CPU with NumPy 1.26.4, the installed dev42 wheel used 44.2% less warm fit time than dev41 across eight counted cases. It also used 55.0% less warm time than released TorchPhysics on the 4,096-point heat fit at 1,500 observed Adam updates. The final common losses were 0.00451860830 and 0.00451861032. The Apple CPU and CUDA screens retain the remaining warm-time trade-offs. [Installed wheel comparison](experimental/apple-cpu-blas/README.md) · [Apple CPU warm-path screen](experimental/apple-cpu-warm/README.md) · [CUDA inverse and coupled screen](experimental/cuda-xla-coupled/README.md)
 
 The dev42 representative Apple replay measured 171 CPU trials and 117 Metal trials at the same 1,500 observed Adam updates. All 39 same-seed pairs per device passed final loss and independent accuracy. Apple CPU cleared the 15% fresh-time and time-to-target gates. Apple Metal cleared the warm gate. [Representative Apple results with all misses](representative-dev42-counted.md)
