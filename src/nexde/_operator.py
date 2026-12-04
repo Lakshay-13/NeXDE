@@ -60,24 +60,49 @@ class _Factor:
 
 
 @dataclass(frozen=True)
+class _SensorRows:
+    index: object
+    order: object
+    copies: int
+
+    @classmethod
+    def align(cls, indices, size, backend):
+        if np.array_equal(indices, np.arange(size)):
+            return None
+        return cls(_index(backend, indices), _index(backend, np.argsort(indices, kind="stable")), len(indices)//size)
+
+
+@dataclass(frozen=True)
 class _Cartesian:
     """Index a full sensor-by-coordinate product while keeping the caller's row order."""
 
     shape: tuple[int, int]
     rows: object = None
     restore: object = None
+    branches: tuple[_SensorRows | None, ...] = ()
 
     @classmethod
-    def from_factors(cls, inverses, n, m, backend):
-        coordinates, sensors = inverses
-        if coordinates is None or sensors is None or len(coordinates) != n*m:
+    def from_factors(cls, inverses, factors, backend, sensor_points):
+        coordinates, *branches = inverses
+        m = factors[0].inputs.shape[-2]
+        if len(branches) == 1:
+            n, sensors, indices = factors[1].inputs.shape[-2], branches[0], (None,)
+        else:
+            unique, anchors, sensors = np.unique(sensor_points, axis=0, return_index=True, return_inverse=True)
+            n = len(unique)
+            sensors = sensors.reshape(-1)
+            indices = None
+        if len(coordinates) != n*m:
             return None
         positions = sensors.astype(np.int64)*m + coordinates
         if np.any(np.bincount(positions, minlength=n*m) != 1):
             return None
+        if indices is None:
+            indices = tuple(_SensorRows.align(inverse[anchors], factor.inputs.shape[-2], backend)
+                            for inverse, factor in zip(branches, factors[1:]))
         if np.array_equal(positions, np.arange(n*m)):
-            return cls((n, m))
-        return cls((n, m), _index(backend, positions), _index(backend, np.argsort(positions)))
+            return cls((n, m), branches=indices)
+        return cls((n, m), _index(backend, positions), _index(backend, np.argsort(positions)), indices)
 
 
 class OperatorJets:
@@ -118,13 +143,19 @@ class OperatorJets:
             cursor = stop
         self.factors = tuple(self.factors)
         self.cartesian = None
-        if len(self.factors) == 2 and all(inverse is not None for inverse in inverses):
-            trunk, branch = self.factors
-            self.cartesian = _Cartesian.from_factors(inverses, branch.inputs.shape[-2], trunk.inputs.shape[-2], backend)
-        backend.evaluate(tuple(array for factor in self.factors
-                               for array in (factor.inputs, factor.index, factor.order) if array is not None))
-        if self.cartesian is not None and self.cartesian.rows is not None:
-            backend.evaluate(self.cartesian.rows, self.cartesian.restore)
+        self._cartesian_keys = ()
+        self._cartesian_groups = ()
+        indices = ()
+        if all(inverse is not None for inverse in inverses):
+            self.cartesian = _Cartesian.from_factors(inverses, self.factors, backend,
+                                                     host_points[:, model.coordinates:])
+        if self.cartesian is not None:
+            self._cartesian_keys = tuple(zip(*(factor.projected for factor in self.factors[1:])))
+            self._cartesian_groups = tuple(dict.fromkeys(self._cartesian_keys))
+            indices = (self.cartesian.rows, self.cartesian.restore, *(
+                array for rows in self.cartesian.branches if rows is not None for array in (rows.index, rows.order)))
+        arrays = (array for factor in self.factors for array in (factor.inputs, factor.index, factor.order))
+        backend.evaluate(tuple(array for array in (*arrays, *indices) if array is not None))
 
     def forward(self, parameters, *, retain=True):
         raw = parameters if self._scaling_model is not None else None
@@ -134,7 +165,9 @@ class OperatorJets:
                             for f in self.factors)
         stored, tapes = zip(*evaluations)
         if self.cartesian is not None:
-            return self._cartesian_forward(stored, effective[-1]), (stored, tapes, raw) if retain else None
+            cartesian = self._cartesian_factors(stored)
+            values = self._cartesian_forward(cartesian, effective[-1])
+            return values, (stored, tapes, raw, cartesian) if retain else None
         jets = tuple(value if factor.index is None else value[:, factor.index, :]
                      for value, factor in zip(stored, self.factors))
         rows = []
@@ -142,11 +175,11 @@ class OperatorJets:
             product = _product([jet[index] for jet, index in zip(jets, indices)])
             rows.append(self.xp.sum(product.reshape(-1, self.outputs, self.rank), axis=-1))
         rows[0] = rows[0] + effective[-1]
-        return self.xp.stack(rows), (jets, tapes, raw) if retain else None
+        return self.xp.stack(rows), (jets, tapes, raw, None) if retain else None
 
     def pullback(self, adjoint, tape):
-        jets, tapes, raw = tape
-        gradients = (self._cartesian_pullback(adjoint, jets, tapes) if self.cartesian is not None else
+        jets, tapes, raw, cartesian = tape
+        gradients = (self._cartesian_pullback(adjoint, jets, tapes, cartesian) if cartesian is not None else
                      self._direct_pullback(adjoint, jets, tapes))
         return gradients if raw is None else self._scaling_model._parameter_pullback(raw, gradients)
 
@@ -172,33 +205,53 @@ class OperatorJets:
                                       accelerator=factor.accelerator))
         return (*gradients, self.xp.sum(adjoint[0, ..., 0], axis=0))
 
-    def _cartesian_forward(self, stored, bias):
+    def _cartesian_factors(self, stored):
         xp = self.xp
-        trunk, branch = (xp.swapaxes(jet.reshape(len(jet), -1, self.outputs, self.rank), 1, 2)
-                         for jet in stored)
-        trunk_index, branch_index = (f.projected for f in self.factors)
-        fields = [xp.moveaxis(branch[b] @ xp.swapaxes(trunk[t], -1, -2), 0, -1).reshape(-1, self.outputs)
-                  for t, b in zip(trunk_index, branch_index)]
+        trunk, *branches = (xp.swapaxes(jet.reshape(len(jet), -1, self.outputs, self.rank), 1, 2)
+                            for jet in stored)
+        branches = tuple(jet if rows is None else jet[:, :, rows.index, :]
+                         for rows, jet in zip(self.cartesian.branches, branches))
+        factors = {key: tuple(jet[index] for jet, index in zip(branches, key)) for key in self._cartesian_groups}
+        return trunk, factors, {key: _product(parts) for key, parts in factors.items()}
+
+    def _cartesian_forward(self, cartesian, bias):
+        xp = self.xp
+        trunk, _, products = cartesian
+        fields = [xp.moveaxis(products[key] @ xp.swapaxes(trunk[t], -1, -2), 0, -1).reshape(-1, self.outputs)
+                  for t, key in zip(self.factors[0].projected, self._cartesian_keys)]
         fields[0] = fields[0] + bias
         values = xp.stack(fields)
         return values if self.cartesian.rows is None else values[:, self.cartesian.rows, :]
 
-    def _cartesian_pullback(self, adjoint, stored, tapes):
+    def _cartesian_pullback(self, adjoint, stored, tapes, cartesian):
         xp = self.xp
         field_adjoint = adjoint if self.cartesian.restore is None else adjoint[:, self.cartesian.restore, :]
         direction = xp.moveaxis(field_adjoint.reshape(len(adjoint), *self.cartesian.shape, self.outputs), -1, 1)
-        trunk, branch = (xp.swapaxes(jet.reshape(len(jet), -1, self.outputs, self.rank), 1, 2)
-                         for jet in stored)
-        trunk_factor, branch_factor = self.factors
-        trunk_bars, branch_bars = [], []
-        for index, (t, b) in enumerate(zip(trunk_factor.projected, branch_factor.projected)):
-            bar = direction[index]
-            trunk_bars.append(xp.swapaxes(bar, -1, -2) @ branch[b])
-            branch_bars.append(bar @ trunk[t])
+        trunk, factors, products = cartesian
+        trunk_bars, contracted = [], {key: [] for key in factors}
+        for bar, t, key in zip(direction, self.factors[0].projected, self._cartesian_keys):
+            trunk_bars.append(xp.swapaxes(bar, -1, -2) @ products[key])
+            contracted[key].append(bar @ trunk[t])
+        branches = [{} for _ in self.cartesian.branches]
+        for key, parts in factors.items():
+            fused_bar = sum(contracted[key])
+            for i, (local, bars) in enumerate(zip(key, branches)):
+                contribution = fused_bar if len(parts) == 1 else fused_bar * _product((*parts[:i], *parts[i+1:]))
+                bars.setdefault(local, []).append(contribution)
         gradients = []
-        for factor, tape, bars, values in zip(self.factors, tapes, (trunk_bars, branch_bars), stored):
-            result = xp.stack([sum(bars[index] for index in sources) if sources else xp.zeros_like(bars[0])
-                               for sources in factor.sources])
+        trunk_sources = self.factors[0].sources
+        trunk_zeros = xp.zeros_like(trunk_bars[0])
+        result = xp.stack([sum(trunk_bars[i] for i in sources) if sources else trunk_zeros for sources in trunk_sources])
+        gradients.extend(pullback(xp.swapaxes(result, 1, 2).reshape(stored[0].shape), tapes[0], self.factors[0].plan,
+                                  xp, accelerator=self.factors[0].accelerator))
+        for factor, tape, bars, values, rows in zip(self.factors[1:], tapes[1:], branches, stored[1:],
+                                                   self.cartesian.branches):
+            zero = xp.zeros_like(next(iter(bars.values()))[0])
+            result = xp.stack([sum(bars[local]) if local in bars else zero for local in range(len(factor.plan.keys))])
+            if rows is not None:
+                result = result[:, :, rows.order, :]
+                if rows.copies > 1:
+                    result = xp.sum(result.reshape(len(result), self.outputs, -1, rows.copies, self.rank), axis=3)
             result = xp.swapaxes(result, 1, 2).reshape(values.shape)
             gradients.extend(pullback(result, tape, factor.plan, xp, accelerator=factor.accelerator))
         return (*gradients, xp.sum(adjoint[0], axis=0))

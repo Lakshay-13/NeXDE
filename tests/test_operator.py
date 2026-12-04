@@ -64,6 +64,7 @@ def test_factor_pullback_matches_independent_autograd(balanced, custom, scaled):
     trainer = Trainer(model, [Term(queries, expressions, weight=1.7, sample_weights=mass)])
     loss, gradient = trainer.loss_and_gradient()
     assert [factor.index is not None for factor in trainer.groups[0].operator.factors] == [balanced]*3
+    assert (trainer.groups[0].operator.cartesian is not None) == balanced
 
     parameters = tuple(torch.tensor(p, requires_grad=True) for p in model.host_parameters())
     inputs = torch.tensor(queries, requires_grad=True)
@@ -125,11 +126,13 @@ def test_operator_learns_from_observations_without_an_equation():
 
 @pytest.mark.parametrize("row_order", ["ordered", "shuffled", "repeated"])
 @pytest.mark.parametrize("scaled", [False, True])
-def test_cartesian_contraction_matches_unfactored_mixed_loss_and_gradient(monkeypatch, row_order, scaled):
+@pytest.mark.parametrize("layout", ["joint", "separate", "shared_values"])
+def test_cartesian_contraction_matches_unfactored_mixed_loss_and_gradient(monkeypatch, row_order, scaled, layout):
     from nexde._operator import OperatorJets
 
     x = np.array([[.14], [.26], [.51], [.81]])
-    sensors = np.array([[-.62, .23], [.17, .46], [.71, -.28]])
+    sensors = (np.array([[-.62, -.28], [-.62, .23], [.71, -.28], [.71, .23]]) if layout == "shared_values"
+               else np.array([[-.62, .23], [.17, .46], [.71, -.28]]))
     rows = _grid(x, sensors)
     if row_order == "shuffled":
         rows = np.random.default_rng(819).permutation(rows)
@@ -139,17 +142,21 @@ def test_cartesian_contraction_matches_unfactored_mixed_loss_and_gradient(monkey
     u, v = field(), field(1)
     term = Term(rows, (u.d(0, 0) + v.d(0, 1), v.d(2, 2) - u + coordinate(0)))
     model = DeepONet(1, 2, outputs=2, rank=4, trunk_hidden=(5,), branch_hidden=(6,), seed=619,
+                     branches=None if layout == "joint" else ((0,), (1,)),
                      trunk_adaptive_activation="layerwise" if scaled else None,
                      branch_adaptive_activation="shared" if scaled else None)
     if scaled:
         weights = list(model.host_parameters())
-        weights[-3:-1] = (np.array([.83]), np.array([1.12]))
+        scale_count = 1+len(model.branches)
+        weights[-scale_count-1:-1] = tuple(np.array([scale]) for scale in (.83, 1.12, .76)[:scale_count])
         model._set_state(tuple(weights))
     candidate = Trainer(model, [term])
     cartesian = candidate.groups[0].operator.cartesian
     assert (cartesian is None) == (row_order == "repeated")
     if cartesian is not None:
         assert (cartesian.rows is None) == (row_order == "ordered")
+        if layout == "shared_values":
+            assert all(branch.copies == 2 for branch in cartesian.branches)
     loss, gradient = candidate.loss_and_gradient()
 
     original = OperatorJets.__init__

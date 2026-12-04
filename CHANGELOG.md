@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev51
+
+- Share coordinate and sensor derivatives on complete Cartesian collocation products with multiple DeepONet branches. Reduce parameter adjoints over reused branch inputs, including repeated sensor values.
+
 ## 0.9.4.dev50
 
 - Learn shared or layer-wise activation scales in DeepONet coordinate trunks and sensor branches. Python, JSON, CLI, and MCP use the same solver and save the scales with the optimizer state. [Poisson example](examples/adaptive_operator.py) · [JSON](src/nexde/data/adaptive-operator.json)
