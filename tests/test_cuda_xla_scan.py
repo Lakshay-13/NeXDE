@@ -20,6 +20,7 @@ def test_cuda_xla_scan_matches_inspection_full_blocks_and_resume(derivative, tmp
     model = MLP((1, 6, 1), device=device, **args)
     schedule = ((11, .002), (35, .001), (60, .0005))
     trainer = Trainer(model, terms, lr_schedule=schedule)
+    assert trainer._full_training_block is not None
     reference = Trainer(MLP((1, 6, 1), device="cpu", **args), terms, lr_schedule=schedule)
     for steps in (3, 50, 4):
         before = [model.backend.host(value).copy() for value in (*trainer.m, *trainer.v)]
@@ -76,3 +77,37 @@ def test_xla_value_prediction_matches_hard_constraints_and_mixed_derivatives(dev
     np.testing.assert_allclose(values, derivatives[()], atol=tolerance, rtol=tolerance)
     np.testing.assert_array_equal(values[:2, 0], [1.25, 1.75])
     assert values[2, 2] == -.5
+
+
+def test_captured_cuda_optimizer_shares_inspection_and_preserves_resume(tmp_path):
+    if not device_info("cuda-xla")["available"]:
+        pytest.skip("CUDA XLA is unavailable")
+    x, u = coordinate(0), field()
+    points = np.linspace(.02, .98, 79)[:, None]
+    terms = (Term(points, u.d(0, 0) + u - x),)
+    kwargs = {"dtype": "float32", "seed": 312, "hard_constraints": (HardConstraint(0, 1., x * (1 - x)),)}
+    model = MLP((1, 12, 1), device="cuda-xla", **kwargs)
+    if not model.backend._cuda_vendor_gemm:
+        pytest.skip("The captured vendor GEMM policy requires an eligible CUDA XLA device")
+    schedule = ((19, .002), (51, .001), (61, .0007))
+    trainer = Trainer(model, terms, lr_schedule=schedule)
+    reference = Trainer(MLP((1, 12, 1), device="cpu", **kwargs), terms, lr_schedule=schedule)
+    assert trainer._training_block is not None and trainer._full_training_block is None
+    for steps in (50, 11):
+        before = [model.backend.host(value).copy() for value in (*trainer.m, *trainer.v)]
+        actual_loss, actual_gradient = trainer.loss_and_gradient()
+        expected_loss, expected_gradient = reference.loss_and_gradient()
+        assert actual_loss == pytest.approx(expected_loss, rel=2e-5)
+        for actual, expected in zip(actual_gradient, expected_gradient):
+            np.testing.assert_allclose(actual, expected, rtol=5e-5, atol=1e-7)
+        for actual, expected in zip((*trainer.m, *trainer.v), before):
+            np.testing.assert_array_equal(model.backend.host(actual), expected)
+        assert trainer.fit(steps)[-1][0] == reference.fit(steps)[-1][0]
+    path = tmp_path / "vendor-adam.npz"
+    trainer.save(path)
+    loaded = Trainer.load(path, terms, device="cuda-xla")
+    for arm in (trainer, loaded, reference):
+        arm.fit(50)
+    assert trainer.iteration == loaded.iteration == reference.iteration == 111
+    np.testing.assert_array_equal(loaded.model.predict(points), model.predict(points))
+    np.testing.assert_allclose(reference.model.predict(points), model.predict(points), atol=2e-6, rtol=1e-6)

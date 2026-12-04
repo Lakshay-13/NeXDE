@@ -25,7 +25,7 @@ from ._activation import (ActivationSpec, AdaptiveActivation, activation_name, a
                           adaptive_activation_mode, bind_activations, scaled_affine_pullback, scaled_affines,
                           stage_activations)
 from ._operator import OperatorJets, predict_grid as _operator_grid
-from .backend import Backend, _cuda_xla_combines_affines
+from .backend import Backend, _CUDA_CAPTURED_ADAM_OPTIONS, _CUDA_VENDOR_GEMM_OPTIONS, _cuda_xla_combines_affines
 from .constraints import BoundConstraints, FeatureMap, HardConstraint, fixed_graph
 from .expression import EquationGraph, Expr
 from .jets import JetPlan, forward, grouped_forward, grouped_pullback, pullback
@@ -48,7 +48,7 @@ def _point_array(points, backend, dimensions):
 
 
 @lru_cache(maxsize=16)
-def _jax_value_prediction(jax, xp, activations, adaptive_activation, *, batched=False):
+def _jax_value_prediction(jax, xp, activations, adaptive_activation, *, batched=False, cuda_vendor_gemm=False):
     plan = JetPlan.from_derivatives((), 0)
     bound_activations = bind_activations(activations, 0)
 
@@ -69,7 +69,8 @@ def _jax_value_prediction(jax, xp, activations, adaptive_activation, *, batched=
 
     if batched:
         evaluate = jax.vmap(evaluate, in_axes=(0, None, None))
-    return jax.jit(evaluate)
+    return (jax.jit(evaluate, compiler_options=_CUDA_VENDOR_GEMM_OPTIONS) if cuda_vendor_gemm
+            else jax.jit(evaluate))
 
 
 class _FieldModel:
@@ -128,6 +129,11 @@ class _FieldModel:
         else:
             self.parameters = state
 
+    def _prefers_cuda_vendor_gemm(self):
+        return (self.backend._cuda_vendor_gemm and type(self) is MLP and self.output_dimensions == 1
+                and not self.coefficient_names and self.feature_map is None
+                and self.adaptive_activation is None and all(name == "tanh" for name in self.activations))
+
     def predict(self, points):
         """Return field values as a NumPy array of shape (points, outputs)."""
         return self.derivatives(points, ((),))[()]
@@ -143,7 +149,8 @@ class _FieldModel:
                 transform = self._output_transform(points, plan)
                 constraints = () if transform is None else transform.value_coefficients(self.output_dimensions)
                 evaluate = _jax_value_prediction(self.backend.jax, self.backend.xp, self.activations,
-                                                 self.adaptive_activation)
+                                                 self.adaptive_activation,
+                                                 cuda_vendor_gemm=self._prefers_cuda_vendor_gemm())
                 return {(): self.backend.host(evaluate(self.parameters, points, constraints))}
             stack = self._inputs(points, plan)
             values = self._predict_jets(self.parameters, stack, plan)
@@ -1352,8 +1359,13 @@ class Trainer:
         with self.backend.scope():
             self.m, self.v = (), ()
             if optimizer != "readout":
-                self.m = tuple(xp.zeros_like(p) for p in model._state())
-                self.v = tuple(xp.zeros_like(p) for p in model._state())
+                state = model._state()
+                if self._cuda_xla_adam and type(model) is MLP:
+                    # JAX arrays are immutable. One host-initialized zero state serves both moments.
+                    self.m = self.v = tuple(self.backend.array(np.zeros(p.shape, dtype=p.dtype)) for p in state)
+                else:
+                    self.m = tuple(xp.zeros_like(p) for p in state)
+                    self.v = tuple(xp.zeros_like(p) for p in state)
                 self.backend.evaluate(self.m, self.v)
         self._compile_steps()
 
@@ -1466,10 +1478,13 @@ class Trainer:
         self._readout = None
         self._training_block = None
         self._full_training_block = None
+        ordinary_cuda = (self._cuda_xla_adam
+                         and all(type(group) is _TermGroup and group.operator is None for group in self.groups))
+        captured_cuda = (ordinary_cuda and self.model._prefers_cuda_vendor_gemm()
+                         and not self._dynamic_weights and all(term.loss == "mse" for term in self.terms))
         # The static schedule reduces dispatch overhead on small jet batches.
         # Larger batches benefit from the existing dynamic CUDA schedule.
-        static_cuda = (self._cuda_xla_adam
-                       and all(type(group) is _TermGroup and group.operator is None for group in self.groups)
+        static_cuda = (ordinary_cuda and not captured_cuda
                        and sum(len(group.plan.keys) * group.stack.shape[-2]
                                for group in self.groups) <= _CUDA_XLA_STATIC_JET_ROWS)
         compile_gradient = self.compiled and (self.optimizer == "lbfgs" or static_cuda)
@@ -1526,7 +1541,11 @@ class Trainer:
 
                 return lax.fori_loop(0, count, step_block, initial)
 
-            self._training_block = self.backend.compile(block, True)
+            if captured_cuda:
+                # CUDA can run the exact-count loop as one captured program for both inspection and fitting.
+                self._training_block = self.backend.compile(block, True, compiler_options=_CUDA_CAPTURED_ADAM_OPTIONS)
+            else:
+                self._training_block = self.backend.compile(block, True)
             if static_cuda:
                 # XLA can schedule a constant-trip-count loop on CUDA without
                 # reading a loop predicate back to the host for each update.

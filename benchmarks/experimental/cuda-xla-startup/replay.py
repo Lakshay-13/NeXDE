@@ -3,9 +3,11 @@
 import argparse
 from functools import partial, wraps
 from hashlib import sha256
+import os
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 
 HERE = Path(__file__).resolve().parent
@@ -25,6 +27,7 @@ DEVELOPMENT_CONTROLS = (*CONTROLS, "jax-fused-vendor", "jax-shared-fused-vendor-
 DISPATCH_CANDIDATES = ("xla-vendor", "xla-vendor-host-zero", "xla-vendor-shared", "xla-vendor-shared-host-zero")
 DISPATCH_CONTROLS = (PRIOR, "jax-fused-default", "jax-fused-vendor", "jax-shared-fused-vendor",
                      "jax-shared-fused-vendor-untuned")
+INSTALLED_CONTROLS = (*DISPATCH_CONTROLS, "pinnx", "mlx-jet-ad")
 PILOT_WORKLOADS = ("poisson1d", "heat1d-4096", "clamped-beam", "caputo")
 DEVELOPMENT_WORKLOADS = (*PILOT_WORKLOADS, "poisson2d-8192", "inverse-diffusion",
                          "condition-bundle", "index1-dae")
@@ -95,12 +98,37 @@ def stage_zero_moments():
     Trainer.__init__ = initialize
 
 
+def record_optimizer_route():
+    from nexde.backend import Backend
+
+    original_compile, emit = Backend.compile, effort.matched.emit
+    route = None
+
+    def compile_graph(backend, function, enabled, **kwargs):
+        nonlocal route
+        if enabled and function.__name__ == "block":
+            options = kwargs.get("compiler_options") or {}
+            route = "captured_shared" if "xla_gpu_enable_command_buffer" in options else "dynamic"
+        elif enabled and function.__name__ == "full_block":
+            route = "static_full"
+        return original_compile(backend, function, enabled, **kwargs)
+
+    Backend.compile = compile_graph
+    effort.matched.emit = lambda row: emit({**row, "adam_loop": route})
+
+
 def work():
     from matched_adapters import ArrayAD
     import matched_adapters
 
     position = sys.argv.index("--method") + 1
     method = sys.argv[position]
+    if method == "xla-default" and os.environ.get("NEXDE_RECORD_ADAM_DISPATCH") == "1":
+        record_optimizer_route()
+    if method in ("pinnx", "mlx-jet-ad"):
+        with TemporaryDirectory(prefix="nexde-startup-mlx-ptx-") as cache:
+            os.environ["MLX_PTX_CACHE_DIR"] = cache
+            return effort.matched.main()
     effort.POLICIES.update({
         "vendor": ("UNKNOWN", VENDOR, False),
         "vendor-untuned": ("UNKNOWN", {**VENDOR, **effort.UNTUNED}, False),
@@ -140,15 +168,23 @@ def main():
     parser.add_argument("--reference-python", type=Path, required=True)
     parser.add_argument("--reference-wheel", type=Path, required=True)
     parser.add_argument("--policy", choices=POLICIES, action="append", default=[])
-    parser.add_argument("--dispatch-pilot", action="store_true")
+    format_choice = parser.add_mutually_exclusive_group()
+    format_choice.add_argument("--dispatch-pilot", action="store_true")
+    format_choice.add_argument("--installed", action="store_true")
     args, remaining = parser.parse_known_args()
-    if len(args.policy) > 2 or len(args.policy) != len(set(args.policy)) or (args.dispatch_pilot and args.policy):
+    if (len(args.policy) > 2 or len(args.policy) != len(set(args.policy))
+            or ((args.dispatch_pilot or args.installed) and args.policy)):
         parser.error("choose up to two distinct pilot policies for development")
     sys.argv[1:] = remaining
     check = "import sys; from pathlib import Path; from compare_nexde import verify_wheel; verify_wheel(Path(sys.argv[1]))"
     subprocess.run([args.reference_python, "-c", check, args.reference_wheel], check=True, timeout=30)
     reference_sha256 = sha256(args.reference_wheel.read_bytes()).hexdigest()
-    if args.dispatch_pilot:
+    if args.installed:
+        cases = tuple((case, 80329 if case == "inverse-diffusion" else 80317)
+                      for case in DEVELOPMENT_WORKLOADS)
+        candidates, controls = ("xla-default",), INSTALLED_CONTROLS
+        os.environ["NEXDE_RECORD_ADAM_DISPATCH"] = "1"
+    elif args.dispatch_pilot:
         cases = tuple((case, 113137) for case in PILOT_WORKLOADS)
         candidates, controls = DISPATCH_CANDIDATES, DISPATCH_CONTROLS
     elif args.policy:
@@ -180,6 +216,8 @@ def main():
         if row.get("kind") == "metadata":
             row.update(reference_sha256=reference_sha256, reference_wheel=args.reference_wheel.name,
                        split_inspection_options=effort.UNTUNED)
+            if args.installed:
+                row["versions"].update(effort.matched._versions(("mlx", "pinnx")))
             row["inputs_sha256"].update({path.name: sha256(path.read_bytes()).hexdigest() for path in paths})
         emit(row)
 

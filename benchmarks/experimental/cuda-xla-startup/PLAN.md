@@ -17,3 +17,7 @@ An installed candidate that advances the fresh and warm tradeoff can proceed to 
 ## Shared optimizer compilation
 
 At seed 113137, use the four original profiling workloads to compare the tuned vendor GEMM policy with two changes that can cut work before the timed updates. Reuse a captured exact-count executable for gradient inspection and training, initialize immutable Adam moments on the host, and test the two changes together. Include the standard and vendor JAX warm controls and the shared JAX vendor fresh controls. Capture exact update counts and retain all final loss and accuracy misses. Run after the development replay on the same GPU.
+
+## Scoped installed preview
+
+Verify the packaged policy on the eight development workloads at a held-out seed from the representative plan, 80317. Retain the inverse-diffusion challenge seed 80329. Compare the new wheel's normal CUDA XLA route with installed dev39, independent default or vendor JAX compilation, shared JAX inspection, PINNx and compiled MLX jet AD. Report which workloads use the captured optimizer, and keep the per-case loss, error, and warm and fresh measurements. The eight-workload verification is separate from the 13-case, three-seed performance gate.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.4.dev41
+
+- Reuse the captured CUDA XLA optimizer executable for fitting and gradient inspection on eligible float32 scalar models on Blackwell.
+- Initialize CUDA XLA Adam moments from a shared immutable zero state.
+
 ## 0.9.4.dev40
 
 - Compile JAX value prediction through hard initial and boundary conditions using the same fused network path as unconstrained models.

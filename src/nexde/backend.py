@@ -13,15 +13,25 @@ from .jets import cpu_acceleration_available
 DEVICE_CHOICES = "cpu, cpu-xla, metal, mps, cuda[:index], cuda-mlx[:index], or cuda-xla[:index]"
 COMPILE_CHOICES = "Compilation is available through cpu-xla, metal, cuda, cuda-mlx, and cuda-xla"
 _FLOAT32_ONLY = ("metal", "mps", "cuda-mlx")
+_CUDA_VENDOR_GEMM_OPTIONS = {"xla_gpu_enable_triton_gemm": False}
+_CUDA_CAPTURED_ADAM_OPTIONS = {
+    **_CUDA_VENDOR_GEMM_OPTIONS,
+    "xla_gpu_enable_command_buffer": "FUSION,CUBLAS,CUBLASLT,CUDNN,CUSTOM_CALL,DYNAMIC_SLICE_FUSION,CONDITIONAL,WHILE",
+}
+
+
+def _xla_flags():
+    flags = {}
+    for flag in shlex.split(os.environ.get("XLA_FLAGS", "")):
+        name, _, value = flag.partition("=")
+        flags[name] = value.casefold()
+    return flags
 
 
 def _cuda_xla_combines_affines(device):
     if device.partition(":")[0] != "cuda-xla":
         return False
-    flags = {}
-    for flag in shlex.split(os.environ.get("XLA_FLAGS", "")):
-        name, _, value = flag.partition("=")
-        flags[name] = value.casefold()
+    flags = _xla_flags()
     deterministic = flags.get("--xla_gpu_deterministic_ops", "false") in ("", "true", "1")
     return not deterministic and flags.get("--xla_gpu_autotune_level") != "0"
 
@@ -95,6 +105,7 @@ class Backend:
         self.device, self.dtype_name = _configuration(device, dtype)
         family, _, index = self.device.partition(":")
         self.gpu_kernel = None
+        self._cuda_vendor_gemm = False
         if self.device == "cpu":
             self.xp = np
             self.kind = "numpy"
@@ -119,6 +130,13 @@ class Backend:
             self.jax = jax
             self.jax_device = devices[ordinal]
             self.pending = ()
+            if platform == "cuda" and self.dtype_name == "float32":
+                # This policy was verified on Blackwell compute capability 12.0.
+                explicit = {"--xla_gpu_enable_triton_gemm", "--xla_gpu_enable_command_buffer",
+                            "--xla_gpu_autotune_level", "--xla_gpu_deterministic_ops", "--xla_gpu_enable_cublaslt",
+                            "--xla_gpu_exclude_nondeterministic_ops"}
+                self._cuda_vendor_gemm = (getattr(self.jax_device, "compute_capability", None) == "12.0"
+                                          and not explicit.intersection(_xla_flags()))
         elif family in ("metal", "cuda-mlx"):
             hint = ("Install nexde[metal] on Apple silicon" if family == "metal" else
                     "Install nexde[cuda12] or nexde[cuda13] on a supported NVIDIA Linux host")
@@ -222,13 +240,14 @@ class Backend:
         elif self.device.startswith("cuda"):
             self.xp.cuda.synchronize(self.device)
 
-    def compile(self, function, enabled):
+    def compile(self, function, enabled, *, compiler_options=None):
         if not enabled:
             return function
         if self.kind == "mlx":
             return self.xp.compile(function)
         if self.kind == "jax":
-            return self.jax.jit(function)
+            return (self.jax.jit(function, compiler_options=compiler_options) if compiler_options
+                    else self.jax.jit(function))
         if self.device.startswith("cuda"):
             def fit_graph(*args, **kwargs):
                 return function(*args, **kwargs)

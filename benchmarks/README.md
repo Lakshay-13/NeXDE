@@ -1,5 +1,9 @@
 # NeXDE benchmarks
 
+The dev41 CUDA wheel completed 64 counted runs on eight workloads. Versus the fastest eligible external controls, it used 11.9% less time through final validation and 10.8% less warm fit time at the paired median. All selected losses and held-out accuracy checks qualified. [CUDA timings by case and comparator](experimental/cuda-xla-startup/README.md#installed-dev41-replay)
+
+The installed dev40 CPU wheel ran the same 1,500 updates as seven released libraries on Poisson and heat. All 14 final losses and independent accuracy checks qualified. NeXDE finished sooner in every fresh comparison and in 13 warm comparisons. [Per-library times and losses](published-cpu-dev40-counted.md)
+
 The dev40 CUDA trace uses one compiled prediction program for the constrained beam and Caputo fits. The counted compiler pilot compares it with a JAX control that also compiles validation. [Phase timings, compiler comparisons, and final losses](experimental/cuda-xla-startup/README.md)
 
 The guarded dev39 CUDA XLA wheel completed 1,500 observed updates on eight same-seed workloads. It used 23.6% less median warm time and 85.5% more time through final validation than the fastest tested JAX controls. Every selected pair met the loss and held-out accuracy checks. [Per-case times, losses, and traces](experimental/cuda-xla-affine/README.md)
