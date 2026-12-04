@@ -1,0 +1,13 @@
+{
+  "dimensions": [2, 3],
+  "seeds": [38719, 70463, 91871],
+  "steps": 1500,
+  "batch_updates": 50,
+  "validation_every": 150,
+  "learning_rates": [[0, 0.008], [900, 0.003]],
+  "target": 0.08,
+  "paired_relative_error_multiplier": 1.10,
+  "paired_relative_error_floor": 0.00001,
+  "final_loss_relative_tolerance": 0.05,
+  "final_loss_absolute_tolerance": {"float64": 1e-12, "float32": 1e-8}
+}

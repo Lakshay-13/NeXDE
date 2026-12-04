@@ -2,7 +2,7 @@
 
 from collections import Counter
 from dataclasses import dataclass
-from itertools import product
+from itertools import combinations_with_replacement, product
 import math
 import sys
 
@@ -110,10 +110,12 @@ def _stencil_weights(points, targets, rows, powers, selected, factors, orders):
     scale_factors = factors / scale[valid, None]**orders
     values = inverse * influence[valid, None] * scale_factors[..., None]
     finite = np.isfinite(values).all(axis=(1, 2))
-    return np.flatnonzero(valid)[finite], values[finite].swapaxes(1, 2)
+    accepted = np.flatnonzero(valid)[finite]
+    quality = singular[accepted, -1] / singular[accepted, 0]
+    return accepted, values[finite].swapaxes(1, 2), quality
 
 
-def _neighborhood(mesh, edges, degree, derivative_keys, degree_limit, rings):
+def _neighborhood(mesh, edges, degree, derivative_keys, degree_limit, rings, *, preferred_condition=0.):
     """Fit local Taylor polynomials and retain only the requested derivative rows."""
     points = mesh.vertices
     dimensions = points.shape[1]
@@ -133,6 +135,7 @@ def _neighborhood(mesh, edges, degree, derivative_keys, degree_limit, rings):
     visited = [{target} for target in range(len(points))]
     frontier = list(adjacent)
     best = [None] * len(points)
+    best_condition = np.zeros(len(points))
     active = list(range(len(points)))
     target_count = (3*len(powers)+1)//2
     for _ in range(rings):
@@ -149,11 +152,14 @@ def _neighborhood(mesh, edges, degree, derivative_keys, degree_limit, rings):
             for start in range(0, len(group), block_size):
                 targets = np.asarray(group[start:start+block_size])
                 rows = np.array([sorted(visited[target] - {target}) for target in targets], dtype=np.intp)
-                accepted, values = _stencil_weights(points, targets, rows, powers, selected, factors, orders)
-                for index, weight in zip(accepted, values):
+                accepted, values, quality = _stencil_weights(points, targets, rows, powers, selected, factors, orders)
+                for index, weight, condition in zip(accepted, values, quality):
                     target = targets[index]
-                    best[target] = rows[index], weight
-                    if count >= target_count:
+                    stable = condition >= preferred_condition
+                    if stable or condition > best_condition[target]:
+                        best[target] = rows[index], weight
+                        best_condition[target] = condition
+                    if stable and count >= target_count:
                         complete.add(target)
         remaining = []
         for target in active:
@@ -172,6 +178,24 @@ def _neighborhood(mesh, edges, degree, derivative_keys, degree_limit, rings):
     return np.repeat(np.arange(len(points)), list(map(len, chosen))), np.concatenate(chosen), np.concatenate(weights)
 
 
+def _spatial_stencil_frames(batch, samples, keys, degree, rings, *, moving=False):
+    edge_splits = np.r_[0, np.cumsum(batch.degree)]
+    # Transport and time differences can magnify errors from near-singular spatial fits.
+    preferred = 1e-4 if moving else 0.
+    local = {}
+    for sample in samples:
+        mesh = batch.data[sample].mesh
+        start, stop = batch.offsets[sample:sample+2]
+        if id(mesh) not in local:
+            edges = batch.edges[edge_splits[start]:edge_splits[stop]] - start
+            try:
+                local[id(mesh)] = _neighborhood(mesh, edges, batch.degree[start:stop], keys, degree, rings,
+                                               preferred_condition=preferred)
+            except ValueError as error:
+                raise ValueError(f"training or query mesh {sample}: {error}") from error
+        yield local[id(mesh)]
+
+
 def _forward_mesh_stencil_on_host(values, weights, center, neighbor, offsets):
     if _mesh_stencil_forward is not None:
         result = np.empty((1 + weights.shape[1], *values.shape), dtype=values.dtype)
@@ -183,7 +207,7 @@ def _forward_mesh_stencil_on_host(values, weights, center, neighbor, offsets):
 
 
 class _MeshDerivatives:
-    def __init__(self, batch, plan, backend, degree, rings, *, prescribed=None):
+    def __init__(self, batch, plan, backend, degree, rings, *, prescribed=None, stencils=None):
         self.xp = backend.xp
         self.active = len(plan.keys) > 1
         self.fixed = None
@@ -191,28 +215,20 @@ class _MeshDerivatives:
             if prescribed is not None:
                 self.fixed = backend.array(prescribed[None, ...])
             return
-        keys = plan.keys[1:]
-        order = max(map(len, keys))
-        degree = order if degree is None else degree
-        if degree < order:
-            raise ValueError(f"mesh stencil_degree {degree} cannot evaluate a derivative of order {order}")
-        centers, neighbors, weights = [], [], []
-        local = {}
-        edge_splits = np.r_[0, np.cumsum(batch.degree)]
-        for sample, (entry, start, stop) in enumerate(zip(batch.data, batch.offsets, batch.offsets[1:])):
-            mesh = entry.mesh
-            if id(mesh) not in local:
-                edges = batch.edges[edge_splits[start]:edge_splits[stop]] - start
-                try:
-                    local[id(mesh)] = _neighborhood(mesh, edges, batch.degree[start:stop], keys, degree, rings)
-                except ValueError as error:
-                    raise ValueError(f"training or query mesh {sample}: {error}") from error
-            center, neighbor, weight = local[id(mesh)]
-            centers.append(center + start)
-            neighbors.append(neighbor + start)
-            weights.append(weight)
-        center, neighbor = np.concatenate(centers), np.concatenate(neighbors)
-        weights = np.concatenate(weights)
+        if stencils is None:
+            keys = plan.keys[1:]
+            order = max(map(len, keys))
+            degree = order if degree is None else degree
+            if degree < order:
+                raise ValueError(f"mesh stencil_degree {degree} cannot evaluate a derivative of order {order}")
+            centers, neighbors, weights = [], [], []
+            frames = _spatial_stencil_frames(batch, range(len(batch.data)), keys, degree, rings)
+            for start, (center, neighbor, weight) in zip(batch.offsets, frames):
+                centers.append(center + start)
+                neighbors.append(neighbor + start)
+                weights.append(weight)
+            stencils = np.concatenate(centers), np.concatenate(neighbors), np.concatenate(weights)
+        center, neighbor, weights = stencils
         self.center = _RowSum(center, len(batch), backend)
         self.neighbor = _RowSum(neighbor, len(batch), backend)
         self.weights = backend.array(weights[..., None])
@@ -343,6 +359,118 @@ class _SpaceTimeDerivatives:
         return self.spatial.pullback(self.xp.stack(contributions))
 
 
+def _spatial_transport(parts, dimensions, degree, moving):
+    """Select the spatial Taylor terms for each space-time derivative."""
+    if moving:
+        keys = tuple(key for order in range(degree+1)
+                     for key in combinations_with_replacement(range(dimensions), order))
+    else:
+        keys = grid_plan((axes for axes, _ in parts), dimensions).keys
+    powers = np.array([[key.count(axis) for axis in range(dimensions)] for key in keys])
+    factorial = np.array([math.factorial(i) for i in range(degree+1)], dtype=float)
+    transport = []
+    for axes, _ in parts:
+        base = keys.index(axes)
+        difference = powers - powers[base]
+        slots = np.flatnonzero(np.all(difference >= 0, axis=1))
+        exponent = difference[slots]
+        transport.append((base, slots, exponent, np.prod(factorial[exponent], axis=1)))
+    return keys[1:], transport
+
+
+def _temporal_sources(stencils, orders, target):
+    """Group the temporal weights by the frame supplying the field values."""
+    sources = {target: np.equal(orders, 0).astype(float)}
+    for column, order in enumerate(orders):
+        if order:
+            indices, weights = stencils[order]
+            for source, weight in zip(indices[target], weights[target]):
+                if weight:
+                    sources.setdefault(source, np.zeros(len(orders)))[column] = weight
+    return sources
+
+
+def _transport_rows(center, spatial, transport, offsets, time_weights, displacement):
+    """Express the transported partials as weights on nodal differences."""
+    edges = np.zeros((len(center), len(transport)))
+    vertices = np.zeros((len(offsets)-1, len(transport)))
+    for column, ((base, slots, powers, factorial), scale) in enumerate(zip(transport, time_weights)):
+        if scale == 0:
+            continue
+        if displacement is None:
+            if base:
+                edges[:, column] = scale * spatial[:, base-1]
+            else:
+                vertices[:, column] = scale
+            continue
+        factors = scale * np.prod(displacement[:, None, :] ** powers, axis=-1) / factorial
+        if slots[0] == 0:
+            vertices[:, column] = factors[:, 0]
+            slots, factors = slots[1:], factors[:, 1:]
+        edges[:, column] = np.einsum("ij,ij->i", spatial[:, slots-1], factors[center])
+    if len(center):
+        vertices -= np.add.reduceat(edges, offsets[:-1], axis=0)
+    return edges, vertices
+
+
+def _moving_space_time_stencils(batch, plan, dimensions, degree, rings):
+    # Reconstruct each neighboring frame at the target vertex's physical location
+    # before applying the time difference. All coefficients are fixed during fitting.
+    parts = tuple((tuple(axis for axis in key if axis < dimensions), key.count(dimensions))
+                  for key in plan.keys[1:])
+    orders = tuple(order for _, order in parts)
+    spatial_order = max(len(key) for key, _ in parts)
+    total_order = max(map(len, plan.keys))
+    if degree is not None and degree < total_order:
+        raise ValueError(f"moving mesh stencil_degree {degree} cannot evaluate a space-time derivative "
+                         f"of order {total_order}")
+    centers, neighbors, weights = [], [], []
+    for series in batch.timelines:
+        samples = range(series.start, series.stop)
+        required = total_order if series.moving else spatial_order
+        local_degree = required if degree is None else degree
+        keys, transport = _spatial_transport(parts, dimensions, local_degree, series.moving)
+        time = {order: _time_stencil(series.times, order, order+3) for order in sorted(set(orders) - {0})}
+        vertices = tuple(batch.data[sample].mesh.vertices for sample in samples)
+        nodes = np.arange(len(vertices[0]))
+        frames = []
+        if keys:
+            spatial_frames = _spatial_stencil_frames(batch, samples, keys, local_degree, rings, moving=series.moving)
+            for center, neighbor, spatial in spatial_frames:
+                offsets = np.r_[0, np.cumsum(np.bincount(center, minlength=len(nodes)))]
+                frames.append((center, neighbor, spatial, offsets))
+        else:
+            empty = np.empty(0, dtype=np.intp)
+            frames = [(empty, empty, np.empty((0, 0)), np.zeros(len(nodes)+1, dtype=np.intp))] * len(samples)
+        for target, position in enumerate(vertices):
+            target_start = batch.offsets[series.start+target]
+            for source, scales in _temporal_sources(time, orders, target).items():
+                if not np.any(scales):
+                    continue
+                source_start = batch.offsets[series.start+source]
+                center, neighbor, spatial, offsets = frames[source]
+                delta = position - vertices[source] if series.moving and source != target else None
+                edges, diagonal = _transport_rows(center, spatial, transport, offsets, scales, delta)
+                centers.append(center + target_start)
+                neighbors.append(neighbor + source_start)
+                weights.append(edges)
+                if source != target:
+                    centers.append(nodes + target_start)
+                    neighbors.append(nodes + source_start)
+                    weights.append(diagonal)
+    center, neighbor = np.concatenate(centers), np.concatenate(neighbors)
+    weight = np.concatenate(weights)
+    active = np.any(weight != 0, axis=1)
+    center, neighbor, weight = center[active], neighbor[active], weight[active]
+    missing = np.flatnonzero(np.bincount(center, minlength=len(batch)) == 0)
+    if len(missing):
+        # The native stencil format uses one contiguous segment per output row.
+        center, neighbor = np.r_[center, missing], np.r_[neighbor, missing]
+        weight = np.pad(weight, ((0, len(missing)), (0, 0)))
+    order = np.argsort(center, kind="stable")
+    return center[order], neighbor[order], weight[order]
+
+
 @dataclass(frozen=True)
 class _MeshLevel:
     parents: np.ndarray
@@ -355,6 +483,13 @@ def _pool_mesh_rows(values, parents, weights, size):
     pooled = np.zeros((size, values.shape[1]), dtype=values.dtype)
     np.add.at(pooled, parents, weights[:, None] * values)
     return pooled
+
+
+def _pool_mass(parents, mass):
+    total = np.bincount(parents, weights=mass)
+    volume = total[parents]
+    equal = 1 / np.bincount(parents)[parents]
+    return total, np.divide(mass, volume, out=equal, where=volume > 0)
 
 
 def _unique_mutual_neighbors(left, right, distances, size):
@@ -404,10 +539,7 @@ def _coarse_levels(points, edges, mass, count, *, equivariant=False):
                     representatives[right] = left
                     paired[left] = paired[right] = True
             selected, parents = np.unique(rank[anchors[representatives]], return_inverse=True)
-        total = np.bincount(parents, weights=mass)
-        volume = total[parents]
-        equal = 1 / np.bincount(parents)[parents]
-        weights = np.divide(mass, volume, out=equal, where=volume > 0)
+        total, weights = _pool_mass(parents, mass)
         collapsed = parents[edges]
         edges = np.unique(collapsed[collapsed[:, 0] != collapsed[:, 1]], axis=0)
         levels.append(_MeshLevel(parents, weights, edges, len(selected)))
@@ -440,25 +572,32 @@ def _hierarchical_graph(batch, start, stop, degree_offsets, partitions, graph_le
     nodes, levels = [fine], [np.zeros((readout_size, 1))]
     edges = [batch.edges[degree_offsets[first]:degree_offsets[last]] - first]
     frame_levels = []
+    references = {frame: series.start for series in batch.timelines if series.moving
+                  for frame in range(series.start, series.stop)}
     offset = readout_size
     for sample in range(start, stop):
-        entry = batch.data[sample]
         a, b = batch.offsets[sample:sample+2]
         level_start = a - first
         vertices = fine[level_start:b-first]
         frame = [(level_start, len(vertices))]
+        reference = references.get(sample, sample)
+        mesh = batch.data[reference].mesh
+        dims = mesh.vertices.shape[1]
         if equivariant:
-            dims = entry.mesh.vertices.shape[1]
-            vertices[:, :dims] -= entry.mesh.vertices[0]
-        if id(entry.mesh) not in partitions:
-            local_edges = batch.edges[degree_offsets[a]:degree_offsets[b]] - a
-            partitions[id(entry.mesh)] = _coarse_levels(entry.mesh.vertices, local_edges, batch.masses[sample],
-                                                         graph_levels, equivariant=equivariant)
-        for level, partition in enumerate(partitions[id(entry.mesh)], 1):
-            pooled = _pool_mesh_rows(vertices, partition.parents, partition.weights, partition.size)
+            vertices[:, :dims] -= mesh.vertices[0]
+        if id(mesh) not in partitions:
+            left, right = batch.offsets[reference:reference+2]
+            local_edges = batch.edges[degree_offsets[left]:degree_offsets[right]] - left
+            partitions[id(mesh)] = _coarse_levels(mesh.vertices, local_edges, batch.masses[reference],
+                                                   graph_levels, equivariant=equivariant)
+        mass = batch.masses[sample]
+        for level, partition in enumerate(partitions[id(mesh)], 1):
+            weights = partition.weights
+            if reference != sample:
+                mass, weights = _pool_mass(partition.parents, mass)
+            pooled = _pool_mesh_rows(vertices, partition.parents, weights, partition.size)
             if batch.timelines:
-                axis = entry.mesh.vertices.shape[1]
-                pooled[:, axis] = vertices[0, axis]
+                pooled[:, dims] = vertices[0, dims]
                 frame.append((offset, partition.size))
             nodes.append(pooled)
             levels.append(np.full((partition.size, 1), level))
@@ -740,7 +879,11 @@ class MeshJets:
         self.messages = _message_blocks(model, batch, nodes, positions, times)
         with_fields = with_input_jets and batch.points.shape[1] > coordinates
         prescribed = batch.points[:, coordinates:] if host and with_fields else None
-        if batch.timelines:
+        if batch.moving and any(dimensions in key for key in plan.keys):
+            stencils = _moving_space_time_stencils(batch, plan, dimensions, model.stencil_degree, model.stencil_rings)
+            self.derivatives = _MeshDerivatives(batch, plan, backend, model.stencil_degree, model.stencil_rings,
+                                                prescribed=prescribed, stencils=stencils)
+        elif batch.timelines:
             self.derivatives = _SpaceTimeDerivatives(batch, plan, backend, dimensions, model.stencil_degree,
                                                     model.stencil_rings, prescribed=prescribed)
         else:

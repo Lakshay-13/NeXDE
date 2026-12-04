@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev59
+
+- Fit prescribed moving triangular and tetrahedral mesh trajectories through Python, CLI, and MCP. Time derivatives evaluate at fixed physical locations. Lateral boundaries use each frame's surface normals and weights. [Coupled diffusion example](examples/moving_mesh.py)
+
 ## 0.9.4.dev58
 
 - Reuse compiled CUDA Adam execution to evaluate built-in mesh objectives without advancing the optimizer. This removes a separate first-use loss evaluation from static and temporal mesh fits. [Fixed-update replay plan](benchmarks/graph/temporal/LOSS_REPLAY.md)

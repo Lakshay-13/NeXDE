@@ -116,7 +116,7 @@ class RepeatResult:
                 "device": first["device"], "dtype": first["dtype"], "coordinate_order": first["coordinate_order"],
                 **({"parameter_order": first["parameter_order"]} if "parameter_order" in first else {}),
                 **({"stochastic": first["stochastic"]} if "stochastic" in first else {}),
-                **({name: first[name] for name in ("grid_shape", "mesh_vertex_counts", "mesh_time_counts",
+                **({name: first[name] for name in ("grid_shape", "mesh_vertex_counts", "mesh_time_counts", "moving_meshes",
                                                   "input_fields", "devices")
                     if name in first}),
                 "fields": first["fields"], "seeds": self.seeds,

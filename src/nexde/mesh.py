@@ -60,9 +60,12 @@ class SimplexMesh(Geometry):
         self._corners = points[cells]
         self._origins = self._corners[:, 0]
         edges = (self._corners[:, 1:] - self._origins[:, None]).swapaxes(1, 2)
-        determinant = np.abs(np.linalg.det(edges))
+        signed = np.linalg.det(edges)
+        determinant = np.abs(signed)
         if not np.isfinite(determinant).all() or np.any(determinant == 0):
             raise ValueError("mesh cells must have finite nonzero volume")
+        self._cell_orientation = np.signbit(signed)
+        self._cell_orientation.flags.writeable = False
         try:
             self._inverse = np.linalg.inv(edges)
         except np.linalg.LinAlgError as error:
@@ -148,7 +151,11 @@ class SimplexMesh(Geometry):
 
 @dataclass(frozen=True)
 class MeshData:
-    """Per-vertex data on a simplex mesh, optionally sampled at several times."""
+    """Per-vertex data on a simplex mesh, optionally sampled at several times.
+
+    Pass frame_vertices with shape (times, vertices, dimensions) for moving coordinates.
+    All frames share the vertex and cell indices of mesh.
+    """
 
     mesh: SimplexMesh
     inputs: Mapping[str, ArrayLike] | ArrayLike | None = None
@@ -157,6 +164,7 @@ class MeshData:
     physics_weights: ArrayLike | None = None
     boundary_tags: Mapping[str, ArrayLike] | None = None
     times: ArrayLike | None = None
+    frame_vertices: ArrayLike | None = None
 
 
 def _real_array(values, label):
@@ -186,6 +194,7 @@ class _MeshTimeline:
     start: int
     times: np.ndarray
     weights: np.ndarray
+    moving: bool
 
     @property
     def stop(self):
@@ -223,7 +232,26 @@ class _MeshBatch:
 
     @property
     def frame_weights(self):
-        return np.concatenate([series.weights for series in self.timelines]) if self.timelines else None
+        volumes = [entry.mesh.cell_volumes for entry in self.data] if self.moving else None
+        return self.integration_weights(volumes)
+
+    @property
+    def moving(self):
+        return any(series.moving for series in self.timelines)
+
+    def integration_weights(self, measures):
+        if not self.timelines:
+            return None
+        pieces = []
+        for series in self.timelines:
+            weights = series.weights
+            if series.moving and measures is not None:
+                frames = measures[series.start:series.stop]
+                scale = max(values.max() for values in frames)
+                weights = weights * np.array([(values / scale).sum() for values in frames])
+                weights /= weights.sum()
+            pieces.append(weights)
+        return np.concatenate(pieces)
 
     def topology_arrays(self):
         """Describe the graph in the training objective signature."""
@@ -254,6 +282,28 @@ def _time_fields(raw, frames, vertices, label, input_count=None):
     return _time_array(raw, frames, (vertices, input_count), label)
 
 
+def _frame_meshes(row, count, label):
+    if row.frame_vertices is None:
+        return (row.mesh,) * count, False
+    coordinates = _real_array(row.frame_vertices, f"{label} frame_vertices")
+    shape = (count, *row.mesh.vertices.shape)
+    if coordinates.shape != shape:
+        raise ValueError(f"{label} frame_vertices needs shape {shape}")
+    frames = []
+    previous = row.mesh
+    for index, vertices in enumerate(coordinates):
+        if not np.array_equal(vertices, previous.vertices):
+            try:
+                previous = (row.mesh if np.array_equal(vertices, row.mesh.vertices)
+                            else SimplexMesh(vertices, row.mesh.cells))
+            except ValueError as error:
+                raise ValueError(f"{label} frame {index}: {error}") from error
+        if frames and not np.array_equal(frames[0]._cell_orientation, previous._cell_orientation):
+            raise ValueError(f"{label} frame {index} changes the orientation of a mesh cell")
+        frames.append(previous)
+    return frames, any(mesh is not frames[0] for mesh in frames)
+
+
 def _mesh_frames(rows, input_count):
     frames, timelines = [], []
     for sample, row in enumerate(rows):
@@ -273,14 +323,15 @@ def _mesh_frames(rows, input_count):
             scaled = gaps / gaps.max()
             weights = (np.r_[0., scaled] + np.r_[scaled, 0.]) / (2 * scaled.sum())
         times.flags.writeable = weights.flags.writeable = False
-        timelines.append(_MeshTimeline(len(frames), times, weights))
+        meshes, moving = _frame_meshes(row, count, f"mesh {sample}")
+        timelines.append(_MeshTimeline(len(frames), times, weights, moving))
         inputs = _time_fields(row.inputs, count, vertices, f"mesh {sample} inputs", input_count)
         observations = _time_fields(row.observations, count, vertices, f"mesh {sample} observations")
         target_weights = _time_fields(row.observation_weights, count, vertices, f"mesh {sample} observation weights")
         physics = ((None,) * count if row.physics_weights is None else
                    _time_array(row.physics_weights, count, (vertices,), f"mesh {sample} physics weights"))
-        frames.extend(MeshData(row.mesh, x, y, w, p, row.boundary_tags)
-                      for x, y, w, p in zip(inputs, observations, target_weights, physics))
+        frames.extend(MeshData(mesh, x, y, w, p, row.boundary_tags)
+                      for mesh, x, y, w, p in zip(meshes, inputs, observations, target_weights, physics))
     return frames, tuple(timelines)
 
 
@@ -293,6 +344,8 @@ def _pack_mesh_data(data, axes, fields, *, timed=False):
             raise ValueError(f"mesh {sample} needs a SimplexMesh with {len(axes)} coordinate columns")
         if not timed and row.times is not None:
             raise ValueError(f"mesh {sample} provides times without a declared time axis")
+        if not timed and row.frame_vertices is not None:
+            raise ValueError(f"mesh {sample} provides frame_vertices without a declared time axis")
     timelines, times = (), None
     if timed:
         rows, timelines = _mesh_frames(rows, len(fields))

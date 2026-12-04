@@ -296,6 +296,32 @@ python examples/temporal_mesh.py --request | nexde fit-mesh-predict -
 
 JSON uses `problem.time_axis` and each sample's `times`. Set `time` to `"initial"` or `"final"` on a JSON condition. Set `boundary` to `null` for all vertices at the selected time. `fit_mesh_and_predict`, the CLI, and MCP accept the same request. [Coupled diffusion example and reference](../examples/temporal_mesh.py) · [Derivative, checkpoint, and tool tests](../tests/test_mesh_time.py)
 
+#### Fit on prescribed moving meshes
+
+Pass physical vertex coordinates at each time in `frame_vertices`. The array has shape `(frames, vertices, spatial_dimensions)`. Keep the mesh's vertex IDs, cells, and exterior facet tags aligned across the sampled frames. Each triangle or tetrahedron keeps its orientation through the trajectory.
+
+```python
+data = MeshData(
+    mesh,
+    inputs={"temperature0": temperatures},
+    times=times,
+    frame_vertices=positions,
+)
+fit = solver.fit(data, 600)
+values = fit.predict(data)
+```
+
+With moving coordinates, `D(u,t)` evaluates the partial derivative at a fixed physical location. Local Taylor polynomials reconstruct neighboring frames at that location before time differentiation. The same operator supports mixed and higher partials. The default spatial reconstruction degree covers the largest requested space-time derivative order. If you set `stencil_degree`, use at least that order. Initial and final conditions use their own frame geometry. Space-time weights combine trapezoidal time weights with the physical volume or tagged boundary area at each frame. [Fixed-position time derivatives](https://docu.ngsolve.org/ngs24/SaS/fsi_intro.html)
+
+Use the same `frame_vertices` field on each JSON training, validation, or prediction sample. The installed CLI and MCP tool share the schema. A checkpoint can predict on a new trajectory using the saved operator. To resume an optimizer, supply the original objective and frame geometry.
+
+```sh
+python examples/moving_mesh.py --dimensions 3 --device cpu
+python examples/moving_mesh.py --request | nexde fit-mesh-predict -
+```
+
+The example fits a coupled diffusion system with a lateral Robin condition and checks held-out values on independently generated, rotated and reflected moving meshes. [Example](../examples/moving_mesh.py) · [Derivative, boundary, and checkpoint tests](../tests/test_moving_mesh.py)
+
 ## Fit a stacked multi-fidelity model
 
 `multifidelity_solver` uses independent measurements at each level. Higher levels receive the input features and the preceding level's constrained predictions. The network learns an affine readout and a gated nonlinear correction at each stage. Set `residual=True` to learn corrections around the preceding prediction. Each level can contain multiple fields and refer to any level in an equation, condition, observation, or analytic reference. Training and validation generators follow the same interface as `solver_nd`.

@@ -96,13 +96,18 @@ def test_gradient_of_space_time_physics_reaches_graph_weights():
     assert actual == pytest.approx((hi-lo)/(2*epsilon), rel=3e-7, abs=3e-9)
 
 
-def temporal_request(steps=100):
+def temporal_request(steps=100, *, moving=False):
     mesh = {"vertices": [[0., 0.], [.92, .05], [1., 1.], [.04, 1.08], [.49, .56]],
             "cells": [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]]}
     times = [0., .25, .63, 1.]
-    node_values = np.asarray(mesh["vertices"])[:, 0] * .3 + .2
+    vertices = np.asarray(mesh["vertices"])
+    if moving:
+        vertices = np.stack([vertices*(1+.11*t) + [t*.21, -t*.13] for t in times])
+    node_values = vertices[..., 0] * .3 + .2
     observed = node_values + np.asarray(times)[:, None]
     train = {"mesh": mesh, "times": times, "inputs": {"f": node_values.tolist()}}
+    if moving:
+        train["frame_vertices"] = vertices.tolist()
     query = {**train, "observations": {"u": observed.tolist()}}
     problem = {"coordinates": ["x", "y"], "time_axis": "t", "input_fields": ["f"], "equations": "D(u,t)-1",
                "conditions": [{"time":"initial", "boundary":None, "residual":"u-f"},
@@ -112,13 +117,15 @@ def temporal_request(steps=100):
             "training": {"optimizer": "lbfgs", "steps": steps, "seed": 86, "accuracy_target": .015}}
 
 
-def test_python_schema_and_cli_share_time_conditions_and_trajectory_order():
+@pytest.mark.parametrize("moving", [False, True])
+def test_python_schema_and_cli_share_time_conditions_and_trajectory_order(moving):
     from jsonschema import Draft202012Validator
-    request = temporal_request()
+    request = temporal_request(moving=moving)
     Draft202012Validator(fit_mesh_predict_schema()).validate(request)
     result = fit_mesh_and_predict(**request)
     assert result["coordinate_order"] == ["x", "y", "t"]
     assert result["report"]["mesh_time_counts"] == (4,)
+    assert result["report"].get("moving_meshes", 0) == int(moving)
     assert result["report"]["validation"]["target_met"]
     assert np.asarray(result["values"]).shape == (4, 5, 1)
     result_cli = subprocess.run([sys.executable, "-m", "nexde", "fit-mesh-predict", "-"],

@@ -97,11 +97,11 @@ def _boundary_data(data, name, with_normals):
     else:
         face_normals = mesh.boundary_normals if with_normals else None
     weights = np.zeros(len(mesh.vertices))
-    areas = areas / areas.max()
-    np.add.at(weights, facets, areas[:, None])
+    scaled = areas / areas.max()
+    np.add.at(weights, facets, scaled[:, None])
     if with_normals:
         normals = np.zeros_like(mesh.vertices)
-        np.add.at(normals, facets, (areas[:, None]*face_normals)[:, None, :])
+        np.add.at(normals, facets, (scaled[:, None]*face_normals)[:, None, :])
         active = weights > 0
         lengths = np.linalg.norm(normals[active], axis=1)
         if np.any(lengths <= weights[active]*1e-12):
@@ -110,7 +110,7 @@ def _boundary_data(data, name, with_normals):
         normals[~active, 0] = 1.
     else:
         normals = None
-    return normalized_weights(weights), normals
+    return normalized_weights(weights), normals, areas
 
 
 def _condition(value, index, axes, variables, coefficients, *, timed):
@@ -138,22 +138,26 @@ def _condition(value, index, axes, variables, coefficients, *, timed):
 
 
 def _condition_data(batch, tag, normals, time):
-    scales = batch.frame_weights
     if time is not None:
         scales = np.zeros(len(batch.data))
         for series in batch.timelines:
             scales[series.start if time == "initial" else series.stop-1] = 1.
+    else:
+        scales = batch.frame_weights if tag is None else None
     pieces, cached = [], {}
-    for i, (entry, mass) in enumerate(zip(batch.data, batch.masses)):
-        if tag is None:
-            weights, directions = mass, None
-        else:
+    if tag is None:
+        pieces = [(mass, None, None) for mass in batch.masses]
+    else:
+        for entry in batch.data:
             key = id(entry.mesh), id(entry.boundary_tags)
             if key not in cached:
                 cached[key] = _boundary_data(entry, tag, normals)
-            weights, directions = cached[key]
-        pieces.append((weights if scales is None else weights * scales[i], directions))
-    return pieces
+            pieces.append(cached[key])
+        if time is None:
+            scales = batch.integration_weights([areas for _, _, areas in pieces])
+    if scales is None:
+        return [(weights, directions) for weights, directions, _ in pieces]
+    return [(weights * scale, directions) for scale, (weights, directions, _) in zip(scales, pieces)]
 
 
 def _observations(data, masses, fields, frame_weights=None):
@@ -361,6 +365,8 @@ def _fit_one(request, cfg, resume):
         report["equivariance"] = model.equivariance
     if batch.timelines:
         report["mesh_time_counts"] = tuple(len(series.times) for series in batch.timelines)
+    if batch.moving:
+        report["moving_meshes"] = sum(series.moving for series in batch.timelines)
     return MeshSolution(model, report, tuple(history), trainer)
 
 

@@ -43,7 +43,7 @@ def capabilities() -> dict:
                                  "schema": "fit-grid-predict-schema", "differentiation": ["grid", "decoder"]},
             "mesh_operator": {"cli": "fit-mesh-predict", "mcp": "fit_mesh_and_predict",
                               "schema": "fit-mesh-predict-schema", "equivariance": "problem.equivariance",
-                              "time_axis": "problem.time_axis"},
+                              "time_axis": "problem.time_axis", "moving_vertices": "frame_vertices"},
             "warm_start": {"python": "warm_start", "cli": "--warm-start"},
             "stop_on_target": {"python": "stop_on_target", "training": "stop_on_target", "cli": "--stop-on-target"},
             "adaptive_quadrature": {"python": "AdaptiveQuadrature", "training": "adaptive_quadrature",
@@ -218,14 +218,17 @@ def fit_mesh_predict_schema() -> dict:
         return {"type": "object", "additionalProperties": snapshots(items)}
 
     inputs = vector(vector(number, 0))
-    mesh = record({"vertices": vector(vector(number, 2, 3)), "cells": vector(vector(index, 3, 4))},
+    vertices = vector(vector(number, 2, 3))
+    mesh = record({"vertices": vertices, "cells": vector(vector(index, 3, 4))},
                   ("vertices", "cells"))
     sample = record({"mesh": mesh, "inputs": {"oneOf": [inputs, vector(inputs), named_values(number)]},
                      "observations": named_values(number), "observation_weights": named_values(nonnegative),
                      "physics_weights": snapshots(nonnegative), "boundary_tags": named(index),
-                     "times": {**vector(number), "description": "Strictly increasing sample times on the fixed mesh"}},
+                     "times": {**vector(number), "description": "Strictly increasing sample times"},
+                     "frame_vertices": {**vector(vertices),
+                                        "description": "Physical vertex coordinates at each sample time"}},
                     ("mesh",))
-    sample["dependentRequired"] = {"observation_weights": ["observations"]}
+    sample["dependentRequired"] = {"observation_weights": ["observations"], "frame_vertices": ["times"]}
     batch = {"oneOf": [sample, vector(sample)]}
     condition = record({"residual": grid_problem["equations"], "name": name,
                         "boundary": {"oneOf": [name, {"type": "null"}]}, "time": {"enum": ["initial", "final", None]},
