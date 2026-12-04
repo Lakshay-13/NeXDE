@@ -204,6 +204,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev42 preview** uses system Accelerate for eligible dense products on Apple silicon with OpenBLAS-linked NumPy. [Apple CPU comparison](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/apple-cpu-blas/README.md)
 - **0.9.4.dev41 preview** reuses a captured CUDA XLA Adam executable for eligible scalar Blackwell fits and initializes Adam moments without compiling GPU broadcasts. [CUDA setup and equal-update results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-startup/README.md)
 - **0.9.4.dev40 preview** batches JAX value prediction through hard initial and boundary conditions in the compiled network. [CUDA setup and equal-update results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-startup/README.md)
 - **0.9.4.dev39 preview** uses fixed-bound CUDA XLA Adam blocks on smaller jet batches and the dynamic loop on larger batches. [Equal-update CUDA measurements](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-affine/README.md)

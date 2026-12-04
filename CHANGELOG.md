@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev42
+
+- Use system Accelerate for eligible dense jet products on Apple silicon with OpenBLAS-linked NumPy.
+
 ## 0.9.4.dev41
 
 - Reuse the captured CUDA XLA optimizer executable for fitting and gradient inspection on eligible float32 scalar models on Blackwell.

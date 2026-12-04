@@ -36,6 +36,8 @@ Use the wheel and dependency versions in the raw records. The six Python control
 
 An isolated check replayed the heat workload twice in each environment with the same dev40 wheel, Python 3.11.15, one CPU thread, seed 80317, and exactly 1,500 updates. Median NeXDE warm time was 7.012 seconds with NumPy 1.26.4 using OpenBLAS and 2.947 seconds with NumPy 2.4.6 using Accelerate. Final losses were 0.00451860734 and 0.00451860935 respectively. These timings reflect both the NumPy version and its linked BLAS. The TorchPhysics rows above retain the shared NumPy 1.26.4 environment. [All four diagnostic runs](data/published-dev40-counted/numpy-blas-diagnostic.jsonl)
 
+The installed dev42 wheel addresses that warm-time miss in the shared NumPy 1.26.4 environment. At the same seed and 1,500 observed updates, NeXDE took 3.063 seconds warm and TorchPhysics took 6.799 seconds. Heat final losses were 0.00451860830 and 0.00451861032. [Dev42 replay and all loss checks](experimental/apple-cpu-blas/README.md#torchphysics-on-the-shared-numpy-126-environment)
+
 Run the frozen `heat1d-large` NeXDE worker in the two pinned environments. Use the same thread settings as the published-library replay.
 
 ```sh

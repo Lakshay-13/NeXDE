@@ -14,6 +14,13 @@
 #include <vector>
 
 #if defined(__APPLE__) && defined(__aarch64__)
+#include <Availability.h>
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 130300
+#define NEXDE_APPLE_GEMM
+#ifndef ACCELERATE_NEW_LAPACK
+#define ACCELERATE_NEW_LAPACK
+#endif
+#endif
 #include <Accelerate/Accelerate.h>
 #include <limits>
 #endif
@@ -27,8 +34,8 @@ struct Buffer {
         if (view.obj) PyBuffer_Release(&view);
     }
 
-    bool get(PyObject* object, bool writable = false) {
-        const int flags = PyBUF_C_CONTIGUOUS | PyBUF_FORMAT | (writable ? PyBUF_WRITABLE : 0);
+    bool get(PyObject* object, bool writable = false, int layout = PyBUF_C_CONTIGUOUS) {
+        const int flags = layout | PyBUF_FORMAT | (writable ? PyBUF_WRITABLE : 0);
         return PyObject_GetBuffer(object, &view, flags) == 0;
     }
 
@@ -1120,6 +1127,62 @@ PyObject* erf_python(PyObject*, PyObject* args) {
     Py_RETURN_NONE;
 }
 
+#ifdef NEXDE_APPLE_GEMM
+PyObject* apple_gemm_python(PyObject*, PyObject* args) {
+    PyObject *left_obj, *right_obj, *output_obj;
+    if (!PyArg_ParseTuple(args, "OOO", &left_obj, &right_obj, &output_obj)) return nullptr;
+    Buffer left, right, output;
+    if (!left.get(left_obj, false, PyBUF_ANY_CONTIGUOUS)
+            || !right.get(right_obj, false, PyBUF_ANY_CONTIGUOUS)
+            || !output.get(output_obj, true)) return nullptr;
+    if (left.view.ndim != 2 || right.view.ndim != 2 || output.view.ndim != 2
+            || left.view.shape[1] != right.view.shape[0]
+            || left.view.shape[0] != output.view.shape[0] || right.view.shape[1] != output.view.shape[1]
+            || output.overlaps(left) || output.overlaps(right)) {
+        PyErr_SetString(PyExc_ValueError, "Apple GEMM needs compatible matrices and a disjoint output");
+        return nullptr;
+    }
+    const auto m = output.view.shape[0], n = output.view.shape[1], k = left.view.shape[1];
+    constexpr auto limit = std::numeric_limits<int>::max();
+    if (std::min({m, n, k}) <= 0 || std::max({m, n, k}) > limit) {
+        PyErr_SetString(PyExc_ValueError, "Apple GEMM dimensions must be positive int32 values");
+        return nullptr;
+    }
+    const bool f32 = left.has_type('f', sizeof(float), alignof(float))
+        && right.has_type('f', sizeof(float), alignof(float)) && output.has_type('f', sizeof(float), alignof(float));
+    const bool f64 = left.has_type('d', sizeof(double), alignof(double))
+        && right.has_type('d', sizeof(double), alignof(double)) && output.has_type('d', sizeof(double), alignof(double));
+    if (!f32 && !f64) {
+        PyErr_SetString(PyExc_TypeError, "Apple GEMM needs matching float32 or float64 buffers");
+        return nullptr;
+    }
+    const bool transpose_left = !PyBuffer_IsContiguous(&left.view, 'C');
+    const bool transpose_right = !PyBuffer_IsContiguous(&right.view, 'C');
+    const auto trans_a = transpose_left ? CblasTrans : CblasNoTrans;
+    const auto trans_b = transpose_right ? CblasTrans : CblasNoTrans;
+    const int lda = transpose_left ? m : k, ldb = transpose_right ? k : n;
+    if (__builtin_available(macOS 13.3, *)) {
+        Py_BEGIN_ALLOW_THREADS
+        if (f32) {
+            cblas_sgemm(CblasRowMajor, trans_a, trans_b, m, n, k, 1.f, left.data<float>(), lda,
+                        right.data<float>(), ldb, 0.f, output.data<float>(), n);
+        } else {
+            cblas_dgemm(CblasRowMajor, trans_a, trans_b, m, n, k, 1., left.data<double>(), lda,
+                        right.data<double>(), ldb, 0., output.data<double>(), n);
+        }
+        Py_END_ALLOW_THREADS
+        Py_RETURN_NONE;
+    }
+    PyErr_SetString(PyExc_RuntimeError, "Apple GEMM requires macOS 13.3 or newer");
+    return nullptr;
+}
+
+PyMethodDef apple_gemm_methods[] = {
+    {"apple_gemm", apple_gemm_python, METH_VARARGS, nullptr},
+    {nullptr, nullptr, 0, nullptr}
+};
+#endif
+
 PyMethodDef methods[] = {
     {"push", push_python, METH_VARARGS, nullptr},
     {"pull", pull_python, METH_VARARGS, nullptr},
@@ -1146,4 +1209,15 @@ PyModuleDef module = {PyModuleDef_HEAD_INIT, "_cpu_jets", nullptr, -1, methods};
 
 }  // namespace
 
-PyMODINIT_FUNC PyInit__cpu_jets() { return PyModule_Create(&module); }
+PyMODINIT_FUNC PyInit__cpu_jets() {
+    PyObject* result = PyModule_Create(&module);
+#ifdef NEXDE_APPLE_GEMM
+    if (__builtin_available(macOS 13.3, *)) {
+        if (result && PyModule_AddFunctions(result, apple_gemm_methods) < 0) {
+            Py_DECREF(result);
+            return nullptr;
+        }
+    }
+#endif
+    return result;
+}

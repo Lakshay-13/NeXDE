@@ -12,6 +12,12 @@
       "passed": 6,
       "skipped": 0,
       "wall_s": 7.35
+    },
+    "linux_full": {
+      "passed": 573,
+      "skipped": 78,
+      "warnings": 14,
+      "wall_s": 470.46
     }
   },
   "mcp_and_json_tool_tests": 2,

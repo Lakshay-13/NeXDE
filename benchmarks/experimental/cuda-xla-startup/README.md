@@ -68,7 +68,7 @@ At the eight-case median, dev41 used **11.9% less time through final validation*
 | Condition bundle | 1.739 / 1.981 s | 0.1023 / 0.0880 s | 7.138541e-4 / 7.1385421e-4 | 1.487% / 1.487% |
 | Index-one DAE | 5.103 / 1.943 s | 0.0677 / 0.0930 s | 2.6777707e-5 / 2.6777776e-5 | 0.546% / 0.546% |
 
-The dev41 Apple suite passed 528 tests and the Linux CUDA-XLA suite passed all six focused tests. The CPU source install, Python 3.10 with NumPy 1.26, Metal coupled heat, and CUDA XLA DAE all passed their independent field checks. One-worker and two-worker runs gave identical per-seed losses and predictions on Apple CPU, Metal, Linux CPU, and NVIDIA CUDA XLA. The legacy checkpoint migration reproduced the original predictions exactly. [Installed checks, worker runs, migration, and wheel hashes](verification-dev41.json)
+The dev41 Apple suite passed 528 tests and the Linux suite passed 573 tests. The CPU source install, Python 3.10 with NumPy 1.26, Metal coupled heat, and CUDA XLA DAE all passed their independent field checks. One-worker and two-worker runs gave identical per-seed losses and predictions on Apple CPU, Metal, Linux CPU, and NVIDIA CUDA XLA. The legacy checkpoint migration reproduced the original predictions exactly. [Installed checks, worker runs, migration, and wheel hashes](verification-dev41.json)
 
 ## Reproduce
 

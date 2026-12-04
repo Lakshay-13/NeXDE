@@ -25,6 +25,8 @@ _CPU_READOUT_PULL = getattr(_cpu_jets, "readout_pull", None)
 _CPU_UNIVARIATE_PUSH = getattr(_cpu_jets, "univariate_push", None)
 _CPU_UNIVARIATE_PULL = getattr(_cpu_jets, "univariate_pull", None)
 _CPU_ACTIVATION_STENCIL = getattr(_cpu_jets, "activation_stencil", None)
+_NUMPY_BLAS = getattr(np.__config__, "CONFIG", {}).get("Build Dependencies", {}).get("blas", {})
+_APPLE_GEMM = getattr(_cpu_jets, "apple_gemm", None) if "openblas" in _NUMPY_BLAS.get("name", "").lower() else None
 
 
 def cpu_acceleration_available():
@@ -114,9 +116,24 @@ class JetPlan:
         return cls(ordered, first_count, pairs, products, chain, last_slope)
 
 
+def _matrix_product(left, right):
+    if (_APPLE_GEMM is not None and type(left) is np.ndarray and type(right) is np.ndarray
+            and left.ndim == right.ndim == 2 and left.dtype == right.dtype and left.dtype in _CPU_DTYPES
+            and left.flags.aligned and right.flags.aligned
+            and (left.flags.c_contiguous or left.flags.f_contiguous)
+            and (right.flags.c_contiguous or right.flags.f_contiguous)):
+        m, k = left.shape
+        n = right.shape[1]
+        if right.shape[0] == k and 1 < min(m, n, k) and max(m, n, k) < 2**31 and m*n*k >= 65536:
+            output = np.empty((m, n), dtype=left.dtype)
+            _APPLE_GEMM(left, right, output)
+            return output
+    return left @ right
+
+
 def _affine_product(stack, weight):
     shape = stack.shape
-    return (stack.reshape(-1, shape[-1]) @ weight).reshape(shape[0], shape[1], -1)
+    return _matrix_product(stack.reshape(-1, shape[-1]), weight).reshape(shape[0], shape[1], -1)
 
 
 def affine(stack, weight, bias, xp):
@@ -133,7 +150,7 @@ def _affine_bias(result, bias, xp):
 
 
 def _coordinate_affine(points, weight, bias, plan, xp):
-    return _coordinate_jet(points @ weight, weight, bias, plan, xp)
+    return _coordinate_jet(_matrix_product(points, weight), weight, bias, plan, xp)
 
 
 def _coordinate_jet(value, weight, bias, plan, xp):
@@ -149,7 +166,7 @@ def _coordinate_jet(value, weight, bias, plan, xp):
 
 
 def _coordinate_weight_gradient(points, adjoint, plan, xp):
-    gradient = points.T @ adjoint[0]
+    gradient = _matrix_product(points.T, adjoint[0])
     if not plan.first_count:
         return gradient
     slopes = xp.sum(adjoint[1:plan.first_count+1], axis=1)
@@ -207,7 +224,7 @@ _IDENTITY_SLOPES = _ActivationSlopes(None)
 
 
 def _coordinate_hidden(points, weight, bias, plan):
-    preactivation = points @ weight
+    preactivation = _matrix_product(points, weight)
     preactivation += bias
     field = np.empty((len(plan.keys), *preactivation.shape), dtype=preactivation.dtype)
     if _CPU_TANH is None:
@@ -223,7 +240,7 @@ def _coordinate_hidden_gradient(points, activation, adjoint, plan):
     primal = np.empty_like(activation.field[0])
     slopes = np.empty_like(activation.slopes)
     _CPU_COORDINATE_PULL(activation.slopes, activation.field, adjoint, primal, slopes, plan.pairs)
-    gradient = points.T @ primal
+    gradient = _matrix_product(points.T, primal)
     for (axis,), contribution in zip(plan.keys[1:plan.first_count+1], slopes):
         gradient[axis] += contribution
     return gradient, np.sum(primal, axis=0)
@@ -602,9 +619,9 @@ def pullback(start, tape, plan, xp, *, accelerator=None, output_slots=None, inpu
         else:
             bias_gradient = xp.sum(adjoint[0], axis=0)
             weight_gradient = (_coordinate_weight_gradient(layer_input, adjoint, plan, xp)
-                               if layer_input.ndim == 2 else layer_input.reshape(-1, weight.shape[0]).T @ flat)
+                               if layer_input.ndim == 2 else _matrix_product(layer_input.reshape(-1, weight.shape[0]).T, flat))
         gradients.extend((bias_gradient, weight_gradient))
         if i or input_adjoint:
-            adjoint = (flat @ weight.T).reshape(layer_input.shape)
+            adjoint = _matrix_product(flat, weight.T).reshape(layer_input.shape)
     gradients = tuple(reversed(gradients))
     return (gradients, adjoint) if input_adjoint else gradients

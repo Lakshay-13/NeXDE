@@ -1,0 +1,89 @@
+{
+  "nexde": "0.9.4.dev42",
+  "hardware": {
+    "apple": "Apple M3 Max",
+    "nvidia": "NVIDIA RTX PRO 5000 Blackwell"
+  },
+  "tests": {
+    "apple_full_python313_numpy_2_4_6": {
+      "passed": 538,
+      "skipped": 123
+    },
+    "apple_focused_python311_numpy_1_26_4": {
+      "passed": 49,
+      "skipped": 26
+    },
+    "linux_cpu_cuda_xla_focused_python312": {
+      "passed": 10,
+      "skipped": 10
+    }
+  },
+  "clean_apple_wheel_and_source_dependency_check": "passed",
+  "wheel_metadata_and_readme_match": "passed",
+  "twine_strict": "passed",
+  "apple_weak_symbols": [
+    "cblas_dgemm$NEWLAPACK",
+    "cblas_sgemm$NEWLAPACK"
+  ],
+  "cuda_device_route": "cuda-xla",
+  "examples": {
+    "apple_cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "updates": 200,
+      "final_loss": 4.75136164914755e-05,
+      "heldout_relative_l2": 0.0011558186051676546
+    },
+    "apple_metal": {
+      "device": "metal",
+      "dtype": "float32",
+      "updates": 200,
+      "final_loss": 5.807698471471667e-05,
+      "heldout_relative_l2": 0.001332775903294995
+    },
+    "apple_source_cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "updates": 400,
+      "final_loss": 1.7348778389753948e-06,
+      "heldout_relative_l2": 0.00017176238532173185
+    },
+    "linux_cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "updates": 200,
+      "final_loss": 4.882723077613889e-05,
+      "heldout_relative_l2": 0.0012270169166718027
+    },
+    "nvidia_cuda_xla": {
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "updates": 400,
+      "final_loss": 1.047829528033617e-06,
+      "heldout_relative_l2": 9.130024758693629e-05
+    }
+  },
+  "cli_schema_matches_clean_install": true,
+  "migration": {
+    "wheel_sha256": "f4bc816b7ef8a2cee48511091e82edfc2dd262ddf607f2c1b0ba8994d7d6f5f2",
+    "nexde": "0.9.4.dev42",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  },
+  "artifact_sha256": {
+    "diagnostics/PLAN-at-measurement.md": "4b2eca49bf38120ed56a45cfd6b00a9a4db20537d25d13a649cd758049243cb6",
+    "diagnostics/cpu_profile.py": "b78a1e457634479fa4c7cee0ad89ae522132200cab62b512394128e6e6933b13",
+    "diagnostics/gemm_probe.py": "784a95c0a81689aaea3289dec44cc4b26e57527a609b347c5c6dde1195b8225f",
+    "nexde-0.9.4.dev42-cp311-cp311-macosx_26_0_arm64.whl": "a5a80c3af8ba1abf6abd84fae78d73f86a8872c556b67ae7c2d0ddbc8ad75c8c",
+    "nexde-0.9.4.dev42-cp312-cp312-linux_x86_64.whl": "ca902dec1a2f19f2d7feed7a98255e1aa521ba0cf20cb856182b96f7fb7e457d",
+    "nexde-0.9.4.dev42-cp313-cp313-macosx_11_0_arm64.whl": "f4bc816b7ef8a2cee48511091e82edfc2dd262ddf607f2c1b0ba8994d7d6f5f2",
+    "nexde-0.9.4.dev42.tar.gz": "417037cdc85118e6f27950e5b486f6d186a97be5a4c04aa2b7806507a149adba",
+    "reference/nexde-0.9.4.dev41-cp311-cp311-macosx_26_0_arm64.whl": "bbad7cb98f5a471d36063ce3043e5db84999a6ad8fea7493919b54306d3dd604"
+  }
+}
