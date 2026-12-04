@@ -21,6 +21,8 @@ Each time column is the candidate divided by the fastest qualified JAX control f
 | Caputo fractional ODE | 0.936 | 1.237 | 0.925 | 0.000017009 | 0.000017009 / 0.000017009 |
 | Index-one DAE | 1.010 | 0.850 | 1.005 | 0.00012433 | 0.00012433 / 0.00012433 |
 
+The 13-workload confirmation completed 156 trials and qualified all 39 equal-update comparisons against the fastest JAX arm. The median improvement was 13.3% on the full budget and 9.2% on warm fitting. Both clocks missed the 15% suite gate. [Frozen confirmation and per-case results](confirmation.md)
+
 ## Reproduce
 
 Install the pinned dev30 wheel and the dependency versions from the data metadata. Choose one idle NVIDIA GPU by UUID. The development source patches reconstruct the exact runner for each historical screen on a disposable checkout. The runner records input hashes and verifies every method's completed update count. The frozen confirmation uses all 13 cases, the three original seeds, and both compiled JAX configurations. [Source](compact_probe.py) · [Checksums](compact.SHA256SUMS)

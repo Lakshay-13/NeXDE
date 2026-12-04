@@ -24,6 +24,8 @@ The installed dev30 CUDA stencil replay records 1,500 optimizer updates on every
 
 The CUDA command-buffer experiment ran six workloads at the same 1,500 observed Adam updates and completed every loss and accuracy check. Warm time against the fastest compiled JAX control was 7.7% lower at the median, with misses on the beam and Caputo. [Times, final losses, and raw pairs](experimental/cuda-xla-state/command-buffer.md)
 
+The frozen follow-up qualified all 39 equal-update pairs over 13 CUDA workloads. Relative to the fastest compiled JAX control, the experimental loop used 13.3% less total time and 9.2% less warm fit time. The beam, Caputo, and condition bundle lost the warm comparison. Its largest absolute same-seed final loss difference was 3.01%. [Full matrix, loss, and memory](experimental/cuda-xla-state/confirmation.md)
+
 ## Reproduce
 
 ```sh
