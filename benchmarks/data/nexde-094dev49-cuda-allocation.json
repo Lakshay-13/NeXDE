@@ -1,0 +1,91 @@
+{
+  "allocation_probe_dev48_default": {
+    "after_cuda_xla": "false",
+    "before_cpu_xla": null,
+    "gpu_memory_mib_after_cpu_probe": 364,
+    "gpu_memory_mib_after_small_prediction": 24186,
+    "predictions": [
+      [
+        -0.07222414761781693
+      ],
+      [
+        -0.14035189151763916
+      ]
+    ]
+  },
+  "allocation_probe_dev48_explicit_on_demand": {
+    "after_cuda_xla": "false",
+    "before_cpu_xla": "false",
+    "gpu_memory_mib_after_cpu_probe": 364,
+    "gpu_memory_mib_after_small_prediction": 370,
+    "predictions": [
+      [
+        -0.07222414761781693
+      ],
+      [
+        -0.14035189151763916
+      ]
+    ]
+  },
+  "allocation_probe_dev49_default": {
+    "after_cpu_xla": "false",
+    "after_cuda_xla": "false",
+    "before_cpu_xla": null,
+    "gpu_memory_mib_after_cpu_probe": 364,
+    "gpu_memory_mib_after_small_prediction": 370,
+    "predictions": [
+      [
+        -0.07222414761781693
+      ],
+      [
+        -0.14035189151763916
+      ]
+    ],
+    "version": "0.9.4.dev49"
+  },
+  "legacy_checkpoints": {
+    "nexde": "0.9.4.dev49",
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_max_delta": 0.0,
+    "resumed_rows": 29,
+    "status": "passed",
+    "weight_max_delta": 0.0,
+    "weight_rows": 33,
+    "weights_from": "pinnrun 0.1.6",
+    "wheel_sha256": "2acedf5e52a068c719843d8c78dd842111bb79b84b9a9cb6ea8fc13066517e8e"
+  },
+  "linux_hardware": "NVIDIA RTX PRO 5000 Blackwell",
+  "linux_mixed_installed_tests_without_an_allocator_override": {
+    "passed": 130,
+    "skipped": 17,
+    "warnings": 14
+  },
+  "macos_focused_installed_tests": {
+    "passed": 84,
+    "skipped": 13
+  },
+  "masked_gpu_probe_dev49": {
+    "available": false,
+    "device": "cuda-mlx",
+    "dtype": "float32",
+    "message": "CUDA_VISIBLE_DEVICES hides all NVIDIA devices",
+    "native_derivatives": null,
+    "runtime": null,
+    "status": "completed",
+    "supported_dtypes": [
+      "float32"
+    ],
+    "version": 1
+  },
+  "runner_sha256": "48e3ccfa632df5e54b1aa0681b0ce13309688f8a8c0247724025273bce7c8813",
+  "source_commit": "74c93d54636798a3a60dbd0c846bb08e8ab53f13",
+  "source_tree": "01b6e5f84761766159ca12960c8d3a19e9e0e2da",
+  "version": "0.9.4.dev49",
+  "wheel_and_sdist_sha256": {
+    "nexde-0.9.4.dev49-cp311-cp311-macosx_26_0_arm64.whl": "c3e3cbc06a3b9cfec97771b3da661f7ae88bb3650cf48e91c17fc57fdb63843b",
+    "nexde-0.9.4.dev49-cp312-cp312-linux_x86_64.whl": "30548888b8c94eb865033127aa899614b31d8cc13b1c819c5bfa505459fe7d27",
+    "nexde-0.9.4.dev49-cp313-cp313-macosx_11_0_arm64.whl": "2acedf5e52a068c719843d8c78dd842111bb79b84b9a9cb6ea8fc13066517e8e",
+    "nexde-0.9.4.dev49.tar.gz": "e7162a893697ef7cab6f099f31d4de5945793b30614ed82c7990640fe5bb2a20"
+  }
+}

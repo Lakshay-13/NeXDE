@@ -211,6 +211,6 @@ Use three logical devices on a CPU host for the collective and numerical check. 
 ```sh
 XLA_FLAGS=--xla_force_host_platform_device_count=3 JAX_PLATFORMS=cpu \
   python benchmarks/compare_xla_devices.py --device cpu --devices 0 1 2 --wheel /path/to/installed.whl
-CUDA_VISIBLE_DEVICES=<uuid0>,<uuid1> \
+CUDA_VISIBLE_DEVICES="$FIRST_GPU_UUID,$SECOND_GPU_UUID" \
   python benchmarks/compare_xla_devices.py --device cuda --devices 0 1 --wheel /path/to/installed.whl
 ```
