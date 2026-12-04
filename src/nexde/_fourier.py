@@ -268,6 +268,7 @@ class GridDerivatives:
 class FourierJets:
     def __init__(self, model, grid, points, plan, *, with_input_jets=True):
         self.xp = model.backend.xp
+        self._gridwise_gradient = model.backend.device == "cpu-xla" and model.backend.dtype_name == "float32"
         self.plan = plan
         self.activations = bind_activations(model.activations, 1)
         self.outputs = model.output_dimensions
@@ -387,5 +388,11 @@ class FourierJets:
         return tuple(gradient for layer in reversed(gradients) for gradient in layer)
 
     def _linear_gradient(self, source, direction):
+        if self._gridwise_gradient:
+            # Keep the float32 contraction over spatial rows independent of the device partition.
+            source = source.reshape(self.shape[0], -1, source.shape[-1])
+            direction = direction.reshape(self.shape[0], -1, direction.shape[-1])
+            weight = self.xp.sum(self.xp.swapaxes(source, -1, -2) @ direction, axis=0)
+            return weight, self.xp.sum(direction, axis=(0, 1))
         direction = direction.reshape(-1, direction.shape[-1])
         return source.reshape(-1, source.shape[-1]).T @ direction, self.xp.sum(direction, axis=0)

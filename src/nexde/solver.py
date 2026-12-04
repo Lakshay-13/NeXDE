@@ -1488,8 +1488,6 @@ class Trainer:
         self._checkpoint_adaptation = None
         self.backend = model.backend
         self.devices = data_parallel_devices(devices, device=self.backend.device, compile=compile, optimizer=optimizer)
-        if self.devices is not None and isinstance(model, FourierOperator):
-            raise ValueError("devices cannot shard Fourier grids")
         self._data_parallel = None if self.devices is None else DataParallel(self.backend, self.devices)
         self._adaptive_activation = getattr(model, "adaptive_activation", None)
         self.iteration = 0

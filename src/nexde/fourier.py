@@ -22,7 +22,7 @@ from .solver import FourierOperator, Term, Trainer, _FitTarget, _real_grid_array
 
 
 GridInputs: TypeAlias = Mapping[str, ArrayLike] | ArrayLike
-_FIT_OPTIONS = ("steps", "device", "dtype", "compile", "seed", "lr", "lr_schedule", "optimizer", "history_size", "record_every",
+_FIT_OPTIONS = ("steps", "device", "devices", "dtype", "compile", "seed", "lr", "lr_schedule", "optimizer", "history_size", "record_every",
                 "repeats", "workers", "seeds", "executor", "accuracy_target", "stop_on_target")
 
 
@@ -205,10 +205,11 @@ class FourierSolver:
             observations: Mapping[str, ArrayLike] | None = None,
             observation_weights: Mapping[str, ArrayLike] | None = None,
             interior_weights: ArrayLike | None = None, validation: FourierData | None = None,
-            resume: str | Path | None = None, repeats: int | None = None, workers: int | None = None,
+            resume: str | Path | None = None, devices: Sequence[int] | None = None,
+            repeats: int | None = None, workers: int | None = None,
             seeds: Sequence[int] | None = None, executor: str | None = None, stop_on_target: bool | None = None,
             **overrides) -> FourierSolution | RepeatResult:
-        """Fit one or more seeds, optionally continuing a saved optimizer state."""
+        """Fit one or more seeds, optionally sharing each fit across local XLA devices."""
         if isinstance(train, FourierData):
             if observations is not None or observation_weights is not None:
                 raise ValueError("supply observations either in FourierData or to fit")
@@ -217,7 +218,7 @@ class FourierSolver:
         if validation is not None and not isinstance(validation, FourierData):
             raise ValueError("validation must be a FourierData with held-out input functions")
         options = {**overrides, **{name: value for name, value in
-                   (("repeats", repeats), ("workers", workers), ("seeds", seeds), ("executor", executor),
+                   (("devices", devices), ("repeats", repeats), ("workers", workers), ("seeds", seeds), ("executor", executor),
                     ("steps", steps), ("stop_on_target", stop_on_target)) if value is not None}}
         _known_keys(options, _FIT_OPTIONS, "Fourier training")
         cfg = _settings({**self.training, **options})
@@ -297,9 +298,10 @@ def _fit_one(request, cfg, resume):
                           loss=solver.observation_loss, sample_weights=None if weights is None else weights.reshape(-1)))
     if resume is None:
         trainer = Trainer(model, terms, compile=cfg["compile"], optimizer=cfg["optimizer"], lr=cfg["lr"],
-                          history_size=cfg["history_size"], lr_schedule=cfg["lr_schedule"])
+                          history_size=cfg["history_size"], lr_schedule=cfg["lr_schedule"], devices=cfg["devices"])
     else:
-        trainer = Trainer.load(resume, terms, device=cfg["device"], dtype=cfg["dtype"], compile=cfg["compile"])
+        trainer = Trainer.load(resume, terms, device=cfg["device"], dtype=cfg["dtype"], compile=cfg["compile"],
+                               devices=cfg["devices"])
         if not isinstance(trainer.model, FourierOperator) or trainer.model._architecture() != model._architecture():
             raise ValueError("checkpoint Fourier architecture differs from the requested architecture")
         model = trainer.model
@@ -324,6 +326,8 @@ def _fit_one(request, cfg, resume):
                                                                  "total": perf_counter() - start}}
     if target is not None:
         report.update(target.summary(cfg["steps"], trainer.iteration - initial_iteration))
+    if trainer.devices is not None:
+        report["devices"] = list(trainer.devices)
     return FourierSolution(model, report, tuple(history), trainer)
 
 

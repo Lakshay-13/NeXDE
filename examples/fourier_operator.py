@@ -27,7 +27,7 @@ def profiles(parameters, shape, *, include_partials=False):
     return fields
 
 
-def fit_darcy(*, device="cpu", dtype=None, compile=None, steps=300, accuracy_target=.06,
+def fit_darcy(*, device="cpu", devices=None, dtype=None, compile=None, steps=300, accuracy_target=.06,
               differentiation="grid", decoder_width=None):
     rng = np.random.default_rng(61830)
     amplitudes = rng.uniform([.4, -.25, -.25, -.2, -.2], [1.6, .25, .25, .2, .2], size=(8, 5))
@@ -43,7 +43,7 @@ def fit_darcy(*, device="cpu", dtype=None, compile=None, steps=300, accuracy_tar
         training={"lr": .006, "seed": 321, "device": device, "dtype": dtype, "compile": compile,
                   "accuracy_target": accuracy_target},
     )
-    fit = solver.fit(train, steps, observations=observations, validation=FourierData(validation, expected))
+    fit = solver.fit(train, steps, devices=devices, observations=observations, validation=FourierData(validation, expected))
     values = fit.predict(validation)[..., 0]
     assert np.all(values[:, [0, -1], :] == 0) and np.all(values[:, :, [0, -1]] == 0)
     assert fit.report["validation"]["target_met"] is True, fit.report
@@ -60,12 +60,13 @@ def fit_darcy(*, device="cpu", dtype=None, compile=None, steps=300, accuracy_tar
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--devices", type=int, nargs="+", help="Local XLA device ordinals for one fit")
     parser.add_argument("--dtype", choices=("float32", "float64"))
     parser.add_argument("--compile", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--steps", type=int, default=300)
     parser.add_argument("--differentiation", choices=("grid", "decoder"), default="grid")
     parser.add_argument("--decoder-width", type=int)
     args = parser.parse_args()
-    report = fit_darcy(device=args.device, dtype=args.dtype, compile=args.compile, steps=args.steps,
+    report = fit_darcy(device=args.device, devices=args.devices, dtype=args.dtype, compile=args.compile, steps=args.steps,
                        differentiation=args.differentiation, decoder_width=args.decoder_width)
     print(json.dumps(report, allow_nan=False))

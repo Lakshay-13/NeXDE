@@ -210,7 +210,7 @@ The default `differentiation="grid"` applies the grid derivative operators to th
 python examples/fourier_operator.py --differentiation decoder --decoder-width 8
 ```
 
-Pass known grid outputs as `observations={"u": values}` and optional masks or importance weights as `observation_weights={"u": weights}`. Supply finite values throughout the array and use zero weights at unobserved positions. `interior_weights` weights pointwise PDE residuals on the full grid. Use `FourierData` to carry input fields, observed outputs and weights together. The optimizer accepts `adam` or `lbfgs`. `fit` also accepts `device`, `dtype`, `compile`, `repeats`, `workers`, `seeds` and `executor`.
+Pass known grid outputs as `observations={"u": values}` and optional masks or importance weights as `observation_weights={"u": weights}`. Supply finite values throughout the array and use zero weights at unobserved positions. `interior_weights` weights pointwise PDE residuals on the full grid. Use `FourierData` to carry input fields, observed outputs and weights together. The optimizer accepts `adam` or `lbfgs`. `fit` also accepts `device`, `dtype`, `compile`, `repeats`, `workers`, `seeds` and `executor`. Pass `devices` to [share a fit over complete Fourier grids](#share-a-fit-over-fourier-grids).
 
 `fit.predict(inputs)` returns `(samples, *grid_shape, fields)`. Repeats add a leading seed axis. Prediction can change grid resolution and sample count on the same physical intervals. `fit.model.derivatives(inputs, [(0,), (0, 1)])` gives shaped grid partials keyed by axis tuples. Use `fit.save(path)` and `solver.fit(original_data, resume=path)` to continue training. Use `load_model(path, device=...)` or `nexde predict` for prediction from a saved model. For lower-level objectives, use `FourierOperator.training_points(inputs)` and build the usual `Term` objects on those complete grids.
 
@@ -474,7 +474,18 @@ XLA_FLAGS=--xla_force_host_platform_device_count=3 JAX_PLATFORMS=cpu \
 
 Use the CPU command to check collectives on three logical XLA devices. For JSON problems use `training.device` and `training.devices`. The `fit_and_predict` Python, JSON CLI, and MCP request also accepts `device` and `devices` at the top level.
 
-Dense PINNs, Deep Galerkin, DeepONet, stacked multi-fidelity models, and mesh operators accept device sharing. Pointwise residual groups can evaluate their loss locally when their rows are independent. Periodic pairs, integral constraints, and custom residuals can use a gather of the field values and required derivatives. Validation, prediction, and posterior sampling run on the primary device. Checkpoints retain the same format, and you can select a different device list on resume. Repeats using a shared device list run serially.
+Dense PINNs, Deep Galerkin, DeepONet, stacked multi-fidelity models, Fourier operators, and mesh operators accept device sharing. Pointwise residual groups can evaluate their loss locally when their rows are independent. Periodic pairs, integral constraints, and custom residuals can use a gather of the field values and required derivatives. Validation, prediction, and posterior sampling run on the primary device. Checkpoints retain the same format, and you can select a different device list on resume. A change in device layout can change floating-point summation order. Repeats using a shared device list run serially.
+
+### Share a fit over Fourier grids
+
+Pass `devices=[0, 1]` to `FourierSolver.fit` with `device="cpu-xla"` or `device="cuda-xla"`. Supply at least one complete input grid per device. Each device computes its own grid transforms and contributes to one globally normalized loss and optimizer update. Integral terms and other row-coupled conditions receive field values and derivatives in the original training order.
+
+```sh
+XLA_FLAGS=--xla_force_host_platform_device_count=3 JAX_PLATFORMS=cpu \
+  python examples/fourier_operator.py --device cpu-xla --devices 0 1 2 --differentiation decoder --decoder-width 12
+```
+
+Set `training.devices` in a request to `nexde fit-grid-predict` or the MCP tool `fit_grid_and_predict`. Both return the devices in the training report. [Runnable Darcy example](../examples/fourier_operator.py) · [JSON example](../examples/fourier_request.json)
 
 ### Share a fit over multiple meshes
 

@@ -40,7 +40,8 @@ def capabilities() -> dict:
             "dae": {"python": "dae_solver", "problem_field": "dae", "example": "dae-index3",
                     "form": "semi-explicit first-order rates and scalar algebraic constraints"},
             "fourier_operator": {"cli": "fit-grid-predict", "mcp": "fit_grid_and_predict",
-                                 "schema": "fit-grid-predict-schema", "differentiation": ["grid", "decoder"]},
+                                 "schema": "fit-grid-predict-schema", "differentiation": ["grid", "decoder"],
+                                 "devices": "training.devices"},
             "mesh_operator": {"cli": "fit-mesh-predict", "mcp": "fit_mesh_and_predict",
                               "schema": "fit-mesh-predict-schema", "equivariance": "problem.equivariance",
                               "time_axis": "problem.time_axis", "moving_vertices": "frame_vertices",
@@ -113,7 +114,8 @@ def fit_and_predict(problem: Problem | Mapping, points: ArrayLike | Sequence[Map
 def fit_grid_predict_schema() -> dict:
     """Describe the shared Fourier operator request for Python, the CLI, and MCP."""
     definitions = problem_schema()["$defs"]
-    activation_definitions = {name: definitions[name] for name in ("activation", "activationSpec", "activationSchedule")}
+    shared_definitions = {name: definitions[name]
+                          for name in ("activation", "activationSpec", "activationSchedule", "localDevices")}
     number = {"type": "number"}
     positive = {**number, "exclusiveMinimum": 0}
     count = {"type": "integer", "minimum": 1}
@@ -135,6 +137,7 @@ def fit_grid_predict_schema() -> dict:
 
     training = record({"steps": count, "record_every": count, "device": {"type": "string", "description": DEVICE_CHOICES},
                        "dtype": {"enum": ["float32", "float64"]}, "compile": boolean, "seed": index, "lr": positive,
+                       "devices": {"$ref": "#/$defs/localDevices"},
                        "lr_schedule": problem_schema()["properties"]["training"]["properties"]["lr_schedule"],
                        "optimizer": {"enum": ["adam", "lbfgs"]}, "history_size": count, "accuracy_target": positive,
                        "stop_on_target": {**boolean, "default": False,
@@ -168,7 +171,7 @@ def fit_grid_predict_schema() -> dict:
     train = record(data, ("inputs",))
     train["dependentRequired"] = {"observation_weights": ["observations"]}
     return {"$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$defs": {"gridArray": {**vector, "oneOf": [{"items": number}, {"items": array}]}, **activation_definitions},
+            "$defs": {"gridArray": {**vector, "oneOf": [{"items": number}, {"items": array}]}, **shared_definitions},
             **record({"problem": problem, "train": train, "inputs": inputs, "interior_weights": array,
                       "validation": record(data, ("inputs", "observations")), "training": training},
                      ("problem", "train", "inputs"))}
@@ -232,8 +235,7 @@ def fit_mesh_predict_schema() -> dict:
     sample["dependentRequired"] = {"observation_weights": ["observations"], "frame_vertices": ["times"]}
     batch = {"oneOf": [sample, vector(sample)]}
     training = grid["properties"]["training"]
-    training = {**training, "properties": {**training["properties"], "devices": {"$ref": "#/$defs/localDevices"}}}
-    problem_training = {**grid_problem["training"], "properties": training["properties"]}
+    problem_training = grid_problem["training"]
     condition = record({"residual": grid_problem["equations"], "name": name,
                         "boundary": {"oneOf": [name, {"type": "null"}]}, "time": {"enum": ["initial", "final", None]},
                         "weight": grid_problem["equation_weight"], "loss": grid_problem["loss"]}, ("residual",))
@@ -256,8 +258,7 @@ def fit_mesh_predict_schema() -> dict:
                          "description": "Enable rigid-motion symmetry and declare vector fields in coordinate order"},
         "stencil_degree": {"oneOf": [count, {"type": "null"}]}, "stencil_rings": count,
     }, ("coordinates", "input_fields"))
-    definitions = {name: grid["$defs"][name] for name in ("activation", "activationSpec")}
-    definitions["localDevices"] = problem_schema()["$defs"]["localDevices"]
+    definitions = {name: grid["$defs"][name] for name in ("activation", "activationSpec", "localDevices")}
     return {"$schema": grid["$schema"], "$defs": definitions,
             **record({"problem": problem, "train": batch, "inputs": batch,
                       "validation": batch, "training": training}, ("problem", "train", "inputs"))}

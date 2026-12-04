@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev62
+
+- Share a Fourier fit across local XLA devices. Each device processes complete grids, and the fit reduces the globally normalized objective and its parameter gradients. The Python, JSON CLI, and MCP interfaces accept device lists. [Darcy example](examples/fourier_operator.py) · [Python API](docs/python.md#share-a-fit-over-fourier-grids)
+
 ## 0.9.4.dev61
 
 - Share mesh training across local XLA devices. Shards keep graphs and time trajectories intact, reduce the common loss and parameter gradients, and use existing Adam and L-BFGS state formats. [Coupled PDE example](examples/distributed_mesh.py) · [Equal-update timing and loss](benchmarks/graph/temporal/DEVICE_SHARING_RESULTS.md)

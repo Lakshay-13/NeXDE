@@ -7,6 +7,7 @@ import math
 
 import numpy as np
 
+from ._fourier import FourierJets
 from ._meshgraph import MeshShardJets
 from ._multifidelity import MultiFidelityJets
 from ._operator import OperatorJets
@@ -145,6 +146,8 @@ class DataParallel:
     def _bind_group(self, group):
         if isinstance(group.operator, MeshShardJets):
             return self._bind_mesh_group(group), (), ()
+        if isinstance(group.operator, FourierJets):
+            return self._bind_fourier_group(group)
         rows = group.stack.shape[-2]
         local_rows = (rows + self.size - 1) // self.size
         padding = local_rows * self.size - rows
@@ -200,6 +203,78 @@ class DataParallel:
             gradients = local._pullback_jets(adjoint, tape)
             if coefficients is not None:
                 gradients = (*gradients, coefficient_bar)
+            return loss, gradients
+
+        arrays, specs = zip(*batches)
+        return evaluate, arrays, specs
+
+    def _bind_fourier_group(self, group):
+        operator = group.operator
+        samples = operator.shape[0]
+        if samples < self.size:
+            raise ValueError(f"sharing a Fourier fit across {self.size} devices needs at least "
+                             f"{self.size} complete input grids, got {samples}")
+        xp, lax = self.backend.xp, self.jax.lax
+        grid_size = math.prod(operator.shape[1:])
+        rows = samples * grid_size
+        per_device, remainder = divmod(samples, self.size)
+        local_count = per_device + bool(remainder)
+        local_rows = local_count * grid_size
+        if remainder:
+            complete = np.array_split(np.arange(samples), self.size)
+            # Repeat a valid whole grid so padded inputs stay inside the physical domain.
+            grid_indices = np.stack([np.pad(part, (0, local_count-len(part)), mode="edge") for part in complete])
+            real_grids = np.arange(local_count) < np.array([len(part) for part in complete])[:, None]
+            indices = (grid_indices[..., None] * grid_size + np.arange(grid_size)).reshape(self.size, local_rows)
+            real = np.repeat(real_grids, grid_size, axis=1)
+            order = np.flatnonzero(real.ravel())
+        batches = []
+
+        def add(array, axis, *, grids=False, zero=False):
+            if remainder:
+                take = grid_indices if grids else indices
+                array = np.take(self.backend.host(array), take.ravel(), axis=axis)
+                if zero:
+                    shape = [1] * array.ndim
+                    shape[axis] = array.shape[axis]
+                    array = np.where((real_grids if grids else real).reshape(shape), array, 0)
+            batches.append(self._shard_rows(array, axis, 0))
+            return len(batches) - 1
+
+        inputs = add(operator.inputs, 0, grids=True)
+        fixed = tuple(add(values, 0) for values in operator.fixed)
+        boundary = _shard_transform(operator.boundary, add)
+        pointwise = (tuple(_pointwise_loss(term, rows, local_rows, add, self.backend.dtype_name)
+                           for term in group.terms) if all(_additive_loss(term, rows) for term in group.terms)
+                     else None)
+
+        def evaluate(parameters, coefficients, weights, rank, arrays):
+            local = copy(operator)
+            local.shape = (local_count, *operator.shape[1:])
+            local.inputs = arrays[inputs]
+            local.fixed = tuple(arrays[index] for index in fixed)
+            local.boundary = boundary(arrays)
+            jets, tape = local.forward(parameters)
+            if pointwise is None:
+                full = lax.all_gather(jets, self.axis, axis=1, tiled=True)
+                if remainder:
+                    full = full[:, order]
+                loss, adjoint, direct = group.loss_and_adjoint(full, coefficients, weights)
+                if remainder:
+                    adjoint = xp.where(xp.asarray(real)[rank][None, :, None], adjoint[:, xp.asarray(indices)[rank]], 0)
+                else:
+                    adjoint = lax.dynamic_slice_in_dim(adjoint, rank * local_rows, local_rows, axis=1)
+                loss = xp.where(rank == 0, loss, 0)
+                if coefficients is not None:
+                    direct = xp.where(rank == 0, direct, 0)
+            else:
+                losses, adjoints, direct_parts = zip(*(term(jets, coefficients, weights, arrays)
+                                                       for term in pointwise))
+                loss, adjoint = sum(losses), sum(adjoints)
+                direct = sum(direct_parts) if coefficients is not None else None
+            gradients = local.pullback(adjoint, tape)
+            if coefficients is not None:
+                gradients = (*gradients, direct)
             return loss, gradients
 
         arrays, specs = zip(*batches)
