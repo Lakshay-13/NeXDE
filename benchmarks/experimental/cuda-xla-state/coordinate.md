@@ -28,6 +28,8 @@ The two pairs of timing columns show the candidate divided by the dynamic loop w
 
 Warm training used 29.1% less time for Caputo and 33.5% less for the condition bundle against the original dynamic loop. Across the six cases, the candidate used 12.7% less fresh time and 15.6% less warm time than the fastest compiled JAX control at the paired median. The single-seed screen motivates a separate confirmation on low-order workloads. The candidate remains a benchmark prototype.
 
+The isolated follow-up completed 48 trials across four workloads. All 12 pairs qualified. The median gain against the fastest compiled JAX control was 6.3% on total time and 12.8% on warm fitting. Both clocks fell below the 15% advance threshold. [Frozen confirmation](coordinate-confirmation.md)
+
 ## Reproduce
 
 Install the dev31 wheel and dependency versions recorded in the JSONL metadata. Use a single idle NVIDIA GPU. The profiler command captures updates 151 through 200. Run it once per case and method, with `xla-dynamic-capture` or `jax-jet-ad-cuda-capture` as the method. [Nsight Systems CUDA graph tracing](https://docs.nvidia.com/nsight-systems/UserGuide/index.html)
@@ -54,4 +56,5 @@ The frozen follow-up uses three new seeds, four low-order cases, the earlier dyn
 python "$probe/coordinate_confirm.py" --capture --frozen \
   --case caputo --case condition-bundle --case inverse-field \
   --case index1-dae --wheel "$WHEEL" > coordinate-confirmation.jsonl
+python "$probe/score_coordinate.py" coordinate-confirmation.jsonl --markdown
 ```
