@@ -36,6 +36,7 @@ def _read_json(path):
 
 def _training_arguments(parser):
     parser.add_argument("--device", help=DEVICE_CHOICES)
+    parser.add_argument("--devices", type=int, nargs="+", help="local XLA device ordinals sharing one fit")
     parser.add_argument("--dtype", choices=("float32", "float64"))
     parser.add_argument("--steps", type=int)
     parser.add_argument("--accuracy-target", type=float, help="held-out relative L2 threshold")
@@ -159,7 +160,8 @@ def main(argv=None):
                 raise FileExistsError(f"checkpoint already exists: {args.checkpoint}")
             if not args.checkpoint.parent.is_dir():
                 raise FileNotFoundError(f"no checkpoint directory: {args.checkpoint.parent}")
-        names = ("device", "dtype", "steps", "seed", "compile", "optimizer", "lr", "lr_schedule", "seeds", "repeats", "workers",
+        names = ("device", "devices", "dtype", "steps", "seed", "compile", "optimizer", "lr", "lr_schedule", "seeds",
+                 "repeats", "workers",
                  "executor", "activation", "adaptive_activation", "adaptive_every", "adaptive_weights", "adaptive_sampling",
                  "adaptive_rate", "accuracy_target", "record_every", "stop_on_target")
         overrides = {key: getattr(args, key) for key in names if getattr(args, key) is not None}

@@ -12,6 +12,7 @@ import sys
 import numpy as np
 
 from ._checkpoint import encode_npz, objective_signature, read_spec, save_npz
+from ._data_parallel import DataParallel, data_parallel_devices
 from ._dgm import DGMJets
 from ._fourier import FourierDifferentiation, FourierJets, GridLayout, grid_plan
 from ._fractional_affine import compact as compact_fractional
@@ -1021,7 +1022,8 @@ def _group_points(terms, backend):
 
 class _TermGroup:
     def __init__(self, plan, terms, backend, *, kernel_platform=None, operator=None, shared_points=False,
-                 bound_operator=None, activations=(), eager_platform=None, coordinate_reduction=False):
+                 bound_operator=None, activations=(), eager_platform=None, coordinate_reduction=False,
+                 data_parallel=False):
         self.plan = plan.with_activation_rules(activations)
         self.terms = tuple(terms)
         self.xp = backend.xp
@@ -1051,8 +1053,11 @@ class _TermGroup:
             self.ranges, self.stack = _group_points(self.terms, backend)
         self.coordinate_reduction = (coordinate_reduction and len(plan.keys[-1]) <= 1
                                      and len(plan.keys) * self.stack.shape[-2] <= _CUDA_XLA_STATIC_JET_ROWS)
-        self.operator = (operator._bind_jets(self.stack, plan, kernel_platform, self.terms[0].components)
-                         if operator is not None and bound_operator is None else bound_operator)
+        if data_parallel and isinstance(operator, DeepONet):
+            self.operator = OperatorJets(operator, self.stack, plan, kernel_platform)
+        else:
+            self.operator = (operator._bind_jets(self.stack, plan, kernel_platform, self.terms[0].components)
+                             if operator is not None and bound_operator is None else bound_operator)
 
     def loss_and_adjoint(self, jet, coefficients, weights):
         if self.affine_mse is not None and coefficients is None and weights is None:
@@ -1067,31 +1072,30 @@ class _TermGroup:
             adjoint = adjoints[0] if len(adjoints) == 1 else self.xp.concatenate(adjoints, axis=1)
         return sum(losses), adjoint, sum(coefficient_bars) if coefficients is not None else None
 
+    def _forward_jets(self, parameters, *, retain=True):
+        if self.operator is None:
+            return forward(parameters, self.stack, self.plan, self.xp, retain=retain, accelerator=self.accelerator,
+                           output_slots=self.output_slots, activations=self.activations)
+        return self.operator.forward(parameters, retain=retain)
+
+    def _pullback_jets(self, adjoint, tape):
+        if self.operator is None:
+            return pullback(adjoint, tape, self.plan, self.xp, accelerator=self.accelerator,
+                            output_slots=self.output_slots, coordinate_reduction=self.coordinate_reduction)
+        return self.operator.pullback(adjoint, tape)
+
     def loss_and_gradient(self, parameters, coefficients=None, weights=None):
         if self.readout_projection is not None and coefficients is None and weights is None:
             return projected_loss_and_gradient(self, parameters)
-        if self.operator is None:
-            jet, tape = forward(parameters, self.stack, self.plan, self.xp, accelerator=self.accelerator,
-                                output_slots=self.output_slots, activations=self.activations)
-        else:
-            jet, tape = self.operator.forward(parameters)
+        jet, tape = self._forward_jets(parameters)
         loss, adjoint, coefficient_bar = self.loss_and_adjoint(jet, coefficients, weights)
-        if self.operator is None:
-            gradients = pullback(adjoint, tape, self.plan, self.xp, accelerator=self.accelerator,
-                                 output_slots=self.output_slots, coordinate_reduction=self.coordinate_reduction)
-        else:
-            gradients = self.operator.pullback(adjoint, tape)
+        gradients = self._pullback_jets(adjoint, tape)
         if coefficients is not None:
             gradients = (*gradients, coefficient_bar)
         return loss, gradients
 
     def loss(self, parameters, coefficients=None, weights=None):
-        if self.operator is None:
-            jet, _ = forward(parameters, self.stack, self.plan, self.xp,
-                             retain=False, accelerator=self.accelerator, output_slots=self.output_slots,
-                             activations=self.activations)
-        else:
-            jet, _ = self.operator.forward(parameters, retain=False)
+        jet, _ = self._forward_jets(parameters, retain=False)
         total = 0
         for term, (a, b) in zip(self.terms, self.ranges):
             weight = None if weights is None else weights[term.weight_index]
@@ -1327,7 +1331,7 @@ class Trainer:
     def __init__(self, model: FieldModel, terms, *, lr: float | None = None, betas=(.9, .999),
                  epsilon: float = 1e-8, compile: bool | None = None, optimizer: str = "adam",
                  history_size: int = 10, lr_schedule: Sequence[Sequence[int | float]] | None = None,
-                 _dynamic_weights: bool = False):
+                 devices: Sequence[int] | None = None, _dynamic_weights: bool = False):
         if optimizer not in OPTIMIZERS:
             raise ValueError(f"optimizer must be one of {', '.join(OPTIMIZERS)}")
         if optimizer == "readout" and (type(model) is not MLP or _dynamic_weights):
@@ -1352,13 +1356,18 @@ class Trainer:
         self._checkpoint_base_objective = None
         self._checkpoint_adaptation = None
         self.backend = model.backend
+        self.devices = data_parallel_devices(devices, device=self.backend.device, compile=compile, optimizer=optimizer)
+        if self.devices is not None and isinstance(model, (FourierOperator, MeshOperator)):
+            raise ValueError("devices cannot shard Fourier grids or mesh graphs")
+        self._data_parallel = None if self.devices is None else DataParallel(self.backend, self.devices)
         self._adaptive_activation = getattr(model, "adaptive_activation", None)
         self.iteration = 0
         xp = self.backend.xp
         self.compiled = self.backend.kind in ("mlx", "jax") if compile is None else bool(compile)
         self._cuda_eager_adam = (not self.compiled and self.backend.gpu_kernel == "cuda"
                                  and type(model) is MLP and model._has_hidden and optimizer == "adam")
-        self._cuda_xla_adam = self.compiled and self.backend.device.startswith("cuda-xla") and optimizer == "adam"
+        self._cuda_xla_adam = (self.compiled and self.backend.device.startswith("cuda-xla") and optimizer == "adam"
+                               and self._data_parallel is None)
         if optimizer == "readout" and self.compiled and self.backend.device in ("cpu", "mps"):
             raise ValueError(COMPILE_CHOICES)
         self._dynamic_weights = _dynamic_weights
@@ -1432,7 +1441,7 @@ class Trainer:
                 if tiled is not None:
                     projected.append(tiled)
                     continue
-                fractional = _prepare_fractional(term, self.model)
+                fractional = _prepare_fractional(term, self.model) if self._data_parallel is None else None
                 if fractional is None:
                     prepared = _PreparedTerm(term, self.model)
                     prepared.weight_index = index
@@ -1448,7 +1457,8 @@ class Trainer:
                 else:
                     group = _TermGroup(plan, prepared, self.backend, kernel_platform=kernel, operator=operator,
                                        activations=activations, eager_platform=eager_platform,
-                                       coordinate_reduction=self._cuda_xla_adam and self.backend.dtype_name == "float32")
+                                       coordinate_reduction=self._cuda_xla_adam and self.backend.dtype_name == "float32",
+                                       data_parallel=self._data_parallel is not None)
                     if bind_mse is not None:
                         group.affine_mse = bind_mse(group.terms, group.ranges, self.backend)
                 groups.append(group)
@@ -1469,10 +1479,14 @@ class Trainer:
     def _bind_terms(self, terms):
         terms, groups = self._prepare_terms(terms)
         weights = self._weight_arguments(terms) if self._dynamic_weights else ()
+        with self.backend.scope():
+            distributed = None if self._data_parallel is None else self._data_parallel.bind(groups)
         self.terms, self.groups, self._weight_inputs = terms, groups, weights
+        self._distributed_loss_gradient = distributed
         # Changing GEMM shapes affects float32 coefficient recovery at tight tolerances.
         self._grouped_affines = (
-            self.compiled and self.optimizer == "adam" and _cuda_xla_combines_affines(self.backend.device)
+            self._distributed_loss_gradient is None and self.compiled and self.optimizer == "adam"
+            and _cuda_xla_combines_affines(self.backend.device)
             and type(self.model) is MLP and self.model._has_hidden
             and all(name == "tanh" for name in self.model.activations)
             and len(groups) > 1 and not self.model.coefficient_names
@@ -1490,6 +1504,7 @@ class Trainer:
 
     def _compile_steps(self):
         xp = self.backend.xp
+        compile = self.backend.compile if self._data_parallel is None else self._data_parallel.compile
         beta1, beta2 = self.betas
         epsilon = self.epsilon
         self._lbfgs = None
@@ -1507,7 +1522,7 @@ class Trainer:
                        and sum(len(group.plan.keys) * group.stack.shape[-2]
                                for group in self.groups) <= _CUDA_XLA_STATIC_JET_ROWS)
         compile_gradient = self.compiled and (self.optimizer == "lbfgs" or static_cuda)
-        self._evaluate_loss_gradient = self.backend.compile(self._loss_and_gradient, compile_gradient)
+        self._evaluate_loss_gradient = compile(self._loss_and_gradient, compile_gradient)
         if self.optimizer == "readout":
             ordinary = tuple(group for group in self.groups if type(group) is _TermGroup)
             fractional = tuple(group for group in self.groups if type(group) is _AffineFractionalTerm)
@@ -1543,7 +1558,7 @@ class Trainer:
             parameters, m, v = update(parameters, old_m, old_v, corrections, grad)
             return parameters, m, v, loss
 
-        self._training_step = self.backend.compile(training_step, self.compiled)
+        self._training_step = compile(training_step, self.compiled)
         if self.backend.kind == "jax" and self.compiled:
             lax = self.backend.jax.lax
 
@@ -1564,7 +1579,7 @@ class Trainer:
                 # CUDA can run the exact-count loop as one captured program for both inspection and fitting.
                 self._training_block = self.backend.compile(block, True, compiler_options=_CUDA_CAPTURED_ADAM_OPTIONS)
             else:
-                self._training_block = self.backend.compile(block, True)
+                self._training_block = compile(block, True)
             if static_cuda:
                 # XLA can schedule a constant-trip-count loop on CUDA without
                 # reading a loop predicate back to the host for each update.
@@ -1575,7 +1590,7 @@ class Trainer:
 
                     return lax.fori_loop(0, _XLA_BLOCK_UPDATES, step_full, (state, xp.zeros_like(corrections[0, 0])))
 
-                self._full_training_block = self.backend.compile(full_block, True)
+                self._full_training_block = compile(full_block, True)
             else:
                 with self.backend.scope():
                     self._inspection_corrections = self.backend.array([(0., 1.)] * _XLA_BLOCK_UPDATES)
@@ -1634,14 +1649,17 @@ class Trainer:
             self.backend.evaluate(result)
             return self.backend.host(result)
 
-    def _loss_and_gradient(self, parameters, weights=None):
+    def _loss_and_gradient(self, parameters, weights=None, *, distributed=True):
         if self.model.coefficient_names:
             parameters, coefficients = parameters[:-1], parameters[-1]
         else:
             coefficients = None
         effective = scaled_affines(parameters, self._adaptive_activation)
         xp = self.backend.xp
-        if self._grouped_affines:
+        if self._distributed_loss_gradient is not None and distributed:
+            loss, gradients = self._distributed_loss_gradient(effective, coefficients, weights)
+            losses = (loss,)
+        elif self._grouped_affines:
             plans = tuple(group.plan for group in self.groups)
             points = tuple(group.stack for group in self.groups)
             slots = tuple(group.output_slots for group in self.groups)
@@ -1660,25 +1678,30 @@ class Trainer:
             gradients = (*affine, *gradients[len(effective):])
         return sum(losses), gradients
 
+    def _gradient_arrays(self):
+        if self._training_block is None or self._full_training_block is not None:
+            return self._evaluate_loss_gradient(self.model._state(), *self._weight_inputs)
+        # A zero-rate update uses the training executable and discards the state.
+        state = self.model._state(), self.m, self.v
+        _, loss, grad = self._training_block(state, self._inspection_corrections, 1, *self._weight_inputs)
+        return loss, grad
+
     def loss_and_gradient(self):
         """Return the current scalar loss and layer gradients as host arrays."""
         with self.backend.scope():
-            if self._training_block is None or self._full_training_block is not None:
-                loss, grad = self._evaluate_loss_gradient(self.model._state(), *self._weight_inputs)
-            else:
-                state = self.model._state(), self.m, self.v
-                # A single zero-rate update exposes the objective and gradient
-                # through the same executable as training. Its state is discarded.
-                _, loss, grad = self._training_block(state, self._inspection_corrections, 1, *self._weight_inputs)
+            loss, grad = self._gradient_arrays()
             self.backend.evaluate(loss, grad)
             return float(self.backend.host(loss)), tuple(self.backend.host(x) for x in grad)
 
     def loss(self):
         """Evaluate the current scalar training loss."""
         with self.backend.scope():
-            weights = scaled_affines(self.model.parameters, self._adaptive_activation)
-            value = sum(g.loss(weights, self.model._coefficients, *self._weight_inputs)
-                        for g in self.groups)
+            if self._data_parallel is not None:
+                value, _ = self._gradient_arrays()
+            else:
+                weights = scaled_affines(self.model.parameters, self._adaptive_activation)
+                value = sum(g.loss(weights, self.model._coefficients, *self._weight_inputs)
+                            for g in self.groups)
             result = float(self.backend.host(value))
         if not math.isfinite(result):
             raise FloatingPointError(f"nonfinite loss at iteration {self.iteration}")
@@ -1808,7 +1831,8 @@ class Trainer:
         return spec, self.model.host_parameters(), arrays
 
     @classmethod
-    def load(cls, path, terms, *, device="cpu", dtype=None, compile=None, restore_samples=False,
+    def load(cls, path, terms, *, device="cpu", dtype=None, compile=None, devices: Sequence[int] | None = None,
+             restore_samples=False,
              _dynamic_weights=False):
         """Restore a trainer on a chosen device with the supplied objective terms."""
         with np.load(path, allow_pickle=False) as file:
@@ -1834,7 +1858,7 @@ class Trainer:
             try:
                 trainer = cls(model, terms, lr=state["lr"], betas=state["betas"], epsilon=state["epsilon"],
                               optimizer=state["optimizer"], history_size=state["history_size"], compile=compile,
-                              lr_schedule=state.get("lr_schedule"), _dynamic_weights=_dynamic_weights)
+                              lr_schedule=state.get("lr_schedule"), devices=devices, _dynamic_weights=_dynamic_weights)
                 iteration = state["iteration"]
                 if type(iteration) is not int or iteration < 0:
                     raise ValueError("checkpoint iteration must be a nonnegative integer")

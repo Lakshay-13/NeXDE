@@ -47,6 +47,8 @@ With a held-out reference or operator observations, set `training.accuracy_targe
 
 `Solver` accepts Python equations, `Condition` objects, observations and train or validation generators. `solver.fit(repeats=4, workers=2)` returns a `RepeatResult` that can predict all fits in seed order. [Python components and generators](docs/python.md#compose-a-solver-from-components)
 
+For one shared XLA fit, set `device` to `cuda-xla` or `cpu-xla` and send a `devices` array containing at least two local ordinals, including the primary ordinal. Place these options in `problem.training` or at the top level of `fit_and_predict`. The fit uses compiled Adam or L-BFGS and reports its device list. For repeated fits on a shared list use the serial executor. [Data-parallel API](docs/python.md#share-one-fit-across-xla-devices)
+
 Use `nexde example coupled-heat` for a PDE system. Declare output names in `fields` and residuals in `equations`. A condition can contain multiple residuals on the same points. For this example, the inputs are `x, t` and the outputs are `u, v`. Send the example and named coordinate rows to `fit_and_predict`, then check each field in `report.validation.field_errors`.
 
 Use `nexde example first-order-wave` for a coupled PDE written with first derivatives. The output includes two physical fields, a learned forcing, and four auxiliary derivative fields. Compatibility equations such as `ut-D(u,t)` link the auxiliary and physical fields. Predictions follow the declared field order. [Worked example](examples/derivative_system.py)

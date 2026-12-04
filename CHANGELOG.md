@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.4.dev48
+
+- Share one XLA fit across local devices with `devices` in Python, JSON, and MCP, or `--devices` on the CLI.
+- Reduce gradients across row shards for compiled Adam and L-BFGS. Checkpoints can resume with a different device layout.
+
 ## 0.9.4.dev47
 
 - Fuse narrow coordinate and scalar output reductions for large grouped CUDA XLA fits on NVIDIA Blackwell. The grouped derivatives, weighted residuals, and Adam step schedule use the same public solver.

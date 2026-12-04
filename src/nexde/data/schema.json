@@ -377,6 +377,16 @@
         {
           "if": {"required": ["stop_on_target"], "properties": {"stop_on_target": {"const": true}}},
           "then": {"required": ["accuracy_target"], "properties": {"accuracy_target": {"type": "number"}}}
+        },
+        {
+          "if": {"required": ["devices"], "properties": {"devices": {"type": "array"}}},
+          "then": {"required": ["device"], "properties": {
+            "device": {"pattern": "^(cpu-xla|cuda-xla(:[0-9]+)?)$"},
+            "compile": {"enum": [true, null]},
+            "optimizer": {"enum": ["adam", "lbfgs"]},
+            "workers": {"enum": [1, null]},
+            "executor": {"enum": ["auto", "serial"]}
+          }}
         }
       ],
       "properties": {
@@ -385,6 +395,7 @@
           "pattern": "^(cpu|cpu-xla|metal|mps|cuda(-mlx|-xla)?(:[0-9]+)?)$",
           "default": "cpu"
         },
+        "devices": {"oneOf": [{"$ref": "#/$defs/localDevices"}, {"type": "null"}]},
         "dtype": {
           "enum": [
             "float32",
@@ -519,6 +530,11 @@
     }
   },
   "$defs": {
+    "localDevices": {
+      "type": "array", "minItems": 2, "uniqueItems": true,
+      "items": {"type": "integer", "minimum": 0},
+      "description": "Local XLA device ordinals sharing one compiled fit. Include the primary ordinal."
+    },
     "activation": {
       "enum": ["tanh", "sin", "sigmoid", "softplus", "silu", "swish", "relu", "elu", "selu", "gelu", "identity", "linear"]
     },

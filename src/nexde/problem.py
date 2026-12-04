@@ -20,6 +20,7 @@ from ._activation import (ActivationSpec, AdaptiveActivation, activation_name, a
 from .adaptive_quadrature import AdaptiveQuadrature, _refine_box
 from .backend import Backend, COMPILE_CHOICES, check_precision, normalize_device
 from ._checkpoint import objective_signature
+from ._data_parallel import data_parallel_devices
 from ._quadrature_geometry import _quadrature_mapping
 from .constraints import FeatureMap, HardConstraint, fixed_graph
 from .expression import (_ROW_OPERATORS, EquationGraph, Expr, TensorExpr, coefficient, coordinate, cos, exp, expression, field,
@@ -48,7 +49,7 @@ _DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 3
              "compile": None, "accuracy_target": None, "stop_on_target": False, "optimizer": "adam", "history_size": 10,
              "sampling": "random", "loss": "mse", "adaptive_every": None, "adaptive_weights": False,
              "adaptive_sampling": True, "adaptive_rate": None, "adaptive_quadrature": None,
-             "repeats": None, "workers": None, "seeds": None, "executor": "auto"}
+             "repeats": None, "workers": None, "seeds": None, "executor": "auto", "devices": None}
 EXAMPLES = ("poisson", "heat", "inverse", "beam", "disk", "periodic", "hard-periodic", "interface", "mesh", "moving",
             "bundle", "spherical", "inverse-field", "operator", "stochastic", "stochastic-moments", "fokker-planck",
             "cubature", "ellipsoid-poisson", "adaptive-readout", "multifidelity", "dgm", "coupled-heat", "activation-system",
@@ -815,6 +816,10 @@ def _settings(settings):
     if new["compile"] and device in ("cpu", "mps"):
         raise ValueError(COMPILE_CHOICES)
     new["device"] = device
+    new["devices"] = data_parallel_devices(new["devices"], device=device, compile=new["compile"],
+                                          optimizer=new["optimizer"])
+    if new["devices"] is not None and (new["workers"] not in (None, 1) or new["executor"] not in ("auto", "serial")):
+        raise ValueError("fits that share devices require serial repeats with at most one worker")
     return new
 
 
@@ -991,13 +996,13 @@ def _adaptive_fit(trainer, cfg, interior_regions, initial_terms, target=None, *,
 def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
           warm_start: str | Path | MLP | DeepONet | MultiFidelity | DeepGalerkin | Solution | None = None,
           repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
-          executor: str | None = None, activation: ActivationSpec | None = None,
+          executor: str | None = None, devices: Sequence[int] | None = None, activation: ActivationSpec | None = None,
           adaptive_activation: AdaptiveActivation | None = None, stop_on_target: bool | None = None,
           **overrides) -> Solution | RepeatResult:
     """Fit once or by seed, optionally starting with existing network weights."""
     if not isinstance(problem, Problem):
         problem = Problem.from_dict(problem)
-    options = {"repeats": repeats, "workers": workers, "seeds": seeds, "executor": executor,
+    options = {"repeats": repeats, "workers": workers, "seeds": seeds, "executor": executor, "devices": devices,
                "activation": activation, "adaptive_activation": adaptive_activation, "stop_on_target": stop_on_target}
     overrides.update((name, value) for name, value in options.items() if value is not None)
     cfg = _settings({**problem.training, **overrides})
@@ -1056,12 +1061,13 @@ class Solver:
     def fit(self, steps: int | None = None, *, resume: str | Path | None = None,
             warm_start: str | Path | MLP | DeepONet | MultiFidelity | DeepGalerkin | Solution | None = None,
             repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
-            executor: str | None = None, stop_on_target: bool | None = None, **overrides) -> Solution | RepeatResult:
+            executor: str | None = None, devices: Sequence[int] | None = None,
+            stop_on_target: bool | None = None, **overrides) -> Solution | RepeatResult:
         """Fit with new or pretrained weights, or continue an earlier fit."""
         if steps is not None:
             overrides["steps"] = steps
         return solve(self.problem, resume=resume, warm_start=warm_start, repeats=repeats, workers=workers, seeds=seeds,
-                     executor=executor, stop_on_target=stop_on_target, **overrides)
+                     executor=executor, devices=devices, stop_on_target=stop_on_target, **overrides)
 
     def describe(self) -> dict:
         """Check sample sizes and return the input layout and sampling counts."""
@@ -1236,11 +1242,12 @@ def _solve_one(problem, cfg, resume):
         model = model_type(**definition, **settings)
         lr = cfg["lr"] if cfg["lr"] is not None else (.003 if cfg["optimizer"] == "adam" else 1.)
         trainer = Trainer(model, terms, lr=lr, compile=cfg["compile"], optimizer=cfg["optimizer"],
-                          history_size=cfg["history_size"], lr_schedule=cfg["lr_schedule"],
+                          history_size=cfg["history_size"], lr_schedule=cfg["lr_schedule"], devices=cfg["devices"],
                           _dynamic_weights=dynamic_weights)
     else:
         trainer = Trainer.load(resume, terms, device=cfg["device"], dtype=cfg["dtype"], compile=cfg["compile"],
-                               restore_samples=cfg["adaptive_every"] is not None, _dynamic_weights=dynamic_weights)
+                               devices=cfg["devices"], restore_samples=cfg["adaptive_every"] is not None,
+                               _dynamic_weights=dynamic_weights)
         model = trainer.model
         matches = isinstance(model, model_type) and model._architecture() == architecture
         if not matches or model.coefficient_names != tuple(name for name, _ in problem.coefficients):
@@ -1297,6 +1304,8 @@ def _solve_one(problem, cfg, resume):
               "final_training_loss": trainer.loss(),
               "validation": {"points_per_term": cfg["validation"], "sample_counts": sampling,
                              "interior_rms": rms, "condition_rms": boundary, **fields}}
+    if trainer.devices is not None:
+        report["devices"] = list(trainer.devices)
     if target is not None:
         report.update(target.summary(cfg["steps"], updates))
     if problem.coefficients:

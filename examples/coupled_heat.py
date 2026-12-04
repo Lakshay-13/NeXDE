@@ -47,7 +47,9 @@ def independent_error(solution):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", default="cpu")
-    fit = build_solver().fit(device=parser.parse_args().device)
+    parser.add_argument("--devices", nargs="+", type=int, help="share one compiled XLA fit across local ordinals")
+    args = parser.parse_args()
+    fit = build_solver().fit(device=args.device, devices=args.devices)
     errors = independent_error(fit)
     if not fit.report["validation"]["target_met"] or np.any(errors > 0.025):
         raise SystemExit(f"Coupled heat did not meet its accuracy targets: {errors.tolist()}")

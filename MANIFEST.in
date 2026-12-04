@@ -4,6 +4,7 @@ recursive-include examples *.py *.json
 # The shipped tests use these benchmark drivers and the frozen plans.
 include benchmarks/adapters.py benchmarks/cases.py benchmarks/compare_nexde.py
 include benchmarks/compare_representative_schedules.py benchmarks/run.py benchmarks/run_native_cuda.py
+include benchmarks/compare_xla_devices.py
 include benchmarks/matched.py benchmarks/matched_adapters.py benchmarks/matched_cases.py benchmarks/matched_targets.py
 include benchmarks/summarize_matched.py benchmarks/summarize_nexde.py benchmarks/summarize_targets.py
 include benchmarks/target_cases.py benchmarks/pinnx_control.py

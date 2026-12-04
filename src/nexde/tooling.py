@@ -26,6 +26,8 @@ def capabilities() -> dict:
     return {"name": "nexde", "version": __version__, "problem_version": 1,
             "examples": list(EXAMPLES), "generators": list(GENERATOR_KINDS), "devices": DEVICE_CHOICES,
             "executors": list(EXECUTORS), "optimizers": list(OPTIMIZERS),
+            "data_parallel": {"python": "devices", "training": "devices", "cli": "--devices",
+                              "backends": ["cpu-xla", "cuda-xla"], "optimizers": ["adam", "lbfgs"]},
             "activations": list(ACTIVATION_NAMES),
             "activation_expression": {"prefix": "expr:", "variable": "z", "example": "expression-activation"},
             "adaptive_activations": list(ADAPTIVE_ACTIVATIONS),
@@ -67,6 +69,7 @@ def fit_predict_schema() -> dict:
                 "points": {"type": "array", "minItems": 1, "items": {"oneOf": [
                     {"type": "array", "minItems": 1, "items": {"type": "number"}}, named]}},
                 "bind": named, "device": {"type": "string", "description": DEVICE_CHOICES},
+                "devices": {"$ref": "#/$defs/localDevices"},
                 "dtype": {"enum": ["float32", "float64"]},
                 "steps": positive, "seed": nonnegative, "repeats": positive, "workers": positive,
                 "seeds": {"type": "array", "minItems": 1, "uniqueItems": True, "items": nonnegative},
@@ -84,6 +87,7 @@ def _tool_queries(parsed, points, bind):
 
 def fit_and_predict(problem: Problem | Mapping, points: ArrayLike | Sequence[Mapping[str, float]], *,
                     bind: Mapping[str, float] | None = None, device: str | None = None,
+                    devices: Sequence[int] | None = None,
                     dtype: str | None = None, steps: int | None = None, seed: int | None = None,
                     repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
                     executor: str | None = None) -> dict:
@@ -92,7 +96,7 @@ def fit_and_predict(problem: Problem | Mapping, points: ArrayLike | Sequence[Map
     axes, queries = _tool_queries(parsed, points, bind)
     overrides = {name: value for name, value in
                  (("device", device), ("dtype", dtype), ("steps", steps), ("seed", seed)) if value is not None}
-    solution = solve(parsed, repeats=repeats, workers=workers, seeds=seeds, executor=executor, **overrides)
+    solution = solve(parsed, repeats=repeats, workers=workers, seeds=seeds, executor=executor, devices=devices, **overrides)
     prediction = solution if bind is None else solution.bind(**bind)
     values = prediction.predict(queries)
     if not np.isfinite(values).all():
@@ -306,6 +310,7 @@ def sample_predict_schema() -> dict:
 
 def sample_and_predict(problem: Problem | Mapping, points: ArrayLike | Sequence[Mapping[str, float]], *,
                        bind: Mapping[str, float] | None = None, device: str | None = None,
+                       devices: Sequence[int] | None = None,
                        dtype: str | None = None, steps: int | None = None, seed: int | None = None,
                        sampling: Mapping | None = None) -> dict:
     """Fit one model, draw a posterior, and summarize the latent field at points."""
@@ -317,7 +322,7 @@ def sample_and_predict(problem: Problem | Mapping, points: ArrayLike | Sequence[
                 (("device", device), ("dtype", dtype), ("steps", steps), ("seed", seed)) if value is not None}
     single = replace(parsed, training={**parsed.training, "repeats": 1, "seeds": None,
                                        "workers": None, "executor": "serial"})
-    solution = solve(single, **settings)
+    solution = solve(single, devices=devices, **settings)
     posterior = sample_posterior(solution, **(sampling or {}))
     prediction = posterior.predict
     if bind is not None:

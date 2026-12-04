@@ -1,0 +1,210 @@
+"""Shard collocation rows and reduce a single fit's objective and gradients."""
+
+from collections.abc import Sequence
+from copy import copy
+from dataclasses import replace
+
+import numpy as np
+
+from ._multifidelity import MultiFidelityJets
+from ._operator import OperatorJets
+from .losses import Loss
+
+
+def data_parallel_devices(devices, *, device, compile, optimizer):
+    if devices is None:
+        return None
+    if isinstance(devices, np.ndarray) and devices.ndim == 1:
+        devices = devices.tolist()
+    if (not isinstance(devices, Sequence) or isinstance(devices, (str, bytes)) or len(devices) < 2
+            or any(type(index) is not int or index < 0 for index in devices) or len(set(devices)) != len(devices)):
+        raise ValueError("devices must contain at least two distinct nonnegative integer ordinals")
+    family, _, ordinal = device.partition(":")
+    if family not in ("cpu-xla", "cuda-xla"):
+        raise ValueError("devices requires device='cpu-xla' or device='cuda-xla'")
+    if int(ordinal or 0) not in devices:
+        raise ValueError("devices must include the primary device ordinal")
+    if compile is False or optimizer not in ("adam", "lbfgs"):
+        raise ValueError("devices requires compiled Adam or L-BFGS training")
+    return tuple(devices)
+
+
+def _bound_rows(values, add):
+    return tuple((value, None) if value is None or value.ndim == 0 else (None, add(value, 0)) for value in values)
+
+
+def _local_rows(values, arrays):
+    return tuple(value if index is None else arrays[index] for value, index in values)
+
+
+def _shard_transform(transform, add):
+    if transform is None:
+        return lambda arrays: None
+    bound = tuple((component, _bound_rows(lift, add), _bound_rows(factor, add), outputs)
+                  for component, (lift, factor, outputs) in transform.constraints.items())
+
+    def local(arrays):
+        result = copy(transform)
+        result.constraints = {component: (_local_rows(lift, arrays), _local_rows(factor, arrays), outputs)
+                              for component, lift, factor, outputs in bound}
+        return result
+
+    return local
+
+
+def _pointwise_loss(term, rows, local_rows, add, dtype):
+    """Keep additive scalar losses local, with the full objective's normalization."""
+    if isinstance(term.loss_function, Loss) or any(
+            graph.maps or graph.tensors or graph.row_counts[graph.root] != rows
+            or any(node.op == "custom" for node, _ in graph.nodes)
+            or (samples is not None and samples.shape != (rows,))
+            for graph, samples, _ in term.objectives):
+        return None
+    mass = term.sample_weights
+    if mass is None:
+        mass = np.full(rows, 1 / rows, dtype=dtype)
+    mass_index = add(mass, 0, zero=True)
+    fixed_values = tuple(_bound_rows(graph.fixed, add) for graph in term.graphs)
+    transform = _shard_transform(term.transform, add)
+
+    def evaluate(jets, coefficients, weights, arrays):
+        local = copy(term)
+        local.transform = transform(arrays)
+        objectives = []
+        for (graph, _, scale), fixed in zip(term.objectives, fixed_values):
+            bound = copy(graph)
+            bound.fixed = _local_rows(fixed, arrays)
+            bound.row_counts = [None if count is None else local_rows for count in graph.row_counts]
+            objectives.append((bound, arrays[mass_index], scale))
+        local.objectives = tuple(objectives)
+        weight = None if weights is None else weights[term.weight_index]
+        return local.loss_and_adjoint(jets, coefficients, weight)
+
+    return evaluate
+
+
+class DataParallel:
+    axis = "collocation"
+
+    def __init__(self, backend, ordinals):
+        self.backend = backend
+        self.jax = backend.jax
+        self.size = len(ordinals)
+        sharding = self.jax.sharding
+        platform = "cpu" if backend.device == "cpu-xla" else "cuda"
+        visible = self.jax.local_devices(backend=platform)
+        if not 0 <= max(ordinals) < len(visible):
+            hint = (" Set XLA_FLAGS=--xla_force_host_platform_device_count=N before importing JAX for a logical CPU test."
+                    if platform == "cpu" else " Check CUDA_VISIBLE_DEVICES.")
+            raise ValueError(f"requested devices {ordinals}, but only {len(visible)} local {platform.upper()} "
+                             f"XLA device(s) are visible.{hint}")
+        selected = tuple(visible[index] for index in ordinals)
+        if backend.jax_device not in selected:
+            raise ValueError("the primary XLA device must be local and included in devices")
+        self.mesh = sharding.Mesh(np.asarray(selected), (self.axis,))
+        self.replicated = sharding.NamedSharding(self.mesh, sharding.PartitionSpec())
+
+    def _shard_rows(self, array, axis, padding, *, zero=False):
+        spec = [None] * array.ndim
+        spec[axis] = self.axis
+        spec = self.jax.sharding.PartitionSpec(*spec)
+        if padding:
+            widths = [(0, 0)] * array.ndim
+            widths[axis] = (0, padding)
+            array = np.pad(self.backend.host(array), widths, mode="constant" if zero else "edge")
+        sharding = self.jax.sharding.NamedSharding(self.mesh, spec)
+        return self.jax.device_put(array, sharding), spec
+
+    def _bind_group(self, group):
+        rows = group.stack.shape[-2]
+        local_rows = (rows + self.size - 1) // self.size
+        padding = local_rows * self.size - rows
+        batches = []
+
+        def add(array, axis, *, zero=False):
+            batches.append(self._shard_rows(array, axis, padding, zero=zero))
+            return len(batches) - 1
+
+        operator = group.operator
+        if isinstance(operator, OperatorJets):
+            factors = tuple(add(factor.inputs, -2) for factor in operator.factors)
+        else:
+            inputs = add(group.stack if operator is None else operator.inputs, -2)
+        if isinstance(operator, MultiFidelityJets):
+            coordinates = None if operator.coordinates is None else add(operator.coordinates, -2)
+            transforms = tuple(_shard_transform(transform, add) for transform in operator.transforms)
+        pointwise = (_pointwise_loss(group.terms[0], rows, local_rows, add, self.backend.dtype_name)
+                     if len(group.terms) == 1 else None)
+
+        xp, lax = self.backend.xp, self.jax.lax
+
+        def evaluate(parameters, coefficients, weights, rank, arrays):
+            local = copy(group)
+            if operator is None:
+                local.stack = arrays[inputs]
+            else:
+                local.operator = copy(operator)
+                if isinstance(operator, OperatorJets):
+                    local.operator.factors = tuple(replace(factor, inputs=arrays[index])
+                                                   for factor, index in zip(operator.factors, factors))
+                else:
+                    local.operator.inputs = arrays[inputs]
+                if isinstance(operator, MultiFidelityJets):
+                    local.operator.counts = (local_rows,) * len(operator.counts)
+                    local.operator.coordinates = None if coordinates is None else arrays[coordinates]
+                    local.operator.transforms = tuple(transform(arrays) for transform in transforms)
+            jets, tape = local._forward_jets(parameters)
+            if pointwise is not None:
+                loss, adjoint, coefficient_bar = pointwise(jets, coefficients, weights, arrays)
+            else:
+                # Row-coupled losses see the original, unpadded cloud. Only
+                # output jets cross devices. Each replica retains its own tape.
+                full = lax.all_gather(jets, self.axis, axis=1, tiled=True)[:, :rows]
+                loss, adjoint, coefficient_bar = group.loss_and_adjoint(full, coefficients, weights)
+                loss = xp.where(rank == 0, loss, 0)
+                if coefficients is not None:
+                    coefficient_bar = xp.where(rank == 0, coefficient_bar, 0)
+                if padding:
+                    adjoint = xp.pad(adjoint, ((0, 0), (0, padding), (0, 0)))
+                adjoint = lax.dynamic_slice_in_dim(adjoint, rank * local_rows, local_rows, axis=1)
+            gradients = local._pullback_jets(adjoint, tape)
+            if coefficients is not None:
+                gradients = (*gradients, coefficient_bar)
+            return loss, gradients
+
+        arrays, specs = zip(*batches)
+        return evaluate, arrays, specs
+
+    def bind(self, groups):
+        bound, batches, specs = zip(*(self._bind_group(group) for group in groups))
+        lax = self.jax.lax
+
+        def evaluate(parameters, coefficients, weights, arrays):
+            rank = lax.axis_index(self.axis)
+            losses, contributions = zip(*(operation(parameters, coefficients, weights, rank, batch)
+                                          for operation, batch in zip(bound, arrays)))
+            gradients = tuple(sum(block) for block in zip(*contributions))
+            return lax.psum((sum(losses), gradients), self.axis)
+
+        shard_map = getattr(self.jax, "shard_map", None)
+        if shard_map is None:
+            from jax.experimental.shard_map import shard_map
+        replicated = self.replicated.spec
+        mapped = shard_map(evaluate, mesh=self.mesh, in_specs=(replicated, replicated, replicated, specs),
+                           out_specs=replicated)
+        return lambda parameters, coefficients, weights: mapped(parameters, coefficients, weights, batches)
+
+    def compile(self, function, enabled):
+        if not enabled:
+            return function
+        compiled = self.jax.jit(function, out_shardings=self.replicated)
+        device = self.backend.jax_device
+
+        def primary_shard(array):
+            return next(shard.data for shard in array.addressable_shards if shard.device == device)
+
+        def run(*arguments):
+            inputs = self.jax.device_put(arguments, self.replicated)
+            return self.jax.tree_util.tree_map(primary_shard, compiled(*inputs))
+
+        return run

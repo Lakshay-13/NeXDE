@@ -116,7 +116,8 @@ class RepeatResult:
                 "device": first["device"], "dtype": first["dtype"], "coordinate_order": first["coordinate_order"],
                 **({"parameter_order": first["parameter_order"]} if "parameter_order" in first else {}),
                 **({"stochastic": first["stochastic"]} if "stochastic" in first else {}),
-                **({name: first[name] for name in ("grid_shape", "mesh_vertex_counts", "input_fields") if name in first}),
+                **({name: first[name] for name in ("grid_shape", "mesh_vertex_counts", "input_fields", "devices")
+                    if name in first}),
                 "fields": first["fields"], "seeds": self.seeds,
                 "validation": {"target_met": all(targets) if targets else None,
                                "relative_l2_error": _summary(row["relative_l2_error"] for row in validations),
@@ -177,6 +178,8 @@ def _run_one(problem, settings, resume, seed, *, report_device=None, solve_one=N
 
 
 def _workers(settings, count):
+    if settings.get("devices") is not None:
+        return "serial", 1
     limit = settings["workers"]
     if limit is None:
         cpus = getattr(os, "process_cpu_count", os.cpu_count)() or 1

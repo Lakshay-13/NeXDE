@@ -201,3 +201,16 @@ python benchmarks/run_native_cuda.py --summarize cuda-native.jsonl
 ~~~
 
 Use `cuda13` with the corresponding NVIDIA runtime. Before interpreting timing, verify that the four live CUDA tests ran on the device. Use the four manufactured equations and seeds 45263, 45281, and 45289 with the 1,500-update schedule above. Every comparator must have all 12 accuracy-qualified pairs. The 15% gate uses the one-sided 95% upper ratio against the fastest comparison in each row, resampling whole seed blocks. The compiled PyTorch-backed PINNRun arm checks whether the native kernels and their runtime improve on the existing compiled implementation. [MLX CUDA requirements](https://ml-explore.github.io/mlx/build/html/install.html#cuda)
+
+## Single-model XLA device sharing
+
+Compare one device with a shared local XLA mesh on the 4,096-point heat equation, two-field damped oscillator, and Caputo equation. Use seeds 85627, 85639, and 85643 and alternate the pair order. Both arms use the installed wheel with the same initialized model, weighted terms, precision, and Adam schedule from the representative suite. Both must perform exactly 1,500 updates. Apply the same initial loss and gradient, final common loss, and analytic held-out field and coefficient checks. Keep fresh time, warm time after the first block, and the first independent target check as separate clocks. Record host peak RSS and each CUDA arm's sum of per-device peak allocations. [Runner](compare_xla_devices.py) · [Equal-update scoring](equal-updates.md)
+
+Use three logical devices on a CPU host for the collective and numerical check. Its time ratios measure that host configuration. Start physical scaling measurements on a host with two authorized comparable NVIDIA devices, select both full GPU UUIDs in `CUDA_VISIBLE_DEVICES`, and run the same budget and cases in float32. The baseline in that run is the first selected GPU.
+
+```sh
+XLA_FLAGS=--xla_force_host_platform_device_count=3 JAX_PLATFORMS=cpu \
+  python benchmarks/compare_xla_devices.py --device cpu --devices 0 1 2 --wheel /path/to/installed.whl
+CUDA_VISIBLE_DEVICES=<uuid0>,<uuid1> \
+  python benchmarks/compare_xla_devices.py --device cuda --devices 0 1 --wheel /path/to/installed.whl
+```

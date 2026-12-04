@@ -103,6 +103,8 @@ With MLX 0.32.5 and later, NeXDE uses full float32 matrix multiplication within 
 
 On `cuda-mlx`, pass `compile=False` in Python or `--no-compile` on the CLI to skip graph compilation. The preview wheel packages CUDA kernels for common tanh derivative patterns and fixed affine residuals on this route. The derivative kernels preserve the eager solver's float32 operation order. [Python example](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#choose-cuda-compilation)
 
+Pass `devices=[0, 1]` with `device="cuda-xla"` to split one fit's collocation work across local GPUs, or try the same collective operations with logical CPU-XLA devices. This preview supports compiled Adam and L-BFGS. [Python, CLI, and JSON examples](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#share-one-fit-across-xla-devices)
+
 ## What makes it fast
 
 The solver builds a derivative plan from the equations and propagates the required partials through the network. One native reverse pass accumulates the parameter gradients for the weighted residuals. The plan can fuse common derivatives into C++, Metal, and CUDA kernels and batch optimizer updates on compiled routes. CPU Adam also binds eligible fixed affine residual weights once and reuses them across updates. Mesh operators batch the local stencil solves during preparation. On Linux CPU, message passing works on blocks of complete meshes to keep the intermediate arrays smaller. L-BFGS reuses the accepted value and gradient in a deterministic fit. JAX/XLA is available for CPU and CUDA, and MLX powers the Apple Metal route.
@@ -206,6 +208,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev48 preview** shards a single collocation fit across local XLA devices and reduces the loss and gradients before each optimizer update. Python, the CLI, and agent tools accept the same device list. [API and runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#share-one-fit-across-xla-devices)
 - **0.9.4.dev47 preview** fuses the narrow coordinate and scalar-output products for large CUDA XLA fits on Blackwell. The installed wheel used 26.6% less warm time than the fastest qualifying compiled JAX control across 12 large-PDE pairs at 1,500 updates. The largest same-seed final-loss difference was 2.10%. [Per-case times, losses, and held-out errors](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-small-products/README.md#installed-dev47-on-the-large-pdes)
 - **0.9.4.dev46 preview** applies fixed affine residuals and local quadrature to the hidden features before the scalar readout in eligible Metal fits. The source archive includes the runnable examples and benchmark test inputs. [Installed Metal timings and losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev46-metal.md)
 - **0.9.4.dev45 preview** defaults CUDA XLA to on-demand GPU memory allocation so an existing fit and parallel repeat workers can share a device. [Python repeat settings](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#repeat-a-fit)
@@ -264,7 +267,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 - Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
 - Shorten warm CUDA fits on the beam and condition bundle, and reduce fresh setup time on inverse and coupled systems.
-- Extend mesh operators to multiscale and rotation-equivariant models, bring trainable activation scales to operator networks, and investigate distributed fitting of a single field.
+- Extend mesh operators to multiscale and rotation-equivariant models, bring trainable activation scales to operator networks, and measure single-fit scaling across physical GPUs.
 
 ## License and artwork
 

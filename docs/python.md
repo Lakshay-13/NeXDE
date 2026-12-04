@@ -336,6 +336,29 @@ print(fit.report["validation"]["relative_l2_error"])
 nexde demo poisson --device cuda-mlx --no-compile
 ```
 
+## Share one fit across XLA devices
+
+Pass `devices` to `solve`, `Solver.fit`, or `Trainer` with compiled Adam or L-BFGS. Use local ordinals and include the primary device selected by `device`. The devices split collocation rows, reduce the gradients, and apply one update to the same model. Training reports list the devices used. [Coupled PDE example](../examples/coupled_heat.py)
+
+```python
+from nexde import example, solve
+
+fit = solve(example("coupled-heat"), device="cuda-xla", devices=[0, 1])
+print(fit.report["devices"], fit([[.4, .6]]))
+```
+
+```sh
+nexde demo coupled-heat --device cuda-xla --devices 0 1
+XLA_FLAGS=--xla_force_host_platform_device_count=3 JAX_PLATFORMS=cpu \
+  python examples/coupled_heat.py --device cpu-xla --devices 0 1 2
+```
+
+Use the CPU command to check collectives on three logical XLA devices. For JSON problems use `training.device` and `training.devices`. The `fit_and_predict` Python, JSON CLI, and MCP request also accepts `device` and `devices` at the top level.
+
+Dense PINNs, Deep Galerkin, DeepONet, and stacked multi-fidelity models accept device sharing. Pointwise residual groups can evaluate their loss locally when their rows are independent. Periodic pairs, integral constraints, and custom residuals can use a gather of the field values and required derivatives. Validation, prediction, and posterior sampling run on the primary device. Checkpoints retain the same format, and you can select a different device list on resume. Repeats using a shared device list run serially.
+
+Fourier and mesh domain decomposition and multi-host orchestration remain separate workflows. [Feature matrix](feature-matrix.md)
+
 ## Stop at a held-out target
 
 Pass `stop_on_target=True` with a positive `accuracy_target` to `solve` or `Solver.fit`. The target uses the reported relative L2 error over the independent reference field. Each fit checks its fixed validation sample at `record_every` updates and at the end of a training block. Adaptive fitting also checks at the end of each refresh interval. Resuming continues from the stored update count and optimizer state. [Runnable ODE example](../examples/target_stopping.py)

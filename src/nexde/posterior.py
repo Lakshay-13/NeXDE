@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from functools import partial
 from itertools import accumulate
 import math
 from numbers import Real
@@ -447,10 +448,14 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
         else:
             trajectory_steps = divergences = depth_limit_hits = None
 
+        objective_gradient = trainer._loss_and_gradient
+        if trainer.devices is not None:
+            objective_gradient = partial(objective_gradient, distributed=False)
+
         def potential(parameters, *objective_weights):
             if dense:
                 parameters = unpack(parameters[0])
-            loss, gradient = trainer._loss_and_gradient(full_state(parameters), *objective_weights)
+            loss, gradient = objective_gradient(full_state(parameters), *objective_weights)
             if conditional:
                 gradient = tuple(gradient[i] for i in active)
             standardized = tuple((p - mean) / scale for p, mean, scale in zip(parameters, means, scales))
