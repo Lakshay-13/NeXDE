@@ -10,6 +10,7 @@ import numpy as np
 
 from ._activation import activation_derivatives, bind_activation
 from ._gpu_mesh import launch_mesh_kernel, mesh_kernel
+from ._mesh_equivariance import _equivariant_features, _VectorReadout
 from .constraints import BoundConstraints
 from .jets import JetPlan, _CPU_TANH, _cpu_compatible, _cpu_jets
 
@@ -270,30 +271,59 @@ class _MeshLevel:
     size: int
 
 
-def _coarse_levels(points, edges, mass, count):
+def _pool_mesh_rows(values, parents, weights, size):
+    pooled = np.zeros((size, values.shape[1]), dtype=values.dtype)
+    np.add.at(pooled, parents, weights[:, None] * values)
+    return pooled
+
+
+def _unique_mutual_neighbors(left, right, distances, size):
+    nearest = np.full(size, np.inf)
+    np.minimum.at(nearest, left, distances)
+    np.minimum.at(nearest, right, distances)
+    # Mesh coordinates can be rounded to float32 before they arrive as host doubles.
+    tolerance = 32 * np.finfo(np.float32).eps * distances
+    best_left = distances <= nearest[left] + tolerance
+    best_right = distances <= nearest[right] + tolerance
+    counts = np.bincount(np.concatenate((left[best_left], right[best_right])), minlength=size)
+    chosen = best_left & best_right & (counts[left] == 1) & (counts[right] == 1)
+    return left[chosen], right[chosen]
+
+
+def _coarse_levels(points, edges, mass, count, *, equivariant=False):
     """Contract adjacent pairs and prepare each mass-weighted transfer."""
-    order = np.lexsort(points.T[::-1])
-    rank = np.empty_like(order)
-    rank[order] = np.arange(len(points))
     anchors = np.arange(len(points))
+    if equivariant:
+        locations = points - points[:1]
+    else:
+        order = np.lexsort(points.T[::-1])
+        rank = np.empty_like(order)
+        rank[order] = anchors
     levels = []
     for _ in range(count - 1):
         if not len(edges):
             break
         a, b = edges[edges[:, 0] < edges[:, 1]].T
-        first, second = rank[anchors[a]], rank[anchors[b]]
-        distance = np.hypot.reduce(points[anchors[a]] - points[anchors[b]], axis=1)
-        # Short edges are paired first. Geometric tie-breaking makes the partition independent of vertex IDs.
-        sources, targets = np.where(first < second, a, b), np.where(first < second, b, a)
-        priority = np.lexsort((np.maximum(first, second), np.minimum(first, second), distance))
         representatives = np.arange(len(anchors))
-        paired = np.zeros(len(anchors), dtype=bool)
-        for left, right in zip(sources[priority], targets[priority]):
-            if not paired[left] and not paired[right]:
-                representatives[right] = left
-                paired[left] = paired[right] = True
-
-        selected, parents = np.unique(rank[anchors[representatives]], return_inverse=True)
+        if equivariant:
+            distance = np.hypot.reduce(locations[a] - locations[b], axis=1)
+            left, right = _unique_mutual_neighbors(a, b, distance, len(locations))
+            if not len(left):
+                break
+            representatives[right] = left
+            selected, parents = np.unique(representatives, return_inverse=True)
+        else:
+            first, second = rank[anchors[a]], rank[anchors[b]]
+            distance = np.hypot.reduce(points[anchors[a]] - points[anchors[b]], axis=1)
+            # Short edges are paired first. Geometry breaks ties independently of vertex IDs.
+            sources, targets = np.where(first < second, a, b), np.where(first < second, b, a)
+            priority = np.lexsort((np.maximum(first, second), np.minimum(first, second), distance))
+            paired = np.zeros(len(anchors), dtype=bool)
+            for left, right in zip(sources[priority], targets[priority]):
+                if not paired[left] and not paired[right]:
+                    representatives[right] = left
+                    paired[left] = paired[right] = True
+            selected, parents = np.unique(rank[anchors[representatives]], return_inverse=True)
         total = np.bincount(parents, weights=mass)
         volume = total[parents]
         equal = 1 / np.bincount(parents)[parents]
@@ -301,11 +331,16 @@ def _coarse_levels(points, edges, mass, count):
         collapsed = parents[edges]
         edges = np.unique(collapsed[collapsed[:, 0] != collapsed[:, 1]], axis=0)
         levels.append(_MeshLevel(parents, weights, edges, len(selected)))
-        anchors, mass = order[selected], total
+        if equivariant:
+            locations = _pool_mesh_rows(locations, parents, weights, len(selected))
+            anchors = selected
+        else:
+            anchors = order[selected]
+        mass = total
     return tuple(levels)
 
 
-def _hierarchical_graph(batch, start, stop, degree_offsets, partitions, graph_levels):
+def _hierarchical_graph(batch, start, stop, degree_offsets, partitions, graph_levels, *, equivariant=False):
     """Append per-mesh coarse graphs after the fine vertices used for readout."""
     first, last = batch.offsets[start], batch.offsets[stop]
     readout_size = last - first
@@ -318,13 +353,15 @@ def _hierarchical_graph(batch, start, stop, degree_offsets, partitions, graph_le
         a, b = batch.offsets[sample:sample+2]
         level_start = a - first
         vertices = fine[level_start:b-first]
+        if equivariant:
+            dims = entry.mesh.vertices.shape[1]
+            vertices[:, :dims] -= entry.mesh.vertices[0]
         if id(entry.mesh) not in partitions:
             local_edges = batch.edges[degree_offsets[a]:degree_offsets[b]] - a
             partitions[id(entry.mesh)] = _coarse_levels(entry.mesh.vertices, local_edges, batch.masses[sample],
-                                                         graph_levels)
+                                                         graph_levels, equivariant=equivariant)
         for level, partition in enumerate(partitions[id(entry.mesh)], 1):
-            pooled = np.zeros((partition.size, fine.shape[1]), dtype=fine.dtype)
-            np.add.at(pooled, partition.parents, partition.weights[:, None] * vertices)
+            pooled = _pool_mesh_rows(vertices, partition.parents, partition.weights, partition.size)
             nodes.append(pooled)
             levels.append(np.full((partition.size, 1), level))
             transfers = np.column_stack((np.arange(level_start, level_start+len(vertices)),
@@ -339,10 +376,11 @@ def _hierarchical_graph(batch, start, stop, degree_offsets, partitions, graph_le
 
 
 def _hierarchical_message(model, batch, start, stop, degree_offsets, partitions):
+    equivariant = model._equivariance is not None
     nodes, levels, edges, degree = _hierarchical_graph(batch, start, stop, degree_offsets, partitions,
-                                                       model.graph_levels)
+                                                       model.graph_levels, equivariant=equivariant)
     backend = model.backend
-    if backend.kind == "jax":
+    if backend.kind == "jax" or equivariant:
         xp = np
     else:
         xp = backend.xp
@@ -363,20 +401,29 @@ class _MessagePassing:
         self.receiver = _RowSum(edges[:, 0], len(nodes), backend)
         self.sender = _RowSum(edges[:, 1], len(nodes), backend)
         self.mean_scale = backend.array(1 / degree[:, None])
-        host = backend.kind == "jax"
+        equivariance = model._equivariance
+        host = backend.kind == "jax" or equivariance is not None
         if host:
             source, target = edges[:, 1], edges[:, 0]
-            positions = np.asarray(positions, dtype=backend.dtype_name)
+            if equivariance is None:
+                positions = np.asarray(positions, dtype=backend.dtype_name)
             xp = np
         else:
             source, target = self.sender.groups, self.receiver.groups
             xp = self.xp
         offsets = positions[source] - positions[target]
-        length = xp.sqrt(xp.sum(offsets * offsets, axis=1))[:, None]
-        geometry = (offsets, length)
-        if levels is not None:
-            geometry += (levels[source] - levels[target],)
-        features = xp.concatenate(geometry, axis=1)
+        edge_levels = None if levels is None else levels[source] - levels[target]
+        self.vector_readout = None
+        if equivariance is None:
+            length = xp.sqrt(xp.sum(offsets * offsets, axis=1))[:, None]
+            geometry = (offsets, length) if edge_levels is None else (offsets, length, edge_levels)
+            features = xp.concatenate(geometry, axis=1)
+        else:
+            nodes, features, node_basis, edge_basis = _equivariant_features(
+                equivariance, nodes, offsets, source, target, degree, edge_levels)
+            if node_basis is not None:
+                self.vector_readout = _VectorReadout(equivariance, backend.array(node_basis), backend.array(edge_basis),
+                                                     self.mean_scale, self.receiver, _index)
         self.nodes = backend.array(nodes) if host else nodes
         self.edges = backend.array(features) if host else features
         self.fold_edge_input = (host and backend.device.startswith("cuda-xla") and levels is not None
@@ -439,21 +486,29 @@ class _MessagePassing:
             if retain:
                 tape.append((nodes, edges, messages, node_cache, edge_cache, link, edge, local, message))
             nodes, edges = nodes + node_update, next_edges
-        weight, bias = parameters[-2:]
         if self.readout_size is not None:
             nodes = nodes[:self.readout_size]
-        output = nodes @ weight + bias
-        return output, (tape, nodes, edges, weight, encoder, offset)
+        if self.vector_readout is None:
+            weight, bias = parameters[-2:]
+            output, read = nodes @ weight + bias, weight
+        else:
+            read = parameters[-4:]
+            output = self.vector_readout.forward(nodes, edges, read)
+        return output, (tape, nodes, edges, read, encoder, offset)
 
     def pullback(self, output_bar, tape):
         layers, nodes, edges, read, encoder, offset = tape
         xp = self.xp
-        gradient = [(nodes.T @ output_bar, xp.sum(output_bar, axis=0))]
-        node_bar = output_bar @ read.T
+        if self.vector_readout is None:
+            read_gradients = nodes.T @ output_bar, xp.sum(output_bar, axis=0)
+            node_bar = output_bar @ read.T
+            edge_bar = xp.zeros_like(edges)
+        else:
+            node_bar, edge_bar, read_gradients = self.vector_readout.pullback(output_bar, nodes, edges, read)
+        gradient = [read_gradients]
         if self.readout_size is not None:
             padding = xp.broadcast_to(xp.zeros_like(node_bar[:1]), (len(self.nodes)-self.readout_size, self.width))
             node_bar = xp.concatenate((node_bar, padding), axis=0)
-        edge_bar = xp.zeros_like(edges)
         encoded_edge_gradients = None
         for index in range(len(layers) - 1, -1, -1):
             nodes, edges, messages, node_cache, edge_cache, link, edge, local, message = layers[index]
@@ -547,11 +602,12 @@ class MeshJets:
         host = backend.kind == "jax"
         nodes = positions = None
         if model.graph_levels == 1:
-            graph_points = batch.points if host else points
+            graph_host = host or model._equivariance is not None
+            graph_points = batch.points if graph_host else points
             positions = graph_points[:, :dimensions]
             features = graph_points if model.positional_encoding else graph_points[:, dimensions:]
             boundary = batch.boundary[:, None]
-            nodes = (np.column_stack((features, boundary)) if host else
+            nodes = (np.column_stack((features, boundary)) if graph_host else
                      self.xp.concatenate((features, backend.array(boundary)), axis=1))
         self.messages = _message_blocks(model, batch, nodes, positions)
         with_fields = with_input_jets and batch.points.shape[1] > dimensions

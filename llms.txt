@@ -93,6 +93,8 @@ Run `nexde fit-grid-predict-schema` for the Fourier tool contract, then `nexde f
 
 Use `mesh_operator_solver` for triangle or tetrahedron data with different mesh sizes. Python uses `MeshData(SimplexMesh(vertices, cells), inputs=...)`. A JSON sample contains `{"mesh":{"vertices":[...],"cells":[...]},"inputs":{...}}`. Set `problem.graph_levels` to a positive integer greater than one to exchange messages across mesh resolutions. Equations can differentiate named output or prescribed input fields through `D`. `MeshCondition` uses all exterior facets or indices labeled with `boundary_tags`. Call `nexde fit-mesh-predict-schema`, run `nexde fit-mesh-predict examples/mesh_request.json`, or call the local MCP tool `fit_mesh_and_predict`. Batch predictions are one array per input mesh. [Mesh operator API](docs/python.md#fit-a-physics-informed-mesh-operator) · [Runnable mesh request](examples/mesh_request.json)
 
+Set `problem.equivariance` to `{"vector_inputs":[["fx","fy"]],"vector_outputs":[["u","v"]]}` to enable a rigid-motion-equivariant mesh processor. Pass one component name per coordinate in each vector group. Undeclared fields are scalars and `{}` enables the scalar-only variant. Rotate input vectors with the mesh vertices. Run `python examples/equivariant_mesh.py --request` to emit a complete request for `fit_mesh_and_predict`. [Mesh equivariance API](docs/python.md#rotate-scalar-and-vector-mesh-fields)
+
 ## CLI contract
 
 1. Run `nexde schema` to read the schema and `nexde example inverse` to retrieve a runnable example.

@@ -13,3 +13,5 @@ include benchmarks/nexde_compare.sha256
 include benchmarks/experimental/cuda-affine-mse/replay_public_eager.py benchmarks/experimental/cuda-affine-mse/replay_wheels.py
 include benchmarks/experimental/gpu-readout/replay.py
 include benchmarks/experimental/joint-readout/compare.py benchmarks/experimental/joint-readout/eager_metal.py
+include benchmarks/graph/equivariance/compare.py benchmarks/graph/equivariance/plan.json
+include benchmarks/graph/equivariance/PLAN.md

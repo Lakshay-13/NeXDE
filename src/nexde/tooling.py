@@ -42,7 +42,7 @@ def capabilities() -> dict:
             "fourier_operator": {"cli": "fit-grid-predict", "mcp": "fit_grid_and_predict",
                                  "schema": "fit-grid-predict-schema", "differentiation": ["grid", "decoder"]},
             "mesh_operator": {"cli": "fit-mesh-predict", "mcp": "fit_mesh_and_predict",
-                              "schema": "fit-mesh-predict-schema"},
+                              "schema": "fit-mesh-predict-schema", "equivariance": "problem.equivariance"},
             "warm_start": {"python": "warm_start", "cli": "--warm-start"},
             "stop_on_target": {"python": "stop_on_target", "training": "stop_on_target", "cli": "--stop-on-target"},
             "adaptive_quadrature": {"python": "AdaptiveQuadrature", "training": "adaptive_quadrature",
@@ -221,12 +221,17 @@ def fit_mesh_predict_schema() -> dict:
                         "weight": grid_problem["equation_weight"], "loss": grid_problem["loss"]}, ("residual",))
     problem = record({
         **{key: grid_problem[key] for key in ("equations", "fields", "hard_constraints", "coefficients", "width",
-                                              "layers", "positional_encoding", "equation_weight", "observation_weight",
+                                              "layers", "equation_weight", "observation_weight",
                                               "loss", "observation_loss", "training")},
         "coordinates": {**vector(name, 2, 3), "uniqueItems": True},
         "input_fields": {**vector(name, 0), "uniqueItems": True}, "conditions": vector(condition, 0),
         "activation": {"$ref": "#/$defs/activationSpec"},
+        "positional_encoding": {"type": ["boolean", "null"],
+                                "description": "Defaults to mesh coordinates for standard operators"},
         "graph_levels": {**count, "default": 1, "description": "Maximum number of mesh graph resolutions"},
+        "equivariance": {"oneOf": [record({key: vector({**vector(name, 2, 3), "uniqueItems": True}, 0)
+                                          for key in ("vector_inputs", "vector_outputs")}, ()), {"type": "null"}],
+                         "description": "Enable rigid-motion symmetry and declare vector fields in coordinate order"},
         "stencil_degree": {"oneOf": [count, {"type": "null"}]}, "stencil_rings": count,
     }, ("coordinates", "input_fields"))
     return {"$schema": grid["$schema"],

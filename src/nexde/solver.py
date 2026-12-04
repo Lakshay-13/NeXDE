@@ -18,6 +18,7 @@ from ._fourier import FourierDifferentiation, FourierJets, GridLayout, grid_plan
 from ._fractional_affine import compact as compact_fractional
 from ._gpu_jets import eager_cuda_activation, eager_metal_activation, gpu_activation
 from ._lbfgs import LBFGS
+from ._mesh_equivariance import MeshEquivariance, _MeshEquivariance, _mesh_positional_encoding
 from ._meshgraph import MeshJets
 from ._multifidelity import MultiFidelityJets
 from ._pointwise_mse import bind_numpy_affine_mse
@@ -793,8 +794,8 @@ class MeshOperator(_FieldModel):
     """Learn mappings between nodal fields on variable triangular or tetrahedral meshes."""
 
     def __init__(self, coordinates: Sequence[str], input_fields: Sequence[str], fields: Sequence[str] = ("u",), *,
-                 width: int = 32, layers: int = 2, activation: str = "tanh", positional_encoding: bool = True,
-                 graph_levels: int = 1,
+                 width: int = 32, layers: int = 2, activation: str = "tanh", positional_encoding: bool | None = None,
+                 graph_levels: int = 1, equivariance: MeshEquivariance | None = None,
                  stencil_degree: int | None = None, stencil_rings: int = 4, device: str = "cpu",
                  dtype: str | None = None, seed: int = 0, parameters=None, coefficients=None, hard_constraints=()):
         self.coordinate_names = FourierOperator._names(coordinates, "coordinates")
@@ -807,8 +808,8 @@ class MeshOperator(_FieldModel):
         FourierOperator._names((*self.coordinate_names, *self.input_fields, *self.fields), "mesh axes and fields")
         if type(width) is not int or width < 1 or type(layers) is not int or layers < 1:
             raise ValueError("width and layers must be positive integers")
-        if type(positional_encoding) is not bool:
-            raise ValueError("positional_encoding must be a boolean")
+        self._equivariance = _MeshEquivariance.parse(equivariance, self.input_fields, self.fields, self.spatial_dimensions)
+        positional_encoding = _mesh_positional_encoding(positional_encoding, self._equivariance)
         if type(graph_levels) is not int or graph_levels < 1:
             raise ValueError("graph_levels must be a positive integer")
         if stencil_degree is not None and (type(stencil_degree) is not int or stencil_degree < 1):
@@ -825,11 +826,16 @@ class MeshOperator(_FieldModel):
         self.stencil_degree, self.stencil_rings = stencil_degree, stencil_rings
         self.feature_map, self._has_hidden = None, True
         node_inputs = 1 + (self.input_dimensions if positional_encoding else len(self.input_fields))
+        edge_inputs = 1 + self.spatial_dimensions
+        heads = ((width, self.output_dimensions), (self.output_dimensions,))
+        if self._equivariance is not None:
+            node_inputs = self._equivariance.node_features
+            edge_inputs = self._equivariance.edge_features
+            heads = self._equivariance.head_shapes(width)
         level_feature = int(graph_levels > 1)
-        shapes = ((node_inputs + level_feature, width), (width,),
-                  (1 + self.spatial_dimensions + level_feature, width), (width,),
+        shapes = ((node_inputs + level_feature, width), (width,), (edge_inputs + level_feature, width), (width,),
                   *((width, 2*width), (width, width), (width,), (width, width), (width, width), (width,)) * layers,
-                  (width, self.output_dimensions), (self.output_dimensions,))
+                  *heads)
         if parameters is None:
             rng = np.random.default_rng(seed)
             parameters = []
@@ -837,7 +843,7 @@ class MeshOperator(_FieldModel):
                 if len(shape) == 1:
                     parameters.append(np.zeros(shape))
                 else:
-                    radius = math.sqrt(6 / sum(shape)) * (.5 if 4 <= i < len(shapes)-2 else 1.)
+                    radius = math.sqrt(6 / sum(shape)) * (.5 if 4 <= i < 4+6*layers else 1.)
                     parameters.append(rng.uniform(-radius, radius, shape))
         self._initialize((), device, dtype, seed, parameters, coefficients, hard_constraints, extras=shapes,
                          constraint_dimensions=self.spatial_dimensions)
@@ -869,14 +875,23 @@ class MeshOperator(_FieldModel):
         """Return nodal fields, in mesh order for a batch of different meshes."""
         return self.derivatives(points, ((),))[()]
 
+    @property
+    def equivariance(self) -> MeshEquivariance | None:
+        """The declared physical vector components, if equivariance is enabled."""
+        return None if self._equivariance is None else self._equivariance.spec(self.input_fields, self.fields)
+
     def _architecture(self):
         return (self.coordinate_names, self.input_fields, self.fields, self.width, self.layers, self.activation,
                 self.positional_encoding, self.graph_levels, self.stencil_degree, self.stencil_rings,
-                tuple(c.to_spec(self.spatial_dimensions) for c in self.hard_constraints), self.coefficient_names)
+                tuple(c.to_spec(self.spatial_dimensions) for c in self.hard_constraints), self.coefficient_names,
+                self.equivariance)
 
     def _checkpoint_spec(self):
         version = "nexde-mesh-2" if self.graph_levels > 1 else "nexde-mesh-1"
         levels = {"graph_levels": self.graph_levels} if self.graph_levels > 1 else {}
+        if self._equivariance is not None:
+            version = "nexde-mesh-3"
+            levels = {"graph_levels": self.graph_levels, "equivariance": self.equivariance}
         return {"format": version, **self._checkpoint_data(), **levels, "coordinates": self.coordinate_names,
                 "input_fields": self.input_fields, "fields": self.fields, "width": self.width,
                 "layers": self.layers, "activation": self.activation, "positional_encoding": self.positional_encoding,
@@ -886,13 +901,17 @@ class MeshOperator(_FieldModel):
     def _from_checkpoint(cls, file, spec, device, dtype):
         try:
             version = spec.get("format")
-            if version not in ("nexde-mesh-1", "nexde-mesh-2"):
+            if version not in ("nexde-mesh-1", "nexde-mesh-2", "nexde-mesh-3"):
                 raise ValueError("checkpoint does not contain a MeshOperator")
-            kwargs = cls._restore_kwargs(file, spec, device, dtype, 6 + 6*spec["layers"], "features")
+            symmetry = spec["equivariance"] if version == "nexde-mesh-3" else None
+            if version == "nexde-mesh-3" and not isinstance(symmetry, Mapping):
+                raise ValueError("equivariant mesh checkpoint needs an equivariance object")
+            vector_weights = 2 if symmetry is not None and symmetry.get("vector_outputs") else 0
+            kwargs = cls._restore_kwargs(file, spec, device, dtype, 6 + 6*spec["layers"] + vector_weights, "features")
             kwargs.pop("features")
             return cls(spec["coordinates"], spec["input_fields"], spec["fields"], width=spec["width"],
                        layers=spec["layers"], activation=spec["activation"], positional_encoding=spec["positional_encoding"],
-                       graph_levels=1 if version == "nexde-mesh-1" else spec["graph_levels"],
+                       graph_levels=1 if version == "nexde-mesh-1" else spec["graph_levels"], equivariance=symmetry,
                        stencil_degree=spec["stencil_degree"], stencil_rings=spec["stencil_rings"], **kwargs)
         except (KeyError, TypeError) as error:
             raise ValueError("checkpoint contains incomplete mesh operator metadata") from error
@@ -901,7 +920,7 @@ class MeshOperator(_FieldModel):
 def _model_from_checkpoint(file, spec, device, dtype):
     architectures = {"nexde-operator-1": DeepONet, "nexde-multifidelity-1": MultiFidelity, "nexde-dgm-1": DeepGalerkin,
                      "nexde-fourier-1": FourierOperator, "nexde-fourier-2": FourierOperator,
-                     "nexde-mesh-1": MeshOperator, "nexde-mesh-2": MeshOperator}
+                     "nexde-mesh-1": MeshOperator, "nexde-mesh-2": MeshOperator, "nexde-mesh-3": MeshOperator}
     model_type = architectures.get(spec.get("format"), MLP)
     return model_type._from_checkpoint(file, spec, device, dtype)
 

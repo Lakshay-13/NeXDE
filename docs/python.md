@@ -241,6 +241,32 @@ Derivatives requested by `D` come from weighted local polynomial reconstructions
 
 The CLI and local MCP accept the same arrays and facet tags. Use `nexde fit-mesh-predict-schema` to generate the request schema and `fit_mesh_and_predict` to call it from Python or MCP. `nexde predict` accepts the same mesh object or list of mesh objects with a saved checkpoint. [Analytic diffusion operator](../examples/mesh_operator.py) · [Python and CLI schema example](../examples/mesh_request.json)
 
+### Rotate scalar and vector mesh fields
+
+Set `equivariance` on `mesh_operator_solver` or `MeshOperator` to use the same model on rigidly transformed triangles or tetrahedra. An empty object enables invariant scalar fields. Name the components of each vector in coordinate order. Fields outside the declared groups are scalars.
+
+```python
+from nexde import mesh_operator_solver
+
+solver = mesh_operator_solver(
+    ("x", "y"), ("source", "fx", "fy"),
+    ["u - fx", "v - fy", "p - source"],
+    fields=("p", "u", "v"), graph_levels=3,
+    equivariance={"vector_inputs": [("fx", "fy")], "vector_outputs": [("u", "v")]},
+)
+```
+
+The processor uses relative distances and vector dot products. The readout weights relative displacements and sampled input vectors with learned scalars. With vector inputs rotated or reflected along with the mesh, scalar predictions stay fixed and vector predictions transform with the mesh. The default omits absolute positional features in this mode. Hard constraints preserve the symmetry when their lifts and factors transform with the declared fields. Equations and discrete partials continue to use physical coordinates.
+
+The equivariant hierarchy contracts mutually unique nearest neighbors and pools their data by nodal volume. Near ties at float32 precision keep their connectivity. Models retain the vector layout in their checkpoint and use the same layout through the JSON and MCP APIs. The complete example fits coupled screened equations and checks independent pressure and velocity on rotated meshes.
+
+```sh
+python examples/equivariant_mesh.py --dimensions 3 --device cpu
+python examples/equivariant_mesh.py --request | nexde fit-mesh-predict -
+```
+
+[2D and 3D analytic examples](../examples/equivariant_mesh.py) · [Rigid-motion and adjoint tests](../tests/test_mesh_equivariance.py)
+
 ## Fit a stacked multi-fidelity model
 
 `multifidelity_solver` uses independent measurements at each level. Higher levels receive the input features and the preceding level's constrained predictions. The network learns an affine readout and a gated nonlinear correction at each stage. Set `residual=True` to learn corrections around the preceding prediction. Each level can contain multiple fields and refer to any level in an equation, condition, observation, or analytic reference. Training and validation generators follow the same interface as `solver_nd`.

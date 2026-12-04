@@ -182,6 +182,13 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert not mesh_result.isError and mesh_result.structuredContent["report"]["validation"]["target_met"]
             assert mesh_result.structuredContent["report"]["graph_levels"] == 3
             assert mesh_result.structuredContent["values"] == fit_mesh_and_predict(**request)["values"]
+            from test_mesh_equivariance import equivariant_request
+            vector_mesh = equivariant_request()
+            Draft202012Validator(listing["fit_mesh_and_predict"].inputSchema).validate(vector_mesh)
+            vector_fit = await session.call_tool("fit_mesh_and_predict", vector_mesh)
+            assert not vector_fit.isError and vector_fit.structuredContent["report"]["validation"]["target_met"]
+            assert vector_fit.structuredContent["report"]["equivariance"] == vector_mesh["problem"]["equivariance"]
+            assert vector_fit.structuredContent["values"] == fit_mesh_and_predict(**vector_mesh)["values"]
             stacked_request = {"problem": example("multifidelity"), "points": [{"x": .25}, {"x": .5}]}
             Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(stacked_request)
             stacked = await session.call_tool("fit_and_predict", stacked_request)

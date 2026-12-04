@@ -8,7 +8,7 @@ import numpy as np
 from nexde import MeshCondition, MeshData, SimplexMesh, mesh_operator_solver
 
 
-def sample(nx, ny, jitter_seed, parameters):
+def triangular_grid(nx, ny, jitter_seed):
     rng = np.random.default_rng(jitter_seed)
     xx, yy = np.meshgrid(np.linspace(0, 1, nx), np.linspace(0, 1, ny), indexing="ij")
     vertices = np.stack((xx, yy), axis=-1)
@@ -21,7 +21,11 @@ def sample(nx, ny, jitter_seed, parameters):
                 triangles.extend(((a, b, b+1), (a, b+1, a+1)))
             else:
                 triangles.extend(((a, b, a+1), (b, b+1, a+1)))
-    mesh = SimplexMesh(vertices.reshape(-1, 2), triangles)
+    return SimplexMesh(vertices.reshape(-1, 2), triangles)
+
+
+def sample(nx, ny, jitter_seed, parameters):
+    mesh = triangular_grid(nx, ny, jitter_seed)
     x, y = mesh.vertices.T
     a, b, c, d, kx, ky = parameters
     pressure = a*x*(1-x) + b*y*(1-y) + c*x*y + d

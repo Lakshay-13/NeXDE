@@ -2,6 +2,7 @@
 
 from .backend import device_info
 from ._activation import Activation, ActivationSpec, AdaptiveActivation
+from ._mesh_equivariance import MeshEquivariance
 from ._version import __version__
 from .adaptive_quadrature import AdaptiveQuadrature
 from .builders import bundle_solver, dae_solver, dgm_solver, multifidelity_solver, operator_solver, solver_1d, solver_2d, solver_nd
@@ -33,7 +34,7 @@ __all__ = ["Activation", "ActivationSpec", "AdaptiveActivation", "AdaptiveQuadra
            "Condition", "DeepGalerkin", "DeepONet", "Ellipsoid", "Expr", "Extrusion",
            "FeatureMap", "FourierData", "FourierOperator", "FourierSolution", "FourierSolver", "GaussLegendre", "GeneratorInput",
            "GeneratorSpec", "Geometry", "Grid", "Halton", "Hammersley",
-           "HardConstraint", "InverseGammaNoise", "Loss", "MLP", "MeshCondition", "MeshData", "MeshOperator",
+           "HardConstraint", "InverseGammaNoise", "Loss", "MLP", "MeshCondition", "MeshData", "MeshEquivariance", "MeshOperator",
            "MeshSolution", "MeshSolver",
            "MovingGeometry", "MultiFidelity", "Observation", "PointCloud", "PointGenerator",
            "Polygon", "Posterior", "Problem", "QuadratureGrid", "RandomSampler", "Region", "RepeatResult", "RepeatRun",

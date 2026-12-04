@@ -8,6 +8,7 @@ from time import perf_counter
 
 import numpy as np
 
+from ._mesh_equivariance import MeshEquivariance, _MeshEquivariance, _mesh_positional_encoding
 from .expression import EquationGraph, field
 from .formulation import Residual
 from .losses import Loss, normalized_weights
@@ -177,8 +178,8 @@ class MeshSolver:
     def __init__(self, coordinates: Sequence[str], input_fields: Sequence[str], equations: Residual | None = None, *,
                  fields: Sequence[str] = ("u",), conditions: Sequence[MeshCondition | Mapping] = (),
                  hard_constraints: Mapping | None = None, coefficients: Mapping[str, float] | None = None,
-                 width: int = 32, layers: int = 2, activation: str = "tanh", positional_encoding: bool = True,
-                 graph_levels: int = 1,
+                 width: int = 32, layers: int = 2, activation: str = "tanh", positional_encoding: bool | None = None,
+                 graph_levels: int = 1, equivariance: MeshEquivariance | None = None,
                  stencil_degree: int | None = None, stencil_rings: int = 4, equation_weight: float = 1.,
                  observation_weight: float = 1., loss: str | Loss = "mse",
                  observation_loss: str | Loss = "mse", training: Mapping | None = None):
@@ -200,9 +201,12 @@ class MeshSolver:
                                 for index, value in enumerate(conditions))
         self.constraints = (() if hard_constraints is None else
                             _hard_constraints(hard_constraints, self.coordinates, self.fields))
+        layout = _MeshEquivariance.parse(equivariance, self.input_fields, self.fields, len(self.coordinates))
         self.architecture = {"width": width, "layers": layers, "activation": activation,
-                             "graph_levels": graph_levels,
-                             "positional_encoding": positional_encoding, "stencil_degree": stencil_degree,
+                             "graph_levels": graph_levels, "equivariance": None if layout is None else
+                             layout.spec(self.input_fields, self.fields),
+                             "positional_encoding": _mesh_positional_encoding(positional_encoding, layout),
+                             "stencil_degree": stencil_degree,
                              "stencil_rings": stencil_rings}
         self.equation_weight = _number(equation_weight, "equation_weight")
         self.observation_weight = _number(observation_weight, "observation_weight")
@@ -304,6 +308,8 @@ def _fit_one(request, cfg, resume):
         report.update(target.summary(cfg["steps"], trainer.iteration - initial_iteration))
     if model.graph_levels > 1:
         report["graph_levels"] = model.graph_levels
+    if model._equivariance is not None:
+        report["equivariance"] = model.equivariance
     return MeshSolution(model, report, tuple(history), trainer)
 
 
