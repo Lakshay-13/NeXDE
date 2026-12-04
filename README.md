@@ -116,6 +116,8 @@ A matched DeepXDE ablation replaced its derivative interface with direct PyTorch
 
 The primary comparison runs every solver to the same optimizer budget with the same seed, starting weights, data, and precision. On the full-batch Adam suite, each update is one epoch, and both solvers must report all 1,500 updates even if they reach the held-out target sooner. The loss comparison evaluates the same weighted objective at each solver's final parameters. NeXDE qualifies with a lower loss or one within 5% of the comparator, with a numerical floor for very small losses. Both solvers must also pass independent held-out accuracy checks. Fresh time includes startup, setup, compilation, fitting, and validation. Warm fit time and time to the independent error target have separate clocks. The tables retain slower runs and missed gates. [Benchmark index](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/README.md) · [Equal-update scoring](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/equal-updates.md)
 
+The L-BFGS replay counts optimizer iterations and records accepted line-search steps separately. [Counted L-BFGS results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/moving-quadrature/README.md)
+
 ### Published-library benchmarks
 
 The installed NeXDE 0.9.4.dev52 preview ran two PDEs against seven released libraries on an Apple M3 Max CPU. Each pair shares float64 starting weights, model, seed, samples, and learning rates. Every measured arm reports the observed count for 1,500 full-batch Adam updates. The timing, loss, and error cells below show the NeXDE median followed by the comparator median. Time changes are medians of same-seed ratios. [Exact timings and losses for every seed](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev52-three-seed.md)
@@ -212,6 +214,19 @@ The original dev54 comparison ran the same 4,981-vertex case on the four hardwar
 
 The common validation target was first reached at update 120 in every arm. The report includes the separate target clock and every starting seed, loss, error, and memory measurement. [Multiscale fixed-update results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/multiscale/RESULTS.md)
 
+### Rotation-equivariant mesh at 1,500 updates
+
+Dev56 fits coupled scalar and vector PDEs on triangular and tetrahedral meshes. At the same 1,500 updates, all 24 pairs met the final-loss and independent field-error checks. The largest same-seed final-loss difference was 0.000546%. The comparison uses the same forward model and optimizer with compiled JAX or MLX autodiff as the reference.
+
+| Device | 3D total time saved | 3D warm fit time saved |
+|---|---:|---:|
+| Apple CPU XLA | 25.8% | 34.4% |
+| Linux CPU XLA | 22.5% | 30.4% |
+| Apple Metal | 3.4% | 8.6% |
+| NVIDIA CUDA XLA | 1.4% | 9.3% |
+
+In the main replay, the 2D runs and both accelerator cases stayed below the 15% target on both fixed-update clocks. The report includes each arm's loss and held-out error, all timing and memory measurements, and a supplemental Metal replay with a slower 3D fresh result. [Rotation-equivariant mesh results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/equivariance/RESULTS.md)
+
 ## Use from an LLM or another program
 
 The local MCP server exposes capability discovery, schemas, validation, fitting, and prediction. JSON requests and result fields are shared by Python, CLI, and MCP.
@@ -238,7 +253,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
-- **0.9.4.dev56 preview** adds rotation-equivariant mesh fitting. Declare vector components in coordinate order to fit coupled scalar and vector fields on triangles and tetrahedra in different frames. [Runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/equivariant_mesh.py)
+- **0.9.4.dev56 preview** adds rotation-equivariant mesh fitting. Declare vector components in coordinate order to fit coupled scalar and vector fields on triangles and tetrahedra in different frames. [Runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/equivariant_mesh.py) · [Fixed-update results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/equivariance/RESULTS.md)
 - **0.9.4.dev55 preview** speeds up multiscale mesh training on CPU and CUDA XLA. At the same 600 updates, total time fell 20.2% to 26.7% against compiled JAX, with matched final loss and field error. [XLA replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/multiscale/XLA_REPLAY_RESULTS.md)
 - **0.9.4.dev54 preview** adds multiscale mesh operators. Set `graph_levels` to pass messages across coarse and fine resolutions of each mesh. [Mesh API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#fit-a-physics-informed-mesh-operator) · [Fixed-update comparison](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/multiscale/RESULTS.md)
 - **0.9.4.dev53 preview** selects a faster contraction for thin CUDA-XLA operator fits. At 6,144 points, warm time fell 12.8% from dev52, and all six comparisons met the loss and independent accuracy checks. [Installed CUDA comparison](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/adaptive-operator/README.md#installed-dev53-confirmation)
