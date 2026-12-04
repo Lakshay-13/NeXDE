@@ -57,6 +57,33 @@ Declare auxiliary derivative fields alongside the physical fields. For a wave eq
 nexde demo first-order-wave
 ```
 
+### Fit a differential-algebraic equation
+
+Use `dae_solver` to pass explicit rates for the differential fields, one scalar constraint per algebraic field, and the differential initial values. Write constraints as expressions equal to zero. Each rate and constraint can use the time coordinate, any declared field value, and trainable scalar coefficients.
+
+```python
+from nexde import GaussLegendre, dae_solver
+
+solver = dae_solver(
+    (0., .8),
+    rates={"x": "vx", "y": "vy", "vx": "-lam*x", "vy": "-lam*y"},
+    constraints="x*x+y*y-1",
+    algebraic=("lam",),
+    initial={"x": 1., "y": 0., "vx": 0., "vy": 1.},
+    train_generator=GaussLegendre(64),
+    training={"hidden": [16, 16], "optimizer": "lbfgs", "steps": 400, "seed": 1021},
+)
+print(solver.describe()["dae"])
+fit = solver.fit()
+print(fit([[.4]]))  # cos(.4), sin(.4), -sin(.4), cos(.4), 1
+```
+
+NeXDE differentiates each constraint in time until it contains an algebraic field, substituting the corresponding first-order rates during differentiation. The fit includes the original and differentiated constraints. In the example, differentiating the fixed-radius condition twice exposes the constraint on `lam`. The default `max_differentiations=2` covers this index-three system. The terminal constraints must have a full-rank Jacobian in the algebraic fields at initialization. Set `algebraic_guess` to select a solution branch if needed, and `consistency_tolerance` to set the absolute tolerance for the initial residuals. Check `report["dae"]` for the differentiation orders and initial values.
+
+The default field order is the differential rate names followed by the algebraic names. An explicit `fields` order can contain the same names in any order. The solver enforces determined initial values through exact output transforms. If you supply a custom transform for a field, NeXDE adds its initial condition as a fitted residual. If the algebraic start depends on a trainable coefficient, the reported algebraic start uses the coefficient's initial estimate and the fit enforces consistency as the coefficient changes. [Independent circle solution and executable example](../examples/index_reduced_dae.py)
+
+In JSON, put `rates`, `algebraic`, `constraints`, and `initial` under `dae` and give `coordinates` one time interval. Run `nexde example dae-index3` to retrieve the complete problem or `nexde demo dae-index3` to fit it. Send the same problem to the MCP `fit_and_predict` tool with prediction points such as `[{"t": 0.4}]`. [Packaged JSON](../src/nexde/data/dae-index3.json)
+
 ## Choose network activations
 
 Set `activation="sin"` in `Solver`, `solver_1d`, `solver_2d`, `solver_nd`, or `solve` for a shared hidden activation. Pass a sequence with one name per hidden layer for mixed activations. In a problem file use `training.activation`. The defaults are tanh hidden layers and a linear output. [Periodic system in Python](../examples/activation_system.py) · [Packaged JSON](../src/nexde/data/activation-system.json)

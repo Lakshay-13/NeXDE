@@ -137,6 +137,13 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert wave.structuredContent["fields"] == ["u", "v", "forcing", "ux", "ut", "vx", "vt"]
             np.testing.assert_allclose(wave.structuredContent["values"][0],
                                        [1.625, 0., 1+np.pi**2*1.625, 0., 1.5, -np.pi*1.625, 0.], atol=1e-7)
+            dae_request = {"problem": example("dae-index3"), "points": [{"t": .47}]}
+            Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(dae_request)
+            dae = await session.call_tool("fit_and_predict", dae_request)
+            assert not dae.isError and dae.structuredContent["report"]["validation"]["target_met"]
+            assert dae.structuredContent["report"]["dae"]["constraint_differentiations"] == [2]
+            np.testing.assert_allclose(dae.structuredContent["values"][0],
+                                       [np.cos(.47), np.sin(.47), -np.sin(.47), np.cos(.47), 1.], atol=.002, rtol=0)
             operator_request = {"problem": example("operator"), "points": [{"x": .25}, {"x": .5}],
                                 "bind": {"f0": 1., "f1": 1., "f2": 1.}}
             Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(operator_request)

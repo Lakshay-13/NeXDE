@@ -1,11 +1,33 @@
 """Construct solvers through the same public components in any dimension."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from ._activation import ActivationSpec
+from .expression import Expr
 from .formulation import Condition, Residual
 from .problem import Solver
 from .sampling import GeneratorInput
+
+
+_Rate = str | Expr | float
+
+
+def dae_solver(bounds: Sequence[float], rates: Mapping[str, _Rate | Callable[[Mapping[str, Expr]], _Rate]],
+               constraints: Residual, *, initial: Mapping[str, float], algebraic: Sequence[str],
+               coordinate: str = "t", algebraic_guess: Mapping[str, float] | None = None,
+               max_differentiations: int = 2, consistency_tolerance: float = 1e-9,
+               conditions: Sequence[Condition | Mapping] = (), train_generator: GeneratorInput | None = None,
+               validation_generator: GeneratorInput | None = None, **components) -> Solver:
+    """Fit a semi-explicit DAE from first-order rates and algebraic residuals.
+
+    Differentiate constraints as needed, compute consistent algebraic initial values,
+    and retain the original constraints and their differentiated forms during training.
+    """
+    dae = {"rates": rates, "constraints": constraints, "initial": initial, "algebraic": algebraic,
+           "algebraic_guess": {} if algebraic_guess is None else algebraic_guess,
+           "max_differentiations": max_differentiations, "consistency_tolerance": consistency_tolerance}
+    return Solver(coordinates={coordinate: bounds}, dae=dae, conditions=conditions, train_generator=train_generator,
+                  validation_generator=validation_generator, **components)
 
 
 def solver_1d(bounds: Sequence[float], equations: Residual, *, coordinate: str = "x",

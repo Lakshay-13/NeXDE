@@ -296,7 +296,7 @@ def spherical_laplacian(value, radial: int = 0, polar: int = 1, azimuth: int = 2
     return u.d(radial, radial) + 2*u.d(radial)/r + angular/r**2
 
 
-def _differentiate(expr, axis, *, field_partial=False):
+def _differentiate(expr, axis, *, field_partial=False, field_rates=None):
     derivatives = {}
 
     def is_zero(value):
@@ -318,6 +318,8 @@ def _differentiate(expr, axis, *, field_partial=False):
                 if partial:
                     raise ValueError("a state derivative requires an undifferentiated field")
                 value = expression(int(component == axis))
+            elif field_rates is not None:
+                value = field_rates[node.value[0]]
             else:
                 value = node.d(axis)
         elif op == "coordinate":

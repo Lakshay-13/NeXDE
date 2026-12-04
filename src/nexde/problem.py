@@ -35,6 +35,7 @@ from .solver import (OPTIMIZERS, DeepGalerkin, DeepONet, MLP, MultiFidelity, Ter
                      load_model, residual_values)
 
 if TYPE_CHECKING:
+    from ._dae import _DAEReport
     from .stochastic import _WienerBasis
 
 
@@ -51,7 +52,7 @@ _DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 3
 EXAMPLES = ("poisson", "heat", "inverse", "beam", "disk", "periodic", "hard-periodic", "interface", "mesh", "moving",
             "bundle", "spherical", "inverse-field", "operator", "stochastic", "stochastic-moments", "fokker-planck",
             "cubature", "ellipsoid-poisson", "adaptive-readout", "multifidelity", "dgm", "coupled-heat", "activation-system",
-            "first-order-wave", "moving-quadrature", "expression-activation")
+            "first-order-wave", "moving-quadrature", "expression-activation", "dae-index3")
 
 
 def _number(value, label):
@@ -593,6 +594,7 @@ class Problem:
     sde: "_WienerBasis | None" = None
     multifidelity: _MultiFidelityConfig | None = None
     dgm: _DGMConfig | None = None
+    dae: "_DAEReport | None" = None
 
     @classmethod
     def from_dict(cls, description):
@@ -600,7 +602,7 @@ class Problem:
         _known_keys(description, {"version", "coordinates", "parameters", "fields", "equations", "conditions",
                                   "reference", "training", "coefficients", "observations", "hard_constraints",
                                   "geometry", "regions", "features", "train_generator", "validation_generator",
-                                  "operator", "sde", "fokker_planck", "multifidelity", "dgm"},
+                                  "operator", "sde", "fokker_planck", "multifidelity", "dgm", "dae"},
                     "problem")
         if type(description.get("version", 1)) is not int or description.get("version", 1) != 1:
             raise ValueError("problem version must be 1")
@@ -622,6 +624,16 @@ class Problem:
             bounds.append((lo, hi))
         multifidelity = None
         dgm = None
+        dae = None
+        dae_conditions = ()
+        if "dae" in description:
+            from ._dae import _dae_fields, _lower_dae
+
+            if len(physical_axes) != 1 or parameters:
+                raise ValueError("a DAE needs one time coordinate without bundle parameters")
+            if description.keys() & {"equations", "sde", "fokker_planck", "operator", "multifidelity"}:
+                raise ValueError("dae supplies its own equations for the declared fields")
+            names = _dae_fields(description["dae"], description.get("fields"))
         if "dgm" in description:
             if description.keys() & {"operator", "multifidelity"}:
                 raise ValueError("dgm selects its own model architecture")
@@ -635,7 +647,7 @@ class Problem:
             if not isinstance(declared, (tuple, list)) or tuple(declared) != levels:
                 raise ValueError("fields must match the flattened multifidelity levels")
             names = levels
-        else:
+        elif "dae" not in description:
             names = description.get("fields", ["p"] if "fokker_planck" in description else ["u"])
         if not isinstance(names, (list, tuple)) or not names or not all(_name(k) for k in names):
             raise ValueError("fields need valid nonreserved identifiers")
@@ -646,6 +658,10 @@ class Problem:
         if not all(_name(k) and k not in axes and k not in fields for k in raw_coefficients):
             raise ValueError("coefficient names must be valid identifiers distinct from fields and coordinates")
         coefficients = {name: _number(value, f"coefficient {name!r}") for name, value in raw_coefficients.items()}
+        if "dae" in description:
+            equations, hard, dae_conditions, dae = _lower_dae(
+                description["dae"], axes, bounds[0][0], fields, coefficients, description.get("hard_constraints", {}))
+            description = {**description, "equations": equations, "hard_constraints": hard}
         if "fokker_planck" in description and description.keys() & {"sde", "equations", "hard_constraints"}:
             raise ValueError("fokker_planck supplies the equation and exact initial density")
         sde = None
@@ -681,7 +697,7 @@ class Problem:
         if not isinstance(raw_conditions, (list, tuple)):
             raise ValueError("conditions must be an array")
         conditions = tuple(_read_condition(raw, i, axes, bounds, fields, coefficients, geometry)
-                           for i, raw in enumerate((*raw_conditions, *moment_conditions, *density_conditions)))
+                           for i, raw in enumerate((*raw_conditions, *moment_conditions, *density_conditions, *dae_conditions)))
         observations = _observation_terms(description.get("observations", ()), axes, bounds, fields)
         if not (equations or regions or observations):
             raise ValueError("a problem needs equations, regions, or observations")
@@ -712,7 +728,7 @@ class Problem:
         return cls(axes, tuple(bounds), fields, equations, conditions, reference, settings,
                    tuple(coefficients.items()), observations, hard_constraints, geometry, regions, feature_map,
                    train_generator=train_generator, validation_generator=validation_generator, parameters=tuple(parameters),
-                   operator=operator, sde=sde, multifidelity=multifidelity, dgm=dgm)
+                   operator=operator, sde=sde, multifidelity=multifidelity, dgm=dgm, dae=dae)
 
 
 def _settings(settings):
@@ -1019,7 +1035,7 @@ class Solver:
                  adaptive_activation: AdaptiveActivation | None = None,
                  train_generator: GeneratorInput | None = None, validation_generator: GeneratorInput | None = None,
                  operator: Mapping | None = None, fokker_planck: Mapping | None = None,
-                 multifidelity: Mapping | None = None, dgm: Mapping | None = None):
+                 multifidelity: Mapping | None = None, dgm: Mapping | None = None, dae: Mapping | None = None):
         options = {"activation": activation, "adaptive_activation": adaptive_activation}
         network_options = {key: value for key, value in options.items() if value is not None}
         if network_options:
@@ -1031,7 +1047,7 @@ class Solver:
             description["fields"] = tuple(fields)
         for name, value in (("equations", equations), ("parameters", parameters), ("coefficients", coefficients), ("features", features),
                             ("hard_constraints", hard_constraints), ("training", training), ("operator", operator),
-                            ("fokker_planck", fokker_planck), ("multifidelity", multifidelity), ("dgm", dgm),
+                            ("fokker_planck", fokker_planck), ("multifidelity", multifidelity), ("dgm", dgm), ("dae", dae),
                             ("train_generator", train_generator), ("validation_generator", validation_generator)):
             if value is not None:
                 description[name] = value
@@ -1093,6 +1109,8 @@ def validate_problem(problem: Problem | Mapping) -> dict:
         report["multifidelity"] = parsed.multifidelity.report()
     if parsed.dgm is not None:
         report["dgm"] = parsed.dgm.report()
+    if parsed.dae is not None:
+        report["dae"] = parsed.dae.report()
     activation = activation_schedule(parsed.training["activation"], len(parsed.training["hidden"]))
     if any(name != "tanh" for name in activation):
         report["activation"] = activation
@@ -1293,6 +1311,8 @@ def _solve_one(problem, cfg, resume):
         report["multifidelity"] = multifidelity.report()
     if problem.dgm is not None:
         report["dgm"] = problem.dgm.report()
+    if problem.dae is not None:
+        report["dae"] = problem.dae.report()
     if any(name != "tanh" for name in activation):
         report["activation"] = activation
     if cfg["adaptive_activation"] is not None:

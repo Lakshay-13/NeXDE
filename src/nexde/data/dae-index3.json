@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "coordinates": {"t": [0, 0.8]},
+  "fields": ["x", "y", "vx", "vy", "lam"],
+  "dae": {
+    "rates": {"x": "vx", "y": "vy", "vx": "-lam*x", "vy": "-lam*y"},
+    "algebraic": ["lam"],
+    "constraints": "x*x+y*y-1",
+    "initial": {"x": 1, "y": 0, "vx": 0, "vy": 1}
+  },
+  "reference": ["cos(t)", "sin(t)", "-sin(t)", "cos(t)", "1"],
+  "train_generator": {"type": "gauss_legendre", "shape": 64},
+  "training": {
+    "hidden": [16, 16],
+    "optimizer": "lbfgs",
+    "steps": 400,
+    "validation": 97,
+    "seed": 1021,
+    "accuracy_target": 0.001
+  }
+}

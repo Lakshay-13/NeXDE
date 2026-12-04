@@ -1,5 +1,9 @@
 # NeXDE benchmarks
 
+The dev37 preview verifies automatic index reduction on 17 installed Apple and Linux configurations. Its unit-circle replay times the same seven residuals and 1,500 updates with independently written constraints in the control implementations. [Installed coverage and timing](dae-index-reduction/README.md)
+
+The CUDA compiler replay measured six same-update workloads against a JAX control that reuses its training executable for loss inspection. The low-autotuning configuration with loop capture took 30.3% less fresh time and 14.6% more warm time. All 12 paired losses and independent accuracy checks passed. [Per-case clocks, losses and missed workloads](experimental/cuda-xla-effort/README.md)
+
 Fresh equal-update scores require completed-update counts and check final common loss for each seed. In the dev33 replay, all 483 trials completed 1,500 Adam updates. Apple CPU used 38.3% less fresh time and Apple Metal used 24.2% less fresh time and 36.9% less warm time. CUDA qualified 38 of 39 fresh pairs and took 2.13 times the warm fit time. [Representative timings, loss, and accuracy](representative-dev33-counted.md) · [Equal-update evidence](equal-updates.md)
 
 The dev33 Apple CPU replay compared seven released libraries on Poisson and heat. All 14 counted pairs passed the common-loss and independent accuracy gates. NeXDE used less fresh time in all 14 pairs and less warm time in 13. [Every library's timings and both final losses](published-cpu-dev33-counted.md)

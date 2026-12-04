@@ -1,0 +1,1993 @@
+{
+  "version": "0.9.4.dev37",
+  "wheel_sha256": {
+    "apple_cp313": "f0532af04dbd917be5d7862c019da5351b196c138294c816dca5571cc70a8032",
+    "linux_cp312": "f206bd06b40e64b12dc61ea1249121c3d7039ba0b894ba7f8d88c580654fcd47",
+    "sdist": "a0ac538ede332e5a18145e83b38a9ec591e4f94d14cb869c5317574b786e96c1"
+  },
+  "routes": {
+    "apple": {
+      "cpu-f32": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cpu",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "numpy",
+          "native_derivatives": "cpu",
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu",
+          "dtype": "float32",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": false,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 0.14457529038190842,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 1.513006964160013e-06,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.0006833060269559088,
+              0.00035476414391789223,
+              0.000246788492072194,
+              0.0010836999257896375,
+              7.622925601724334e-05,
+              5.917436056514588e-05,
+              0.00010169634148047984
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 6.192095382970122e-05,
+                "relative_l2": 7.03988703964707e-05
+              },
+              "y": {
+                "rms": 4.490663847215311e-05,
+                "relative_l2": 9.438852806336967e-05
+              },
+              "vx": {
+                "rms": 2.1683356635421362e-05,
+                "relative_l2": 4.55758922494203e-05
+              },
+              "vy": {
+                "rms": 0.00010696260340219523,
+                "relative_l2": 0.00012160740409280245
+              },
+              "lam": {
+                "rms": 0.00011143995509491433,
+                "relative_l2": 0.00011143995509491433
+              }
+            },
+            "absolute_field_rms": 7.769278058501877e-05,
+            "relative_l2_error": 0.00010030094854519196,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 0.00011658774114486903,
+          "y": 6.561333960575233e-05,
+          "vx": 5.107911059620829e-05,
+          "vy": 0.0001954910818577904,
+          "lam": 0.00023686885833740234
+        }
+      },
+      "cpu-f64": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cpu",
+          "dtype": "float64",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "numpy",
+          "native_derivatives": "cpu",
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu",
+          "dtype": "float64",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": false,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 0.14604045823216438,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 1.7348778389753948e-06,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.00044251463503180023,
+              0.0004198165628612977,
+              0.0007906967016930994,
+              0.0008471823010605163,
+              7.056083375130442e-05,
+              0.00013712144322257556,
+              0.00017267535068461417
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 6.441275316173524e-05,
+                "relative_l2": 7.323183464260647e-05
+              },
+              "y": {
+                "rms": 3.9361572178903444e-05,
+                "relative_l2": 8.273344407804941e-05
+              },
+              "vx": {
+                "rms": 0.00013839976094235718,
+                "relative_l2": 0.0002909001914429858
+              },
+              "vy": {
+                "rms": 9.489344462310578e-05,
+                "relative_l2": 0.00010788579441493024
+              },
+              "lam": {
+                "rms": 0.00023377201551645044,
+                "relative_l2": 0.00023377201551645044
+              }
+            },
+            "absolute_field_rms": 0.00013304657157118573,
+            "relative_l2_error": 0.00017176238532173185,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 0.00011503526191058988,
+          "y": 7.763952130124263e-05,
+          "vx": 0.0002210754293668904,
+          "vy": 0.0001632511198396136,
+          "lam": 0.0003836410272096691
+        }
+      },
+      "cpu-xla-f32": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "jax",
+          "native_derivatives": null,
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": true,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 1.002931833267212,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 6.644452810178336e-07,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.0004179393322566724,
+              0.0003112268583970462,
+              0.00031050410999478695,
+              0.0004945550504948872,
+              4.827388754935291e-05,
+              4.8679457533674846e-05,
+              0.00021299020129507572
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 4.499757476992639e-05,
+                "relative_l2": 5.115842438564118e-05
+              },
+              "y": {
+                "rms": 3.021272506958497e-05,
+                "relative_l2": 6.350363209372201e-05
+              },
+              "vx": {
+                "rms": 4.4929479503666167e-05,
+                "relative_l2": 9.44365372534876e-05
+              },
+              "vy": {
+                "rms": 6.298339269456059e-05,
+                "relative_l2": 7.160677323590553e-05
+              },
+              "lam": {
+                "rms": 0.00022294200564352046,
+                "relative_l2": 0.00022294200564352046
+              }
+            },
+            "absolute_field_rms": 0.00010828323439521792,
+            "relative_l2_error": 0.00013979305463905593,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 8.438802399646228e-05,
+          "y": 6.192698017326581e-05,
+          "vx": 5.74346127000247e-05,
+          "vy": 0.00010908467231929286,
+          "lam": 0.00040030479431152344
+        }
+      },
+      "cpu-xla-f64": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "jax",
+          "native_derivatives": null,
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": true,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 0.9588214159011841,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 5.437507434973625e-07,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.0002800415202022672,
+              0.0003657118144451666,
+              0.00029120142315267527,
+              0.0003988571864231025,
+              3.2739435915976445e-05,
+              4.601135280397175e-05,
+              0.00027996773820286933
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 2.5997803382583707e-05,
+                "relative_l2": 2.9557296419296167e-05
+              },
+              "y": {
+                "rms": 3.273100617421501e-05,
+                "relative_l2": 6.879676595804479e-05
+              },
+              "vx": {
+                "rms": 2.9898195503842625e-05,
+                "relative_l2": 6.284252759287681e-05
+              },
+              "vy": {
+                "rms": 5.319363667262321e-05,
+                "relative_l2": 6.0476651185320776e-05
+              },
+              "lam": {
+                "rms": 0.00022878910876356044,
+                "relative_l2": 0.00022878910876356044
+              }
+            },
+            "absolute_field_rms": 0.00010753150785845544,
+            "relative_l2_error": 0.00013882257970945663,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 4.147863777204108e-05,
+          "y": 5.9056162518555944e-05,
+          "vx": 5.571347315888597e-05,
+          "vy": 8.896706610528327e-05,
+          "lam": 0.0004158316754898639
+        }
+      },
+      "metal-eager-f32": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "metal",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32"
+          ],
+          "available": true,
+          "runtime": "mlx",
+          "native_derivatives": "metal",
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "metal",
+          "dtype": "float32",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": false,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 1.112085334956646,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 1.3371389968597214e-06,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.0005961006783854984,
+              0.00028801976317238193,
+              0.00034035030676055436,
+              0.0008737743100487933,
+              9.620236742568471e-05,
+              1.9226547600253555e-05,
+              0.00011661871719303416
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 5.412126412760551e-05,
+                "relative_l2": 6.153128492528502e-05
+              },
+              "y": {
+                "rms": 2.9271940137316915e-05,
+                "relative_l2": 6.152621087172229e-05
+              },
+              "vx": {
+                "rms": 3.698940933984306e-05,
+                "relative_l2": 7.774743281065758e-05
+              },
+              "vy": {
+                "rms": 7.911466624099281e-05,
+                "relative_l2": 8.994666234634999e-05
+              },
+              "lam": {
+                "rms": 9.791152481054938e-05,
+                "relative_l2": 9.791152481054938e-05
+              }
+            },
+            "absolute_field_rms": 6.480736257345099e-05,
+            "relative_l2_error": 8.366594517708428e-05,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 8.568302090417035e-05,
+          "y": 5.822182193541969e-05,
+          "vx": 5.8000612284669906e-05,
+          "vy": 0.00012632928362243945,
+          "lam": 0.00015151500701904297
+        }
+      },
+      "metal-f32": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "metal",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32"
+          ],
+          "available": true,
+          "runtime": "mlx",
+          "native_derivatives": "metal",
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "metal",
+          "dtype": "float32",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": true,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 0.7253012079745531,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 1.8003069044425501e-06,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.0006662806947840662,
+              0.0004535397731178519,
+              0.00030348801107685876,
+              0.0011375925236025237,
+              0.0001328683495383253,
+              7.291122193579126e-05,
+              0.0001359487032175972
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 7.551439276001525e-05,
+                "relative_l2": 8.585345689489078e-05
+              },
+              "y": {
+                "rms": 2.5684417614585765e-05,
+                "relative_l2": 5.398565612184359e-05
+              },
+              "vx": {
+                "rms": 2.745709611752605e-05,
+                "relative_l2": 5.771161999263708e-05
+              },
+              "vy": {
+                "rms": 0.00010321419397394475,
+                "relative_l2": 0.00011734578044538026
+              },
+              "lam": {
+                "rms": 6.944430442122854e-05,
+                "relative_l2": 6.944430442122854e-05
+              }
+            },
+            "absolute_field_rms": 6.721857809201368e-05,
+            "relative_l2_error": 8.677881102095436e-05,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 0.00013467803890954144,
+          "y": 8.64986655404465e-05,
+          "vx": 4.387472936748238e-05,
+          "vy": 0.0001665713472083219,
+          "lam": 0.00015777349472045898
+        }
+      },
+      "mps-f32": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "mps",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32"
+          ],
+          "available": true,
+          "runtime": "torch",
+          "native_derivatives": null,
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "mps",
+          "dtype": "float32",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": false,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 2.044262208044529,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 7.856671118133818e-07,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.00041185718446173447,
+              0.0002746604947503833,
+              0.0002978129672014419,
+              0.000653462375739217,
+              5.5352446977744376e-05,
+              4.298492810409429e-05,
+              0.00019348791256594019
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 3.856622568561748e-05,
+                "relative_l2": 4.3846526118819334e-05
+              },
+              "y": {
+                "rms": 2.1779869946270744e-05,
+                "relative_l2": 4.577875141814118e-05
+              },
+              "vx": {
+                "rms": 3.1240355664631575e-05,
+                "relative_l2": 6.566359118367296e-05
+              },
+              "vy": {
+                "rms": 6.010650980588767e-05,
+                "relative_l2": 6.833600139143944e-05
+              },
+              "lam": {
+                "rms": 0.0001349236349790961,
+                "relative_l2": 0.0001349236349790961
+              }
+            },
+            "absolute_field_rms": 7.03631382438003e-05,
+            "relative_l2_error": 9.083842071371483e-05,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 5.945697720299847e-05,
+          "y": 4.502983032639296e-05,
+          "vx": 5.969976255534859e-05,
+          "vy": 8.963429035047099e-05,
+          "lam": 0.00039327144622802734
+        }
+      }
+    },
+    "linux": {
+      "cpu-f32": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cpu",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "numpy",
+          "native_derivatives": "cpu",
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu",
+          "dtype": "float32",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": false,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 0.20776019524782896,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 8.590223501414584e-07,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.0004940352334574805,
+              0.0002493174360466852,
+              0.0004188160434434321,
+              0.0005643649278444746,
+              6.878445095895492e-05,
+              3.952955936095427e-05,
+              0.0001826754537852755
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 4.155716588010912e-05,
+                "relative_l2": 4.724697140300098e-05
+              },
+              "y": {
+                "rms": 1.786484138363695e-05,
+                "relative_l2": 3.754981756946047e-05
+              },
+              "vx": {
+                "rms": 3.188018660436845e-05,
+                "relative_l2": 6.700844218918481e-05
+              },
+              "vy": {
+                "rms": 5.810771571203195e-05,
+                "relative_l2": 6.6063542217015e-05
+              },
+              "lam": {
+                "rms": 0.00016131366413190792,
+                "relative_l2": 0.00016131366413190792
+              }
+            },
+            "absolute_field_rms": 8.057431569986937e-05,
+            "relative_l2_error": 0.0001040209943861246,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 6.793714203845447e-05,
+          "y": 3.892856434931091e-05,
+          "vx": 6.626844898009743e-05,
+          "vy": 9.840367665359118e-05,
+          "lam": 0.00033533573150634766
+        }
+      },
+      "cpu-f64": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cpu",
+          "dtype": "float64",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "numpy",
+          "native_derivatives": "cpu",
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu",
+          "dtype": "float64",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": false,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 0.19381445087492466,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 5.313372931267796e-07,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.0003196203771945546,
+              0.00039341056256801633,
+              0.0002970890367388329,
+              0.00034208089620557533,
+              4.8542427146967655e-05,
+              5.7628272520285775e-05,
+              0.0002914798368596381
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 2.469125860856938e-05,
+                "relative_l2": 2.8071865877249125e-05
+              },
+              "y": {
+                "rms": 3.889591344746749e-05,
+                "relative_l2": 8.175468361488478e-05
+              },
+              "vx": {
+                "rms": 2.4228886671967442e-05,
+                "relative_l2": 5.092630018531081e-05
+              },
+              "vy": {
+                "rms": 3.843956770451834e-05,
+                "relative_l2": 4.37025267155143e-05
+              },
+              "lam": {
+                "rms": 0.00022855372425198647,
+                "relative_l2": 0.00022855372425198647
+              }
+            },
+            "absolute_field_rms": 0.00010622993412283987,
+            "relative_l2_error": 0.0001371422552421566,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 4.0320777872415725e-05,
+          "y": 7.16268930399111e-05,
+          "vx": 4.7253624624529755e-05,
+          "vy": 6.107561722334953e-05,
+          "lam": 0.0005654471989851029
+        }
+      },
+      "cpu-xla-f32": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "jax",
+          "native_derivatives": null,
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": true,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 1.8727402929216623,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 1.5746281860629097e-06,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.0005711979349447569,
+              0.000501851817295585,
+              0.00039805223789606556,
+              0.0008669739750041481,
+              0.00011483652697894465,
+              0.0001368417633618387,
+              0.0001989980336375543
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 5.7271208921160924e-05,
+                "relative_l2": 6.511250497494898e-05
+              },
+              "y": {
+                "rms": 6.883468156784394e-05,
+                "relative_l2": 0.0001446824900271373
+              },
+              "vx": {
+                "rms": 6.224404739381043e-05,
+                "relative_l2": 0.00013082974397764352
+              },
+              "vy": {
+                "rms": 7.723132610706318e-05,
+                "relative_l2": 8.780546456231715e-05
+              },
+              "lam": {
+                "rms": 0.00023126771914651508,
+                "relative_l2": 0.00023126771914651508
+              }
+            },
+            "absolute_field_rms": 0.00011945037617796569,
+            "relative_l2_error": 0.00015420977270364563,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 9.494979954960403e-05,
+          "y": 0.00011471328857863561,
+          "vx": 0.00015862028571866915,
+          "vy": 0.00012269340029114062,
+          "lam": 0.0005528926849365234
+        }
+      },
+      "cpu-xla-f64": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "jax",
+          "native_derivatives": null,
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": true,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 1.7192528527230024,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 1.0380582453863448e-06,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.000533178132709453,
+              0.0002605311354653564,
+              0.00039506273894395285,
+              0.0007204040326641891,
+              7.170309309076455e-05,
+              2.717932403345289e-05,
+              0.00021841460806829315
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 4.846000510020643e-05,
+                "relative_l2": 5.5094913756712024e-05
+              },
+              "y": {
+                "rms": 3.474565811860253e-05,
+                "relative_l2": 7.30313298931473e-05
+              },
+              "vx": {
+                "rms": 4.241044982895128e-05,
+                "relative_l2": 8.914183009003504e-05
+              },
+              "vy": {
+                "rms": 7.010114433715177e-05,
+                "relative_l2": 7.969905272432061e-05
+              },
+              "lam": {
+                "rms": 0.00016925601379730133,
+                "relative_l2": 0.00016925601379730133
+              }
+            },
+            "absolute_field_rms": 8.822250024912158e-05,
+            "relative_l2_error": 0.00011389475807520919,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 8.789152136423617e-05,
+          "y": 4.662992113185771e-05,
+          "vx": 7.035158354468107e-05,
+          "vy": 0.00010970990969816352,
+          "lam": 0.00044535896566411104
+        }
+      },
+      "cuda-compiled-f32": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cuda",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "torch",
+          "native_derivatives": null,
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cuda",
+          "dtype": "float32",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": true,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 7.053524502553046,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 1.4707133004776551e-06,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.0006322483889944672,
+              0.0003070227948030018,
+              0.0003598885841647367,
+              0.0008753150693934243,
+              9.882361730044722e-05,
+              3.264070483710175e-05,
+              0.00011076345699083196
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 6.201154860634036e-05,
+                "relative_l2": 7.050186829393841e-05
+              },
+              "y": {
+                "rms": 3.991379888603986e-05,
+                "relative_l2": 8.389415874738936e-05
+              },
+              "vx": {
+                "rms": 5.358633714970674e-05,
+                "relative_l2": 0.00011263224250751502
+              },
+              "vy": {
+                "rms": 8.961651090920266e-05,
+                "relative_l2": 0.00010188636779886682
+              },
+              "lam": {
+                "rms": 0.0001538842195245495,
+                "relative_l2": 0.0001538842195245495
+              }
+            },
+            "absolute_field_rms": 8.946676598314345e-05,
+            "relative_l2_error": 0.00011550109745630628,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 0.00010447268900459772,
+          "y": 6.622647115825386e-05,
+          "vx": 7.492428526312267e-05,
+          "vy": 0.00016025730918112213,
+          "lam": 0.0002371668815612793
+        }
+      },
+      "cuda-f32": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cuda",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "torch",
+          "native_derivatives": null,
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cuda",
+          "dtype": "float32",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": false,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 1.3726978059858084,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 5.824144295729639e-07,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.00020499317550683012,
+              0.0004468873652487919,
+              0.0003100633497776273,
+              0.00031793869911529184,
+              1.6575027357781764e-05,
+              4.810937016855763e-05,
+              0.00038084303691337526
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 2.7929952943067124e-05,
+                "relative_l2": 3.1753986283237e-05
+              },
+              "y": {
+                "rms": 4.483650740454707e-05,
+                "relative_l2": 9.424111898281848e-05
+              },
+              "vx": {
+                "rms": 5.790119472145184e-05,
+                "relative_l2": 0.00012170157081499838
+              },
+              "vy": {
+                "rms": 6.671064035589086e-05,
+                "relative_l2": 7.584433683525895e-05
+              },
+              "lam": {
+                "rms": 0.0002838225824974854,
+                "relative_l2": 0.0002838225824974854
+              }
+            },
+            "absolute_field_rms": 0.0001350174143509246,
+            "relative_l2_error": 0.00017430673124121688,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 4.833353661737316e-05,
+          "y": 6.505126343214762e-05,
+          "vx": 9.688014374220622e-05,
+          "vy": 0.0001158451043160591,
+          "lam": 0.00045031309127807617
+        }
+      },
+      "cuda-mlx-eager-f32": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cuda-mlx",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32"
+          ],
+          "available": true,
+          "runtime": "mlx",
+          "native_derivatives": "cuda",
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cuda-mlx",
+          "dtype": "float32",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": false,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 1.6364591913297772,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 6.178881335472397e-07,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.00023342674392010657,
+              0.00039344721916378884,
+              0.00027813969166526066,
+              0.00047826294139728486,
+              2.376754506773457e-05,
+              4.6236409897924335e-05,
+              0.00024664641488118154
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 2.9340850095385717e-05,
+                "relative_l2": 3.33580566127899e-05
+              },
+              "y": {
+                "rms": 5.2879305775614626e-05,
+                "relative_l2": 0.00011114614486727728
+              },
+              "vx": {
+                "rms": 3.785162131590406e-05,
+                "relative_l2": 7.955970156058452e-05
+              },
+              "vy": {
+                "rms": 6.535374773895045e-05,
+                "relative_l2": 7.430166507945685e-05
+              },
+              "lam": {
+                "rms": 0.00021160552863866511,
+                "relative_l2": 0.00021160552863866511
+              }
+            },
+            "absolute_field_rms": 0.00010405562338850193,
+            "relative_l2_error": 0.00013433523125376515,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 5.332741099117744e-05,
+          "y": 9.528808648018305e-05,
+          "vx": 5.9448080779997414e-05,
+          "vy": 9.706913146867446e-05,
+          "lam": 0.0003286600112915039
+        }
+      },
+      "cuda-mlx-f32": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cuda-mlx",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32"
+          ],
+          "available": true,
+          "runtime": "mlx",
+          "native_derivatives": "cuda",
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cuda-mlx",
+          "dtype": "float32",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": true,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 13.679475219920278,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 6.31289879038377e-07,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.00010254766754659375,
+              0.0006200152827241506,
+              0.0002912686305633475,
+              0.00015009801981958544,
+              4.637717206369279e-05,
+              5.818145327572097e-05,
+              0.0004880550345823187
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 9.830618698453729e-06,
+                "relative_l2": 1.1176579206658444e-05
+              },
+              "y": {
+                "rms": 5.4896728942597877e-05,
+                "relative_l2": 0.00011538653350867892
+              },
+              "vx": {
+                "rms": 2.7134355960621874e-05,
+                "relative_l2": 5.7033257419773554e-05
+              },
+              "vy": {
+                "rms": 2.842855814262032e-05,
+                "relative_l2": 3.232085808211315e-05
+              },
+              "lam": {
+                "rms": 0.00029440874507625006,
+                "relative_l2": 0.00029440874507625006
+              }
+            },
+            "absolute_field_rms": 0.00013515269681469913,
+            "relative_l2_error": 0.0001744813801497903,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 1.5490979990095965e-05,
+          "y": 9.035373356519605e-05,
+          "vx": 4.278873351071244e-05,
+          "vy": 5.23470505741086e-05,
+          "lam": 0.000804901123046875
+        }
+      },
+      "cuda-xla-f32": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cuda-xla",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "jax",
+          "native_derivatives": null,
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cuda-xla",
+          "dtype": "float32",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": true,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 4.271635887213051,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 1.047829528033617e-06,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.00034881542180679694,
+              0.0006164590580700279,
+              0.0004011152643752104,
+              0.0006419558351392092,
+              3.731983896168464e-05,
+              5.2266163687029545e-05,
+              0.00014713249260710402
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 2.7428793097276813e-05,
+                "relative_l2": 3.1184210367583066e-05
+              },
+              "y": {
+                "rms": 5.587530274591301e-05,
+                "relative_l2": 0.00011744338388971867
+              },
+              "vx": {
+                "rms": 3.511786234764829e-05,
+                "relative_l2": 7.381365981740172e-05
+              },
+              "vy": {
+                "rms": 7.130299682487658e-05,
+                "relative_l2": 8.106545719821756e-05
+              },
+              "lam": {
+                "rms": 0.00012171867416788953,
+                "relative_l2": 0.00012171867416788953
+              }
+            },
+            "absolute_field_rms": 7.072086736032901e-05,
+            "relative_l2_error": 9.130024726579928e-05,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 4.99365393162865e-05,
+          "y": 8.889312134230387e-05,
+          "vx": 6.246342197624433e-05,
+          "vy": 0.00012343762745925524,
+          "lam": 0.0002257823944091797
+        }
+      },
+      "cuda-xla-f64": {
+        "nexde": "0.9.4.dev37",
+        "device_info": {
+          "device": "cuda-xla",
+          "dtype": "float64",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "jax",
+          "native_derivatives": null,
+          "message": null
+        },
+        "report": {
+          "version": 1,
+          "status": "completed",
+          "device": "cuda-xla",
+          "dtype": "float64",
+          "coordinate_order": [
+            "t"
+          ],
+          "fields": [
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "lam"
+          ],
+          "compile": true,
+          "steps": 400,
+          "seed": 1021,
+          "training_seconds": 4.198546126484871,
+          "optimizer": "lbfgs",
+          "iterations": 400,
+          "final_training_loss": 8.167055277215021e-07,
+          "validation": {
+            "points_per_term": 97,
+            "sample_counts": {
+              "interior": {
+                "train": 64,
+                "validation": 97
+              },
+              "regions": {},
+              "conditions": {}
+            },
+            "interior_rms": [
+              0.000488830197186413,
+              0.00025036175489174324,
+              0.0003397471096308126,
+              0.0006187121411206476,
+              6.564299976143719e-05,
+              3.5168671835574585e-05,
+              0.0001801355708817431
+            ],
+            "condition_rms": {},
+            "field_errors": {
+              "x": {
+                "rms": 3.972782711091203e-05,
+                "relative_l2": 4.516716834616966e-05
+              },
+              "y": {
+                "rms": 1.4980127649335842e-05,
+                "relative_l2": 3.1486485029747495e-05
+              },
+              "vx": {
+                "rms": 2.8231229282033095e-05,
+                "relative_l2": 5.933875858524573e-05
+              },
+              "vy": {
+                "rms": 5.538921616167389e-05,
+                "relative_l2": 6.297283875990148e-05
+              },
+              "lam": {
+                "rms": 0.00013696179601223427,
+                "relative_l2": 0.00013696179601223427
+              }
+            },
+            "absolute_field_rms": 6.989449994387419e-05,
+            "relative_l2_error": 9.023341142470666e-05,
+            "accuracy_target": 0.001,
+            "target_met": true
+          },
+          "dae": {
+            "index": 3,
+            "constraint_differentiations": [
+              2
+            ],
+            "initial_values": {
+              "x": 1.0,
+              "y": 0.0,
+              "vx": 0.0,
+              "vy": 1.0,
+              "lam": 1.0
+            },
+            "algebraic_fields": [
+              "lam"
+            ],
+            "hard_initial_fields": [
+              "x",
+              "y",
+              "vx",
+              "vy",
+              "lam"
+            ],
+            "estimated_algebraic_initial": false
+          }
+        },
+        "held_out_max_absolute_by_field": {
+          "x": 6.445949330247114e-05,
+          "y": 2.6188261018258996e-05,
+          "vx": 6.435342949244471e-05,
+          "vy": 8.215857045279495e-05,
+          "lam": 0.00039978071180435393
+        }
+      }
+    }
+  },
+  "compatibility": {
+    "wheel_sha256": "f0532af04dbd917be5d7862c019da5351b196c138294c816dca5571cc70a8032",
+    "nexde": "0.9.4.dev37",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  }
+}

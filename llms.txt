@@ -51,6 +51,8 @@ Use `nexde example coupled-heat` for a PDE system. Declare output names in `fiel
 
 Use `nexde example first-order-wave` for a coupled PDE written with first derivatives. The output includes two physical fields, a learned forcing, and four auxiliary derivative fields. Compatibility equations such as `ut-D(u,t)` link the auxiliary and physical fields. Predictions follow the declared field order. [Worked example](examples/derivative_system.py)
 
+Use `nexde example dae-index3` for a semi-explicit differential-algebraic system. Set `problem.dae.rates` to named first-order right-hand sides, `algebraic` to the list of algebraic field names, `constraints` to the same number of scalar zero residuals, and `initial` to the known differential field values. Use one time coordinate. Send the problem and named time rows to `fit_and_predict`. Check `report.dae.constraint_differentiations`, `report.dae.initial_values`, and the held-out errors. [Python and JSON contract](docs/python.md#fit-a-differential-algebraic-equation)
+
 Use `"hammersley"` or `"sobol"` for a seeded collocation design and `{"type":"chebyshev","shape":[12,9]}` for a fixed grid. The shape has one size per unfixed coordinate. Sobol requires the `qmc` installation extra. Read `capabilities.generators` to discover supported names. [Sampler API](docs/python.md#compose-a-solver-from-components)
 
 In `problem.training`, set `adaptive_every` and set `adaptive_weights` to `"residual"`, `"gradient"`, or `"minimax"`. Use `adaptive_sampling=false` to keep the collocation points fixed while changing loss weights. Inspect the final weights in `report.adaptation.final_weights`. [Adaptive fitting](docs/python.md#inverse-fitting-and-optimization)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev37
+
+- Derive hidden constraints and consistent initial values for semi-explicit differential-algebraic systems. The DAE builder and JSON schema support forward and inverse fits. [Index-three example](examples/index_reduced_dae.py) · [Python and JSON](docs/python.md#fit-a-differential-algebraic-equation)
+
 ## 0.9.4.dev36
 
 - Apply analytic coordinate differentiation through a Fourier operator's decoder. The Python, CLI, and MCP interfaces accept an optional tanh decoder width and a differentiation method. [Darcy example](examples/fourier_operator.py) · [Python and JSON](docs/python.md#fit-a-physics-informed-fourier-operator)
