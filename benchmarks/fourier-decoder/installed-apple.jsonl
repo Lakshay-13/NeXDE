@@ -9,3 +9,10 @@
 {"kind": "migration", "wheel_sha256": "da375d9ec539f49e1569f6ad13998e020dc1c9eeb9e52711b02539296917edcf", "nexde": "0.9.4.dev36", "status": "passed", "weights_from": "pinnrun 0.1.6", "weight_rows": 33, "weight_max_delta": 0.0, "optimizer_from": "pinnfit 0.6.0", "optimizer_iterations": 24, "resumed_rows": 29, "resumed_max_delta": 0.0}
 {"kind": "fourier-v1-migration", "status": "passed", "updates": 27, "max_prediction_delta": 0.0}
 {"kind": "pytest", "passed": 510, "skipped": 116}
+{"kind": "analytic-check", "derivative": [0, 0, 1, 1], "reference": "PyTorch float64 autodiff", "max_absolute_delta": 3.019806626980426e-14, "points": 110}
+{"kind": "compatibility", "python": "3.10.20", "numpy": "1.26.4", "wheel": "nexde-0.9.4.dev36-cp310-cp310-macosx_11_0_arm64.whl", "wheel_sha256": "7fafc0d4c263d863ec4b22473052da088c5921cfcf58df0c9da45bed6a3ee51c", "cli_relative_l2": 0.05091995369088338}
+{"equation": "-D(u,x,x) - f", "kind": "repeat", "device": "metal", "seeds": [312, 351], "steps": 300, "workers": 2, "max_prediction_delta": 0.0, "held_out_errors": [0.1803454857778957, 0.01789368602513392], "field_target": 0.02, "target_met": false}
+{"equation": "-D(u,x,x) - f", "kind": "repeat", "device": "metal", "seeds": [312, 351], "steps": 1500, "workers": 2, "max_prediction_delta": 0.0, "held_out_errors": [0.23100647547949343, 0.4522170709260318], "field_target": 0.02, "target_met": false}
+{"equation": "u - D(u,x,x) - 2*f", "kind": "repeat", "device": "metal", "seeds": [312, 351], "steps": 1500, "workers": 2, "max_prediction_delta": 0.0, "held_out_errors": [0.008566240203127767, 0.006293301839467319], "field_target": 0.02, "target_met": true}
+{"kind": "screened-cli", "route": "cli-source-screened", "held_out_relative_l2": 0.027554095513782295}
+{"kind": "screened-cli", "route": "cli-310-screened", "held_out_relative_l2": 0.027552080767606315}

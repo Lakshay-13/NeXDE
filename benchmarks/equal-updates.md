@@ -32,6 +32,8 @@ The four-workload autotuning replay also recorded 1,500 updates across all 56 ru
 
 A CUDA Graph follow-up completed all 18 corrected first-layer trials at 1,500 updates. Fused coordinate processing used 11.0% less warm time at the paired median across three workloads and took 76.9% more fresh time than the quickest JAX configuration for that clock. Its final loss was within 1.74% of both JAX implementations on all three cases. [Per-case times, loss, accuracy, and first-attempt errors](experimental/cuda-graph-adam/README.md)
 
+The installed exact-count CUDA XLA loop qualified on all eight dev34–dev35 pairs and used 19.5% less warm time. Its final losses were within 1.91% of the previous wheel. Compiled JAX led the median warm comparison, and untuned JAX led fresh time on all cases. [Installed timings, losses, and misses](experimental/cuda-counted-loop/README.md)
+
 ## Reproduce
 
 ```sh

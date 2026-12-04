@@ -10,7 +10,7 @@
       "f"
     ],
     "periodic": true,
-    "equations": "-D(u,x,x) - f",
+    "equations": "u - D(u,x,x) - 2*f",
     "modes": 1,
     "width": 4,
     "layers": 1,

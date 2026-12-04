@@ -152,7 +152,7 @@ import numpy as np
 from nexde import FourierData, fourier_operator_solver
 
 solver = fourier_operator_solver(
-    {"x": (0, 2*np.pi)}, ("f",), "-D(u,x,x) - f",
+    {"x": (0, 2*np.pi)}, ("f",), "u - D(u,x,x) - 2*f",
     periodic=True, modes=1, width=4, layers=1, positional_encoding=False, activation="identity",
     training={"lr": .01, "seed": 312},
 )

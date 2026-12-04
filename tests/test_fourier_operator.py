@@ -215,7 +215,7 @@ def grid_request():
     train = [[float(v) for v in np.sin(x)], [float(v) for v in .6*np.cos(x)]]
     predict = [[float(v) for v in -.8*np.sin(x+.2)]]
     return {"problem": {"coordinates": {"x": [0, 2*math.pi]}, "input_fields": ["f"],
-                        "periodic": True, "equations": "-D(u,x,x) - f", "modes": 1, "width": 4, "layers": 1,
+                        "periodic": True, "equations": "u - D(u,x,x) - 2*f", "modes": 1, "width": 4, "layers": 1,
                         "positional_encoding": False, "activation": "identity",
                         "training": {"accuracy_target": .12}},
             "train": {"inputs": {"f": train}}, "inputs": {"f": predict},

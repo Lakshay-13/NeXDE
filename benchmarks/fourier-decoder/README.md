@@ -4,22 +4,28 @@ NeXDE dev36 differentiates the latent grid first and propagates the requested pa
 
 ## Installed Darcy verification
 
-The Darcy example fits pressure on eight training grids and verifies unseen coefficients on a different grid. The installed wheel passed all five Apple routes in the table. Held-out pressure relative L2 was 3.56%. The largest relative error across the two first, two pure second, and one mixed second derivative was 16.76%. The imposed boundary values were exact. A separate fixed-weight test checks the chain rule against analytic mixed derivatives on a new grid. [Darcy example](../../examples/fourier_operator.py) · [JSON and MCP request](../../examples/fourier_request.json) · [Derivative and adjoint tests](../../tests/test_fourier_operator.py)
+The Darcy example fits pressure on eight training grids and verifies unseen coefficients on a different grid. The installed wheels passed five Apple and seven Linux configurations. Held-out pressure relative L2 was 3.56%. The largest relative error across the two first, two pure second, and one mixed second derivative was 16.76%. The imposed boundary values were exact. A separate fixed-weight test checks the chain rule against analytic mixed derivatives on a new grid. [Darcy example](../../examples/fourier_operator.py) · [JSON and MCP request](../../examples/fourier_request.json) · [Derivative and adjoint tests](../../tests/test_fourier_operator.py)
 
 | Device | Precision | Execution |
 |---|---|---|
-| Apple CPU | float64 | Native |
-| Apple CPU-XLA | float64 | Compiled |
+| Apple and Linux CPU | float64 | Native |
+| Apple and Linux CPU-XLA | float64 | Compiled |
 | Apple Metal | float32 | Eager and compiled |
 | Apple MPS | float32 | Eager |
+| NVIDIA PyTorch CUDA and CUDA MLX | float32 | Eager and compiled |
+| NVIDIA CUDA XLA | float32 | Compiled |
 
-The macOS wheel passed 510 tests with 116 skips. The CLI and live MCP returned the same predictions as Python. A clean source distribution install ran the JSON example. Legacy `pinnrun` weights, a resumed `pinnfit` optimizer checkpoint, and a pre-decoder Fourier checkpoint all reproduced their reference predictions exactly. [Installed reports](installed-apple.jsonl)
+The installed suites passed 510 tests on macOS and 550 on Linux, with 116 and 76 skips respectively. The CLI and live MCP returned the same predictions as Python. A clean source distribution install and the CPython 3.10 wheel with NumPy 1.26.4 both ran the JSON example. Legacy `pinnrun` weights, a resumed `pinnfit` optimizer checkpoint, and a pre-decoder Fourier checkpoint all reproduced their reference predictions exactly. The mixed fourth partial differed from independent float64 PyTorch differentiation by at most `3.02e-14` on 110 points. [Apple reports](installed-apple.jsonl) · [Linux reports](installed-linux.jsonl)
+
+The initial periodic Poisson tool example left the constant mode free. Both serial and two-worker Metal fits agreed exactly, and their fields missed the 2% target when the learned offset drifted. The documented screened equation fixes the constant mode. With the same two seeds and 1,500 updates, the serial and two-worker predictions again matched exactly, and both field errors were below 0.86%. [JSON example](../../examples/fourier_request.json) · [Repeat and CLI records](installed-apple.jsonl)
 
 ## Same-update comparisons
 
-The screened Poisson suite uses four input function realizations per grid size, three paired seeds, float64 CPU or float32 Metal, identical initial parameters, and exactly 1,500 observed Adam updates. The problem and reference fields are analytic. The optimizer uses a fixed schedule and the same weighted residual and data loss in each pair. JAX and MLX use independent compiled training loops. The PhysicsNeMo arm uses the released Fourier derivative helper with the same spectral trunk and tanh decoder and a PyTorch Adam fit. [Matched driver](compare.py) · [PhysicsNeMo derivative implementation](https://docs.nvidia.com/physicsnemo/26.11/_modules/physicsnemo/nn/module/spectral_layers.html)
+The screened Poisson suite uses four input function realizations per grid size, three paired seeds, float64 on CPU or float32 on accelerators, identical initial parameters, and exactly 1,500 observed Adam updates. The problem and reference fields are analytic. The optimizer uses a fixed schedule and the same weighted residual and data loss in each pair. JAX and MLX use independent compiled training loops. The PhysicsNeMo arm uses the released Fourier derivative helper with the same spectral trunk and tanh decoder and a PyTorch Adam fit. [Matched driver](compare.py) · [PhysicsNeMo derivative implementation](https://docs.nvidia.com/physicsnemo/26.11/_modules/physicsnemo/nn/module/spectral_layers.html)
 
-All 24 Apple pairs passed the same-update, initial gradient, final common-loss, and independent field gates. The largest relative loss difference was 0.00046% on CPU and 0.0453% on Metal. Median held-out error was about 0.074% on the 1,024-row case and 0.072% on the 4,096-row case. Each absolute time and loss cell lists NeXDE / control. The change columns use the median of per-seed time ratios.
+Fresh time pays for process startup, preparation, compilation, fitting, and validation. Warm time sums synchronized optimizer blocks after the first block.
+
+All 30 Apple and NVIDIA pairs passed the same-update, initial gradient, final common-loss, and independent field gates. The largest relative loss difference was 0.00046% on CPU, 0.0453% on Metal, and 0.0684% on CUDA. Median held-out error was about 0.074% on the 1,024-row case and 0.072% on the 4,096-row case. Each absolute time and loss cell lists NeXDE / control. The change columns use the median of per-seed time ratios.
 
 | Route and control | Rows | Fresh s | Warm s | Fresh / warm change | Final common loss |
 |---|---:|---:|---:|---:|---:|
@@ -31,12 +37,16 @@ All 24 Apple pairs passed the same-update, initial gradient, final common-loss, 
 | Metal / compiled MLX | 4,096 | 3.713 / 3.345 | 1.110 / 0.867 | −8.1% / +28.0% | 7.892107e-7 / 7.893165e-7 |
 | Native CPU / PhysicsNeMo 2.3.0 | 1,024 | 2.192 / 4.330 | 2.009 / 1.894 | −49.4% / +6.4% | 7.946190e-7 / 7.946220e-7 |
 | Native CPU / PhysicsNeMo 2.3.0 | 4,096 | 5.249 / 6.781 | 4.945 / 4.244 | −22.5% / +16.5% | 7.889063e-7 / 7.889069e-7 |
+| CUDA XLA / compiled JAX | 1,024 | 6.388 / 6.325 | 0.325 / 0.342 | −2.9% / −5.2% | 7.945153e-7 / 7.939725e-7 |
+| CUDA XLA / compiled JAX | 4,096 | 6.867 / 6.860 | 0.400 / 0.390 | +2.1% / +3.6% | 7.895269e-7 / 7.891936e-7 |
 
-PhysicsNeMo's process and setup time was 2.36–2.37 s at the median. NeXDE's setup took 0.106–0.109 s in that environment. Metal fresh ratios varied from 0.395 to 3.462 across the six pairs. Warm times were more consistent and the compiled MLX control led in each pair. Raw rows retain time to the independent error target, per-seed losses and errors, and peak host and device memory. [Native CPU](cpu.jsonl) · [CPU-XLA](cpu-xla.jsonl) · [Metal](metal.jsonl) · [Released PhysicsNeMo helper](physicsnemo-cpu.jsonl)
+PhysicsNeMo's process and setup time was 2.36–2.37 s at the median. NeXDE's setup took 0.106–0.109 s in that environment. Metal fresh ratios varied from 0.395 to 3.462 across the six pairs. Warm times were more consistent and the compiled MLX control led in each pair. On CUDA XLA, NeXDE's peak device allocation was 128.3 and 129.1 MiB for the two workloads. The JAX control used 160.3 and 161.2 MiB. Raw rows retain time to the independent error target, per-seed losses and errors, and peak host and device memory. [Native CPU](cpu.jsonl) · [CPU-XLA](cpu-xla.jsonl) · [Metal](metal.jsonl) · [CUDA XLA](cuda-xla.jsonl) · [Released PhysicsNeMo helper](physicsnemo-cpu.jsonl)
 
 ## Batched Fourier transform experiment
 
 A separate single-seed experiment batched the inverse periodic transforms and the forward transforms of their adjoints. The candidate reproduced a mixed periodic and nonperiodic forward and transpose calculation and passed all six counted-update accuracy pairs. Warm time improved by up to 4.8% on Metal and 2.8% on CPU-XLA, with a 0.2% warm regression on the large CPU-XLA case. The implementation stays in the benchmark. [Source](fft_ablation.py) · [All 12 trials](fft-ablation.jsonl)
+
+The independent control normally combines its two pure latent second derivatives into one inverse transform for this equation. Splitting them added 2.6% warm time on CPU-XLA on a separate 4,096-row replay, and changed warm time by −0.3% and +3.0% on Metal across two seeds. The final losses agreed within 0.0023%. This opt-in ablation isolates one part of the training cost. [Source](reference_ablation.py) · [All eight trials](reference-ablation.jsonl)
 
 ## Reproduce
 
@@ -48,4 +58,8 @@ python benchmarks/fourier-decoder/compare.py --device cpu-xla --wheel "$WHEEL" >
 python benchmarks/fourier-decoder/compare.py --device metal --wheel "$WHEEL" > metal.jsonl
 python benchmarks/fourier-decoder/compare.py --device physicsnemo-cpu --wheel "$WHEEL_311" > physicsnemo-cpu.jsonl
 python benchmarks/fourier-decoder/fft_ablation.py > fft-ablation.jsonl
+python benchmarks/fourier-decoder/reference_ablation.py benchmarks/fourier-decoder/compare.py \
+  "$WHEEL" reference-ablation.jsonl
 ```
+
+On Linux, select one NVIDIA GPU by UUID using `CUDA_VISIBLE_DEVICES` and run the same driver with `--device cuda-xla` and the verified Linux wheel.
