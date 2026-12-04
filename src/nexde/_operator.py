@@ -10,6 +10,7 @@ from .jets import JetPlan, forward, pullback
 
 
 _MULTI_BRANCH_FP32_GRID_MIN_ROWS = 1024
+_CUDA_XLA_THIN_SCALAR_RANK = 4
 
 
 def _columns(array, axes, xp):
@@ -149,9 +150,11 @@ class OperatorJets:
         self._cartesian_keys = ()
         self._cartesian_groups = ()
         indices = ()
-        # Keep the established reduction order for small float32 multi-branch fits.
+        # The rowwise path preserves the small float32 reduction order and costs less on thin CUDA-XLA grids.
+        thin_cuda_grid = (backend.device.startswith("cuda-xla") and self.outputs == 1
+                          and self.rank <= _CUDA_XLA_THIN_SCALAR_RANK)
         use_cartesian = (len(self.factors) == 2 or backend.dtype_name != "float32"
-                         or points.shape[0] >= _MULTI_BRANCH_FP32_GRID_MIN_ROWS)
+                         or (points.shape[0] >= _MULTI_BRANCH_FP32_GRID_MIN_ROWS and not thin_cuda_grid))
         if use_cartesian and all(inverse is not None for inverse in inverses):
             self.cartesian = _Cartesian.from_factors(inverses, self.factors, backend,
                                                      host_points[:, model.coordinates:])

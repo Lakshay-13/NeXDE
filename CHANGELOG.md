@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev53
+
+- Use the faster rowwise contraction for thin scalar multi-branch DeepONet fits in float32 on CUDA XLA.
+
 ## 0.9.4.dev52
 
 - Retain the established reduction order below 1,024 rows in float32 multi-branch DeepONet fits.

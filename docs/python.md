@@ -170,7 +170,7 @@ In JSON, put the sensor names under `parameters`. Set `"operator": {"rank": 3, "
 
 With hidden layers on the relevant network, set `trunk_adaptive_activation` or `branch_adaptive_activation` to `"shared"` or `"layerwise"`. Each branch owns its scales, starting at 1. In JSON and MCP, use `training.adaptive_activation` for the trunk and `operator.branch_adaptive_activation` for the branches. After fitting, read the learned values in `fit.model.activation_scales` or `report.operator.activation_scales`. Run `nexde demo adaptive-operator` for a Poisson problem with the solution `u(x) = a*b*sin(pi*x)`. The Python example checks four unseen pairs of sensor values. [Python](../examples/adaptive_operator.py) · [JSON](../src/nexde/data/adaptive-operator.json)
 
-A Cartesian generator can arrange collocation points so the trunk and each sensor branch evaluate their inputs once and reuse the results across the full grid. Float32 multi-branch fits use this contraction at 1,024 or more collocation rows. For the Poisson example, the axes below are ordered `x`, `a`, and `b`. [Measured run times and losses](../benchmarks/experimental/adaptive-operator/README.md)
+A Cartesian generator can arrange collocation points so the trunk and each sensor branch evaluate their inputs once and reuse the results across the full grid. Float32 multi-branch fits use the contraction at 1,024 or more collocation rows. On CUDA XLA, scalar float32 fits with rank 4 or below use the rowwise contraction. For the Poisson example, the axes below are ordered `x`, `a`, and `b`. [Measured run times and losses](../benchmarks/experimental/adaptive-operator/README.md)
 
 ```python
 from nexde import example, solve

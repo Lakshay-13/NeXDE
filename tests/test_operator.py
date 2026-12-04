@@ -185,6 +185,23 @@ def test_cartesian_route_for_grid_size_and_precision(count, branches, dtype, car
     assert (operator.cartesian is not None) == cartesian
 
 
+@pytest.mark.parametrize(("rank", "outputs", "dtype", "cartesian"), [
+    (4, 1, "float32", False),
+    (8, 1, "float32", True),
+    (4, 2, "float32", True),
+    (4, 1, "float64", True),
+])
+def test_cartesian_route_for_thin_cuda_xla_grid(rank, outputs, dtype, cartesian):
+    info = device_info("cuda-xla")
+    if not info["available"]:
+        pytest.skip(info["message"])
+    rows = _grid(np.linspace(.015, .985, 128)[:, None], np.random.default_rng(241).uniform(-1., 1., (8, 2)))
+    model = DeepONet(1, 2, rank=rank, outputs=outputs, trunk_hidden=(5,), branch_hidden=(6,),
+                     branches=((0,), (1,)), device="cuda-xla", dtype=dtype)
+    operator = Trainer(model, [Term(rows, field().d(0, 0))]).groups[0].operator
+    assert (operator.cartesian is not None) == cartesian
+
+
 @pytest.mark.parametrize("device", ["cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx", "cuda-xla"])
 def test_operator_public_example_checks_unseen_forcing_on_available_device(device):
     info = device_info(device)
