@@ -1,0 +1,579 @@
+{
+  "version": "0.9.4.dev55",
+  "build": {
+    "commit": "8ef8cde066f168aa279b9019cfebe5e1d676a004",
+    "git_tree": "d8bd57b551d70287ac6b14183a384b40a84b1584",
+    "source_snapshot_sha256": "ee35ed8dd4680144b0675f5fdadee3fbc5becc2cf7d593472fbcb340e155ced6"
+  },
+  "distribution_sha256": {
+    "nexde-0.9.4.dev55-cp312-cp312-linux_x86_64.whl": "d6f0c2a414b24360268becd58be83f06d2632bee9bb5f59a99ecf2e2e7a1fa1b",
+    "nexde-0.9.4.dev55-cp313-cp313-macosx_11_0_arm64.whl": "c754c3c6a716095cdbf3b443942fd08c3d0c44eb00490ff2ddc8b2e024eaebba",
+    "nexde-0.9.4.dev55.tar.gz": "ddef674f792b2e8d819e436681f0beb1eca2203a6b25966d0b6be41d855b7473"
+  },
+  "distribution_check": "Both wheels and the source distribution passed twine check --strict.",
+  "tests": {
+    "apple_focused": "38 passed, 2 skipped in 16.28s",
+    "apple_full": "607 passed, 133 skipped in 334.41s (0:05:34)",
+    "linux_focused": "39 passed, 1 skipped in 24.30s"
+  },
+  "routes": {
+    "apple": {
+      "cpu-float64-eager": {
+        "device": "cpu",
+        "dtype": "float64",
+        "compiled": false,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.06964395761046892,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 6.217248937900877e-14,
+        "polynomial_absolute_tolerance": 1e-10
+      },
+      "cpu-float32-eager": {
+        "device": "cpu",
+        "dtype": "float32",
+        "compiled": false,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.0652494303800719,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 1.430511474609375e-05,
+        "polynomial_absolute_tolerance": 0.0006
+      },
+      "cpu-xla-float64-compiled": {
+        "device": "cpu-xla",
+        "dtype": "float64",
+        "compiled": true,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.07033560674306331,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 6.217248937900877e-14,
+        "polynomial_absolute_tolerance": 1e-10
+      },
+      "cpu-xla-float32-compiled": {
+        "device": "cpu-xla",
+        "dtype": "float32",
+        "compiled": true,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.06768675370441167,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 1.430511474609375e-05,
+        "polynomial_absolute_tolerance": 0.0006
+      },
+      "metal-float32-eager": {
+        "device": "metal",
+        "dtype": "float32",
+        "compiled": false,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.0702340047416076,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 1.430511474609375e-05,
+        "polynomial_absolute_tolerance": 0.0006
+      },
+      "metal-float32-compiled": {
+        "device": "metal",
+        "dtype": "float32",
+        "compiled": true,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.06923090641093216,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 1.430511474609375e-05,
+        "polynomial_absolute_tolerance": 0.0006
+      },
+      "mps-float32-eager": {
+        "device": "mps",
+        "dtype": "float32",
+        "compiled": false,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.0690596580985371,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 1.430511474609375e-05,
+        "polynomial_absolute_tolerance": 0.0006
+      }
+    },
+    "linux": {
+      "cpu-float64-eager": {
+        "device": "cpu",
+        "dtype": "float64",
+        "compiled": false,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.07183559682095829,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 7.993605777301127e-14,
+        "polynomial_absolute_tolerance": 1e-10
+      },
+      "cpu-float32-eager": {
+        "device": "cpu",
+        "dtype": "float32",
+        "compiled": false,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.07249216614986367,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 1.430511474609375e-05,
+        "polynomial_absolute_tolerance": 0.0006
+      },
+      "cpu-xla-float64-compiled": {
+        "device": "cpu-xla",
+        "dtype": "float64",
+        "compiled": true,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.07066973973424573,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 7.993605777301127e-14,
+        "polynomial_absolute_tolerance": 1e-10
+      },
+      "cpu-xla-float32-compiled": {
+        "device": "cpu-xla",
+        "dtype": "float32",
+        "compiled": true,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.06655994987302462,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 1.430511474609375e-05,
+        "polynomial_absolute_tolerance": 0.0006
+      },
+      "cuda-float64-eager": {
+        "device": "cuda",
+        "dtype": "float64",
+        "compiled": false,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.07245613173787084,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 7.993605777301127e-14,
+        "polynomial_absolute_tolerance": 1e-10
+      },
+      "cuda-float32-eager": {
+        "device": "cuda",
+        "dtype": "float32",
+        "compiled": false,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.06925585186623728,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 1.430511474609375e-05,
+        "polynomial_absolute_tolerance": 0.0006
+      },
+      "cuda-float32-compiled": {
+        "device": "cuda",
+        "dtype": "float32",
+        "compiled": true,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.07060689604051247,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 1.430511474609375e-05,
+        "polynomial_absolute_tolerance": 0.0006
+      },
+      "cuda-mlx-float32-eager": {
+        "device": "cuda-mlx",
+        "dtype": "float32",
+        "compiled": false,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.06880794980497273,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 1.430511474609375e-05,
+        "polynomial_absolute_tolerance": 0.0006
+      },
+      "cuda-mlx-float32-compiled": {
+        "device": "cuda-mlx",
+        "dtype": "float32",
+        "compiled": true,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.06938301610442428,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 1.430511474609375e-05,
+        "polynomial_absolute_tolerance": 0.0006
+      },
+      "cuda-xla-float64-compiled": {
+        "device": "cuda-xla",
+        "dtype": "float64",
+        "compiled": true,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.06910739660014104,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 7.993605777301127e-14,
+        "polynomial_absolute_tolerance": 1e-10
+      },
+      "cuda-xla-float32-compiled": {
+        "device": "cuda-xla",
+        "dtype": "float32",
+        "compiled": true,
+        "graph_levels": 4,
+        "optimizer": "lbfgs",
+        "steps": 180,
+        "heldout_relative_l2": 0.06857826434450413,
+        "heldout_target": 0.085,
+        "maximum_mixed_polynomial_absolute_error": 1.430511474609375e-05,
+        "polynomial_absolute_tolerance": 0.0006
+      }
+    }
+  },
+  "single_scale_xla": {
+    "cpu-xla-float32": {
+      "meshes": 2,
+      "mesh_vertex_counts": [
+        154,
+        182
+      ],
+      "fields": {
+        "u": {
+          "absolute_field_rms": 0.01039838080895227,
+          "relative_l2_error": 0.06277394577344989
+        }
+      },
+      "relative_l2_error": 0.06277394577344989,
+      "absolute_field_rms": 0.01039838080895227,
+      "target_met": true,
+      "target": 0.085
+    },
+    "cpu-xla-float64": {
+      "meshes": 2,
+      "mesh_vertex_counts": [
+        154,
+        182
+      ],
+      "fields": {
+        "u": {
+          "absolute_field_rms": 0.010208057899812228,
+          "relative_l2_error": 0.06162498612316314
+        }
+      },
+      "relative_l2_error": 0.06162498612316314,
+      "absolute_field_rms": 0.010208057899812228,
+      "target_met": true,
+      "target": 0.085
+    },
+    "cuda-xla-float32": {
+      "meshes": 2,
+      "mesh_vertex_counts": [
+        154,
+        182
+      ],
+      "fields": {
+        "u": {
+          "absolute_field_rms": 0.011170529279087904,
+          "relative_l2_error": 0.06743532595214238
+        }
+      },
+      "relative_l2_error": 0.06743532595214238,
+      "absolute_field_rms": 0.011170529279087904,
+      "target_met": true,
+      "target": 0.085
+    },
+    "cuda-xla-float64": {
+      "meshes": 2,
+      "mesh_vertex_counts": [
+        154,
+        182
+      ],
+      "fields": {
+        "u": {
+          "absolute_field_rms": 0.010381261850386908,
+          "relative_l2_error": 0.0626706003972395
+        }
+      },
+      "relative_l2_error": 0.0626706003972395,
+      "absolute_field_rms": 0.010381261850386908,
+      "target_met": true,
+      "target": 0.085
+    }
+  },
+  "process_repeats": {
+    "cpu-xla": {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "workers": 2,
+      "executor": "process",
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 0.0
+    },
+    "cuda-xla": {
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "workers": 2,
+      "executor": "process",
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 0.0
+    }
+  },
+  "standalone_cli": {
+    "apple": {
+      "version": 1,
+      "status": "completed",
+      "device": "cpu",
+      "dtype": "float64",
+      "compile": false,
+      "optimizer": "lbfgs",
+      "seed": 882,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "mesh_vertex_counts": [
+        3,
+        3,
+        3,
+        5,
+        5,
+        5,
+        5
+      ],
+      "coefficients": {},
+      "steps": 100,
+      "initial_training_loss": 1.4615938216685755,
+      "final_training_loss": 3.3672792114733414e-18,
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          4,
+          3
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 5.385007978346638e-09,
+            "relative_l2_error": 1.0673676072305385e-08
+          }
+        },
+        "relative_l2_error": 1.0673676072305385e-08,
+        "absolute_field_rms": 5.385007978346638e-09,
+        "target_met": true,
+        "target": 0.0001
+      },
+      "time_seconds": {
+        "prepare": 0.0018622912466526031,
+        "fit": 0.016393916681408882,
+        "total": 0.0192478746175766
+      },
+      "graph_levels": 3
+    },
+    "linux": {
+      "version": 1,
+      "status": "completed",
+      "device": "cpu",
+      "dtype": "float64",
+      "compile": false,
+      "optimizer": "lbfgs",
+      "seed": 882,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "mesh_vertex_counts": [
+        3,
+        3,
+        3,
+        5,
+        5,
+        5,
+        5
+      ],
+      "coefficients": {},
+      "steps": 100,
+      "initial_training_loss": 1.4615938216685753,
+      "final_training_loss": 4.0704611703745096e-18,
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          4,
+          3
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 1.2850406156677789e-09,
+            "relative_l2_error": 2.5470913555832865e-09
+          }
+        },
+        "relative_l2_error": 2.5470913555832865e-09,
+        "absolute_field_rms": 1.2850406156677789e-09,
+        "target_met": true,
+        "target": 0.0001
+      },
+      "time_seconds": {
+        "prepare": 0.002255030907690525,
+        "fit": 0.031602682545781136,
+        "total": 0.03495163656771183
+      },
+      "graph_levels": 3
+    }
+  },
+  "compatibility": {
+    "apple_cpu_xla": {
+      "status": "passed",
+      "route": "cpu-xla",
+      "dtype": "float64",
+      "graph_levels": 4,
+      "from_version": "0.9.4.dev54",
+      "to_version": "0.9.4.dev55",
+      "saved_updates": 23,
+      "total_updates": 39,
+      "prediction_max_delta_at_load": 0.0,
+      "prediction_max_delta_after_resume": 4.440892098500626e-16,
+      "final_loss_delta": 0.0,
+      "checkpoint_sha256": "46cdb4fd35d12eafb82ca19abde8a814cdcfcdbb94dbd60a75bfa71eed980863"
+    },
+    "linux_cuda_xla": {
+      "status": "passed",
+      "route": "cuda-xla",
+      "dtype": "float32",
+      "graph_levels": 4,
+      "from_version": "0.9.4.dev54",
+      "to_version": "0.9.4.dev55",
+      "saved_updates": 23,
+      "total_updates": 39,
+      "prediction_max_delta_at_load": 1.341104507446289e-07,
+      "prediction_max_delta_after_resume": 1.4901161193847656e-07,
+      "final_loss_delta": 3.725290298461914e-09,
+      "checkpoint_sha256": "9017c6cc95e8c96a21f98730eab95a43d1dfc285fb16eba2e0bfbdd6706776b1"
+    },
+    "older_numpy_source_install": {
+      "python": "3.11.15",
+      "numpy": "1.26.4",
+      "nexde": "0.9.4.dev55",
+      "source_distribution": true,
+      "legacy_imports": true,
+      "graph_levels": 3,
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          4,
+          3
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 1.5925308975023473e-09,
+            "relative_l2_error": 3.1565707986744297e-09
+          }
+        },
+        "relative_l2_error": 3.1565707986744297e-09,
+        "absolute_field_rms": 1.5925308975023473e-09,
+        "target_met": true,
+        "target": 0.0001
+      }
+    },
+    "linux_wheel_install": {
+      "status": "passed",
+      "nexde": "0.9.4.dev55",
+      "python": "3.12.3",
+      "numpy": "2.5.5",
+      "metadata_name": "nexde",
+      "native_extension": true,
+      "legacy_imports": true,
+      "graph_levels": 3,
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          4,
+          3
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 1.2850406156677789e-09,
+            "relative_l2_error": 2.5470913555832865e-09
+          }
+        },
+        "relative_l2_error": 2.5470913555832865e-09,
+        "absolute_field_rms": 1.2850406156677789e-09,
+        "target_met": true,
+        "target": 0.0001
+      }
+    }
+  },
+  "replays": {
+    "xla-apple-cpu.jsonl": {
+      "sha256": "1dc316c5ea055675e038d1b0bd6687c71c22b0165a0909eff802b6a30d22d92c",
+      "versions": {
+        "nexde": "0.9.4.dev55",
+        "numpy": "2.5.5",
+        "jax": "0.10.2",
+        "jaxlib": "0.10.2",
+        "jax-cuda12-pjrt": null,
+        "jax-cuda12-plugin": null,
+        "jax-cuda13-pjrt": null,
+        "jax-cuda13-plugin": null
+      },
+      "qualified_pairs": 6,
+      "observed_updates_per_run": 600,
+      "hardware": "macOS-26.6.2-arm64-arm-64bit-Mach-O"
+    },
+    "xla-linux-cpu.jsonl": {
+      "sha256": "4f39df7e82770e8c6f06113173ee4130319c18f88ab90f6f45da895c53c7f469",
+      "versions": {
+        "nexde": "0.9.4.dev55",
+        "numpy": "2.4.6",
+        "jax": "0.10.2",
+        "jaxlib": "0.10.2",
+        "jax-cuda12-pjrt": "0.10.2",
+        "jax-cuda12-plugin": "0.10.2",
+        "jax-cuda13-pjrt": null,
+        "jax-cuda13-plugin": null
+      },
+      "qualified_pairs": 6,
+      "observed_updates_per_run": 600,
+      "hardware": "Linux-6.17.0-14-generic-x86_64-with-glibc2.39"
+    },
+    "xla-nvidia-cuda.jsonl": {
+      "sha256": "88ba80028982ead303a01aee709aa2508608a94fa4fa144896fa4b476e1bcc2e",
+      "versions": {
+        "nexde": "0.9.4.dev55",
+        "numpy": "2.4.6",
+        "jax": "0.10.2",
+        "jaxlib": "0.10.2",
+        "jax-cuda12-pjrt": "0.10.2",
+        "jax-cuda12-plugin": "0.10.2",
+        "jax-cuda13-pjrt": null,
+        "jax-cuda13-plugin": null
+      },
+      "qualified_pairs": 6,
+      "observed_updates_per_run": 600,
+      "hardware": "NVIDIA RTX PRO 5000 Blackwell, 580.95.05, 48935 MiB"
+    }
+  }
+}

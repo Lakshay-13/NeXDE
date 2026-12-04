@@ -190,7 +190,17 @@ Apple CPU cleared the 15% fresh-time gate at both mesh sizes. On Linux CPU, the 
 
 ### Multiscale mesh at 600 updates
 
-All 36 runs on the 4,981-vertex screened-diffusion problem completed exactly 600 full-batch Adam updates. Across three matched seeds, all 27 pairs passed the final-loss and held-out gates. The largest final-loss difference was 0.000050%. These are median paired time changes for the fastest NeXDE route on each device against the fastest tested compiled control.
+The dev55 preview prepares fixed mesh data on the host, keeps complete meshes together in CPU XLA batches, and uses narrower edge projections and bounded gathers on eligible CUDA graphs. At exactly 600 full-batch Adam updates, all 18 pairs passed the final-loss and held-out gates. The largest final-loss difference was 0.000035%. These are median paired time savings against compiled JAX.
+
+| Device | Total time saved | Warm fit time saved |
+|---|---:|---:|
+| Apple CPU XLA | 26.7% | 26.5% |
+| Linux CPU XLA | 25.2% | 24.4% |
+| NVIDIA CUDA XLA | 20.2% | 6.5% |
+
+CUDA warm fitting remains below the 15% target. [Dev55 timings, per-seed losses, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/multiscale/XLA_REPLAY_RESULTS.md)
+
+The original dev54 comparison ran the same 4,981-vertex case on the four hardware panels below. All 27 pairs passed the final-loss and held-out gates at 600 updates. The largest final-loss difference was 0.000050%. These are median paired time changes for the fastest dev54 route on each device against the fastest tested compiled control.
 
 | Device | Comparator | Fresh time change | Warm fit change |
 |---|---|---:|---:|
@@ -227,6 +237,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev55 preview** speeds up multiscale mesh training on CPU and CUDA XLA. At the same 600 updates, total time fell 20.2% to 26.7% against compiled JAX, with matched final loss and field error. [XLA replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/multiscale/XLA_REPLAY_RESULTS.md)
 - **0.9.4.dev54 preview** adds multiscale mesh operators. Set `graph_levels` to pass messages across coarse and fine resolutions of each mesh. [Mesh API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#fit-a-physics-informed-mesh-operator) · [Fixed-update comparison](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/multiscale/RESULTS.md)
 - **0.9.4.dev53 preview** selects a faster contraction for thin CUDA-XLA operator fits. At 6,144 points, warm time fell 12.8% from dev52, and all six comparisons met the loss and independent accuracy checks. [Installed CUDA comparison](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/adaptive-operator/README.md#installed-dev53-confirmation)
 - **0.9.4.dev52 preview** reuses trunk and sensor derivatives across full Cartesian grids. For 6,144 collocation rows, the same 1,500 updates took 62.6% less warm time on Apple CPU-XLA than dev50. The largest same-seed loss difference was 0.015%. Small float32 fits preserve their established reduction order. [Matched run times and losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/adaptive-operator/README.md)
@@ -289,7 +300,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's next
 
-- Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
+- Improve steady-state throughput on 4,096-plus collocation workloads against compiled CPU and GPU controls, and close the CUDA XLA warm-fit gap to the 15% mesh target.
 - Shorten warm CUDA fits on the beam and condition bundle, and reduce fresh setup time on inverse and coupled systems.
 - Extend mesh operators to rotation-equivariant models, support more operator activation modules, and measure single-fit scaling across physical GPUs.
 

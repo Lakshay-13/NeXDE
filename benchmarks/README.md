@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev55 multiscale replay qualified all 18 XLA pairs at 600 observed updates. Fresh time fell 26.7% on Apple CPU, 25.2% on Linux CPU, and 20.2% on NVIDIA CUDA against compiled JAX. Warm CUDA fitting improved by 6.5%. [Timings, losses, memory, and installed checks](graph/multiscale/XLA_REPLAY_RESULTS.md)
+
 The installed dev54 multiscale mesh replay completed 36 runs at exactly 600 observed Adam updates. All 27 pairs passed final loss and held-out accuracy. The per-platform results show Metal's fresh-time improvement and warm-fit misses on CPU and CUDA. [Timings, same-seed losses, and memory](graph/multiscale/RESULTS.md)
 
 The dev52 direct replay compared seven released libraries across two PDE cases at 1,500 observed updates. All 42 pairs met the loss and held-out gates, with a largest same-seed final-loss difference of 0.198%. The paired median warm-time reductions ranged from 40.3% to 90.2%. [Every library's timings, final losses, and memory](published-cpu-dev52-three-seed.md)

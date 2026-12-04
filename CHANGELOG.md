@@ -2,7 +2,7 @@
 
 ## 0.9.4.dev55
 
-- Prepare fixed mesh geometry and prescribed-input derivatives on the host before XLA training. Bound the number of CPU XLA graph batches, and use padded gathers and a composed edge projection where their CUDA XLA layouts are eligible.
+- Prepare fixed mesh geometry and prescribed-input derivatives on the host before XLA training. Bound the number of CPU XLA graph batches, and use padded gathers and a composed edge projection where their CUDA XLA layouts are eligible. [Matched 600-update replay](benchmarks/graph/multiscale/XLA_REPLAY_RESULTS.md)
 
 ## 0.9.4.dev54
 
