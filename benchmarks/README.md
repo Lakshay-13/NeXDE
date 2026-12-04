@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The installed dev57 temporal mesh comparison qualified all 24 same-seed pairs at exactly 1,500 Adam updates. The 3D fit used 46.7% less total time on Apple CPU and 24.0% less on Linux CPU. Its Metal warm fit used 16.1% less time against compiled autodiff. [Timings, loss, memory, and misses](graph/temporal/RESULTS.md)
+
 The installed dev56 rotation-equivariant mesh comparison qualified all 24 pairs at exactly 1,500 Adam updates. The 3D CPU fits used 22.5–25.8% less fresh time and 30.4–34.4% less warm time than compiled JAX. Metal and CUDA gains stayed below 15% on these cases. [Per-seed timings and losses, memory, and installed checks](graph/equivariance/RESULTS.md)
 
 The dev55 multiscale replay qualified all 18 XLA pairs at 600 observed updates. Fresh time fell 26.7% on Apple CPU, 25.2% on Linux CPU, and 20.2% on NVIDIA CUDA against compiled JAX. Warm CUDA fitting improved by 6.5%. [Timings, losses, memory, and installed checks](graph/multiscale/XLA_REPLAY_RESULTS.md)

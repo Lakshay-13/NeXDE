@@ -228,6 +228,19 @@ Dev56 fits coupled scalar and vector PDEs on triangular and tetrahedral meshes. 
 
 In the main replay, the 2D runs and both accelerator cases stayed below the 15% target on both fixed-update clocks. The report includes each arm's loss and held-out error, all timing and memory measurements, and a supplemental Metal replay with a slower 3D fresh result. [Rotation-equivariant mesh results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/equivariance/RESULTS.md)
 
+### Time-dependent meshes at 1,500 updates
+
+Dev57 fits trajectories of coupled diffusion equations on irregular time grids. All 24 same-seed pairs passed the common final-loss and independent accuracy checks at exactly 1,500 Adam updates. The largest relative final-loss difference was 0.000371%. The control uses compiled autodiff on the same forward graph and objective.
+
+| Device | 3D total time saved | 3D warm fit time saved |
+|---|---:|---:|
+| Apple CPU XLA | 46.7% | 57.6% |
+| Linux CPU XLA | 24.0% | 33.7% |
+| Apple Metal | 6.6% | 16.1% |
+| NVIDIA CUDA XLA | 5.1% | 5.3% |
+
+The 3D Metal rerun saved 15.8% warm time. The 2D Metal total-time reduction was 19.9% in the main run and 1.7% in the rerun. Both CUDA cases stayed below 15% on both fixed-update clocks. [Full timings, losses, memory, and device checks](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/RESULTS.md)
+
 ## Use from an LLM or another program
 
 The local MCP server exposes capability discovery, schemas, validation, fitting, and prediction. JSON requests and result fields are shared by Python, CLI, and MCP.
