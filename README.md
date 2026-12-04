@@ -241,6 +241,8 @@ Dev57 fits trajectories of coupled diffusion equations on irregular time grids. 
 
 The 3D Metal rerun saved 15.8% warm time. The 2D Metal total-time reduction was 19.9% in the main run and 1.7% in the rerun. Both CUDA cases stayed below 15% on both fixed-update clocks. [Full timings, losses, memory, and device checks](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/RESULTS.md)
 
+Dev58 reuses the compiled CUDA Adam executable to read the mesh objective. The public 2D and 3D fits used 30.8% and 28.0% less total time than dev57. All seeds completed the same 1,500 updates, and the maximum absolute relative loss difference across all controls was 0.000472%. Against the fastest compiled JAX control, dev58 saved 3.1% and 6.6% total time and 8.4% and 7.4% warm time. [Both JAX controls, final losses, and per-seed results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/LOSS_RESULTS.md)
+
 ## Use from an LLM or another program
 
 The local MCP server exposes capability discovery, schemas, validation, fitting, and prediction. JSON requests and result fields are shared by Python, CLI, and MCP.
@@ -267,6 +269,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev58 preview** reads built-in CUDA mesh losses from the compiled Adam executable to shorten the complete fit. [Matched 1,500-update replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/LOSS_RESULTS.md)
 - **0.9.4.dev57 preview** fits time-dependent PDE systems on fixed spatial meshes. Pass `time_axis="t"` and sample times to learn trajectories with initial, final, and lateral conditions. [Python and JSON example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/temporal_mesh.py)
 - **0.9.4.dev56 preview** adds rotation-equivariant mesh fitting. Declare vector components in coordinate order to fit coupled scalar and vector fields on triangles and tetrahedra in different frames. [Runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/equivariant_mesh.py) · [Fixed-update results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/equivariance/RESULTS.md)
 - **0.9.4.dev55 preview** speeds up multiscale mesh training on CPU and CUDA XLA. At the same 600 updates, total time fell 20.2% to 26.7% against compiled JAX, with matched final loss and field error. [XLA replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/multiscale/XLA_REPLAY_RESULTS.md)

@@ -4,6 +4,8 @@ Installed NeXDE 0.9.4.dev57 completed 48 fits of two coupled time-dependent diff
 
 At the same update count, the 3D fit used 46.7% less total time on Apple CPU and 24.0% less on Linux CPU. Its warm fit used 16.1% less time on Metal. CUDA warm fitting used 10.3% less time in 2D and 5.3% less in 3D. [Apple CPU raw runs](apple-cpu.jsonl) · [Apple Metal raw runs](apple-metal.jsonl) · [Linux CPU raw runs](linux-cpu.jsonl) · [NVIDIA CUDA raw runs](nvidia-cuda.jsonl)
 
+Dev58 replayed the CUDA cases with two compiled JAX controls and tested both wheels through the public Python fit. [Dev58 results](LOSS_RESULTS.md)
+
 ## Paired timings
 
 Each time change is the median of the three per-seed ratios, minus one. Negative values indicate time saved. Both arms use the same temporal graph, equations, quadrature weights, Adam implementation, initial weights, and validation data. The control computes the parameter gradient with backend autodiff. The comparison measures this change in gradient execution.

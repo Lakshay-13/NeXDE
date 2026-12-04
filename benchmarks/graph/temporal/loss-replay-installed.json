@@ -1,0 +1,276 @@
+{
+  "version": "0.9.4.dev58",
+  "build": {
+    "commit": "4d5470570cef62af69ea05f6de9286ba54432b5f",
+    "git_tree": "0e365706806a983eea46bed551043d5ec2d7b7ae",
+    "source_snapshot_sha256": "e37ac475632d11f40e2ede2fae7a5c26c026b1278ba91f7b9b708b94caefd096",
+    "distributions": {
+      "nexde-0.9.4.dev58-cp312-cp312-linux_x86_64.whl": "bb22595c3c3f1808c245715608600f285d9d56bbfa565d7bc3a396520d78dd80",
+      "nexde-0.9.4.dev58-cp313-cp313-macosx_11_0_arm64.whl": "068883bc9a74b1fcea2d9343cf2f5679e4868aac74e76cf970e029501e93eef7",
+      "nexde-0.9.4.dev58.tar.gz": "16f8936a2123a15a24b21715022546b4df532402fee2b56db126304575e89e81"
+    }
+  },
+  "distribution_check": {
+    "tool": "twine check --strict",
+    "passed": [
+      "nexde-0.9.4.dev58-cp312-cp312-linux_x86_64.whl",
+      "nexde-0.9.4.dev58-cp313-cp313-macosx_11_0_arm64.whl",
+      "nexde-0.9.4.dev58.tar.gz"
+    ]
+  },
+  "tests": {
+    "apple_full": "632 passed, 135 skipped in 248.95s (0:04:08)",
+    "apple_mesh_fourier_and_tools": "82 passed, 10 skipped in 16.10s",
+    "linux_mesh_fourier_and_tools": "90 passed, 2 skipped in 49.45s",
+    "cuda_mesh_loss_reuse_precisions": [
+      "float32",
+      "float64"
+    ]
+  },
+  "clean_install": {
+    "apple_source_distribution": {
+      "status": "passed",
+      "install_kind": "source-distribution",
+      "python": "3.11.15",
+      "numpy": "1.26.4",
+      "name": "nexde",
+      "version": "0.9.4.dev58",
+      "legacy_imports": true,
+      "entry_points": {
+        "nexde": "nexde.cli:main",
+        "nexde-mcp": "nexde.mcp_server:main"
+      },
+      "schema_valid": true,
+      "temporal_checkpoint_sha256": "825db378546b1c9af5f9d4d2d15f788d9788fbcf72b7950a018f7d7d5f94538a",
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          42,
+          30
+        ],
+        "fields": {
+          "p": {
+            "absolute_field_rms": 0.0034914548285741617,
+            "relative_l2_error": 0.02135077830221092
+          },
+          "ux": {
+            "absolute_field_rms": 0.0041683103553970535,
+            "relative_l2_error": 0.014115935635661856
+          },
+          "uy": {
+            "absolute_field_rms": 0.0031142914059478916,
+            "relative_l2_error": 0.02786916247294652
+          }
+        },
+        "relative_l2_error": 0.01762296376834797,
+        "absolute_field_rms": 0.0036177285230765558,
+        "target_met": true,
+        "target": 0.1
+      }
+    },
+    "linux_wheel": {
+      "status": "passed",
+      "install_kind": "wheel",
+      "python": "3.12.3",
+      "numpy": "1.26.4",
+      "name": "nexde",
+      "version": "0.9.4.dev58",
+      "legacy_imports": true,
+      "entry_points": {
+        "nexde": "nexde.cli:main",
+        "nexde-mcp": "nexde.mcp_server:main"
+      },
+      "schema_valid": true,
+      "temporal_checkpoint_sha256": "22f6ac2b46db3fd4d89afada378fe5df672dc4073a8716de7726fc1fa935990d",
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          42,
+          30
+        ],
+        "fields": {
+          "p": {
+            "absolute_field_rms": 0.002712818952558473,
+            "relative_l2_error": 0.01658930127237695
+          },
+          "ux": {
+            "absolute_field_rms": 0.003997690871870232,
+            "relative_l2_error": 0.013538134694199793
+          },
+          "uy": {
+            "absolute_field_rms": 0.002857345679245928,
+            "relative_l2_error": 0.025569807251880832
+          }
+        },
+        "relative_l2_error": 0.015786085664142337,
+        "absolute_field_rms": 0.003240645167611968,
+        "target_met": true,
+        "target": 0.1
+      }
+    }
+  },
+  "cli": {
+    "apple_cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "compile": false,
+      "optimizer": "lbfgs",
+      "steps": 170,
+      "final_training_loss": 0.00024592131766552243,
+      "held_out_relative_l2": 0.016759888639218068,
+      "target_met": true
+    },
+    "linux_cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "compile": false,
+      "optimizer": "lbfgs",
+      "steps": 170,
+      "final_training_loss": 0.00025608854196418725,
+      "held_out_relative_l2": 0.016139358758609043,
+      "target_met": true
+    },
+    "nvidia_cuda_xla_adam": {
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "compile": true,
+      "optimizer": "adam",
+      "steps": 450,
+      "final_training_loss": 0.001019217655993998,
+      "held_out_relative_l2": 0.025350495129002087,
+      "target_met": true
+    }
+  },
+  "checkpoint_resume": {
+    "apple": {
+      "status": "passed",
+      "route": "cpu-xla",
+      "dtype": "float64",
+      "graph_levels": 4,
+      "from_version": "0.9.4.dev54",
+      "to_version": "0.9.4.dev58",
+      "saved_updates": 23,
+      "total_updates": 39,
+      "prediction_max_delta_at_load": 0.0,
+      "prediction_max_delta_after_resume": 4.440892098500626e-16,
+      "final_loss_delta": 0.0,
+      "checkpoint_sha256": "46cdb4fd35d12eafb82ca19abde8a814cdcfcdbb94dbd60a75bfa71eed980863"
+    },
+    "linux": {
+      "status": "passed",
+      "route": "cuda-xla",
+      "dtype": "float32",
+      "graph_levels": 4,
+      "from_version": "0.9.4.dev54",
+      "to_version": "0.9.4.dev58",
+      "saved_updates": 23,
+      "total_updates": 39,
+      "prediction_max_delta_at_load": 1.341104507446289e-07,
+      "prediction_max_delta_after_resume": 1.4901161193847656e-07,
+      "final_loss_delta": 3.725290298461914e-09,
+      "checkpoint_sha256": "9017c6cc95e8c96a21f98730eab95a43d1dfc285fb16eba2e0bfbdd6706776b1"
+    }
+  },
+  "serial_and_two_process_fit": {
+    "apple_metal": {
+      "status": "passed",
+      "device": "metal",
+      "dtype": "float32",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "steps": 30,
+      "max_prediction_delta": 2.980232238769531e-07
+    },
+    "linux_cpu_xla": {
+      "status": "passed",
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "steps": 30,
+      "max_prediction_delta": 0.0
+    },
+    "nvidia_cuda_xla": {
+      "status": "passed",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "workers": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "steps": 30,
+      "max_prediction_delta": 0.0
+    }
+  },
+  "cuda_replay": {
+    "observed_updates_per_fit": 1500,
+    "fits": 36,
+    "qualified_pairs": 24,
+    "qualified_harness_target_pairs": 18,
+    "raw_sha256": "c8e832789b4f2ebb1761c30e004f6f534a7c570f60d267cd39ad612de1673a51",
+    "inputs_sha256": {
+      "replay_loss.py": "e0c393b796a13cb5a6ae038d37a94ed281817f610d329076fa4cb202f7636e95",
+      "LOSS_REPLAY.md": "e62e30b6d85965ba3e3b6343d51da7402da6c46283219414d9c7121a0a0d9508",
+      "PLAN.md": "1f54a15b2bae14c7659f620b409a451048f81fc411476e92f820dec8f5e70e32",
+      "plan.json": "b406c687c51f7e3e14008c72e2cecc44fdfe1a924e20af931b17e2379b82f54a",
+      "compare.py": "d3d8c0263642e70a26b5882bc062d6bfd2ce207d1d29902120e15e75339cd9ec",
+      "temporal_mesh.py": "bd2930453b4620c5c69a7c3afe4e45169ad329c883935dc45e3600c7ef23139b",
+      "equivariant_mesh.py": "9a9fb875607d47be657e69bee0c8051776d37d2660a2af11f3ba5ccdcaccdfa0",
+      "mesh_operator.py": "d90afa74eaa8d439c6ee16074c8c489648e278c27bbb10393bdfd5068a881032",
+      "compare_nexde.py": "8ad0d62023b1bbc69be14ca07e77b99427aca37d5a4777da8eb8d27031d6196a",
+      "matched_targets.py": "831de7d9d8292401565174bba1b26e83cfe8a140dff51df9ad8e0bc7e290f653"
+    },
+    "wheels": {
+      "dev57": {
+        "file": "nexde-0.9.4.dev57-cp312-cp312-linux_x86_64.whl",
+        "sha256": "3b4648074bf3f7a51a4e15cee3c9d71ca7ddcdd9bba1672b7f2ea0474209bf77",
+        "versions": {
+          "nexde": "0.9.4.dev57",
+          "numpy": "2.4.6",
+          "jax": "0.10.2",
+          "jaxlib": "0.10.2",
+          "jax-cuda12-plugin": "0.10.2",
+          "jax-cuda13-plugin": null
+        }
+      },
+      "dev58": {
+        "file": "nexde-0.9.4.dev58-cp312-cp312-linux_x86_64.whl",
+        "sha256": "bb22595c3c3f1808c245715608600f285d9d56bbfa565d7bc3a396520d78dd80",
+        "versions": {
+          "nexde": "0.9.4.dev58",
+          "numpy": "2.4.6",
+          "jax": "0.10.2",
+          "jaxlib": "0.10.2",
+          "jax-cuda12-plugin": "0.10.2",
+          "jax-cuda13-plugin": null
+        }
+      }
+    },
+    "gpu": "NVIDIA RTX PRO 5000 Blackwell, 580.95.05, 48935 MiB",
+    "time_ratios": {
+      "temporal-2d": {
+        "public_fresh_ratio": 0.6917365404704637,
+        "fastest_jax_ratios": {
+          "total_ratio": 0.9686420853664401,
+          "warm_ratio": 0.9160725754756815,
+          "target_ratio": 0.9891658994828271
+        }
+      },
+      "temporal-3d": {
+        "public_fresh_ratio": 0.7200253716037363,
+        "fastest_jax_ratios": {
+          "total_ratio": 0.9339899368713438,
+          "warm_ratio": 0.9258820304936677,
+          "target_ratio": 0.9345455100284314
+        }
+      }
+    }
+  }
+}
