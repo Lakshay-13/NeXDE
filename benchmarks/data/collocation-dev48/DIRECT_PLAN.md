@@ -1,0 +1,3 @@
+# Dev48 release comparison check
+
+Replay the dev47 direct 2D Poisson and transient heat comparison against DeepXDE 1.15.1, NeuroDiffEq 0.7.0, and PINNx 0.0.4 using the dev48 arm64 Python 3.13 wheel. Keep seeds 80311, 80317, and 80329, float64, the same initialized parameters, and 1,500 observed Adam updates for both arms. Keep fresh and warm time, final common loss, and independent held-out accuracy. Apply all configured qualification rules before scoring, and retain every measured pair. [Full seven-library dev47 comparison](../../published-cpu-dev47-three-seed.md) · [Scoring protocol](../../nexde-protocol.md#frozen-direct-comparison)

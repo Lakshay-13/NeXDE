@@ -1,0 +1,367 @@
+{
+  "legacy_checkpoints": {
+    "nexde": "0.9.4.dev48",
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_max_delta": 0.0,
+    "resumed_rows": 29,
+    "status": "passed",
+    "weight_max_delta": 0.0,
+    "weight_rows": 33,
+    "weights_from": "pinnrun 0.1.6",
+    "wheel_sha256": "38016a05d6f171a3c35cdb542fd412687f325fc7c8964361af53fcf4f205b8bb"
+  },
+  "linux": {
+    "allocator_after_cpu_xla_first": {
+      "default": {
+        "after_cuda_xla": "false",
+        "before_cpu_xla": null,
+        "gpu_memory_mib_after_cpu_probe": 364,
+        "gpu_memory_mib_after_small_prediction": 24186,
+        "predictions": [
+          [
+            -0.07222414761781693
+          ],
+          [
+            -0.14035189151763916
+          ]
+        ]
+      },
+      "explicit": {
+        "after_cuda_xla": "false",
+        "before_cpu_xla": "false",
+        "gpu_memory_mib_after_cpu_probe": 364,
+        "gpu_memory_mib_after_small_prediction": 370,
+        "predictions": [
+          [
+            -0.07222414761781693
+          ],
+          [
+            -0.14035189151763916
+          ]
+        ]
+      }
+    },
+    "assigned_gpu": "NVIDIA RTX PRO 5000 Blackwell",
+    "cpu_repeats": {
+      "device": "cpu",
+      "final_loss": [
+        [
+          4.0213880218648724e-05,
+          9.496754753228976e-05
+        ],
+        [
+          4.0213880218648724e-05,
+          9.496754753228976e-05
+        ]
+      ],
+      "independent_relative_l2": [
+        [
+          0.0007643146171679778,
+          0.004698992221595825
+        ],
+        [
+          0.0020562156287425243,
+          0.006536389040030725
+        ]
+      ],
+      "predictions_max_delta": 0.0,
+      "seeds": [
+        97,
+        101
+      ],
+      "updates": 200,
+      "workers": [
+        1,
+        2
+      ]
+    },
+    "cuda_mlx_heat": {
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "final_training_loss": 5.557910117204301e-05,
+      "heldout_relative_l2": {
+        "u": 0.0009706160131769925,
+        "v": 0.005331773630826865
+      },
+      "iterations": 200,
+      "target_met": true
+    },
+    "cuda_mlx_tests": {
+      "deselected": 39,
+      "passed": 3
+    },
+    "cuda_shared_fit": {
+      "authorized_devices_available": 1,
+      "status": "requires a two-device run",
+      "unavailable_device_error": "requested devices (0, 1), but only 1 local CUDA XLA device(s) are visible. Check CUDA_VISIBLE_DEVICES."
+    },
+    "cuda_torch_tests": {
+      "deselected": 39,
+      "passed": 3
+    },
+    "cuda_xla_heat": {
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "final_training_loss": 5.984622839605436e-05,
+      "heldout_relative_l2": {
+        "u": 0.0010190449295532592,
+        "v": 0.005372656554979868
+      },
+      "iterations": 200,
+      "target_met": true
+    },
+    "cuda_xla_repeat_default": {
+      "device": "cuda-xla",
+      "final_loss": [
+        [
+          3.6197125155013055e-05,
+          8.089745824690908e-05
+        ],
+        [
+          4.0936414734460413e-05,
+          8.089745824690908e-05
+        ]
+      ],
+      "independent_relative_l2": [
+        [
+          0.0008579330777527514,
+          0.005016094198901825
+        ],
+        [
+          0.0016109908643713066,
+          0.005352597103986574
+        ]
+      ],
+      "predictions_max_delta": 0.00045680999755859375,
+      "seeds": [
+        97,
+        101
+      ],
+      "status": "analytic field accuracy passed, strict same-seed comparison failed",
+      "updates": 200,
+      "workers": [
+        1,
+        2
+      ]
+    },
+    "cuda_xla_repeat_deterministic": {
+      "device": "cuda-xla",
+      "final_loss": [
+        [
+          3.4946409869007766e-05,
+          9.290018351748586e-05
+        ],
+        [
+          3.4946409869007766e-05,
+          9.290018351748586e-05
+        ]
+      ],
+      "independent_relative_l2": [
+        [
+          0.0007054504565732659,
+          0.004036818359043537
+        ],
+        [
+          0.0018386073864959114,
+          0.007813897549175376
+        ]
+      ],
+      "predictions_max_delta": 0.0,
+      "seeds": [
+        97,
+        101
+      ],
+      "status": "passed",
+      "updates": 200,
+      "workers": [
+        1,
+        2
+      ],
+      "xla_flags": "--xla_gpu_deterministic_ops=true --xla_gpu_autotune_level=0"
+    },
+    "cuda_xla_tests": {
+      "deselected": 40,
+      "passed": 10
+    },
+    "installed_cpu_tests": {
+      "deselected": 41,
+      "passed": 69,
+      "skipped": 3
+    },
+    "masked_gpu_import_probe": {
+      "error": "MLX CUDA import aborted with all GPUs masked in an all-route test",
+      "exit": 134
+    },
+    "mixed_runtime_default_trials": [
+      {
+        "failed": 13,
+        "first_failure": "CUDA_ERROR_ILLEGAL_ADDRESS in the MLX coupled-heat fit after other runtimes ran",
+        "passed": 92,
+        "skipped": 16
+      },
+      {
+        "failed": 13,
+        "first_failure": "CUDA_ERROR_ILLEGAL_ADDRESS in the MLX coupled-heat fit after other runtimes ran",
+        "passed": 92,
+        "skipped": 16
+      }
+    ],
+    "mixed_runtime_explicit_on_demand": {
+      "tests": {
+        "passed": 105,
+        "skipped": 16,
+        "warnings": 14
+      },
+      "xla_python_client_preallocate": false
+    }
+  },
+  "macos": {
+    "cpu_repeats": {
+      "device": "cpu",
+      "final_loss": [
+        [
+          3.985246335589552e-05,
+          0.00010153294086821068
+        ],
+        [
+          3.985246335589552e-05,
+          0.00010153294086821068
+        ]
+      ],
+      "independent_relative_l2": [
+        [
+          0.0007905269603882385,
+          0.004929788317156725
+        ],
+        [
+          0.0019323567346166098,
+          0.00796972421303393
+        ]
+      ],
+      "predictions_max_delta": 0.0,
+      "seeds": [
+        97,
+        101
+      ],
+      "updates": 200,
+      "workers": [
+        1,
+        2
+      ]
+    },
+    "cpu_shared_heat": {
+      "device": "cpu-xla",
+      "devices": [
+        0,
+        1,
+        2
+      ],
+      "dtype": "float64",
+      "final_training_loss": 4.697219988120875e-05,
+      "heldout_relative_l2": {
+        "u": 0.0008248655153073905,
+        "v": 0.005814403385756479
+      },
+      "iterations": 200,
+      "target_met": true
+    },
+    "direct_replay": {
+      "deepxde": {
+        "fresh_wins": 6,
+        "largest_absolute_same_seed_final_loss_difference_percent": 0.051739781912485405,
+        "observed_updates_each": 1500,
+        "pairs": 6,
+        "warm_wins": 6
+      },
+      "neurodiffeq": {
+        "fresh_wins": 6,
+        "largest_absolute_same_seed_final_loss_difference_percent": 0.19770088065154123,
+        "observed_updates_each": 1500,
+        "pairs": 6,
+        "warm_wins": 6
+      },
+      "pinnx": {
+        "fresh_wins": 6,
+        "largest_absolute_same_seed_final_loss_difference_percent": 0.13782785358115168,
+        "observed_updates_each": 1500,
+        "pairs": 6,
+        "warm_wins": 6
+      }
+    },
+    "hardware": "Apple M3 Max",
+    "installed_tests": {
+      "passed": 561,
+      "skipped": 124
+    },
+    "logical_cpu_xla_replay": {
+      "fresh_wins": 5,
+      "largest_absolute_same_seed_final_loss_difference_percent": 0.05844917966568719,
+      "observed_updates_each": 1500,
+      "pairs": 9,
+      "warm_wins": 6
+    },
+    "metal_heat": {
+      "device": "metal",
+      "dtype": "float32",
+      "final_training_loss": 5.807698471471667e-05,
+      "heldout_relative_l2": {
+        "u": 0.0009904531468795214,
+        "v": 0.005198018131783329
+      },
+      "iterations": 200,
+      "target_met": true
+    },
+    "metal_repeats": {
+      "device": "metal",
+      "final_loss": [
+        [
+          3.942998591810465e-05,
+          0.00010231148917227983
+        ],
+        [
+          3.942998591810465e-05,
+          0.00010231148917227983
+        ]
+      ],
+      "independent_relative_l2": [
+        [
+          0.0008040182844333517,
+          0.004862383706713999
+        ],
+        [
+          0.001955774285966514,
+          0.007653830174828807
+        ]
+      ],
+      "predictions_max_delta": 0.0,
+      "seeds": [
+        97,
+        101
+      ],
+      "updates": 200,
+      "workers": [
+        1,
+        2
+      ]
+    },
+    "minimum_jax": {
+      "logical_devices": 3,
+      "passed": 6,
+      "version": "0.4.38"
+    },
+    "python_3_11_cli_inverse": {
+      "iterations": 350,
+      "target_met": true
+    }
+  },
+  "source_commit": "de33d34bbd6e45108d6acd55f6a1b176a74a79bf",
+  "source_tree": "830c24f30fa24652db539ca7a38484c1d97c7be8",
+  "version": "0.9.4.dev48",
+  "wheel_and_sdist_sha256": {
+    "nexde-0.9.4.dev48-cp311-cp311-macosx_26_0_arm64.whl": "ef8c4017d2484d41855c014d7a0d5bf13d6973bde4160be921354417917bc249",
+    "nexde-0.9.4.dev48-cp312-cp312-linux_x86_64.whl": "3d5fe596a864cf00ff23003453c798aeacc495a05e51b6620a10fec679a18f2d",
+    "nexde-0.9.4.dev48-cp313-cp313-macosx_11_0_arm64.whl": "38016a05d6f171a3c35cdb542fd412687f325fc7c8964361af53fcf4f205b8bb",
+    "nexde-0.9.4.dev48.tar.gz": "a244719de70c5dbe6bd8bc13b053e0147398d412ca6f27b854ee2ea2cee29dd6"
+  }
+}

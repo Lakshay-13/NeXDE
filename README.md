@@ -145,6 +145,8 @@ The installed NeXDE 0.9.4.dev47 preview ran the same two problems as seven relea
 
 42 of 42 pairs qualified. NeXDE used less fresh time and less warm time in all 42. The largest absolute same-seed final-loss difference was 0.198%. Median warm-time reductions across the library and equation combinations ranged from 10.7% to 90.5%. NeuralPDE.jl's fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen comparison rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison) · [Earlier three-seed replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev44-three-seed.md)
 
+The dev48 preview repeated the two CPU problems against DeepXDE, NeuroDiffEq, and PINNx. It was faster at 1,500 updates in all 18 pairs, with the largest final-loss difference still 0.198%. [Dev48 times and losses by case and seed](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev48-three-seed.md)
+
 ### Representative equal-update benchmarks
 
 All three dev47 panels use the same 13 ODE, PDE and DAE workloads, three seeds and 1,500 observed Adam updates. Bold values cleared the 15% confidence gate against the fastest eligible independent control for each clock.
