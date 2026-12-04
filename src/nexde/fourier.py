@@ -11,6 +11,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from ._activation import ActivationSpec
+from ._fourier import FourierDifferentiation
 from .expression import field
 from .formulation import Condition, Residual
 from .losses import Loss, normalized_weights
@@ -158,6 +159,7 @@ class FourierSolver:
                  coefficients: Mapping[str, float] | None = None, modes: int | Sequence[int] = 3,
                  width: int = 16, layers: int = 2, periodic: bool | Sequence[bool] = False,
                  positional_encoding: bool = True, activation: ActivationSpec = "tanh",
+                 decoder_width: int | None = None, differentiation: FourierDifferentiation = "grid",
                  equation_weight: float = 1., observation_weight: float = 1.,
                  loss: str | Loss = "mse", observation_loss: str | Loss = "mse", training: Mapping | None = None):
         coordinates = _mapping(coordinates, "coordinates")
@@ -188,6 +190,7 @@ class FourierSolver:
         self.modes, self.width, self.layers = modes, width, layers
         self.activation = activation
         self.positional_encoding = positional_encoding
+        self.decoder_width, self.differentiation = decoder_width, differentiation
         self.equation_weight = _number(equation_weight, "equation_weight")
         self.observation_weight = _number(observation_weight, "observation_weight")
         if self.equation_weight <= 0 or self.observation_weight <= 0:
@@ -274,6 +277,7 @@ def _fit_one(request, cfg, resume):
     model = FourierOperator(solver.coordinates, shape, solver.input_fields, solver.fields, modes=solver.modes,
                             width=solver.width, layers=solver.layers, periodic=solver.periodic,
                             positional_encoding=solver.positional_encoding, activation=solver.activation,
+                            decoder_width=solver.decoder_width, differentiation=solver.differentiation,
                             device=cfg["device"], dtype=cfg["dtype"],
                             seed=cfg["seed"], coefficients=solver.coefficients, hard_constraints=solver.constraints)
     packed, grid = model._pack_inputs(raw)
@@ -313,6 +317,7 @@ def _fit_one(request, cfg, resume):
     report = {"version": 1, "status": "completed", "device": model.backend.device, "dtype": model.backend.dtype_name,
               "compile": trainer.compiled, "optimizer": trainer.optimizer, "seed": cfg["seed"], **trainer._schedule_report(),
               "coordinate_order": model.coordinate_names, "input_fields": model.input_fields, "fields": model.fields,
+              "differentiation": model.differentiation, "decoder_width": model.decoder_width,
               "grid_shape": model.grid.shape, "samples": len(packed), "coefficients": model.coefficients,
               "steps": trainer.iteration, "initial_training_loss": initial, "final_training_loss": final,
               "validation": validation_report, "time_seconds": {"prepare": setup, "fit": fit_time,

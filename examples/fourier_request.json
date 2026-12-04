@@ -15,7 +15,9 @@
     "width": 4,
     "layers": 1,
     "positional_encoding": false,
-    "activation": "identity"
+    "activation": "identity",
+    "decoder_width": 4,
+    "differentiation": "decoder"
   },
   "train": {
     "inputs": {

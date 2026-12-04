@@ -324,6 +324,33 @@ def test_xla_value_prediction_reuses_shapes_and_reads_current_parameters(device)
     assert np.linalg.norm(verify(first, sites)-before) > 0.001
 
 
+@pytest.mark.parametrize("device,dtype", [("cpu-xla", "float64"), ("cuda-xla", "float32"), ("cuda-xla", "float64")])
+def test_xla_adam_full_block_and_short_tail_match_stepwise_state(device, dtype):
+    info = device_info(device, dtype=dtype)
+    if not info["available"]:
+        pytest.skip(info["message"])
+    points = np.random.default_rng(17).uniform(-.8, .8, size=(19, 2))
+    x, y = coordinate(0), coordinate(1)
+    u = field()
+    terms = [Term(points, u.d(0, 1) + u - x*y)]
+    settings = {"lr": .018, "lr_schedule": [(7, .012), (49, .009)]}
+    first = Trainer(MLP((2, 6, 1), seed=32, device=device, dtype=dtype), terms, compile=True, **settings)
+    second = Trainer(MLP((2, 6, 1), seed=32, device=device, dtype=dtype), terms, compile=True, **settings)
+    initial, gradients = first.loss_and_gradient()
+    assert first.iteration == 0 and gradients
+    assert initial == pytest.approx(second.loss(), rel=2e-6)
+    assert first.fit(53)[-1][0] == 53
+    for _ in range(53):
+        second.step(report=False)
+    assert first.iteration == second.iteration == 53
+    tolerance = 2e-12 if dtype == "float64" else 3e-6
+    for batched, individual in zip((first.model._state(), first.m, first.v),
+                                   (second.model._state(), second.m, second.v), strict=True):
+        for actual, expected in zip(batched, individual, strict=True):
+            np.testing.assert_allclose(first.backend.host(actual), second.backend.host(expected),
+                                       rtol=tolerance, atol=tolerance)
+
+
 def test_xla_diagnostics_rebind_replaced_term_arrays():
     if not device_info("cpu-xla")["available"]:
         pytest.skip("CPU XLA unavailable")

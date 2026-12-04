@@ -13,7 +13,7 @@ import numpy as np
 
 from ._checkpoint import encode_npz, objective_signature, read_spec, save_npz
 from ._dgm import DGMJets
-from ._fourier import FourierJets, GridLayout, grid_plan
+from ._fourier import FourierDifferentiation, FourierJets, GridLayout, grid_plan
 from ._fractional_affine import compact as compact_fractional
 from ._gpu_jets import eager_cuda_activation, eager_metal_activation, gpu_activation
 from ._lbfgs import LBFGS
@@ -550,6 +550,7 @@ class FourierOperator(_FieldModel):
                  input_fields: Sequence[str], fields: Sequence[str] = ("u",), *, modes: int | Sequence[int] = 3,
                  width: int = 16, layers: int = 2, periodic: bool | Sequence[bool] = False,
                  positional_encoding: bool = True, activation: ActivationSpec = "tanh",
+                 decoder_width: int | None = None, differentiation: FourierDifferentiation = "grid",
                  device: str = "cpu", dtype: str | None = None,
                  seed: int = 0, parameters=None, coefficients=None, hard_constraints=()):
         if not isinstance(coordinates, Mapping) or not coordinates:
@@ -579,6 +580,11 @@ class FourierOperator(_FieldModel):
         self._check_resolution(shape)
         if type(width) is not int or width < 1 or type(layers) is not int or layers < 1:
             raise ValueError("width and layers must be positive integers")
+        if decoder_width is not None and (type(decoder_width) is not int or decoder_width < 1):
+            raise ValueError("decoder_width must be a positive integer or None")
+        if not isinstance(differentiation, str) or differentiation not in ("grid", "decoder"):
+            raise ValueError("differentiation must be 'grid' or 'decoder'")
+        self.decoder_width, self.differentiation = decoder_width, differentiation
         self.activations = activation_schedule(activation, layers, "Fourier activation")
         if type(positional_encoding) is not bool:
             raise ValueError("positional_encoding must be a boolean")
@@ -588,8 +594,10 @@ class FourierOperator(_FieldModel):
         modes_kept = (math.prod(2 * m + 1 for m in self.modes) - 1) // 2
         matrices = ((width, width), (width,), (width, width), (modes_kept, width, width),
                     (modes_kept, width, width))
-        shapes = ((self.lift_width, width), (width,), *(matrices * layers),
-                  (width, self.output_dimensions), (self.output_dimensions,))
+        hidden = () if decoder_width is None else ((width, decoder_width), (decoder_width,))
+        readout = width if decoder_width is None else decoder_width
+        shapes = ((self.lift_width, width), (width,), *(matrices * layers), *hidden,
+                  (readout, self.output_dimensions), (self.output_dimensions,))
         if parameters is None:
             rng = np.random.default_rng(seed)
             parameters = [np.zeros(shape) if len(shape) == 1 else
@@ -651,7 +659,7 @@ class FourierOperator(_FieldModel):
         return array
 
     def derivatives(self, points, derivatives):
-        """Return grid values and discrete partials, keyed by tuples of axis indices."""
+        """Return grid values and partials, keyed by tuples of coordinate indices."""
         packed, grid = self._pack_inputs(points)
         requested = tuple(tuple(sorted(key)) for key in derivatives)
         plan = grid_plan(requested, self.spatial_dimensions)
@@ -674,11 +682,15 @@ class FourierOperator(_FieldModel):
 
     def _architecture(self):
         return (self.coordinate_names, self.grid, self.input_fields, self.fields, self.modes, self.width, self.layers,
-                self.positional_encoding, self.activations, tuple(c.to_spec(self.spatial_dimensions) for c in self.hard_constraints),
+                self.positional_encoding, self.activations, self.decoder_width, self.differentiation,
+                tuple(c.to_spec(self.spatial_dimensions) for c in self.hard_constraints),
                 self.coefficient_names)
 
     def _checkpoint_spec(self):
-        return {"format": "nexde-fourier-1", **self._checkpoint_data(), "coordinates": self.coordinate_names,
+        decoder = ({"format": "nexde-fourier-1"} if self.decoder_width is None and self.differentiation == "grid" else
+                   {"format": "nexde-fourier-2", "decoder_width": self.decoder_width,
+                    "differentiation": self.differentiation})
+        return {**decoder, **self._checkpoint_data(), "coordinates": self.coordinate_names,
                 "bounds": self.grid.bounds, "grid_shape": self.grid.shape, "periodic": self.grid.periodic,
                 "input_fields": self.input_fields, "fields": self.fields, "modes": self.modes, "width": self.width,
                 "layers": self.layers, "positional_encoding": self.positional_encoding, "activation": self.activations}
@@ -686,14 +698,19 @@ class FourierOperator(_FieldModel):
     @classmethod
     def _from_checkpoint(cls, file, spec, device, dtype):
         try:
-            if spec.get("format") != "nexde-fourier-1":
+            version = spec.get("format")
+            if version not in ("nexde-fourier-1", "nexde-fourier-2"):
                 raise ValueError("checkpoint does not contain a FourierOperator")
-            kwargs = cls._restore_kwargs(file, spec, device, dtype, 4 + 5 * spec["layers"], "features")
+            decoder = {} if version == "nexde-fourier-1" else {
+                "decoder_width": spec["decoder_width"], "differentiation": spec["differentiation"]}
+            count = 4 + 5 * spec["layers"] + 2 * (decoder.get("decoder_width") is not None)
+            kwargs = cls._restore_kwargs(file, spec, device, dtype, count, "features")
             kwargs.pop("features")
             coordinates = dict(zip(spec["coordinates"], spec["bounds"], strict=True))
             return cls(coordinates, spec["grid_shape"], spec["input_fields"], spec["fields"], modes=spec["modes"],
                        width=spec["width"], layers=spec["layers"], periodic=spec["periodic"],
-                       positional_encoding=spec["positional_encoding"], activation=spec.get("activation", "tanh"), **kwargs)
+                       positional_encoding=spec["positional_encoding"], activation=spec.get("activation", "tanh"),
+                       **decoder, **kwargs)
         except (KeyError, TypeError) as error:
             raise ValueError("checkpoint contains incomplete Fourier operator metadata") from error
 
@@ -799,7 +816,7 @@ class MeshOperator(_FieldModel):
 
 def _model_from_checkpoint(file, spec, device, dtype):
     architectures = {"nexde-operator-1": DeepONet, "nexde-multifidelity-1": MultiFidelity, "nexde-dgm-1": DeepGalerkin,
-                     "nexde-fourier-1": FourierOperator, "nexde-mesh-1": MeshOperator}
+                     "nexde-fourier-1": FourierOperator, "nexde-fourier-2": FourierOperator, "nexde-mesh-1": MeshOperator}
     model_type = architectures.get(spec.get("format"), MLP)
     return model_type._from_checkpoint(file, spec, device, dtype)
 
@@ -1481,26 +1498,19 @@ class Trainer:
         self._training_step = self.backend.compile(training_step, self.compiled)
         if self.backend.kind == "jax" and self.compiled:
             lax = self.backend.jax.lax
-            scan_updates = self.backend.device.startswith("cuda-xla")
-
-            def update_block(carry, correction, weights):
-                (parameters, old_m, old_v), _, _ = carry
-                loss, grad = self._loss_and_gradient(parameters, weights)
-                return update(parameters, old_m, old_v, correction, grad), loss, grad
 
             def block(state, corrections, count, weights=None):
                 initial = state, xp.zeros_like(corrections[0, 0]), state[1]
-                if scan_updates:
-                    # Keep a fixed executable for inspection, full blocks and short tails.
-                    def scan_step(carry, item):
-                        index, correction = item
-                        result = lax.cond(index < count, lambda carry: update_block(carry, correction, weights),
-                                          lambda carry: carry, carry)
-                        return result, None
 
-                    return lax.scan(scan_step, initial, (xp.arange(len(corrections)), corrections))[0]
-                return lax.fori_loop(0, count, lambda index, carry: update_block(carry, corrections[index], weights),
-                                     initial)
+                def advance(index, carry):
+                    (parameters, old_m, old_v), _, _ = carry
+                    loss, grad = self._loss_and_gradient(parameters, weights)
+                    state = update(parameters, old_m, old_v, corrections[index], grad)
+                    return state, loss, grad
+
+                # The correction table has a fixed shape. The runtime count
+                # handles inspection, full blocks and short tails in one graph.
+                return lax.fori_loop(0, count, advance, initial)
 
             self._training_block = self.backend.compile(block, True)
             with self.backend.scope():

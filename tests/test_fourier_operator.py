@@ -33,18 +33,22 @@ def test_fft_and_one_sided_mixed_partials_and_exact_discrete_transpose():
     np.testing.assert_allclose(second[0, ..., 0], -64 * np.cos(8*x) - np.sin(x), atol=1e-12)
 
 
-def test_mixed_derivative_on_two_periodic_axes_and_its_transpose():
+@pytest.mark.parametrize("shared_spectrum", [False, True])
+def test_mixed_derivative_on_two_periodic_axes_and_its_transpose(shared_spectrum):
     grid = GridLayout(((0., 2*math.pi), (0., 4*math.pi)), (12, 13), (True, True))
     x, y = np.meshgrid(*grid.axes(), indexing="ij")
     phase = 2*x + 1.5*y
     values = np.sin(phase)[None, ..., None]
-    derivative = GridDerivatives(grid, ((0, 1), (0, 0, 1, 1)), Backend())
-    second, fourth = derivative.forward(values)
+    derivative = GridDerivatives(grid, ((0,), (1, 1), (0, 1), (0, 0, 1, 1)), Backend(),
+                                 shared_spectrum=shared_spectrum)
+    first, pure, second, fourth = derivative.forward(values)
+    np.testing.assert_allclose(first[0, ..., 0], 2*np.cos(phase), atol=7e-14)
+    np.testing.assert_allclose(pure, -2.25*values, atol=7e-14)
     np.testing.assert_allclose(second, -3*values, atol=7e-14)
     np.testing.assert_allclose(fourth, 9*values, atol=3e-12)
     rng = np.random.default_rng(506)
-    bars = tuple(rng.standard_normal(values.shape) for _ in range(2))
-    expected = np.sum(second*bars[0] + fourth*bars[1])
+    bars = tuple(rng.standard_normal(values.shape) for _ in range(4))
+    expected = sum(np.sum(value*bar) for value, bar in zip((first, pure, second, fourth), bars))
     assert np.sum(values*derivative.pullback(bars)) == pytest.approx(expected, abs=5e-12)
 
 
@@ -73,12 +77,14 @@ def test_trainable_fourier_mode_has_true_nonlocal_effect_and_new_resolution(acti
 
 
 @pytest.mark.parametrize("activation", ["tanh", ("gelu", "softplus")])
-def test_fourier_native_all_weight_and_physical_parameter_gradient(activation):
+@pytest.mark.parametrize("differentiation,decoder_width", [("grid", None), ("grid", 4), ("decoder", 4)])
+def test_fourier_native_all_weight_and_physical_parameter_gradient(activation, differentiation, decoder_width):
     rng = np.random.default_rng(291)
     x = coordinate(0)
     model = FourierOperator({"x": (0, 1), "y": (0, 2 * math.pi)}, (8, 9), ("f", "k"), ("u", "v"),
                             modes=(1, 2), layers=2, width=3, periodic=(False, True), seed=78, activation=activation,
-                            hard_constraints=(HardConstraint(0, 1-x, x*(1-x)),), coefficients={"alpha": .3})
+                            hard_constraints=(HardConstraint(0, 1-x, x*(1-x)),), coefficients={"alpha": .3},
+                            differentiation=differentiation, decoder_width=decoder_width)
     points = model.training_points(rng.normal(size=(2, 8, 9, 2)))
     from nexde import coefficient
     u, v, f, k = (field(i) for i in range(4))
@@ -102,17 +108,59 @@ def test_fourier_native_all_weight_and_physical_parameter_gradient(activation):
     assert calculated == pytest.approx((positive-negative)/(2*step), rel=2e-7, abs=1e-8)
 
 
-def _periodic():
+def test_decoder_mixed_partials_and_hard_constraints_at_a_new_resolution(tmp_path):
+    bounds = ((0., 2*math.pi), (-1., 1.))
+    x, y = np.meshgrid(*GridLayout(bounds, (11, 10), (True, False)).axes(), indexing="ij")
+    y_coordinate = coordinate(1)
+    model = FourierOperator(dict(zip(("x", "y"), bounds)), (9, 7), ("f",), modes=1, width=1, layers=1,
+                            periodic=(True, False), positional_encoding=False, activation="identity",
+                            decoder_width=1, differentiation="decoder",
+                            hard_constraints=(HardConstraint(0, .15*y_coordinate, 1-y_coordinate**2),))
+    weights = [np.zeros_like(value) for value in model.parameters]
+    weights[0][0, 0] = weights[2][0, 0] = 1
+    weights[-4][0, 0], weights[-3][0] = 1.6, .13
+    weights[-2][0, 0], weights[-1][0] = .87, .05
+    model.parameters = tuple(weights)
+    source = .3*np.sin(2*x)*y**2
+    z = 1.6*source + .13
+    zx = .96*np.cos(2*x)*y**2
+    zy = .96*np.sin(2*x)*y
+    zxy = 1.92*np.cos(2*x)*y
+    zxx = -1.92*np.sin(2*x)*y**2
+    t = np.tanh(z)
+    slope = .87*(1-t*t)
+    values = .15*y + (1-y*y)*(.87*t + .05)
+    mixed = (1-y*y)*slope*(zxy-2*t*zx*zy) - 2*y*slope*zx
+    pure = (1-y*y)*slope*(zxx-2*t*zx*zx)
+    inputs = {"f": source[None]}
+    requested = ((), (0, 1), (0, 0))
+    result = model.derivatives(inputs, requested)
+    for key, expected in zip(requested, (values, mixed, pure)):
+        np.testing.assert_allclose(result[key][0, ..., 0], expected, atol=2e-13, rtol=0)
+    grid_model = FourierOperator(dict(zip(("x", "y"), bounds)), (9, 7), ("f",), modes=1, width=1, layers=1,
+                                 periodic=(True, False), positional_encoding=False, activation="identity",
+                                 decoder_width=1, parameters=weights, hard_constraints=model.hard_constraints)
+    np.testing.assert_array_equal(grid_model.predict_grid(inputs), model.predict_grid(inputs))
+    assert np.max(np.abs(grid_model.derivatives(inputs, ((0, 0),))[(0, 0)][0, ..., 0] - pure)) > 1e-3
+    path = tmp_path / "decoder.npz"
+    model.save(path)
+    restored = load_model(path)
+    assert restored.decoder_width == 1 and restored.differentiation == "decoder"
+    np.testing.assert_array_equal(restored.derivatives(inputs, requested)[(0, 1)], result[(0, 1)])
+
+
+def _periodic(**options):
     x = 2*math.pi * np.arange(12) / 12
     force = np.array([.6, .91, -1.1])[:, None] * np.sin(x)
     solver = fourier_operator_solver({"x": (0, 2*math.pi)}, ("f",), lambda v: -v["u"].d(0, 0)-v["f"],
                                      periodic=True, modes=1, width=3, layers=1, positional_encoding=False,
-                                     training={"lr": .02})
+                                     training={"lr": .02}, **options)
     return solver, force
 
 
-def test_fourier_public_repeats_resume_portable_model_and_objective(tmp_path):
-    solver, force = _periodic()
+@pytest.mark.parametrize("differentiation,decoder_width", [("grid", None), ("decoder", 3)])
+def test_fourier_public_repeats_resume_portable_model_and_objective(tmp_path, differentiation, decoder_width):
+    solver, force = _periodic(differentiation=differentiation, decoder_width=decoder_width)
     data = FourierData({"f": force[:2]}, {"u": force[:2]},
                        {"u": np.where(np.arange(12) % 2 == 0, 1., 0.)})
     holdout = FourierData({"f": force[-1:]}, {"u": force[-1:]})
@@ -127,6 +175,8 @@ def test_fourier_public_repeats_resume_portable_model_and_objective(tmp_path):
     assert resumed[0].report["steps"] == 60
     assert resumed[0].report["lr_schedule"] == [[30, .0008]]
     assert resumed[0].report["next_lr"] == .0008
+    assert resumed[0].report["differentiation"] == differentiation
+    assert resumed[0].report["decoder_width"] == decoder_width
     assert resumed.report["grid_shape"] == (12,)
     assert resumed.predict(holdout.inputs).shape == (2, 1, 12, 1)
     np.testing.assert_array_equal(resumed.predict(holdout.inputs), direct.predict(holdout.inputs))
@@ -154,6 +204,10 @@ def test_fourier_face_condition_and_actionable_input_errors():
         s.fit({"f": source}, 1, observation_weights={"u": source})
     with pytest.raises(ValueError, match="activation"):
         FourierOperator({"x": (0, 1)}, (5,), ("f",), modes=1, activation=["tanh"])
+    with pytest.raises(ValueError, match="differentiation"):
+        FourierOperator({"x": (0, 1)}, (5,), ("f",), modes=1, differentiation="autodiff")
+    with pytest.raises(ValueError, match="decoder_width"):
+        FourierOperator({"x": (0, 1)}, (5,), ("f",), modes=1, decoder_width=True)
 
 
 def grid_request():
@@ -169,10 +223,12 @@ def grid_request():
             "training": {"steps": 100, "lr": .01, "stop_on_target": True, "record_every": 5, "seed": 312}}
 
 
-def test_fourier_json_schema_cli_and_python_tool():
+@pytest.mark.parametrize("differentiation,decoder_width", [("grid", None), ("decoder", 4)])
+def test_fourier_json_schema_cli_and_python_tool(differentiation, decoder_width):
     import jsonschema
 
     request = grid_request()
+    request["problem"].update(differentiation=differentiation, decoder_width=decoder_width)
     request["training"]["lr_schedule"] = [[0, .01], [100, .004]]
     schema = fit_grid_predict_schema()
     jsonschema.Draft202012Validator.check_schema(schema)
@@ -180,6 +236,7 @@ def test_fourier_json_schema_cli_and_python_tool():
     result = fit_grid_and_predict(**request)
     assert result["report"]["validation"]["target_met"] is True
     assert result["report"]["stopped_on_target"] is True
+    assert result["report"]["differentiation"] == differentiation
     assert result["report"]["lr_schedule"] == [[0, .01], [100, .004]]
     process = subprocess.run([sys.executable, "-m", "nexde", "fit-grid-predict", "-"],
                              input=json.dumps(request), text=True, check=True, capture_output=True)

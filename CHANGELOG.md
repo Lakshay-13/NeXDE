@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.4.dev36
+
+- Apply analytic coordinate differentiation through a Fourier operator's decoder. The Python, CLI, and MCP interfaces accept an optional tanh decoder width and a differentiation method. [Darcy example](examples/fourier_operator.py) · [Python and JSON](docs/python.md#fit-a-physics-informed-fourier-operator)
+
+## 0.9.4.dev35
+
+- Use the runtime Adam update count in compiled CUDA XLA fits. The fixed-shape executable also handles diagnostic inspection and partial blocks.
+
 ## 0.9.4.dev34
 
 - Infer a Gaussian standard deviation by residual term with an inverse-gamma variance prior in HMC and NUTS. Retrieve the scale draws through Python or posterior summaries through JSON, CLI and MCP. [Inverse ODE example](examples/bayesian_noise.py)

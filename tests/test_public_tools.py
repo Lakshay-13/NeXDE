@@ -146,10 +146,12 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             from nexde import fit_grid_and_predict, fit_grid_predict_schema
             from test_fourier_operator import grid_request
             grid = grid_request()
+            grid["problem"].update(differentiation="decoder", decoder_width=4)
             assert listing["fit_grid_and_predict"].inputSchema == fit_grid_predict_schema()
             Draft202012Validator(listing["fit_grid_and_predict"].inputSchema).validate(grid)
             grid_fit = await session.call_tool("fit_grid_and_predict", grid)
             assert not grid_fit.isError and grid_fit.structuredContent["report"]["validation"]["target_met"]
+            assert grid_fit.structuredContent["report"]["differentiation"] == "decoder"
             np.testing.assert_array_equal(grid_fit.structuredContent["values"], fit_grid_and_predict(**grid)["values"])
             from nexde import fit_mesh_and_predict, fit_mesh_predict_schema
             from test_mesh_operator import _mesh_request

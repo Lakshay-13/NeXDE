@@ -6,12 +6,16 @@ from functools import lru_cache
 from itertools import product
 from math import factorial, prod
 from numbers import Integral
+from typing import Literal
 
 import numpy as np
 
 from ._activation import activation_derivatives, bind_activations
 from .constraints import BoundConstraints
-from .jets import JetPlan
+from .jets import JetPlan, forward as jet_forward, pullback as jet_pullback
+
+
+FourierDifferentiation = Literal["grid", "decoder"]
 
 
 @dataclass(frozen=True)
@@ -183,14 +187,13 @@ class _Difference:
         return self.xp.swapaxes(applied, 0, self.axis)
 
 
-def _multiplier(grid, orders, backend):
+def _multiplier(grid, orders, real_axis, backend):
     shape = (1, *grid.shape, 1)
     result = np.ones((1,) * len(shape), dtype=np.complex128)
-    final_axis = orders[-1][0]
     for axis, order in orders:
         size = grid.shape[axis]
         lo, hi = grid.bounds[axis]
-        frequencies = np.fft.rfftfreq if axis == final_axis else np.fft.fftfreq
+        frequencies = np.fft.rfftfreq if axis == real_axis else np.fft.fftfreq
         frequency = 2 * np.pi * frequencies(size, d=(hi - lo) / size)
         one_axis = (1j * frequency)**order
         # An odd derivative of the real Nyquist cosine vanishes at every grid node.
@@ -205,11 +208,13 @@ def _multiplier(grid, orders, backend):
 class GridDerivatives:
     """Sparse mixed derivatives with an exact discrete transpose."""
 
-    def __init__(self, grid, keys, backend):
+    def __init__(self, grid, keys, backend, *, shared_spectrum=False):
         self.xp = backend.xp
         self.actions = []
         self.transforms = {}
-        differences = {}
+        differences, transforms = {}, {}
+        shared_axes = tuple(sorted({axis for key in keys for axis in key
+                                    if grid.periodic[axis]})) if shared_spectrum else ()
         for key in keys:
             orders = tuple(sorted(Counter(key).items()))
             periodic = tuple((axis, order) for axis, order in orders if grid.periodic[axis])
@@ -220,10 +225,12 @@ class GridDerivatives:
                         differences[axis, order] = _Difference(grid, axis, order, backend)
                     diff.append(differences[axis, order])
             if periodic and periodic not in self.transforms:
-                fft = _RealFFT(backend, tuple(axis + 1 for axis, _ in periodic),
-                               tuple(grid.shape[axis] for axis, _ in periodic))
-                factor = _multiplier(grid, periodic, backend)
-                self.transforms[periodic] = fft, factor
+                axes = shared_axes or tuple(axis for axis, _ in periodic)
+                if axes not in transforms:
+                    transforms[axes] = _RealFFT(backend, tuple(axis + 1 for axis in axes),
+                                                tuple(grid.shape[axis] for axis in axes))
+                factor = _multiplier(grid, periodic, axes[-1], backend)
+                self.transforms[periodic] = axes, transforms[axes], factor
             self.actions.append((periodic, tuple(diff)))
 
     def forward(self, value):
@@ -233,8 +240,7 @@ class GridDerivatives:
             result = value
             if periodic:
                 if periodic not in spectral_values:
-                    fft, factor = self.transforms[periodic]
-                    axes = tuple(axis for axis, _ in periodic)
+                    axes, fft, factor = self.transforms[periodic]
                     if axes not in spectra:
                         spectra[axes] = fft.forward(value)
                     spectral_values[periodic] = fft.inverse(spectra[axes] * factor)
@@ -251,8 +257,7 @@ class GridDerivatives:
             for difference in reversed(differences):
                 result = difference.apply(result, adjoint=True)
             if periodic:
-                fft, factor = self.transforms[periodic]
-                axes = tuple(axis for axis, _ in periodic)
+                axes, fft, factor = self.transforms[periodic]
                 previous, _ = spectra.get(axes, (0, fft))
                 spectra[axes] = previous + fft.forward(result) * self.xp.conj(factor), fft
             else:
@@ -262,20 +267,25 @@ class GridDerivatives:
 
 class FourierJets:
     def __init__(self, model, grid, points, plan, *, with_input_jets=True):
-        self.xp = xp = model.backend.xp
+        self.xp = model.backend.xp
         self.plan = plan
         self.activations = bind_activations(model.activations, 1)
         self.outputs = model.output_dimensions
+        self.decoder_size = 2 if model.decoder_width is None else 4
+        self.analytic_decoder = model.differentiation == "decoder"
+        self.linear_grid = self.decoder_size == 2 and not self.analytic_decoder
+        self.decoder_plan = JetPlan.from_derivatives(plan.keys if self.analytic_decoder else (),
+                                                     model.spatial_dimensions)
+        keys = self.decoder_plan.keys if self.analytic_decoder else plan.keys
+        self.requested = tuple(keys.index(key) for key in plan.keys)
         self.spectral = _SpectralLayer(grid, model.modes, model.backend)
-        self.derivatives = GridDerivatives(grid, plan.keys, model.backend)
+        self.derivatives = GridDerivatives(grid, keys, model.backend, shared_spectrum=self.analytic_decoder)
         coordinates, fields = points[:, :model.spatial_dimensions], points[:, model.spatial_dimensions:]
         self.shape = (len(points) // grid.rows, *grid.shape)
         self.inputs = self._lift_inputs(coordinates, fields, model, grid)
-        self.fixed = (tuple(value.reshape(len(points), -1) for value in
-                            self.derivatives.forward(fields.reshape((*self.shape, fields.shape[-1]))))
-                      if with_input_jets else ())
-        values_only = JetPlan.from_derivatives((), model.spatial_dimensions)
-        self.boundary = (BoundConstraints(model.hard_constraints, coordinates, values_only, model.backend)
+        fixed = self.derivatives.forward(fields.reshape((*self.shape, fields.shape[-1]))) if with_input_jets else ()
+        self.fixed = tuple(fixed[i].reshape(len(points), -1) for i in self.requested) if with_input_jets else ()
+        self.boundary = (BoundConstraints(model.hard_constraints, coordinates, self.decoder_plan, model.backend)
                          if model.hard_constraints else None)
         model.backend.evaluate(self.inputs, self.fixed)
 
@@ -291,7 +301,7 @@ class FourierJets:
                     features.append(2 * position - 1)
         return xp.concatenate(features, axis=1).reshape((*self.shape, model.lift_width))
 
-    def _predict(self, parameters, retain):
+    def _encode(self, parameters, retain):
         value = self.inputs @ parameters[0] + parameters[1]
         tape = []
         for index, activation in enumerate(self.activations):
@@ -309,30 +319,62 @@ class FourierJets:
             if retain:
                 tape.append((value, output, local, dc, spectral_cache, activation, slope))
             value = output
-        result = (value @ parameters[-2] + parameters[-1]).reshape(-1, self.outputs)
+        return value, tape
+
+    def _decode(self, value, parameters, retain):
+        if self.linear_grid:
+            weight, bias = parameters
+            result = (value @ weight + bias).reshape(1, -1, self.outputs)
+            tape = (value, weight)
+        else:
+            latent = self.derivatives.forward(value) if self.analytic_decoder else (value,)
+            stack = (value.reshape(1, -1, value.shape[-1]) if len(latent) == 1 else
+                     self.xp.stack([part.reshape(-1, value.shape[-1]) for part in latent]))
+            result, tape = jet_forward(parameters, stack, self.decoder_plan, self.xp, retain=retain)
         if self.boundary is not None:
-            result = self.boundary.forward(result[None])[0]
-        return result.reshape((*self.shape, self.outputs)), (tape, value, parameters[-2])
+            result = self.boundary.forward(result)
+        if self.analytic_decoder:
+            values = tuple(result[i].reshape((*self.shape, self.outputs)) for i in self.requested)
+        else:
+            values = self.derivatives.forward(result[0].reshape((*self.shape, self.outputs)))
+        return values, tape
+
+    def _predict(self, parameters, retain):
+        value, blocks = self._encode(parameters, retain)
+        values, decoder = self._decode(value, parameters[-self.decoder_size:], retain)
+        return values, (blocks, value.shape, decoder)
 
     def forward(self, parameters, retain=True):
-        result, tape = self._predict(parameters, retain)
-        values = self.derivatives.forward(result)
+        values, tape = self._predict(parameters, retain)
         return self.xp.stack([self.xp.concatenate((value.reshape(-1, self.outputs), fixed), axis=1)
                               for value, fixed in zip(values, self.fixed)]), tape
 
     def predict(self, parameters):
-        result, _ = self._predict(parameters, False)
-        return self.derivatives.forward(result)
+        return self._predict(parameters, False)[0]
+
+    def _decoder_pullback(self, adjoint, shape, tape):
+        output_bars = tuple(part[:, :self.outputs] for part in adjoint)
+        if self.analytic_decoder:
+            requested = dict(zip(self.plan.keys, output_bars))
+            zero = self.xp.zeros_like(output_bars[0])
+            direction = self.xp.stack([requested.get(key, zero) for key in self.decoder_plan.keys])
+        else:
+            direction = self.derivatives.pullback(
+                tuple(part.reshape((*self.shape, self.outputs)) for part in output_bars)).reshape(1, -1, self.outputs)
+        if self.boundary is not None:
+            direction = self.boundary.pullback(direction)
+        if self.linear_grid:
+            value, weight = tape
+            return self._linear_gradient(value, direction[0]), (direction[0] @ weight.T).reshape(shape)
+        gradients, latent = jet_pullback(direction, tape, self.decoder_plan, self.xp, input_adjoint=True)
+        if self.analytic_decoder:
+            return gradients, self.derivatives.pullback(tuple(part.reshape(shape) for part in latent))
+        return gradients, latent[0].reshape(shape)
 
     def pullback(self, adjoint, tape):
-        blocks, value, read = tape
-        direction = self.derivatives.pullback(
-            tuple(part[:, :self.outputs].reshape((*self.shape, self.outputs)) for part in adjoint))
-        direction = direction.reshape(-1, self.outputs)
-        if self.boundary is not None:
-            direction = self.boundary.pullback(direction[None])[0]
-        gradients = [self._linear_gradient(value, direction)]
-        direction = (direction @ read.T).reshape(value.shape)
+        blocks, shape, decoder = tape
+        gradients, direction = self._decoder_pullback(adjoint, shape, decoder)
+        gradients = [gradients]
         for source, output, local, dc, spectral_cache, activation, slope in reversed(blocks):
             if activation == "tanh":
                 direction = direction * (1 - output * output)

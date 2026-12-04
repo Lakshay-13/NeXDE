@@ -145,7 +145,7 @@ In JSON, put the sensor names under `parameters`. Set `"operator": {"rank": 3, "
 
 `fourier_operator_solver(coordinates, input_fields, equations, ...)` learns a mapping from complete sampled functions to a solution grid. Each layer combines pointwise mixing and learned Fourier modes across the full domain. Use equation strings, expressions or a callable receiving named symbols, as with `Solver`. Input fields can appear in equations and be differentiated with respect to physical coordinates.
 
-Use `activation="identity"` for a linear Fourier operator, or pass one supported activation name per block. The default uses tanh in all blocks. [Activation names](#choose-network-activations)
+Use `activation="identity"` with the linear decoder for a linear Fourier operator. Pass one supported activation name per block to customize nonlinear layers. The default uses tanh in all Fourier blocks. Set `decoder_width=8` to add an 8-unit tanh layer before the final output. [Activation names](#choose-network-activations)
 
 ```python
 import numpy as np
@@ -164,6 +164,12 @@ print(fit.predict(query).shape)
 ```
 
 Named input arrays have shape `(samples, *grid_shape)`. Packed arrays have shape `(samples, *grid_shape, input_fields)`. The coordinate mapping orders the grid axes. Periodic axes use `[low, high)` and spectral derivatives. Other axes include both ends and use finite-difference derivatives, with one-sided stencils at the ends. The solver supports mixed derivatives, named physical coefficients, exact output lifts and factors, and soft conditions on on-grid slices or the exterior faces. Use `N(u)` on a specific nonperiodic face when a residual needs the outward derivative. A grid length must be at least two and large enough to represent both signs of each retained mode, `2 * modes + 1`.
+
+The default `differentiation="grid"` applies the grid derivative operators to the decoded output. `differentiation="decoder"` applies them to the latent grid, then uses the chain rule through the decoder and hard constraints. This differentiates the nonlinear decoder analytically, including higher and mixed partials. The latent partials still use the grid's spectral or finite-difference discretization. Use `problem.differentiation` and `problem.decoder_width` in JSON. The Darcy example checks pressure, first derivatives, and pure and mixed second derivatives for unseen inputs at a new resolution.
+
+```sh
+python examples/fourier_operator.py --differentiation decoder --decoder-width 8
+```
 
 Pass known grid outputs as `observations={"u": values}` and optional masks or importance weights as `observation_weights={"u": weights}`. Supply finite values throughout the array and use zero weights at unobserved positions. `interior_weights` weights pointwise PDE residuals on the full grid. Use `FourierData` to carry input fields, observed outputs and weights together. The optimizer accepts `adam` or `lbfgs`. `fit` also accepts `device`, `dtype`, `compile`, `repeats`, `workers`, `seeds` and `executor`.
 

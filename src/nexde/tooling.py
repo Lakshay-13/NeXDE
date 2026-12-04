@@ -33,7 +33,7 @@ def capabilities() -> dict:
                                 "fourier_operator_solver", "mesh_operator_solver", "multifidelity_solver", "dgm_solver", "sde_solver",
                                 "fokker_planck_solver"],
             "fourier_operator": {"cli": "fit-grid-predict", "mcp": "fit_grid_and_predict",
-                                 "schema": "fit-grid-predict-schema"},
+                                 "schema": "fit-grid-predict-schema", "differentiation": ["grid", "decoder"]},
             "mesh_operator": {"cli": "fit-mesh-predict", "mcp": "fit_mesh_and_predict",
                               "schema": "fit-mesh-predict-schema"},
             "warm_start": {"python": "warm_start", "cli": "--warm-start"},
@@ -148,6 +148,9 @@ def fit_grid_predict_schema() -> dict:
         "modes": {"oneOf": [count, {**vector, "items": index, "contains": count}]}, "width": count, "layers": count,
         "periodic": {"oneOf": [boolean, {**vector, "items": boolean}]}, "positional_encoding": boolean,
         "activation": {"$ref": "#/$defs/activationSchedule"},
+        "decoder_width": {"oneOf": [count, {"type": "null"}], "description": "Hidden width of the tanh decoder"},
+        "differentiation": {"enum": ["grid", "decoder"], "default": "grid",
+                            "description": "Differentiate decoded grid values or propagate latent partials through the decoder"},
         "equation_weight": positive, "observation_weight": positive, "loss": losses, "observation_loss": losses,
         "training": problem_training}, ("coordinates", "input_fields"))
     data = {"inputs": inputs, "observations": by_name, "observation_weights": by_name}
