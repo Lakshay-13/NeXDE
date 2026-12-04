@@ -30,6 +30,8 @@ The frozen follow-up qualified all 39 equal-update pairs over 13 CUDA workloads.
 
 The four-workload autotuning replay also recorded 1,500 updates across all 56 runs. The fastest fresh NeXDE policy used 14.0% less total time than compiled JAX and 12.2% more warm time. The largest same-seed final loss difference was 1.36% across all 96 NeXDE–JAX pairs. [Autotuning trade-offs and final losses](experimental/cuda-xla-state/bounded-autotuning.md)
 
+A CUDA Graph follow-up completed all 18 corrected first-layer trials at 1,500 updates. Fused coordinate processing used 11.0% less warm time at the paired median across three workloads and took 76.9% more fresh time than the quickest JAX configuration for that clock. Its final loss was within 1.74% of both JAX implementations on all three cases. [Per-case times, loss, accuracy, and first-attempt errors](experimental/cuda-graph-adam/README.md)
+
 ## Reproduce
 
 ```sh

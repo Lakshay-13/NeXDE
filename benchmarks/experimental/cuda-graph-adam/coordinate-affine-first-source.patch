@@ -1,0 +1,101 @@
+--- a/benchmarks/experimental/cuda-graph-adam/captured_adam.py
++++ b/benchmarks/experimental/cuda-graph-adam/captured_adam.py
+@@ -5,0 +6 @@
++import inspect
+@@ -20 +21 @@
+-CASES = ("poisson1d", "heat1d-4096", "inverse-diffusion", "index1-dae", "clamped-beam", "caputo")
++CASES = ("inverse-diffusion", "heat1d-4096", "poisson2d-8192")
+@@ -22,4 +23,6 @@
+-EAGER_ADAM = "torch-eager-graph"
+-TORCH_STOCK = "nexde-cuda-torch"
+-CANDIDATES = (NEURAL_ADAM, EAGER_ADAM)
+-CONTROLS = (TORCH_STOCK, "nexde", "mlx-ad", "mlx-jet-ad", "pinnx", "jax-jet-ad-cuda", "jax-jet-ad-cuda-capture")
++FORWARD = "torch-coordinate-forward"
++PULLBACK = "torch-coordinate-pullback"
++BOTH = "torch-coordinate-forward-pullback"
++CANDIDATES = (NEURAL_ADAM, FORWARD, PULLBACK, BOTH)
++UNTUNED = ("jax-jet-ad-cuda-no-autotune",)
++CONTROLS = ("jax-jet-ad-cuda", *UNTUNED)
+@@ -27,2 +30 @@
+-DEVELOPMENT_SEED = 108379
+-DIAGNOSTIC_SEED = 80329
++DEVELOPMENT_SEED = 108391
+@@ -30,0 +33,39 @@
++def install_coordinates(method):
++    import nexde.jets as jets
++    import nexde.solver as solver
++
++    if method in (FORWARD, BOTH):
++        original = jets._coordinate_affine
++
++        def coordinate_affine(points, weight, bias, plan, xp):
++            if not 1 <= points.shape[1] <= 4:
++                return original(points, weight, bias, plan, xp)
++            value = points[:, :1] * weight[0]
++            for axis in range(1, points.shape[1]):
++                value = value + points[:, axis:axis+1] * weight[axis]
++            return jets._coordinate_jet(value, weight, bias, plan, xp)
++
++        jets._coordinate_affine = coordinate_affine
++
++    if method in (PULLBACK, BOTH):
++        from coordinate_probe import coordinate_gradient
++
++        source = inspect.getsource(jets.pullback)
++        old = """        bias_gradient = xp.sum(adjoint[0], axis=0)
++        weight_gradient = (_coordinate_weight_gradient(layer_input, adjoint, plan, xp)
++                           if layer_input.ndim == 2 else layer_input.reshape(-1, weight.shape[0]).T @ flat)
++"""
++        new = """        if layer_input.ndim == 2 and 1 <= layer_input.shape[1] <= 4:
++            weight_gradient, bias_gradient = coordinate_gradient(layer_input, adjoint, plan, xp)
++        else:
++            bias_gradient = xp.sum(adjoint[0], axis=0)
++            weight_gradient = (_coordinate_weight_gradient(layer_input, adjoint, plan, xp)
++                               if layer_input.ndim == 2 else layer_input.reshape(-1, weight.shape[0]).T @ flat)
++"""
++        if source.count(old) != 1:
++            raise RuntimeError("installed pullback differs from the frozen source")
++        scope = {**vars(jets), "coordinate_gradient": coordinate_gradient}
++        exec(compile(source.replace(old, new), "<affine_adam>", "exec"), scope)
++        jets.pullback = solver.pullback = scope["pullback"]
++
++
+@@ -99,0 +141,15 @@
++        if method in UNTUNED:
++            from functools import partial
++
++            import jax
++
++            original = jax.jit
++
++            def compile_without_autotune(function=None, /, *, compiler_options=None, **kwargs):
++                if function is None:
++                    return partial(compile_without_autotune, compiler_options=compiler_options, **kwargs)
++                options = {**(compiler_options or {}), "xla_gpu_autotune_level": 0}
++                return original(function, compiler_options=options, **kwargs)
++
++            jax.jit = compile_without_autotune
++            sys.argv[slot] = method.removesuffix("-no-autotune")
+@@ -101,0 +158,2 @@
++        if method != NEURAL_ADAM:
++            install_coordinates(method)
+@@ -113 +171 @@
+-            captured = CapturedFit(case, dtype, compiled=which == NEURAL_ADAM)
++            captured = CapturedFit(case, dtype, compiled=True)
+@@ -131,2 +188,0 @@
+-    if mode == "diagnostic":
+-        return (("inverse-diffusion", DIAGNOSTIC_SEED),)
+@@ -146 +202 @@
+-              matched.HERE / "pinnx_control.py")
++              matched.HERE / "experimental" / "cuda-xla-state" / "coordinate_probe.py")
+@@ -147,0 +204 @@
++                  "compiler_options": {method: {"xla_gpu_autotune_level": 0} for method in UNTUNED},
+@@ -172,3 +229,2 @@
+-            for method in (*CANDIDATES, TORCH_STOCK, "nexde"):
+-                controls = (control for control in CONTROLS if control != method)
+-                for control in controls:
++            for method in CANDIDATES:
++                for control in (*CONTROLS, *(m for m in CANDIDATES[:1] if m != method)):
+@@ -188 +244 @@
+-    parser.add_argument("--panel", choices=("diagnostic", "development"), required=True)
++    parser.add_argument("--panel", choices=("development",), required=True)

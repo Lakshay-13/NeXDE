@@ -1,0 +1,39 @@
+--- a/benchmarks/experimental/cuda-graph-adam/captured_adam.py
++++ b/benchmarks/experimental/cuda-graph-adam/captured_adam.py
+@@ -25 +25,2 @@
+-CONTROLS = (TORCH_STOCK, "nexde", "mlx-ad", "mlx-jet-ad", "pinnx", "jax-jet-ad-cuda", "jax-jet-ad-cuda-capture")
++UNTUNED = ("jax-jet-ad-cuda-no-autotune", "jax-jet-ad-cuda-capture-no-autotune")
++CONTROLS = ("jax-jet-ad-cuda", *UNTUNED)
+@@ -27 +28 @@
+-DEVELOPMENT_SEED = 108379
++DEVELOPMENT_SEED = 108383
+@@ -99,0 +101,15 @@
++        if method in UNTUNED:
++            from functools import partial
++
++            import jax
++
++            original = jax.jit
++
++            def compile_without_autotune(function=None, /, *, compiler_options=None, **kwargs):
++                if function is None:
++                    return partial(compile_without_autotune, compiler_options=compiler_options, **kwargs)
++                options = {**(compiler_options or {}), "xla_gpu_autotune_level": 0}
++                return original(function, compiler_options=options, **kwargs)
++
++            jax.jit = compile_without_autotune
++            sys.argv[slot] = method.removesuffix("-no-autotune")
+@@ -131,2 +146,0 @@
+-    if mode == "diagnostic":
+-        return (("inverse-diffusion", DIAGNOSTIC_SEED),)
+@@ -147,0 +162 @@
++                  "compiler_options": {method: {"xla_gpu_autotune_level": 0} for method in UNTUNED},
+@@ -172,3 +187,2 @@
+-            for method in (*CANDIDATES, TORCH_STOCK, "nexde"):
+-                controls = (control for control in CONTROLS if control != method)
+-                for control in controls:
++            for method in CANDIDATES:
++                for control in CONTROLS:
+@@ -188 +202 @@
+-    parser.add_argument("--panel", choices=("diagnostic", "development"), required=True)
++    parser.add_argument("--panel", choices=("development",), required=True)
