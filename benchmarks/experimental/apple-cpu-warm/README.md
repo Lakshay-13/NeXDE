@@ -1,5 +1,7 @@
 # Apple CPU warm fitting with Accelerate
 
+The installed dev44 wheel now uses the lower native fusion threshold on supported Apple silicon. Its separate three-seed representative replay cleared both fixed-budget CPU timing gates. [Installed dev44 loss, accuracy, timings and memory](../../representative-dev44-cpu.md) · [Confirmation plan](CONFIRMATION.md)
+
 All 49 fresh processes completed exactly 1,500 float64 Adam updates at seed 146131. Every pairing matched the common final loss and the independent field and coefficient accuracy checks. The two compiled JAX implementations use coordinate JVP and analytic jets. The fastest eligible control was selected separately for each clock. [Frozen workloads and controls](PLAN.md) · [Raw timings, losses, errors, and memory](warm.jsonl)
 
 The installed native dev42 route used 38.4% less fresh time and 14.2% more warm time than the fastest eligible compiled control at the paired median. Lowering the threshold for the existing fused native kernels reduced warm time versus installed dev42 by 23.5% on 1D Poisson, 24.1% on inverse diffusion, and 6.7% at the seven-case median. Native final losses were identical on all seven cases. The changed threshold still trailed the fastest warm control on five workloads.

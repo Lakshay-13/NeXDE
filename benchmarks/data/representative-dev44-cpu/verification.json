@@ -1,0 +1,96 @@
+{
+  "nexde": "0.9.4.dev44",
+  "hardware": "Apple M3 Max",
+  "tests": {
+    "apple_full": {
+      "passed": 540,
+      "skipped": 123
+    },
+    "apple_native_focused": {
+      "passed": 12,
+      "skipped": 0
+    }
+  },
+  "installed_examples": {
+    "apple-cpu": {
+      "device": "cpu",
+      "precision": "float64",
+      "updates": 200,
+      "heldout_relative_l2": 0.0011558186051676546
+    },
+    "apple-metal": {
+      "device": "metal",
+      "precision": "float32",
+      "updates": 200,
+      "heldout_relative_l2": 0.001332775903294995
+    },
+    "clean-cpu": {
+      "device": "cpu",
+      "precision": "float64",
+      "updates": 200,
+      "heldout_relative_l2": 0.0011558186051676546
+    },
+    "clean-source-dae": {
+      "device": "cpu",
+      "precision": "float64",
+      "updates": 400,
+      "heldout_relative_l2": 0.00017176238532173185
+    }
+  },
+  "independent_dimensional_example_max_error": {
+    "ode": 0.0,
+    "space_time": 0.0,
+    "mixed_3d": 0.0,
+    "multi_fidelity": 2.220446049250313e-16,
+    "bundle": 0.0
+  },
+  "installed_python_tool": "passed",
+  "clean_wheel_and_source_dependencies": "passed",
+  "wheel_metadata_and_readme_match": true,
+  "migration": {
+    "wheel_sha256": "d6565c7a1cf4e037d0a259ec43c3363088f2bc0622e9df992f3672bf1119dd35",
+    "nexde": "0.9.4.dev44",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  },
+  "workers": {
+    "nexde": "0.9.4.dev44",
+    "device": "cpu",
+    "dtype": "float64",
+    "seeds": [
+      97,
+      101
+    ],
+    "updates": 153,
+    "workers": [
+      1,
+      2
+    ],
+    "serial_and_parallel_final_loss": [
+      [
+        3.767074360002294e-07,
+        8.175138746666034e-08
+      ],
+      [
+        3.767074360002294e-07,
+        8.175138746666034e-08
+      ]
+    ],
+    "prediction_max_delta": 0.0,
+    "heldout_relative_l2": [
+      0.00018910040492000396,
+      7.243514221063864e-05
+    ]
+  },
+  "confirmation_plan_sha256": "355e977e793f9dd36e5f150e3030d632d45609c2d776ea0709278c001aa7e402",
+  "artifact_sha256": {
+    "nexde-0.9.4.dev44-cp313-cp313-macosx_11_0_arm64.whl": "d6565c7a1cf4e037d0a259ec43c3363088f2bc0622e9df992f3672bf1119dd35",
+    "nexde-0.9.4.dev44.tar.gz": "87193397ecce4e7656b1e4e438769392c755b0e9bc3ea389ddd44b1847599319"
+  }
+}

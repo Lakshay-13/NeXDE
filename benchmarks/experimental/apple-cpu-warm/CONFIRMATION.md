@@ -1,0 +1,7 @@
+# Installed Apple CPU fusion confirmation
+
+Measure the existing coordinate and scalar-readout native fusion routines at a lower dispatch threshold of 8,192 elements on Apple silicon with the system Accelerate symbols available. Both use the installed dev43 algorithm and eligibility rules. This preview changes the two native CPU size checks. GPU fusion and the CPU-XLA path keep their measured routes.
+
+Run all 13 representative workloads at seeds 80311, 80317 and 80329 using the installed candidate, NumPy 2.4.6 with Accelerate, and the existing strongest-control roster. Include the same native CPU diagnostics on large PDEs and CPU-XLA as the predeclared primary path on those cases. Start a new process for each measurement with the existing compiler and validation policy. Every run reports exactly 1,500 Adam updates and the common final loss, check errors and memory. The ordinary paired clock criteria and the 39-pair confidence gate apply. [Representative protocol](../../nexde-protocol.md#representative-fixed-budget-and-time-to-target-suite) · [Seven-case development screen](README.md)
+
+The dev42 full CPU replay used NumPy 2.4.6 and missed the warm gate by 0.00275 percentage points. It is a prior reference panel. Cross-run differences describe context between snapshots. The confirmation compares timing within each new matched pair. The clean-wheel tests cover both native low-order kernels, mixed derivatives and counted optimizer replay.

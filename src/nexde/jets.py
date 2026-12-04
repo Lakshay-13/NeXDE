@@ -26,7 +26,9 @@ _CPU_UNIVARIATE_PUSH = getattr(_cpu_jets, "univariate_push", None)
 _CPU_UNIVARIATE_PULL = getattr(_cpu_jets, "univariate_pull", None)
 _CPU_ACTIVATION_STENCIL = getattr(_cpu_jets, "activation_stencil", None)
 _NUMPY_BLAS = getattr(np.__config__, "CONFIG", {}).get("Build Dependencies", {}).get("blas", {})
-_APPLE_GEMM = getattr(_cpu_jets, "apple_gemm", None) if "openblas" in _NUMPY_BLAS.get("name", "").lower() else None
+_APPLE_SYSTEM_GEMM = getattr(_cpu_jets, "apple_gemm", None)
+_APPLE_GEMM = _APPLE_SYSTEM_GEMM if "openblas" in _NUMPY_BLAS.get("name", "").lower() else None
+_CPU_FUSION_MIN_ELEMENTS = 8192 if _APPLE_SYSTEM_GEMM is not None else 65536
 
 
 def cpu_acceleration_available():
@@ -456,7 +458,7 @@ def forward(parameters, stack, plan, xp, *, retain=True, accelerator=None, outpu
             linear, activation = None, _GPUCoordinateActivation(stack, coordinate)
         elif (xp is np and _cpu_jets is not None and _CPU_COORDINATE_PUSH is not None
                 and not last and name == "tanh" and stack.ndim == 2 and not plan.chain and 1 <= plan.first_count <= 2
-                and stack.shape[0] * weight.shape[1] >= 65536 and _cpu_compatible(stack)):
+                and stack.shape[0] * weight.shape[1] >= _CPU_FUSION_MIN_ELEMENTS and _cpu_compatible(stack)):
             linear = None
             stack, activation = _coordinate_hidden(stack, weight, bias, plan)
         else:
@@ -558,7 +560,7 @@ def _scalar_readout_pullback(adjoint, weight, previous, plan, slots):
     _, linear, activation, _ = previous
     if (_cpu_jets is None or _CPU_READOUT_PULL is None or adjoint.shape[-1] != 1
             or not 1 <= plan.first_count <= 2 or plan.chain or not isinstance(activation, tuple)
-            or linear.shape[1]*linear.shape[2] < 65536):
+            or linear.shape[1]*linear.shape[2] < _CPU_FUSION_MIN_ELEMENTS):
         return None
     value, first = activation
     if not all(_cpu_compatible(array) and array.dtype == linear.dtype

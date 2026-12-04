@@ -61,3 +61,45 @@ def test_apple_gemm_preserves_cpu_forward_and_parameter_pullback(monkeypatch):
     assert candidate.fit(23)[-1][0] == reference.iteration == 23
     np.testing.assert_allclose(candidate.model.predict(points), reference.model.predict(points),
                                rtol=2e-11, atol=2e-12)
+
+
+@pytest.mark.parametrize("dtype", ("float32", "float64"))
+def test_apple_fusion_for_small_batches_preserves_mixed_derivatives_and_updates(monkeypatch, dtype):
+    x, y, u = coordinate(0), coordinate(1), field()
+    coords = np.linspace(.025, .975, 513)
+    points = np.column_stack((coords, coords[::-1]))
+    terms = (Term(points, u.d(0, 1) + x - y),)
+    options = {"seed": 91281, "dtype": dtype}
+    assert jets._CPU_FUSION_MIN_ELEMENTS == 8192
+
+    with monkeypatch.context() as stock:
+        stock.setattr(jets, "_CPU_FUSION_MIN_ELEMENTS", 65536)
+        reference = Trainer(MLP((2, 16, 17, 1), **options), terms)
+        initial_loss, initial_gradient = reference.loss_and_gradient()
+        reference.fit(19)
+        expected = reference.model.derivatives(points, ((), (0, 1)))
+
+    called = set()
+    coordinate_push, readout_pull = jets._CPU_COORDINATE_PUSH, jets._CPU_READOUT_PULL
+
+    def push(*args):
+        called.add("coordinate")
+        return coordinate_push(*args)
+
+    def pull(*args):
+        called.add("readout")
+        return readout_pull(*args)
+
+    monkeypatch.setattr(jets, "_CPU_COORDINATE_PUSH", push)
+    monkeypatch.setattr(jets, "_CPU_READOUT_PULL", pull)
+    candidate = Trainer(MLP((2, 16, 17, 1), **options), terms)
+    loss, gradients = candidate.loss_and_gradient()
+    tolerance = 2e-5 if dtype == "float32" else 2e-12
+    assert loss == pytest.approx(initial_loss, rel=tolerance)
+    for gradient, wanted in zip(gradients, initial_gradient):
+        np.testing.assert_allclose(gradient, wanted, rtol=tolerance, atol=tolerance)
+    assert candidate.fit(19)[-1][0] == reference.iteration == 19
+    assert called == {"coordinate", "readout"}
+    actual = candidate.model.derivatives(points, ((), (0, 1)))
+    for order in actual:
+        np.testing.assert_allclose(actual[order], expected[order], rtol=tolerance, atol=tolerance)
