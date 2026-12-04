@@ -1,0 +1,391 @@
+{
+  "distribution": "nexde",
+  "version": "0.9.4.dev47",
+  "runtime_source_commit": "a7aa2ef118148c308e39ca551d055a5501b8b8e9",
+  "artifacts_sha256": {
+    "nexde-0.9.4.dev47-cp311-cp311-macosx_26_0_arm64.whl": "bedaa63becc952f92c0e2a94ea8512c8a862dd9dd683853d23d917419da14067",
+    "nexde-0.9.4.dev47-cp312-cp312-linux_x86_64.whl": "bacc3edafc20fee19f200e5f83031bb618e77bb63dc7a7ae2be35c57176e5e63",
+    "nexde-0.9.4.dev47-cp313-cp313-macosx_11_0_arm64.whl": "096f7fa542a2524cb4d46cacce51f37e242e3b53ebdbcd06656a017ee0a11c4e",
+    "nexde-0.9.4.dev47.tar.gz": "43fd9ae61898cbd14ee96134b5ed9169dee850d6f053aa8d08dbe0168265f8e2"
+  },
+  "twine_strict": "passed on three wheels and source archive",
+  "wheel_identity": "import nexde, the nexde CLI, MIT metadata, packaged native CPU kernels, legacy pinnrun and pinnfit aliases",
+  "apple": {
+    "installed_tests_passed": 555,
+    "installed_tests_skipped": 124,
+    "cpu_public_examples": [
+      "bundle",
+      "mixed_3d",
+      "multi_fidelity",
+      "ode",
+      "space_time"
+    ],
+    "metal_coupled_heat_heldout_relative_l2": {
+      "u": 0.0009904531468795214,
+      "v": 0.005198018131783329
+    },
+    "python_tool_prediction_rows": 2,
+    "cpu_representative": {
+      "observed_updates": 1500,
+      "processes": 171,
+      "scores": {
+        "fixed_total": {
+          "qualified": 39,
+          "planned": 39,
+          "median_ratio": 0.6007265695283865,
+          "upper_ratio": 0.601148004000014,
+          "passes_15_percent": true
+        },
+        "warm": {
+          "qualified": 39,
+          "planned": 39,
+          "median_ratio": 0.8263163171534407,
+          "upper_ratio": 0.8397485098988129,
+          "passes_15_percent": true
+        },
+        "target": {
+          "qualified": 39,
+          "planned": 39,
+          "median_ratio": 0.29875086971457837,
+          "upper_ratio": 0.30140099634375284,
+          "passes_15_percent": true
+        }
+      }
+    },
+    "metal_representative": {
+      "observed_updates": 1500,
+      "processes": 117,
+      "scores": {
+        "fixed_total": {
+          "qualified": 39,
+          "planned": 39,
+          "median_ratio": 0.6623638627584734,
+          "upper_ratio": 0.6690414155615007,
+          "passes_15_percent": true
+        },
+        "warm": {
+          "qualified": 39,
+          "planned": 39,
+          "median_ratio": 0.578768037612804,
+          "upper_ratio": 0.5826989120393075,
+          "passes_15_percent": true
+        },
+        "target": {
+          "qualified": 39,
+          "planned": 39,
+          "median_ratio": 0.7419820036560076,
+          "upper_ratio": 0.803013057418889,
+          "passes_15_percent": true
+        }
+      }
+    },
+    "metal_repeat_verification": {
+      "device": "metal",
+      "seeds": [
+        97,
+        101
+      ],
+      "updates": 200,
+      "workers": [
+        1,
+        2
+      ],
+      "predictions_max_delta": 0.0,
+      "final_loss": [
+        [
+          3.942998591810465e-05,
+          0.00010231148917227983
+        ],
+        [
+          3.942998591810465e-05,
+          0.00010231148917227983
+        ]
+      ],
+      "independent_relative_l2": [
+        [
+          0.0008040182844333517,
+          0.004862383706713999
+        ],
+        [
+          0.001955774285966514,
+          0.007653830174828807
+        ]
+      ]
+    },
+    "installed_mcp_stdio": {
+      "tools": [
+        "capabilities",
+        "device_info",
+        "example_problem",
+        "fit_and_predict",
+        "fit_grid_and_predict",
+        "fit_mesh_and_predict",
+        "problem_schema",
+        "sample_and_predict",
+        "validate_problem"
+      ],
+      "predictions": [
+        [
+          0.5
+        ],
+        [
+          1.5
+        ]
+      ]
+    },
+    "ray_optional_tests": {
+      "ray_version": "2.60.1",
+      "passed": 2,
+      "deselected": 19
+    },
+    "cpu_repeat_verification": {
+      "device": "cpu",
+      "seeds": [
+        97,
+        101
+      ],
+      "updates": 200,
+      "workers": [
+        1,
+        2
+      ],
+      "predictions_max_delta": 0.0,
+      "final_loss": [
+        [
+          3.985246335589552e-05,
+          0.00010153294086821068
+        ],
+        [
+          3.985246335589552e-05,
+          0.00010153294086821068
+        ]
+      ],
+      "independent_relative_l2": [
+        [
+          0.0007905269603882385,
+          0.004929788317156725
+        ],
+        [
+          0.0019323567346166098,
+          0.00796972421303393
+        ]
+      ]
+    }
+  },
+  "linux": {
+    "first_full_suite_exit": 124,
+    "focused_cuda_and_cpu_xla_tests_passed": 3,
+    "focused_subset_deselected": 5,
+    "cpu_public_examples": [
+      "bundle",
+      "mixed_3d",
+      "multi_fidelity",
+      "ode",
+      "space_time"
+    ],
+    "live_device_routes": [
+      "cuda-xla",
+      "cuda-mlx",
+      "cuda"
+    ],
+    "cuda_xla_coupled_heat_heldout_relative_l2": {
+      "u": 0.001376359923252245,
+      "v": 0.005347228193318067
+    },
+    "cuda_xla_representative": {
+      "processes": 351,
+      "observed_updates_each": 1500,
+      "qualified_pairs": 39,
+      "frozen_routing_and_dependencies": true,
+      "scores": {
+        "fixed_total": {
+          "qualified": 39,
+          "planned": 39,
+          "median_ratio": 0.8130749951171246,
+          "upper_ratio": 0.8193334004063856,
+          "passes_15_percent": true
+        },
+        "warm": {
+          "qualified": 39,
+          "planned": 39,
+          "median_ratio": 0.822154010642331,
+          "upper_ratio": 0.8373927601111399,
+          "passes_15_percent": true
+        },
+        "target": {
+          "qualified": 39,
+          "planned": 39,
+          "median_ratio": 0.8234127899117566,
+          "upper_ratio": 0.8263062940041302,
+          "passes_15_percent": true
+        }
+      }
+    },
+    "installed_full_suite_retry": {
+      "passed": 586,
+      "skipped": 93,
+      "warnings": 14,
+      "runtime_s": 1012.97,
+      "exit_code": 0
+    },
+    "cpu_repeat_verification": {
+      "device": "cpu",
+      "seeds": [
+        97,
+        101
+      ],
+      "updates": 200,
+      "workers": [
+        1,
+        2
+      ],
+      "predictions_max_delta": 0.0,
+      "final_loss": [
+        [
+          4.0213880218648724e-05,
+          9.496754753228976e-05
+        ],
+        [
+          4.0213880218648724e-05,
+          9.496754753228976e-05
+        ]
+      ],
+      "independent_relative_l2": [
+        [
+          0.0007643146171679778,
+          0.004698992221595825
+        ],
+        [
+          0.0020562156287425243,
+          0.006536389040030725
+        ]
+      ]
+    },
+    "cuda_xla_repeat_verification": {
+      "device": "cuda-xla",
+      "seeds": [
+        97,
+        101
+      ],
+      "updates": 200,
+      "workers": [
+        1,
+        2
+      ],
+      "predictions_max_delta": 0.0,
+      "final_loss": [
+        [
+          3.6197125155013055e-05,
+          8.089745824690908e-05
+        ],
+        [
+          3.6197125155013055e-05,
+          8.089745824690908e-05
+        ]
+      ],
+      "independent_relative_l2": [
+        [
+          0.0007343691497889482,
+          0.005032825194800023
+        ],
+        [
+          0.0016109908643713066,
+          0.005352597103986574
+        ]
+      ]
+    }
+  },
+  "fixed_budget_large_pde_cuda": {
+    "fastest_jax_per_clock": {
+      "total_ratio": 0.695641358899467,
+      "warm_ratio": 0.7342162168884971,
+      "target_ratio": 0.7234684529736202
+    },
+    "versus_dev46": {
+      "total_ratio": 0.991301800249144,
+      "warm_ratio": 0.800029415864113,
+      "target_ratio": 1.0126182607206533
+    },
+    "max_abs_relative_final_loss_difference": 0.021033100048834852,
+    "cases": {
+      "poisson2d-4096": {
+        "external_medians": {
+          "total_ratio": 0.696971953056307,
+          "warm_ratio": 0.776580225547384,
+          "target_ratio": 0.7135085589759417
+        },
+        "dev46_medians": {
+          "total_ratio": 0.9915241362822502,
+          "warm_ratio": 0.8383553698179281,
+          "target_ratio": 1.0034729248107441
+        },
+        "max_abs_relative_final_loss_difference": 0.021033100048834852
+      },
+      "poisson2d-8192": {
+        "external_medians": {
+          "total_ratio": 0.6672202854129509,
+          "warm_ratio": 0.6539612515908868,
+          "target_ratio": 0.7070564481718168
+        },
+        "dev46_medians": {
+          "total_ratio": 0.9754740122116845,
+          "warm_ratio": 0.7910410488294234,
+          "target_ratio": 1.0032975216809052
+        },
+        "max_abs_relative_final_loss_difference": 0.01810667707879765
+      },
+      "heat1d-4096": {
+        "external_medians": {
+          "total_ratio": 0.7656624088877653,
+          "warm_ratio": 0.7664334754425972,
+          "target_ratio": 0.7972747504460966
+        },
+        "dev46_medians": {
+          "total_ratio": 1.0065129977524554,
+          "warm_ratio": 0.8228673979952161,
+          "target_ratio": 1.0203732752381984
+        },
+        "max_abs_relative_final_loss_difference": 0.004741272356275861
+      },
+      "heat1d-8192": {
+        "external_medians": {
+          "total_ratio": 0.6688430176276202,
+          "warm_ratio": 0.7113210876768699,
+          "target_ratio": 0.704176067832707
+        },
+        "dev46_medians": {
+          "total_ratio": 0.991079464216038,
+          "warm_ratio": 0.7587467293186727,
+          "target_ratio": 1.0157011469603139
+        },
+        "max_abs_relative_final_loss_difference": 0.012702330184011457
+      }
+    },
+    "qualified_pairs": 48,
+    "observed_updates_each": 1500
+  },
+  "published_cpu_direct": {
+    "qualified": 42,
+    "planned": 42,
+    "fresh_wins": 42,
+    "warm_wins": 42,
+    "max_abs_loss_difference_percent": 0.19770088065154123
+  },
+  "migration": {
+    "wheel_sha256": "096f7fa542a2524cb4d46cacce51f37e242e3b53ebdbcd06656a017ee0a11c4e",
+    "nexde": "0.9.4.dev47",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  },
+  "public_pypi_install": {
+    "distribution": "nexde",
+    "import": "nexde",
+    "installed_version": "0.9.3"
+  }
+}

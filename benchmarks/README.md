@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The installed dev47 wheel passed the representative fresh, warm and time-to-target gates on Apple CPU, Apple Metal, and NVIDIA CUDA XLA. Every device qualified all 39 same-seed pairs at exactly 1,500 observed updates. The direct CPU replay measured both final losses and both fixed-budget clocks against seven released libraries in 42 pairs. [Apple results](representative-dev47-apple.md) · [CUDA results](representative-dev47-cuda-xla.md) · [Released-library results](published-cpu-dev47-three-seed.md)
+
 The installed dev46 Metal wheel qualified all 39 same-seed pairs at 1,500 updates. Against the fastest eligible independent controls, it used 31.3% less fresh time, 37.6% less warm time, and 20.9% less time to target. All three confidence gates passed. [Installed Metal runtimes, losses and per-workload misses](representative-dev46-metal.md)
 
 The dev45 CUDA XLA wheel passed serial and two-worker Python and CLI checks with default on-demand GPU memory allocation on the RTX PRO 5000 Blackwell. Serial and two-worker Python fits returned identical final losses and predictions at 153 updates per seed. The dev44 Linux wheel also passed 573 tests with the JAX allocator configured for sharing. [Default allocator verification](data/nexde-094dev45-cuda-repeats.json) · [Dev44 Linux build and device checks](data/nexde-094dev44-linux.json)

@@ -14,6 +14,8 @@ Dev47 activated the narrow affine reductions on all 12 Poisson and heat seed pai
 
 Compiled JAX used less warm time on the beam and condition bundle. The oscillator, inverse diffusion, inverse field, and index-one DAE have slower fresh workload medians. The three compiled MLX autodiff beam controls completed in 307.8–308.2 seconds each with the extended timeout. Earlier timeout records and their recovery remain available. [Earlier CUDA comparison](representative-dev43-cuda-xla.md) · [Previous beam recovery](experimental/cuda-beam-control/README.md)
 
+The wheel passed 586 installed tests on Linux and 555 on Apple silicon. For the public coupled heat solver, one and two workers returned identical losses and predictions at seeds 97 and 101 on Linux CPU, CUDA XLA, Apple CPU and Metal. All of those 200-update fits passed independent field checks. The receipt includes the wheel hashes, local MCP run, and exact legacy checkpoint migration. [Installed-wheel verification](data/representative-dev47-cuda-xla/verification.json)
+
 ## Reproduce
 
 Use the exact wheel hashes and dependency versions in the metadata. Select one NVIDIA GPU by UUID and set `CUDA_HOME` to the CUDA installation.

@@ -48,7 +48,7 @@ The composable Python API exposes equations, condition objects, observations, re
 
 ## Workflows verified against independent solutions
 
-The named representative cases have per-seed timing, loss, error and memory records in float64 on Apple CPU and CPU-XLA, and in float32 on Apple Metal and NVIDIA CUDA. The dev33 replay counts completed updates on CUDA MLX and compiled PyTorch, plus compiled controls including PINNx. It records one paired CUDA inverse coefficient miss. The staged refinement has a separate time-to-target result. [Counted dev33 representative replay](../benchmarks/representative-dev33-counted.md) · [Earlier staged replay](../benchmarks/representative-dev12.md)
+The installed dev47 representative cases report per-seed time, loss, error and memory in float64 on Apple CPU and CPU-XLA and in float32 on Apple Metal and NVIDIA CUDA XLA. All 39 pairs on each device passed the final-loss and independent accuracy checks at 1,500 observed updates. The earlier CUDA MLX and compiled PyTorch panel also records a paired inverse coefficient miss. [Dev47 Apple timing and verification](../benchmarks/representative-dev47-apple.md) · [Dev47 CUDA timing and verification](../benchmarks/representative-dev47-cuda-xla.md) · [Counted dev33 CUDA routes](../benchmarks/representative-dev33-counted.md)
 
 | Workflow | Relevant comparator | Runnable verification and expected result | Matched timing or test coverage |
 |---|---|---|---|
