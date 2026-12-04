@@ -1,0 +1,6 @@
+poisson1d uses the existing route
+poisson2d-4096 21844 27300 2.1e-07
+poisson2d-8192 43688 54600 1.93e-07
+heat1d-4096 17407 20476 2.63e-07
+heat1d-8192 34814 40952 2.07e-07
+inverse-diffusion uses the existing route
