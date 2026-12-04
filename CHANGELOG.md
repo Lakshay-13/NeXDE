@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev40
+
+- Compile JAX value prediction through hard initial and boundary conditions using the same fused network path as unconstrained models.
+
 ## 0.9.4.dev39
 
 - Select the fixed-bound CUDA XLA Adam loop for smaller jet batches. Larger batches use the established dynamic loop.

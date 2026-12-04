@@ -1,0 +1,43 @@
+{
+  "nexde": "0.9.4.dev40",
+  "apple": "Apple M3 Max",
+  "nvidia": "NVIDIA RTX PRO 5000 Blackwell",
+  "installed_test_suites": {
+    "apple": {
+      "passed": 528,
+      "skipped": 122,
+      "wall_s": 250.17
+    },
+    "linux_cuda_xla_focused": {
+      "passed": 5,
+      "skipped": 0,
+      "wall_s": 7.32
+    }
+  },
+  "installed_examples": {
+    "metal-coupled-heat": {
+      "device": "metal",
+      "dtype": "float32",
+      "updates": 200,
+      "heldout_relative_l2": 0.001332775903294995
+    },
+    "cpu-xla-dae": {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "updates": 400,
+      "heldout_relative_l2": 0.00013882257970945663
+    },
+    "python-tool": {
+      "device": "cpu",
+      "dtype": "float64",
+      "updates": 350,
+      "heldout_relative_l2": 1.1476072015401479e-08
+    }
+  },
+  "strict_distribution_metadata": "passed",
+  "distributions_sha256": {
+    "nexde-0.9.4.dev40-cp312-cp312-linux_x86_64.whl": "6f14a654cf5d0734f09e1c69c77189c40cf9312a64619c888d284d0c319bbc02",
+    "nexde-0.9.4.dev40-cp313-cp313-macosx_11_0_arm64.whl": "50a4e33617f6f1e5907adcd18b72d11694d2c0cf61a2f44a9221c824c43b9653",
+    "nexde-0.9.4.dev40.tar.gz": "440179cc1c977d2f5373404c1f8c8d97c4448017516bb166c91f4b795533c900"
+  }
+}

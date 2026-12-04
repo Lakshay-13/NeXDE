@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev40 CUDA trace uses one compiled prediction program for the constrained beam and Caputo fits. The counted compiler pilot compares it with a JAX control that also compiles validation. [Phase timings, compiler comparisons, and final losses](experimental/cuda-xla-startup/README.md)
+
 The guarded dev39 CUDA XLA wheel completed 1,500 observed updates on eight same-seed workloads. It used 23.6% less median warm time and 85.5% more time through final validation than the fastest tested JAX controls. Every selected pair met the loss and held-out accuracy checks. [Per-case times, losses, and traces](experimental/cuda-xla-affine/README.md)
 
 The dev37 preview verifies automatic index reduction on 17 installed Apple and Linux configurations. Its unit-circle replay times the same seven residuals and 1,500 updates with independently written constraints in the control implementations. [Installed coverage and timing](dae-index-reduction/README.md)

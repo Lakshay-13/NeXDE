@@ -204,6 +204,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev40 preview** batches JAX value prediction through hard initial and boundary conditions in the compiled network. [CUDA setup and equal-update results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-startup/README.md)
 - **0.9.4.dev39 preview** uses fixed-bound CUDA XLA Adam blocks on smaller jet batches and the dynamic loop on larger batches. [Equal-update CUDA measurements](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-affine/README.md)
 - **0.9.4.dev38 preview** statically bounds full CUDA XLA Adam blocks and shares the coordinate weight and bias reduction for eligible first-order fits. [Equal-update CUDA measurements](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-affine/README.md)
 - **0.9.4.dev37 preview** derives hidden constraints and consistent initial values for semi-explicit DAEs from Python or JSON. The index-three example uses the same fit, checkpoint, CLI, and MCP interfaces as the ODE and PDE examples. [DAE example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/index_reduced_dae.py) · [Installed device checks](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/dae-index-reduction/README.md)

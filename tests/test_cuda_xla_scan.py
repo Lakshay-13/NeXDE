@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from nexde import MLP, Term, Trainer, coefficient, coordinate, device_info, field
+from nexde import HardConstraint, MLP, Term, Trainer, coefficient, coordinate, device_info, field
 
 
 @pytest.mark.parametrize("derivative", ((0,), (0, 0)))
@@ -53,3 +53,26 @@ def test_large_cuda_xla_jet_batches_keep_the_dynamic_schedule():
     assert trainer._full_training_block is None
     assert trainer.fit(51)[-1][0] == trainer.iteration == 51
     assert np.isfinite(model.predict([[.17], [.52], [.79]])).all()
+
+
+@pytest.mark.parametrize(("device", "dtype", "tolerance"), (
+    ("cpu-xla", "float64", 1e-12),
+    ("cuda-xla", "float32", 2e-6),
+))
+def test_xla_value_prediction_matches_hard_constraints_and_mixed_derivatives(device, dtype, tolerance):
+    if not device_info(device, dtype=dtype)["available"]:
+        pytest.skip(f"{device} is unavailable")
+    x, t = coordinate(0), coordinate(1)
+    conditions = (HardConstraint(0, 1 + t, x * (1 - x)), HardConstraint(2, -.5, t))
+    model = MLP((2, 12, 3), device=device, dtype=dtype, seed=206, hard_constraints=conditions)
+    points = np.array([[0., .25], [1., .75], [.35, 0.], [.39, .64], [.75, .4]])
+    reference = MLP((2, 12, 3), device="cpu", dtype=dtype, parameters=model.host_parameters())
+    expected = reference.predict(points)
+    expected[:, 0] = 1 + points[:, 1] + points[:, 0] * (1 - points[:, 0]) * expected[:, 0]
+    expected[:, 2] = -.5 + points[:, 1] * expected[:, 2]
+    values = model.predict(points)
+    np.testing.assert_allclose(values, expected, atol=tolerance, rtol=tolerance)
+    derivatives = model.derivatives(points, ((), (0,), (0, 1)))
+    np.testing.assert_allclose(values, derivatives[()], atol=tolerance, rtol=tolerance)
+    np.testing.assert_array_equal(values[:2, 0], [1.25, 1.75])
+    assert values[2, 2] == -.5

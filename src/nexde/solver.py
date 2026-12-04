@@ -139,10 +139,12 @@ class _FieldModel:
         with self.backend.scope():
             points = _point_array(points, self.backend, self.input_dimensions)
             if (requested and len(plan.keys) == 1 and self.backend.kind == "jax"
-                    and type(self) is MLP and self.feature_map is None and not self.hard_constraints):
+                    and type(self) is MLP and self.feature_map is None):
+                transform = self._output_transform(points, plan)
+                constraints = () if transform is None else transform.value_coefficients(self.output_dimensions)
                 evaluate = _jax_value_prediction(self.backend.jax, self.backend.xp, self.activations,
                                                  self.adaptive_activation)
-                return {(): self.backend.host(evaluate(self.parameters, points))}
+                return {(): self.backend.host(evaluate(self.parameters, points, constraints))}
             stack = self._inputs(points, plan)
             values = self._predict_jets(self.parameters, stack, plan)
             transform = self._output_transform(points, plan)

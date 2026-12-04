@@ -1,0 +1,579 @@
+{
+  "version": "0.9.4.dev39",
+  "seed": 113089,
+  "wheel_sha256": "2958a1de7cfda20ef567bfc71392bd73b5a4c8cfea98bae66f71ffc3d2ca2ef8",
+  "device": "NVIDIA RTX PRO 5000 Blackwell",
+  "driver": "580.95.05",
+  "jax": "0.10.2",
+  "profile_archive_sha256": "d403840dcc9bd16d03c3198ddfa32e3de9f761701cdc87cfa18390a94c6279ec",
+  "phase_driver_sha256": "d3303289d9ccb30630d968b7f0563e52ef257380e957a92d56e1c51b016edba2",
+  "trace_notes": "JAX imports before the model for the vendor GEMM policy and inside the model for default.",
+  "traces": [
+    {
+      "trace": "caputo-default",
+      "log_sha256": "78a692c767b6c5bb7d7bb21aa8f37bab466937effce08d38d5d14685ce199658",
+      "phases": {
+        "model": {
+          "elapsed_s": 0.8738464452326298,
+          "compilations": 0,
+          "compile_s": 0.0,
+          "slowest_programs": []
+        },
+        "trainer": {
+          "elapsed_s": 0.3393809497356415,
+          "compilations": 14,
+          "compile_s": 0.25723528900000003,
+          "slowest_programs": [
+            {
+              "program": "dynamic_slice",
+              "compile_s": 0.034279108
+            },
+            {
+              "program": "_power",
+              "compile_s": 0.028935671
+            },
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.025478363
+            }
+          ]
+        },
+        "inspection": {
+          "elapsed_s": 2.7020685402676463,
+          "compilations": 1,
+          "compile_s": 2.665398836,
+          "slowest_programs": [
+            {
+              "program": "_loss_and_gradient",
+              "compile_s": 2.665398836
+            }
+          ]
+        },
+        "first_fit": {
+          "elapsed_s": 0.42023300752043724,
+          "compilations": 2,
+          "compile_s": 0.361558438,
+          "slowest_programs": [
+            {
+              "program": "full_block",
+              "compile_s": 0.356304169
+            },
+            {
+              "program": "convert_element_type",
+              "compile_s": 0.005254269
+            }
+          ]
+        },
+        "first_validation": {
+          "elapsed_s": 1.2347090002149343,
+          "compilations": 23,
+          "compile_s": 1.097679377,
+          "slowest_programs": [
+            {
+              "program": "matmul",
+              "compile_s": 0.665607691
+            },
+            {
+              "program": "matmul",
+              "compile_s": 0.078186989
+            },
+            {
+              "program": "matmul",
+              "compile_s": 0.033397675
+            }
+          ]
+        }
+      },
+      "measured_updates": 1500
+    },
+    {
+      "trace": "caputo-no-triton",
+      "log_sha256": "e90c6f631d609d3b404f60069508c3d9b68abd5da165279ea50316660910e3ac",
+      "phases": {
+        "model": {
+          "elapsed_s": 0.26725310645997524,
+          "compilations": 0,
+          "compile_s": 0.0,
+          "slowest_programs": []
+        },
+        "trainer": {
+          "elapsed_s": 0.3282431671395898,
+          "compilations": 14,
+          "compile_s": 0.24438142699999998,
+          "slowest_programs": [
+            {
+              "program": "dynamic_slice",
+              "compile_s": 0.0362041
+            },
+            {
+              "program": "_power",
+              "compile_s": 0.02960515
+            },
+            {
+              "program": "multiply",
+              "compile_s": 0.024209976
+            }
+          ]
+        },
+        "inspection": {
+          "elapsed_s": 0.32297532446682453,
+          "compilations": 1,
+          "compile_s": 0.283751965,
+          "slowest_programs": [
+            {
+              "program": "_loss_and_gradient",
+              "compile_s": 0.283751965
+            }
+          ]
+        },
+        "first_fit": {
+          "elapsed_s": 0.2995569324120879,
+          "compilations": 2,
+          "compile_s": 0.24079752000000001,
+          "slowest_programs": [
+            {
+              "program": "full_block",
+              "compile_s": 0.235571146
+            },
+            {
+              "program": "convert_element_type",
+              "compile_s": 0.005226374
+            }
+          ]
+        },
+        "first_validation": {
+          "elapsed_s": 1.3015874242410064,
+          "compilations": 23,
+          "compile_s": 1.16204262,
+          "slowest_programs": [
+            {
+              "program": "matmul",
+              "compile_s": 0.72642684
+            },
+            {
+              "program": "matmul",
+              "compile_s": 0.075104713
+            },
+            {
+              "program": "add",
+              "compile_s": 0.052377224
+            }
+          ]
+        }
+      },
+      "measured_updates": 1500
+    },
+    {
+      "trace": "clamped-beam-default",
+      "log_sha256": "05b1133e7c59f48d9ce6e198ec71a50d283177a8ad27ffc3321a6806a4e4833e",
+      "phases": {
+        "model": {
+          "elapsed_s": 0.8798720967024565,
+          "compilations": 0,
+          "compile_s": 0.0,
+          "slowest_programs": []
+        },
+        "trainer": {
+          "elapsed_s": 0.17634349409490824,
+          "compilations": 6,
+          "compile_s": 0.113562107,
+          "slowest_programs": [
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.036335707
+            },
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.021604061
+            },
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.02147603
+            }
+          ]
+        },
+        "inspection": {
+          "elapsed_s": 3.236359318718314,
+          "compilations": 1,
+          "compile_s": 3.167339087,
+          "slowest_programs": [
+            {
+              "program": "_loss_and_gradient",
+              "compile_s": 3.167339087
+            }
+          ]
+        },
+        "first_fit": {
+          "elapsed_s": 0.6551690772175789,
+          "compilations": 2,
+          "compile_s": 0.5455384259999999,
+          "slowest_programs": [
+            {
+              "program": "full_block",
+              "compile_s": 0.540236235
+            },
+            {
+              "program": "convert_element_type",
+              "compile_s": 0.005302191
+            }
+          ]
+        },
+        "first_validation": {
+          "elapsed_s": 1.2872326159849763,
+          "compilations": 23,
+          "compile_s": 1.179892061,
+          "slowest_programs": [
+            {
+              "program": "matmul",
+              "compile_s": 0.764610529
+            },
+            {
+              "program": "matmul",
+              "compile_s": 0.072366714
+            },
+            {
+              "program": "add",
+              "compile_s": 0.02993083
+            }
+          ]
+        }
+      },
+      "measured_updates": 1500
+    },
+    {
+      "trace": "clamped-beam-no-triton",
+      "log_sha256": "4c15ce77154e42ace3f5a9b1ee1c21a93c65d3b70edce217fc7b485566288452",
+      "phases": {
+        "model": {
+          "elapsed_s": 0.27476456109434366,
+          "compilations": 0,
+          "compile_s": 0.0,
+          "slowest_programs": []
+        },
+        "trainer": {
+          "elapsed_s": 0.17622640542685986,
+          "compilations": 6,
+          "compile_s": 0.11258769,
+          "slowest_programs": [
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.028736115
+            },
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.028365612
+            },
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.0219841
+            }
+          ]
+        },
+        "inspection": {
+          "elapsed_s": 0.5639547482132912,
+          "compilations": 1,
+          "compile_s": 0.506546259,
+          "slowest_programs": [
+            {
+              "program": "_loss_and_gradient",
+              "compile_s": 0.506546259
+            }
+          ]
+        },
+        "first_fit": {
+          "elapsed_s": 0.6037698350846767,
+          "compilations": 2,
+          "compile_s": 0.501083851,
+          "slowest_programs": [
+            {
+              "program": "full_block",
+              "compile_s": 0.493582964
+            },
+            {
+              "program": "convert_element_type",
+              "compile_s": 0.007500887
+            }
+          ]
+        },
+        "first_validation": {
+          "elapsed_s": 1.2576524885371327,
+          "compilations": 23,
+          "compile_s": 1.1484286789999998,
+          "slowest_programs": [
+            {
+              "program": "matmul",
+              "compile_s": 0.734199286
+            },
+            {
+              "program": "matmul",
+              "compile_s": 0.080393314
+            },
+            {
+              "program": "matmul",
+              "compile_s": 0.031514883
+            }
+          ]
+        }
+      },
+      "measured_updates": 1500
+    },
+    {
+      "trace": "heat1d-4096-default",
+      "log_sha256": "5356097a14b183f1ade60dc3a3a9ad5db9003b7aa529feb8d6a5beb3c1e8014d",
+      "phases": {
+        "model": {
+          "elapsed_s": 0.9113169936463237,
+          "compilations": 0,
+          "compile_s": 0.0,
+          "slowest_programs": []
+        },
+        "trainer": {
+          "elapsed_s": 0.20245451387017965,
+          "compilations": 8,
+          "compile_s": 0.148318291,
+          "slowest_programs": [
+            {
+              "program": "concatenate",
+              "compile_s": 0.041979074
+            },
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.026094437
+            },
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.022936106
+            }
+          ]
+        },
+        "inspection": {
+          "elapsed_s": 4.627032415010035,
+          "compilations": 1,
+          "compile_s": 4.558718204,
+          "slowest_programs": [
+            {
+              "program": "block",
+              "compile_s": 4.558718204
+            }
+          ]
+        },
+        "first_fit": {
+          "elapsed_s": 0.0072732120752334595,
+          "compilations": 0,
+          "compile_s": 0.0,
+          "slowest_programs": []
+        },
+        "first_validation": {
+          "elapsed_s": 0.9970811372622848,
+          "compilations": 1,
+          "compile_s": 0.985605001,
+          "slowest_programs": [
+            {
+              "program": "evaluate",
+              "compile_s": 0.985605001
+            }
+          ]
+        }
+      },
+      "measured_updates": 1500
+    },
+    {
+      "trace": "heat1d-4096-no-triton",
+      "log_sha256": "e07eea2b0577f257194e1772efb89b064c6a52121caf67794d5e52335decd213",
+      "phases": {
+        "model": {
+          "elapsed_s": 0.26601160503923893,
+          "compilations": 0,
+          "compile_s": 0.0,
+          "slowest_programs": []
+        },
+        "trainer": {
+          "elapsed_s": 0.21010048128664494,
+          "compilations": 8,
+          "compile_s": 0.15198683799999999,
+          "slowest_programs": [
+            {
+              "program": "concatenate",
+              "compile_s": 0.041630268
+            },
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.024701595
+            },
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.024116755
+            }
+          ]
+        },
+        "inspection": {
+          "elapsed_s": 0.5453966036438942,
+          "compilations": 1,
+          "compile_s": 0.472779751,
+          "slowest_programs": [
+            {
+              "program": "block",
+              "compile_s": 0.472779751
+            }
+          ]
+        },
+        "first_fit": {
+          "elapsed_s": 0.005544445477426052,
+          "compilations": 0,
+          "compile_s": 0.0,
+          "slowest_programs": []
+        },
+        "first_validation": {
+          "elapsed_s": 0.1146472916007042,
+          "compilations": 1,
+          "compile_s": 0.103771925,
+          "slowest_programs": [
+            {
+              "program": "evaluate",
+              "compile_s": 0.103771925
+            }
+          ]
+        }
+      },
+      "measured_updates": 1500
+    },
+    {
+      "trace": "poisson1d-default",
+      "log_sha256": "89b9c2a6bbdd6619653a815f7ada94bcfae1bf01baf693e818de4d7517c3e26f",
+      "phases": {
+        "model": {
+          "elapsed_s": 0.8822492277249694,
+          "compilations": 0,
+          "compile_s": 0.0,
+          "slowest_programs": []
+        },
+        "trainer": {
+          "elapsed_s": 0.21155108138918877,
+          "compilations": 7,
+          "compile_s": 0.152050256,
+          "slowest_programs": [
+            {
+              "program": "concatenate",
+              "compile_s": 0.040979385
+            },
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.025292635
+            },
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.024968624
+            }
+          ]
+        },
+        "inspection": {
+          "elapsed_s": 3.007728190161288,
+          "compilations": 1,
+          "compile_s": 2.958565474,
+          "slowest_programs": [
+            {
+              "program": "_loss_and_gradient",
+              "compile_s": 2.958565474
+            }
+          ]
+        },
+        "first_fit": {
+          "elapsed_s": 0.4404336800798774,
+          "compilations": 2,
+          "compile_s": 0.375665187,
+          "slowest_programs": [
+            {
+              "program": "full_block",
+              "compile_s": 0.37024188
+            },
+            {
+              "program": "convert_element_type",
+              "compile_s": 0.005423307
+            }
+          ]
+        },
+        "first_validation": {
+          "elapsed_s": 1.0367681765928864,
+          "compilations": 1,
+          "compile_s": 1.025960207,
+          "slowest_programs": [
+            {
+              "program": "evaluate",
+              "compile_s": 1.025960207
+            }
+          ]
+        }
+      },
+      "measured_updates": 1500
+    },
+    {
+      "trace": "poisson1d-no-triton",
+      "log_sha256": "ff5ee981f3efee3c6dc23d99d7a19e9c4a9317c1fccf4df593b0c1843ab266a2",
+      "phases": {
+        "model": {
+          "elapsed_s": 0.34244503173977137,
+          "compilations": 0,
+          "compile_s": 0.0,
+          "slowest_programs": []
+        },
+        "trainer": {
+          "elapsed_s": 0.1766292406246066,
+          "compilations": 7,
+          "compile_s": 0.12794208699999998,
+          "slowest_programs": [
+            {
+              "program": "concatenate",
+              "compile_s": 0.036004305
+            },
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.024175406
+            },
+            {
+              "program": "broadcast_in_dim",
+              "compile_s": 0.019566298
+            }
+          ]
+        },
+        "inspection": {
+          "elapsed_s": 0.3756252992898226,
+          "compilations": 1,
+          "compile_s": 0.329796553,
+          "slowest_programs": [
+            {
+              "program": "_loss_and_gradient",
+              "compile_s": 0.329796553
+            }
+          ]
+        },
+        "first_fit": {
+          "elapsed_s": 0.3086810205131769,
+          "compilations": 2,
+          "compile_s": 0.237829447,
+          "slowest_programs": [
+            {
+              "program": "full_block",
+              "compile_s": 0.232242823
+            },
+            {
+              "program": "convert_element_type",
+              "compile_s": 0.005586624
+            }
+          ]
+        },
+        "first_validation": {
+          "elapsed_s": 0.09926379844546318,
+          "compilations": 1,
+          "compile_s": 0.08686018,
+          "slowest_programs": [
+            {
+              "program": "evaluate",
+              "compile_s": 0.08686018
+            }
+          ]
+        }
+      },
+      "measured_updates": 1500
+    }
+  ]
+}
