@@ -2,6 +2,8 @@
 
 The equal-update score checks actual completed updates and final common loss for each seed. In the 1,500-update representative replay, all 39 pairs qualified on each device. CPU, Metal, and CUDA used 35.6%, 34.1%, and 24.3% less fresh time against the fastest eligible controls. CUDA still took 2.74 times the warm fit time. [Equal-update results and loss qualification](equal-updates.md)
 
+The dev29 moving-domain replay counted 40 L-BFGS iterations per fixed-work run. Adaptive quadrature resolved the narrow forcing missed by the compact rule. A finer fixed rule used less fresh time on all three Apple routes. [Timing, final loss, independent error, and verification](moving-quadrature/README.md)
+
 The installed dev28 CPU affine replay completed 120 trials at 1,500 Adam updates. Native CPU used 4.2% less median warm time than dev27 across 24 pairs. CPU-XLA used 28.0% less warm time than the fastest tested JAX control on 8,192-point Poisson. Native CPU used 2.3% more warm time than dev27 on that case. [Per-case timing, loss, and memory](cpu-affine-mse/README.md)
 
 The dev27 adaptive readout comparison completed 216 runs across four workflows. Fixed rules were faster at four equal updates on both CPU and Metal. Adaptive readout used fewer nodes on the localized cases and reached the Metal elliptic Poisson target earlier than adaptive L-BFGS. [Timings, losses, and independent errors](adaptive-readout/README.md)
@@ -21,6 +23,8 @@ The installed dev23 diagonal NUTS replay matched the exact posterior on all six 
 The dev22 public eager CUDA path passed all 28 paired final and target accuracy checks. It used 70.3% less median cold-cache time to target than the dev21 graph route and 17.2% less warm fit time than the previous eager route. [Seven workloads, inverse readout pilot, losses, and memory](experimental/cuda-affine-mse/eager-dev22.md)
 
 The expanded dev22 CUDA replay completed 471 scheduled processes with six control timeouts. CUDA XLA completed all 39 equal-update pairs and used 35.7% more warm time than the fastest tested controls. Eager MLX used less fresh time on its matched-budget group and took longer in warm fitting. [Full cold-cache replay and loss records](experimental/cuda-affine-mse/eager-dev22-frozen.md)
+
+The dev22 CUDA inverse replay ran both inverse problems at 1,500 Adam iterations for three seeds each. Eager MLX used 34.0% less fresh time than compiled JAX jet AD and took 22.32 times its warm fit time. Its final common loss was within 0.34% for each seed. [All competing times and losses](experimental/cuda-affine-mse/eager-dev22-inverse-adam.md)
 
 The dev21 cold-cache CUDA replay ran 50 fresh processes against released and compiled controls. The eager experiment reached the same held-out target sooner on three of four development cases. Inverse diffusion and the warm fits remained slower than compiled JAX. [All timings, losses, and memory](experimental/cuda-affine-mse/strict-cold-dev21.md)
 

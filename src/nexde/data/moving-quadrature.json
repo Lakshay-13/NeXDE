@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "coordinates": {"t": [0, 1], "x": [0, 1.75]},
+  "geometry": {
+    "type": "moving",
+    "time": "t",
+    "reference": {"type": "box", "bounds": [[0, 1]]},
+    "matrix": [["1+.5*t"]],
+    "offset": [".2*t"]
+  },
+  "equations": "D(u,t) - D(u,x,x) - (1.8 + .9*x - .28*t)",
+  "hard_constraints": {"u": {"factor": "(x-.2*t)*(1+.7*t-x)"}},
+  "reference": "(x-.2*t)*(1+.7*t-x)",
+  "train_generator": {"type": "gauss_legendre", "shape": [8, 7]},
+  "validation_generator": {"type": "gauss_legendre", "shape": [12, 11]},
+  "conditions": [
+    {
+      "name": "initial",
+      "at": {"t": 0},
+      "residual": "u-x*(1-x)",
+      "points": 9,
+      "validation_points": 11,
+      "train_generator": {"type": "gauss_legendre", "shape": [9]},
+      "validation_generator": {"type": "gauss_legendre", "shape": [11]}
+    }
+  ],
+  "training": {
+    "hidden": [],
+    "optimizer": "lbfgs",
+    "steps": 20,
+    "seed": 624,
+    "adaptive_every": 5,
+    "adaptive_quadrature": {"rtol": 0.001, "max_points": 400},
+    "accuracy_target": 0.0002
+  }
+}

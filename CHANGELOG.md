@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev29
+
+- Integrate pointwise residuals on affine moving domains with fixed or adaptive quadrature. Use physical volume weights through time and sample fixed-time sections for initial or terminal conditions. [Moving heat example](examples/moving_quadrature.py)
+
 ## 0.9.4.dev28
 
 - Reuse affine pointwise residuals and their coordinate derivative weights across CPU Adam updates. Fixed hard constraints, sample weights, and coupled fields use the same residual plan. The benchmark records also check the completed update count where the optimizer exposes it.

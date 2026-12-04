@@ -275,8 +275,9 @@ class MovingGeometry(Geometry):
         if not self.space or len(reference.bounds) != len(self.space) or not callable(transform):
             raise ValueError("moving geometry needs a matching spatial region and an affine transform")
         self.transform = transform
+        self._motion_spec = getattr(transform, "_nexde_motion_spec", None)
 
-    def _affine(self, time):
+    def _matrix_offset(self, time):
         size = len(self.space)
         try:
             matrix, offset = self.transform(time)
@@ -286,6 +287,10 @@ class MovingGeometry(Geometry):
             raise ValueError("moving geometry needs a spatial matrix and offset at each time") from error
         if not np.isfinite(matrix).all() or not np.isfinite(offset).all():
             raise ValueError("moving geometry affine transform must be finite")
+        return matrix, offset
+
+    def _affine(self, time):
+        matrix, offset = self._matrix_offset(time)
         try:
             inverse = np.linalg.inv(matrix)
         except np.linalg.LinAlgError as error:

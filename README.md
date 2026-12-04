@@ -201,6 +201,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev29 preview** adds fixed and adaptive physical volume quadrature on affine moving domains. Run `nexde demo moving-quadrature` to fit a forced heat equation on an expanding interval. [Python example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/moving_quadrature.py)
 - **0.9.4.dev28 preview** reuses the fixed affine residual plan in CPU Adam fits. The installed benchmark reports time, final loss, and held-out error at the same 1,500 updates. [CPU replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/cpu-affine-mse/README.md)
 - **0.9.4.dev27 preview** combines readout optimization with adaptive sampling, quadrature, and loss weighting. Run `nexde demo adaptive-readout` to fit a localized annulus problem. [Runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/adaptive_readout.py)
 - **0.9.4.dev26 preview** refines curved quadrature along the coordinate with the strongest residual variation. [Paired accuracy, loss, and timing results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/curved-quadrature/directional/README.md)

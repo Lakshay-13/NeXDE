@@ -4,6 +4,8 @@ The primary score pairs the same seed, data, model, precision, and optimizer bud
 
 All 42 published-library pairs passed at 1,500 Adam updates. The largest absolute relative difference in final common loss was 0.198%, in a Poisson pair. NeXDE used less fresh time against all seven tested libraries on both equations. TorchPhysics led one of the 14 warm comparisons, on the 4,096-point heat equation, by 0.2%. [Every library's times, losses, and errors](published-cpu-dev8.md)
 
+The dev28 follow-up verified each optimizer's count on one seed against all seven libraries. The dev29 moving-domain replay counted each optimizer invocation and recorded accepted line-search steps separately. [Verified Adam counts](published-cpu-dev28.md) · [Counted L-BFGS runs](moving-quadrature/README.md)
+
 The 13-workload dev12 representative replay has 39 qualified equal-update pairs on each platform. Each timing ratio is the median NeXDE time divided by the fastest eligible comparator time for that seed and clock. The 15% gate needs the one-sided 95% upper ratio to be at most 0.85.
 
 | Device | Fresh ratio / upper | Warm ratio / upper | Target ratio / upper |
@@ -13,6 +15,8 @@ The 13-workload dev12 representative replay has 39 qualified equal-update pairs 
 | NVIDIA CUDA | **0.757 / 0.769** | 2.744 / 2.755 | 0.859 / 0.861 |
 
 The current scorer gives the two staged inverse fits in dev12 a target-time result. Their 220-update budgets leave six of the 39 staged-policy pairs without an equal-update score on each device. CPU and CUDA warm fitting remain above the 15% goal in the original 1,500-update suite. [Representative raw data](data/representative-dev12/) · [Earlier staged experiment](representative-dev12.md)
+
+The dev22 CUDA follow-up replayed both inverse problems using 1,500 Adam iterations and three paired seeds per problem. Eager NeXDE used 34.0% less fresh time than compiled JAX jet AD and took 22.32 times the warm fit time. Final common loss was within 0.34% for every eager pair. [CUDA inverse times and losses](experimental/cuda-affine-mse/eager-dev22-inverse-adam.md)
 
 ## Reproduce
 

@@ -1,0 +1,568 @@
+[
+  {
+    "device": "cpu",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "workloads": {
+      "moving-heat": {
+        "adaptive_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.0314059829228117,
+          "controls": {
+            "fixed-compact": 3
+          }
+        },
+        "adaptive_optimizer": {
+          "pairs": 3,
+          "median_ratio": 2.011980077996016,
+          "controls": {
+            "fixed-compact": 3
+          }
+        },
+        "adaptive_warm": {
+          "pairs": 3,
+          "median_ratio": 2.0264750576400106,
+          "controls": {
+            "fixed-compact": 3
+          }
+        },
+        "adaptive_target": {
+          "pairs": 3,
+          "median_ratio": 1.0022197582822556,
+          "controls": {
+            "fixed-compact": 3
+          }
+        },
+        "fixed_fine_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.002817523123063,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_optimizer": {
+          "pairs": 3,
+          "median_ratio": 1.0045730242509965,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_warm": {
+          "pairs": 3,
+          "median_ratio": 1.0049860602853302,
+          "controls": {
+            "manual-fine": 3
+          }
+        }
+      },
+      "time-localized-projection": {
+        "adaptive_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.0379287606013876,
+          "controls": {
+            "manual-fine": 2,
+            "fixed-fine": 1
+          }
+        },
+        "adaptive_optimizer": {
+          "pairs": 3,
+          "median_ratio": 1.8882809321379967,
+          "controls": {
+            "fixed-fine": 3
+          }
+        },
+        "adaptive_warm": {
+          "pairs": 3,
+          "median_ratio": 2.1043172106186865,
+          "controls": {
+            "fixed-fine": 2,
+            "manual-fine": 1
+          }
+        },
+        "adaptive_target": {
+          "pairs": 3,
+          "median_ratio": 1.011024282937131,
+          "controls": {
+            "fixed-fine": 1,
+            "manual-fine": 2
+          }
+        },
+        "fixed_fine_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.002525571180509,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_optimizer": {
+          "pairs": 3,
+          "median_ratio": 0.9801776602300029,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_warm": {
+          "pairs": 3,
+          "median_ratio": 0.9825857351686741,
+          "controls": {
+            "manual-fine": 3
+          }
+        }
+      }
+    }
+  },
+  {
+    "device": "cpu-xla",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "workloads": {
+      "moving-heat": {
+        "adaptive_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.179671811852695,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "adaptive_optimizer": {
+          "pairs": 3,
+          "median_ratio": 1.3638408126070547,
+          "controls": {
+            "fixed-compact": 3
+          }
+        },
+        "adaptive_warm": {
+          "pairs": 3,
+          "median_ratio": 1.3057580721274045,
+          "controls": {
+            "fixed-compact": 3
+          }
+        },
+        "adaptive_target": {
+          "pairs": 3,
+          "median_ratio": 1.1519316698035436,
+          "controls": {
+            "fixed-fine": 1,
+            "manual-fine": 2
+          }
+        },
+        "fixed_fine_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.0106580790450481,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_optimizer": {
+          "pairs": 3,
+          "median_ratio": 1.015242936285671,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_warm": {
+          "pairs": 3,
+          "median_ratio": 1.0037096328152546,
+          "controls": {
+            "manual-fine": 3
+          }
+        }
+      },
+      "time-localized-projection": {
+        "adaptive_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.1900577146469609,
+          "controls": {
+            "fixed-fine": 3
+          }
+        },
+        "adaptive_optimizer": {
+          "pairs": 3,
+          "median_ratio": 1.6178512758921004,
+          "controls": {
+            "fixed-fine": 3
+          }
+        },
+        "adaptive_warm": {
+          "pairs": 3,
+          "median_ratio": 2.486052969769787,
+          "controls": {
+            "fixed-fine": 3
+          }
+        },
+        "adaptive_target": {
+          "pairs": 3,
+          "median_ratio": 1.1421218236396764,
+          "controls": {
+            "fixed-fine": 2,
+            "manual-fine": 1
+          }
+        },
+        "fixed_fine_fresh": {
+          "pairs": 3,
+          "median_ratio": 0.9640738053344331,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_optimizer": {
+          "pairs": 3,
+          "median_ratio": 0.764317298619883,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_warm": {
+          "pairs": 3,
+          "median_ratio": 0.4859201486288525,
+          "controls": {
+            "manual-fine": 3
+          }
+        }
+      }
+    }
+  },
+  {
+    "device": "metal",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "workloads": {
+      "moving-heat": {
+        "adaptive_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.9141219481661274,
+          "controls": {
+            "fixed-compact": 3
+          }
+        },
+        "adaptive_optimizer": {
+          "pairs": 3,
+          "median_ratio": 7.255353362148898,
+          "controls": {
+            "fixed-compact": 2,
+            "fixed-fine": 1
+          }
+        },
+        "adaptive_warm": {
+          "pairs": 3,
+          "median_ratio": 0.23551193731170522,
+          "controls": {
+            "fixed-compact": 1,
+            "manual-fine": 1,
+            "fixed-fine": 1
+          }
+        },
+        "adaptive_target": {
+          "pairs": 3,
+          "median_ratio": 2.093929274338028,
+          "controls": {
+            "fixed-compact": 3
+          }
+        },
+        "fixed_fine_fresh": {
+          "pairs": 3,
+          "median_ratio": 0.5049018565508611,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_optimizer": {
+          "pairs": 3,
+          "median_ratio": 0.12734991370627294,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_warm": {
+          "pairs": 3,
+          "median_ratio": 1.0036891530423047,
+          "controls": {
+            "manual-fine": 3
+          }
+        }
+      },
+      "time-localized-projection": {
+        "adaptive_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.477511406469545,
+          "controls": {
+            "manual-fine": 2,
+            "fixed-fine": 1
+          }
+        },
+        "adaptive_optimizer": {
+          "pairs": 3,
+          "median_ratio": 15.56349344208341,
+          "controls": {
+            "fixed-fine": 2,
+            "manual-fine": 1
+          }
+        },
+        "adaptive_warm": {
+          "pairs": 3,
+          "median_ratio": 47.30763278863033,
+          "controls": {
+            "fixed-fine": 2,
+            "manual-fine": 1
+          }
+        },
+        "adaptive_target": {
+          "pairs": 3,
+          "median_ratio": 1.0642614055986317,
+          "controls": {
+            "manual-fine": 1,
+            "fixed-fine": 2
+          }
+        },
+        "fixed_fine_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.000912917283331,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_optimizer": {
+          "pairs": 3,
+          "median_ratio": 0.9788523136832652,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_warm": {
+          "pairs": 3,
+          "median_ratio": 0.9866234326473322,
+          "controls": {
+            "manual-fine": 3
+          }
+        }
+      }
+    }
+  },
+  {
+    "device": "cpu",
+    "platform": "Linux-6.17.0-14-generic-x86_64-with-glibc2.39",
+    "workloads": {
+      "moving-heat": {
+        "adaptive_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.0036028134540078,
+          "controls": {
+            "fixed-compact": 1,
+            "manual-fine": 1,
+            "fixed-fine": 1
+          }
+        },
+        "adaptive_optimizer": {
+          "pairs": 3,
+          "median_ratio": 1.9437069252854406,
+          "controls": {
+            "fixed-compact": 3
+          }
+        },
+        "adaptive_warm": {
+          "pairs": 3,
+          "median_ratio": 1.9466543939037102,
+          "controls": {
+            "fixed-compact": 3
+          }
+        },
+        "adaptive_target": {
+          "pairs": 3,
+          "median_ratio": 1.0662424066360934,
+          "controls": {
+            "fixed-compact": 2,
+            "fixed-fine": 1
+          }
+        },
+        "fixed_fine_fresh": {
+          "pairs": 3,
+          "median_ratio": 0.9936447873777472,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_optimizer": {
+          "pairs": 3,
+          "median_ratio": 1.0314223681845873,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_warm": {
+          "pairs": 3,
+          "median_ratio": 1.033849847319856,
+          "controls": {
+            "manual-fine": 3
+          }
+        }
+      },
+      "time-localized-projection": {
+        "adaptive_fresh": {
+          "pairs": 3,
+          "median_ratio": 0.9987858868036247,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "adaptive_optimizer": {
+          "pairs": 3,
+          "median_ratio": 2.074991023538102,
+          "controls": {
+            "fixed-fine": 3
+          }
+        },
+        "adaptive_warm": {
+          "pairs": 3,
+          "median_ratio": 2.3345641624037268,
+          "controls": {
+            "fixed-fine": 2,
+            "manual-fine": 1
+          }
+        },
+        "adaptive_target": {
+          "pairs": 3,
+          "median_ratio": 1.0817012898467857,
+          "controls": {
+            "manual-fine": 2,
+            "fixed-fine": 1
+          }
+        },
+        "fixed_fine_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.0731038935461388,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_optimizer": {
+          "pairs": 3,
+          "median_ratio": 0.9412732467509265,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_warm": {
+          "pairs": 3,
+          "median_ratio": 0.962849482057495,
+          "controls": {
+            "manual-fine": 3
+          }
+        }
+      }
+    }
+  },
+  {
+    "device": "cuda-mlx",
+    "platform": "Linux-6.17.0-14-generic-x86_64-with-glibc2.39",
+    "workloads": {
+      "moving-heat": {
+        "adaptive_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.034845939905635,
+          "controls": {
+            "manual-fine": 2,
+            "fixed-compact": 1
+          }
+        },
+        "adaptive_optimizer": {
+          "pairs": 3,
+          "median_ratio": 1.0190850946833694,
+          "controls": {
+            "fixed-fine": 1,
+            "fixed-compact": 1,
+            "manual-fine": 1
+          }
+        },
+        "adaptive_warm": {
+          "pairs": 3,
+          "median_ratio": 0.8451362399289273,
+          "controls": {
+            "manual-fine": 1,
+            "fixed-compact": 1,
+            "fixed-fine": 1
+          }
+        },
+        "adaptive_target": {
+          "pairs": 3,
+          "median_ratio": 1.0275984896692836,
+          "controls": {
+            "manual-fine": 2,
+            "fixed-fine": 1
+          }
+        },
+        "fixed_fine_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.0530020030880172,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_optimizer": {
+          "pairs": 3,
+          "median_ratio": 0.9815209196140768,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_warm": {
+          "pairs": 3,
+          "median_ratio": 0.9168106077636335,
+          "controls": {
+            "manual-fine": 3
+          }
+        }
+      },
+      "time-localized-projection": {
+        "adaptive_fresh": {
+          "pairs": 3,
+          "median_ratio": 1.2315522425963732,
+          "controls": {
+            "fixed-fine": 2,
+            "manual-fine": 1
+          }
+        },
+        "adaptive_optimizer": {
+          "pairs": 3,
+          "median_ratio": 1.5508709215997736,
+          "controls": {
+            "fixed-fine": 1,
+            "manual-fine": 2
+          }
+        },
+        "adaptive_warm": {
+          "pairs": 3,
+          "median_ratio": 9.339419715222055,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "adaptive_target": {
+          "pairs": 3,
+          "median_ratio": 1.065366948745273,
+          "controls": {
+            "fixed-fine": 2,
+            "manual-fine": 1
+          }
+        },
+        "fixed_fine_fresh": {
+          "pairs": 3,
+          "median_ratio": 0.9377202621109232,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_optimizer": {
+          "pairs": 3,
+          "median_ratio": 1.0177271957714096,
+          "controls": {
+            "manual-fine": 3
+          }
+        },
+        "fixed_fine_warm": {
+          "pairs": 3,
+          "median_ratio": 1.2360612242595308,
+          "controls": {
+            "manual-fine": 3
+          }
+        }
+      }
+    }
+  }
+]

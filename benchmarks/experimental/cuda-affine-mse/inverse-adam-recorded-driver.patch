@@ -1,0 +1,24 @@
+--- a/benchmarks/experimental/cuda-affine-mse/replay_wheels.py
++++ b/benchmarks/experimental/cuda-affine-mse/replay_wheels.py
+@@ -214 +213,0 @@
+-    from summarize_matched import _matched_final_loss, _same_updates
+@@ -217 +215,0 @@
+-    frozen = json.loads(matched.FROZEN.read_text())
+@@ -247 +244,0 @@
+-                    candidate = trials[name, seed, method]
+@@ -250 +246,0 @@
+-                        reference = trials[name, seed, control]
+@@ -256,2 +252,3 @@
+-                        elif (pair["comparator_within_accuracy"] and _same_updates(candidate, reference)
+-                              and _optimizer_budget(candidate) == _optimizer_budget(reference)):
++                        elif (pair["comparator_within_accuracy"] and
++                              _optimizer_budget(trials[name, seed, method]) ==
++                              _optimizer_budget(trials[name, seed, control])):
+@@ -266,5 +263,2 @@
+-                    reference = trials[name, seed, best["comparator"]]
+-                    matched_loss = _matched_final_loss(candidate, reference, frozen)
+-                    qualify = clock == "target" or (best["qualified"] and matched_loss)
+-                    result = {"ratio": best[ratio], "qualifies": qualify, "comparator": best["comparator"],
+-                              "matched_final_loss": matched_loss}
++                    qualify = best["qualified"] or clock == "target"
++                    result = {"ratio": best[ratio], "qualifies": qualify, "comparator": best["comparator"]}

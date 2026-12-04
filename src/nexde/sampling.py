@@ -278,7 +278,7 @@ def _unit_gauss(order):
 
 @dataclass(frozen=True)
 class GaussLegendre:
-    """Tensor-product Gauss–Legendre quadrature for boxes, ellipsoids and concentric shells."""
+    """Tensor-product quadrature with volume weights on supported stationary and moving domains."""
 
     shape: tuple[int, ...] | int
 
@@ -299,7 +299,7 @@ class GaussLegendre:
         weights = np.prod(_grid_points(factors), axis=1)
         points = _grid_points(axes)
         if mapping is not None:
-            points, density = mapping.points_and_density(points)
+            points, density = mapping.points_and_density(points, request.fixed)
             weights *= density
             for axis, value in request.fixed:
                 points[:, axis] = value
@@ -395,7 +395,7 @@ def _check_gauss(geometry, fixed):
     except ValueError as error:
         raise ValueError(f"GaussLegendre {error}") from error
     if mapping is not None and any(axis in mapping.axes for axis, _ in fixed):
-        raise ValueError("GaussLegendre coordinate slices must fix only box axes of a curved extrusion")
+        raise ValueError("GaussLegendre coordinate slices must fix only box axes of an extrusion or the moving time axis")
     return mapping
 
 

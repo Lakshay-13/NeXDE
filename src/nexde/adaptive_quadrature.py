@@ -109,7 +109,7 @@ def _refine_box(bounds, integrand, settings, mapping=None):
             points = low + (high - low)*unit_points
             densities = (None,) * len(cells)
         else:
-            points, density = mapping.points_and_density(unit_points)
+            points, density = mapping.points_and_density(unit_points, ())
             densities = np.split(density, len(cells))
         values = np.asarray(integrand(points), dtype=np.float64)
         if values.ndim != 2 or len(values) != len(points) or not values.shape[1]:

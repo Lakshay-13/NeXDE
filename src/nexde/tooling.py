@@ -38,8 +38,10 @@ def capabilities() -> dict:
             "warm_start": {"python": "warm_start", "cli": "--warm-start"},
             "stop_on_target": {"python": "stop_on_target", "training": "stop_on_target", "cli": "--stop-on-target"},
             "adaptive_quadrature": {"python": "AdaptiveQuadrature", "training": "adaptive_quadrature",
-                                    "geometries": ["box", "ball", "ellipsoid", "concentric ellipsoidal shell"],
-                                    "example": "ellipsoid-poisson", "readout_example": "adaptive-readout"},
+                                    "geometries": ["box", "ball", "ellipsoid", "concentric ellipsoidal shell",
+                                                   "extrusion", "affine moving domain"],
+                                    "example": "ellipsoid-poisson", "readout_example": "adaptive-readout",
+                                    "moving_example": "moving-quadrature"},
             "tensor_residuals": {"python": ["tensor", "tensor_operation"]},
             "posterior": {"python": "sample_posterior", "cli": "sample-predict", "mcp": "sample_and_predict",
                           "methods": list(POSTERIOR_METHODS), "diagonal_mass_adaptation": "adapt_mass"}}

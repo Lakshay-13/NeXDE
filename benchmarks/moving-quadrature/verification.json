@@ -1,0 +1,184 @@
+{
+  "package": {
+    "name": "nexde",
+    "version": "0.9.4.dev29"
+  },
+  "python": "3.13.8",
+  "artifacts": [
+    {
+      "name": "nexde-0.9.4.dev29-cp313-cp313-macosx_11_0_arm64.whl",
+      "sha256": "24383ef4dc94b8e3dce52bb3b3c89dfd3e6227f9d564ccd03a0d9a69dc3f2881"
+    },
+    {
+      "name": "nexde-0.9.4.dev29.tar.gz",
+      "sha256": "e2abbe082ed69cde9491a71f079fd47c54499fa0079103f1dad5e270fbec4eb3"
+    }
+  ],
+  "checks": {
+    "pytest": {
+      "passed": 474,
+      "skipped": 109,
+      "duration_s": 188.73
+    },
+    "twine_strict": true,
+    "dependencies_compatible": true,
+    "license": "MIT",
+    "cli_and_source_install": {
+      "wheel_demo_l2": 0.0,
+      "source_demo_l2": 0.0,
+      "fit_predict_values": [
+        [
+          0.3536
+        ]
+      ]
+    },
+    "mcp_version": "1.30.0"
+  },
+  "routes": [
+    {
+      "device": "cpu",
+      "dtype": "float64",
+      "relative_l2": 0.0,
+      "boundary_error": 0.0,
+      "loss": 8.493375614920486e-32,
+      "repeat": {
+        "seeds": [
+          628,
+          632
+        ],
+        "workers": 2,
+        "executor": "process",
+        "difference": 0.0
+      }
+    },
+    {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "relative_l2": 0.0,
+      "boundary_error": 0.0,
+      "loss": 8.493375614920485e-32,
+      "repeat": null
+    },
+    {
+      "device": "metal",
+      "dtype": "float32",
+      "relative_l2": 6.921480320030499e-08,
+      "boundary_error": 1.6885994114090863e-07,
+      "loss": 1.5863524415512392e-14,
+      "repeat": {
+        "seeds": [
+          628,
+          632
+        ],
+        "workers": 2,
+        "executor": "process",
+        "difference": 0.0
+      }
+    },
+    {
+      "device": "mps",
+      "dtype": "float32",
+      "relative_l2": 6.921480320030499e-08,
+      "boundary_error": 1.6885995535176335e-07,
+      "loss": 1.913286830400665e-14,
+      "repeat": null
+    }
+  ],
+  "checkpoint_migration": {
+    "legacy_releases": {
+      "wheel_sha256": "24383ef4dc94b8e3dce52bb3b3c89dfd3e6227f9d564ccd03a0d9a69dc3f2881",
+      "nexde": "0.9.4.dev29",
+      "status": "passed",
+      "weights_from": "pinnrun 0.1.6",
+      "weight_rows": 33,
+      "weight_max_delta": 0.0,
+      "optimizer_from": "pinnfit 0.6.0",
+      "optimizer_iterations": 24,
+      "resumed_rows": 29,
+      "resumed_max_delta": 0.0
+    },
+    "dev28_quadrature": {
+      "passed": true,
+      "from": "0.9.4.dev28",
+      "rows": 83,
+      "quadrature_nodes": 100,
+      "completed_updates": 18
+    }
+  },
+  "linux": {
+    "artifact": {
+      "name": "nexde-0.9.4.dev29-cp312-cp312-linux_x86_64.whl",
+      "sha256": "2bd4b670372ed0f37cb79b5f4870230c26653f5a5ecf56a172353482282a2e3d"
+    },
+    "gpu": "NVIDIA RTX PRO 5000 Blackwell",
+    "installed": {
+      "nexde": "0.9.4.dev29",
+      "cpu_extension": true,
+      "legacy_imports": true
+    },
+    "pytest": {
+      "passed": 14,
+      "skipped": 2,
+      "duration_s": 14.66
+    },
+    "cuda_mlx_cli_relative_l2": 2.332263701188843e-08,
+    "routes": [
+      {
+        "device": "cpu",
+        "dtype": "float64",
+        "relative_l2": 0.0,
+        "boundary_error": 0.0,
+        "loss": 8.493375614920487e-32,
+        "repeat": {
+          "seeds": [
+            628,
+            632
+          ],
+          "workers": 2,
+          "executor": "process",
+          "difference": 0.0
+        }
+      },
+      {
+        "device": "cpu-xla",
+        "dtype": "float64",
+        "relative_l2": 0.0,
+        "boundary_error": 0.0,
+        "loss": 8.493375614920487e-32,
+        "repeat": null
+      },
+      {
+        "device": "cuda",
+        "dtype": "float32",
+        "relative_l2": 6.921480320030499e-08,
+        "boundary_error": 1.6885994114090863e-07,
+        "loss": 1.6764669215569086e-14,
+        "repeat": null
+      },
+      {
+        "device": "cuda-mlx",
+        "dtype": "float32",
+        "relative_l2": 6.921480320030499e-08,
+        "boundary_error": 1.6885994114090863e-07,
+        "loss": 1.696222779205489e-14,
+        "repeat": {
+          "seeds": [
+            628,
+            632
+          ],
+          "workers": 2,
+          "executor": "process",
+          "difference": 0.0
+        }
+      },
+      {
+        "device": "cuda-xla",
+        "dtype": "float32",
+        "relative_l2": 7.215162103511593e-08,
+        "boundary_error": 1.6885994114090863e-07,
+        "loss": 1.6120168622266867e-14,
+        "repeat": null
+      }
+    ]
+  }
+}

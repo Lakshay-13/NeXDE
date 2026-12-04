@@ -51,7 +51,7 @@ _DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 3
 EXAMPLES = ("poisson", "heat", "inverse", "beam", "disk", "periodic", "hard-periodic", "interface", "mesh", "moving",
             "bundle", "spherical", "inverse-field", "operator", "stochastic", "stochastic-moments", "fokker-planck",
             "cubature", "ellipsoid-poisson", "adaptive-readout", "multifidelity", "dgm", "coupled-heat", "activation-system",
-            "first-order-wave")
+            "first-order-wave", "moving-quadrature")
 
 
 def _number(value, label):
@@ -197,6 +197,7 @@ def _motion_transform(time, dimensions, data):
         flat_matrix, translations = values[:, :-dimensions], values[:, -dimensions:]
         return flat_matrix.reshape(len(times), dimensions, dimensions), translations
 
+    transform._nexde_motion_spec = features.to_spec()
     return transform
 
 
