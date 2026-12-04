@@ -22,6 +22,8 @@ On the dev28 CUDA heat and inverse replay, both NeXDE routes and PINNx reported 
 
 The installed dev30 CUDA stencil replay records 1,500 optimizer updates on every arm. Across 12 same-seed pairs, the packaged stencils reduced warm time by 38.7% against the eager array route at identical loss. Compiled JAX led the warm clock, and its final losses were within 1.88% of the ordered CUDA route. [Installed stencil comparisons](experimental/eager-derivatives/cuda-installed.md)
 
+The CUDA command-buffer experiment ran six workloads at the same 1,500 observed Adam updates and completed every loss and accuracy check. Warm time against the fastest compiled JAX control was 7.7% lower at the median, with misses on the beam and Caputo. [Times, final losses, and raw pairs](experimental/cuda-xla-state/command-buffer.md)
+
 ## Reproduce
 
 ```sh

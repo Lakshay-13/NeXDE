@@ -135,7 +135,7 @@
           "description": "One width array per higher fidelity. Each defaults to [24, 24]."
         },
         "correction_activation": {
-          "oneOf": [{"$ref": "#/$defs/activation"},
+          "oneOf": [{"$ref": "#/$defs/activationSpec"},
                     {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/activationSchedule"}}],
           "default": "tanh",
           "description": "Activation shared by all correction stages or one specification per stage. Use training.activation for the base."
@@ -153,9 +153,9 @@
       "properties": {
         "width": {"type": "integer", "minimum": 1, "default": 32},
         "layers": {"type": "integer", "minimum": 1, "default": 3},
-        "gate_activation": {"$ref": "#/$defs/activation", "default": "tanh"},
-        "candidate_activation": {"$ref": "#/$defs/activation", "default": "tanh"},
-        "output_activation": {"$ref": "#/$defs/activation", "default": "identity"}
+        "gate_activation": {"$ref": "#/$defs/activationSpec", "default": "tanh"},
+        "candidate_activation": {"$ref": "#/$defs/activationSpec", "default": "tanh"},
+        "output_activation": {"$ref": "#/$defs/activationSpec", "default": "identity"}
       }
     },
     "equations": {
@@ -485,9 +485,15 @@
     "activation": {
       "enum": ["tanh", "sin", "sigmoid", "softplus", "silu", "swish", "relu", "elu", "selu", "gelu", "identity", "linear"]
     },
+    "activationSpec": {
+      "oneOf": [
+        {"$ref": "#/$defs/activation"},
+        {"type": "string", "pattern": "^expr:\\s*\\S", "description": "Analytic scalar expression of preactivation z"}
+      ]
+    },
     "activationSchedule": {
-      "oneOf": [{"$ref": "#/$defs/activation"}, {"type": "array", "items": {"$ref": "#/$defs/activation"}}],
-      "description": "A shared name or one name per hidden layer. Use smooth activations for higher-order strong-form residuals."
+      "oneOf": [{"$ref": "#/$defs/activationSpec"}, {"type": "array", "items": {"$ref": "#/$defs/activationSpec"}}],
+      "description": "A shared activation or one per hidden layer. Use smooth activations for higher-order strong-form residuals."
     },
     "stochastic_moments": {
       "type": "object",

@@ -1,0 +1,58 @@
+--- a/benchmarks/experimental/cuda-xla-state/compact_probe.py
++++ b/benchmarks/experimental/cuda-xla-state/compact_probe.py
+@@ -27,4 +26,0 @@
+-CAPTURED = {method + "-capture": method for method in (BASE, DYNAMIC, JAX)}
+-CAPTURE_METHODS = (BASE, BASE + "-capture", DYNAMIC, DYNAMIC + "-capture", JAX, JAX + "-capture")
+-CONFIRMATION_METHODS = (BASE, DYNAMIC + "-capture", JAX, JAX + "-capture")
+-COMMANDS = "FUSION,CUBLAS,CUBLASLT,CUDNN,CUSTOM_CALL,DYNAMIC_SLICE_FUSION,CONDITIONAL,WHILE"
+@@ -79,14 +74,0 @@
+-    if method in CAPTURED:
+-        from nexde.backend import Backend
+-
+-        method = CAPTURED[method]
+-        sys.argv[slot] = method
+-        original_compile = Backend.compile
+-        loop_name = "repeat" if method == JAX else "block"
+-
+-        def compile_with_capture(backend, function, enabled):
+-            if enabled and backend.device.startswith("cuda-xla") and function.__name__ == loop_name:
+-                return backend.jax.jit(function, compiler_options={"xla_gpu_enable_command_buffer": COMMANDS})
+-            return original_compile(backend, function, enabled)
+-
+-        Backend.compile = compile_with_capture
+@@ -125,13 +106,0 @@
+-    enable_capture = args.capture or args.confirm
+-    if args.confirm:
+-        methods = CONFIRMATION_METHODS
+-    elif args.capture:
+-        methods = CAPTURE_METHODS
+-    else:
+-        methods = METHODS
+-    references = {COMPACT: (BASE, JAX), DYNAMIC: (BASE, JAX)}
+-    if enable_capture:
+-        references = {candidate: (BASE, JAX, JAX + "-capture") for candidate in methods[:-2] if candidate != BASE}
+-    references[BASE] = (JAX, JAX + "-capture") if enable_capture else (JAX,)
+-    if enable_capture:
+-        references[JAX + "-capture"] = (JAX,)
+@@ -147 +116 @@
+-        "kind": "metadata", "cases": cases, "seeds": seeds, "methods": methods, "steps": config["steps"],
++        "kind": "metadata", "cases": cases, "seeds": seeds, "methods": METHODS, "steps": config["steps"],
+@@ -149 +117,0 @@
+-        "command_buffer_options": COMMANDS if enable_capture else None,
+@@ -159,2 +127,2 @@
+-                offset = (i + j) % len(methods)
+-                order = methods[offset:] + methods[:offset]
++                offset = (i + j) % len(METHODS)
++                order = METHODS[offset:] + METHODS[:offset]
+@@ -174,2 +142,2 @@
+-                for method, controls in references.items():
+-                    for reference in controls:
++                for method in (COMPACT, DYNAMIC, BASE):
++                    for reference in ((BASE, JAX) if method != BASE else (JAX,)):
+@@ -188,3 +155,0 @@
+-    group = parser.add_mutually_exclusive_group()
+-    group.add_argument("--capture", action="store_true", help="compare optional CUDA loop command buffers")
+-    group.add_argument("--confirm", action="store_true", help="confirm the dynamic command buffer arm against both JAX controls")
+@@ -196,2 +160,0 @@
+-    if args.confirm and not args.frozen:
+-        parser.error("--confirm uses the frozen representative seeds")

@@ -7,7 +7,7 @@ import sys
 
 import numpy as np
 
-from ._activation import activation_derivatives
+from ._activation import activation_derivatives, bind_activation
 from ._gpu_mesh import launch_mesh_kernel, mesh_kernel
 from .constraints import BoundConstraints
 from .jets import JetPlan, _CPU_TANH, _cpu_compatible, _cpu_jets
@@ -229,7 +229,7 @@ class _MessagePassing:
     def __init__(self, model, nodes, positions, edges, degree):
         backend, self.width = model.backend, model.width
         self.xp, self.layers = backend.xp, model.layers
-        self.activation = model.activation
+        self.activation = bind_activation(model.activation, 1)
         self.receiver = _RowSum(edges[:, 0], len(nodes), backend)
         self.sender = _RowSum(edges[:, 1], len(nodes), backend)
         self.mean_scale = backend.array(1 / degree[:, None])

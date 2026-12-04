@@ -18,7 +18,7 @@ from time import perf_counter
 PROTOCOL = Path(__file__).with_name("protocol.json")
 BENCHMARKS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BENCHMARKS))
-from compare_nexde import _pair, verify_wheel  # noqa: E402
+from compare_nexde import FROZEN, _pair, verify_wheel  # noqa: E402
 from matched_targets import host_peak, within_target  # noqa: E402
 
 
@@ -38,6 +38,13 @@ def physical_terms(x, xp, u, v, uxx, uxy, uyy, vxx, vxy, vyy):
     a, b = x[..., 0], x[..., 1]
     s, c = xp.sin(a+b), xp.cos(a-b)
     return -uxx-uyy+.5*uxy+.25*v-1.5*s-.125*c, -vxx-vyy-.5*vxy+.25*u-.75*c-.25*s
+
+
+def sine_layer(value, xp):
+    wave = xp.sin(value)
+    if "expression_activation" in CONFIG:
+        wave = wave + .05 * value**3
+    return wave
 
 
 def data(seed, dtype, adaptive_activation=None):
@@ -66,7 +73,8 @@ class NativeFit:
         x, y = coordinate(0), coordinate(1)
         u, v = field(), field(1)
         scaling = {} if adaptive_activation is None else {"adaptive_activation": adaptive_activation}
-        model = MLP(CONFIG["widths"], activation=("sin", "gelu"), parameters=weights, device=method, dtype=dtype,
+        model = MLP(CONFIG["widths"], activation=(CONFIG.get("expression_activation", "sin"), "gelu"),
+                    parameters=weights, device=method, dtype=dtype,
                     feature_map=FeatureMap(2, (sin(x), cos(x), sin(y), cos(y))), **scaling)
         residual = (-u.d(0, 0)-u.d(1, 1)+.5*u.d(0, 1)+.25*v-1.5*sin(x+y)-.125*cos(x-y),
                     -v.d(0, 0)-v.d(1, 1)-.5*v.d(0, 1)+.25*u-.75*cos(x-y)-.25*sin(x+y))
@@ -80,6 +88,10 @@ class NativeFit:
     def fit(self, steps, rate):
         self.trainer.lr = rate
         self.trainer.fit(steps, record_every=steps)
+
+    @property
+    def completed_updates(self):
+        return self.trainer.iteration
 
 
 def memory(backend):
@@ -115,7 +127,7 @@ class CompiledHessianFit:
                 z = feature_columns(x, xp) @ w0 + b0
                 if adaptive_activation is not None:
                     z = p[-1][0] * z
-                z = xp.sin(z) @ w1 + b1
+                z = sine_layer(z, xp) @ w1 + b1
                 if adaptive_activation is not None:
                     z = p[-1][-1] * z
                 z = z * ((1 + erf(z / math.sqrt(2))) / 2)
@@ -189,6 +201,10 @@ class CompiledHessianFit:
             self.backend.evaluate(self.state)
         self.iteration += steps
 
+    @property
+    def completed_updates(self):
+        return self.iteration
+
     def prediction(self, points):
         with self.backend.scope():
             return self.backend.host(self.predict(self.state[0], self.backend.array(points)))
@@ -210,7 +226,7 @@ class DeepXDEFit:
         self.dtype = getattr(torch, dtype)
         torch.set_default_device(None)
         dde.config.set_default_float(dtype)
-        activations = [torch.sin, torch.nn.functional.gelu, None]
+        activations = [lambda value: sine_layer(value, torch), torch.nn.functional.gelu, None]
         self.model = dde.nn.FNN(CONFIG["widths"], activations, "Glorot uniform")
         self.model = self.model.to(device=self.device, dtype=self.dtype)
         self.model.apply_feature_transform(lambda x: feature_columns(x, torch))
@@ -223,7 +239,7 @@ class DeepXDEFit:
         if adaptive_activation is not None:
             scales = torch.nn.Parameter(self.array(weights[-1]).clone())
             self.model.register_parameter("adaptive_scales", scales)
-            self.model.activation = [lambda value: torch.sin(scales[0] * value),
+            self.model.activation = [lambda value: sine_layer(scales[0] * value, torch),
                                      lambda value: torch.nn.functional.gelu(scales[-1] * value), None]
             self.parameters += (scales,)
         self.optimizer = torch.optim.Adam(self.parameters, foreach=False, fused=False)
@@ -260,6 +276,13 @@ class DeepXDEFit:
             self.objective().backward(inputs=self.parameters)
             self.optimizer.step()
             self.dde.grad.clear()
+
+    @property
+    def completed_updates(self):
+        steps = {int(self.optimizer.state[param]["step"].item()) for param in self.parameters}
+        if len(steps) != 1:
+            raise RuntimeError("DeepXDE parameters have different Adam update counts")
+        return steps.pop()
 
     def prediction(self, points):
         with self.torch.no_grad():
@@ -327,10 +350,14 @@ def measure(args):
                     hit = check
         final, _ = arm.initial()
         arm.synchronize()
+        observed = arm.completed_updates
+        if observed != CONFIG["steps"]:
+            raise RuntimeError(f"{method} completed {observed} of {CONFIG['steps']} optimizer updates")
         total = perf_counter() - args.started
         np.save(args.gradient, gradient, allow_pickle=False)
         peak = arm.peak()
     return {"status": "ok", "dtype": dtype, "setup_s": setup, "total_s": total, "warm_s": sum(times[1:]),
+            "steps": CONFIG["steps"], "observed_updates": observed,
             "first_block_s": times[0], "block_times_s": times, "initial_loss": loss, "final_loss": final,
             "validation": measurements, "time_to_target": hit, "host_peak_rss_bytes": host_peak(),
             "device_peak_allocated_bytes": peak,
@@ -366,6 +393,8 @@ def run(args):
     import numpy as np
 
     options, case = CONFIG["devices"][args.device], CONFIG["case"]
+    common = json.loads(FROZEN.read_text())
+    score = {**common, **CONFIG}
     if args.adaptive_activation is not None:
         case = {**case, "name": f'{case["name"]}-{args.adaptive_activation}-scales'}
     methods = [*options["candidates"], *options["controls"]]
@@ -374,12 +403,12 @@ def run(args):
         selected = os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0]
         gpu = subprocess.check_output(["nvidia-smi", "--id", selected, "--query-gpu=name,driver_version,memory.total",
                                        "--format=csv,noheader"], text=True, timeout=10).strip()
-    sources = [PROTOCOL, Path(__file__), *(BENCHMARKS / name for name in
+    sources = [PROTOCOL, Path(__file__), FROZEN, *(BENCHMARKS / name for name in
                ("compare_nexde.py", "matched.py", "matched_targets.py", "summarize_matched.py"))]
     emit({"kind": "metadata", "device": args.device, "platform": platform.platform(), "versions": versions(),
           "cpu": processor(), "gpu": gpu, "wheel": args.wheel.name, "wheel_sha256": verify_wheel(args.wheel),
           "files": {path.name: sha256(path.read_bytes()).hexdigest() for path in sources},
-          "adaptive_activation": args.adaptive_activation,
+          "adaptive_activation": args.adaptive_activation, "expression_activation": CONFIG.get("expression_activation"),
           "seeds": CONFIG["seeds"], "methods": methods, "load_average": os.getloadavg()})
     errors = 0
     with TemporaryDirectory(prefix="nexde-activation-replay-") as temp:
@@ -396,6 +425,8 @@ def run(args):
                            "--seed", str(seed), "--started", repr(start), "--gradient", str(path)]
                 if args.adaptive_activation is not None:
                     command.extend(("--adaptive-activation", args.adaptive_activation))
+                if args.expression_activation:
+                    command.append("--expression-activation")
                 try:
                     output = subprocess.run(command, capture_output=True, text=True, timeout=args.timeout)
                     if output.returncode:
@@ -410,22 +441,28 @@ def run(args):
                 emit(rows[method])
             for candidate in options["candidates"]:
                 for control in options["controls"]:
-                    emit(_pair(rows[candidate], rows[control], gradients, case, CONFIG))
+                    emit(_pair(rows[candidate], rows[control], gradients, case, score))
     emit({"kind": "complete", "errors": errors})
     return int(bool(errors))
 
 
 def main():
+    global CONFIG, PROTOCOL
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", choices=CONFIG["devices"], required=True)
     parser.add_argument("--wheel", type=Path)
     parser.add_argument("--adaptive-activation", choices=("shared", "layerwise"))
+    parser.add_argument("--expression-activation", action="store_true", help="use a sine-plus-cubic first activation")
     parser.add_argument("--timeout", type=float, default=360.)
     parser.add_argument("--method", help=argparse.SUPPRESS)
     parser.add_argument("--seed", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--started", type=float, help=argparse.SUPPRESS)
     parser.add_argument("--gradient", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.expression_activation:
+        PROTOCOL = Path(__file__).with_name("expression-protocol.json")
+        CONFIG = json.loads(PROTOCOL.read_text())
     if args.method is not None:
         emit(measure(args))
         return 0

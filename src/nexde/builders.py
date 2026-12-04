@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 
-from ._activation import Activation, ActivationSpec
+from ._activation import ActivationSpec
 from .formulation import Condition, Residual
 from .problem import Solver
 from .sampling import GeneratorInput
@@ -69,7 +69,7 @@ def multifidelity_solver(coordinates: Mapping[str, Sequence[float]], equations: 
                          levels: Sequence[Sequence[str]], low_hidden: Sequence[int] | None = None,
                          correction_hidden: Sequence[Sequence[int]] | None = None, residual: bool = False,
                          low_activation: ActivationSpec | None = None,
-                         correction_activation: Activation | Sequence[ActivationSpec] = "tanh",
+                         correction_activation: str | Sequence[ActivationSpec] = "tanh",
                          trainable: Sequence[bool] | None = None,
                          conditions: Sequence[Condition | Mapping] = (), train_generator: GeneratorInput | None = None,
                          validation_generator: GeneratorInput | None = None, **components) -> Solver:
@@ -89,8 +89,8 @@ def multifidelity_solver(coordinates: Mapping[str, Sequence[float]], equations: 
 
 def dgm_solver(coordinates: Mapping[str, Sequence[float]], equations: Residual | None = None, *, width: int = 32,
                layers: int = 3, conditions: Sequence[Condition | Mapping] = (),
-               gate_activation: Activation = "tanh", candidate_activation: Activation = "tanh",
-               output_activation: Activation = "identity",
+               gate_activation: str = "tanh", candidate_activation: str = "tanh",
+               output_activation: str = "identity",
                train_generator: GeneratorInput | None = None, validation_generator: GeneratorInput | None = None,
                **components) -> Solver:
     """Build a solver using a Deep Galerkin network with the requested gated blocks."""

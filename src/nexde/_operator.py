@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ._activation import bind_activations
 from ._gpu_jets import gpu_activation
 from .jets import JetPlan, forward, pullback
 
@@ -110,8 +111,9 @@ class OperatorJets:
                 inputs = feature_map.stack(inputs, local, backend)
             stop = cursor + 2 * (len(widths) - 1)
             accelerator = _accelerator(backend, kernel_platform, local, "tanh" in activations)
-            self.factors.append(_Factor(inputs, local, projected, sources, slice(cursor, stop), accelerator,
-                                        activations, index, order, copies))
+            bound_activations = bind_activations(activations, len(local.keys[-1]) + 1)
+            self.factors.append(_Factor(inputs, local.with_activation_rules(bound_activations), projected, sources,
+                                        slice(cursor, stop), accelerator, bound_activations, index, order, copies))
             cursor = stop
         self.factors = tuple(self.factors)
         self.cartesian = None
@@ -203,7 +205,8 @@ def predict_grid(model, coordinates, sensors):
     plan = JetPlan.from_derivatives((), model.coordinates)
     inputs = coordinates if trunk_features is None else trunk_features.stack(coordinates, plan, backend)
     cursor = 2 * (len(trunk_widths) - 1)
-    values, _ = forward(model.parameters[:cursor], inputs, plan, xp, retain=False, activations=trunk_activations)
+    values, _ = forward(model.parameters[:cursor], inputs, plan, xp, retain=False,
+                        activations=bind_activations(trunk_activations, 0))
     trunk_values = values.reshape(-1, model.output_dimensions, model.rank)
     branch_values = []
     for axes, widths, _, activations in branches:
@@ -211,7 +214,8 @@ def predict_grid(model, coordinates, sensors):
         inputs = _columns(sensors, local, xp)
         plan = JetPlan.from_derivatives((), len(local))
         stop = cursor + 2 * (len(widths) - 1)
-        values, _ = forward(model.parameters[cursor:stop], inputs, plan, xp, retain=False, activations=activations)
+        values, _ = forward(model.parameters[cursor:stop], inputs, plan, xp, retain=False,
+                            activations=bind_activations(activations, 0))
         branch_values.append(values.reshape(-1, model.output_dimensions, model.rank))
         cursor = stop
     readout = xp.swapaxes(_product(branch_values), 0, 1) @ xp.moveaxis(trunk_values, 0, -1)

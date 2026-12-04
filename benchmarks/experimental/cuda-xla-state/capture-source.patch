@@ -1,0 +1,34 @@
+--- a/benchmarks/experimental/cuda-xla-state/compact_probe.py
++++ b/benchmarks/experimental/cuda-xla-state/compact_probe.py
+@@ -29 +28,0 @@
+-CONFIRMATION_METHODS = (BASE, DYNAMIC + "-capture", JAX, JAX + "-capture")
+@@ -125,12 +124,6 @@
+-    enable_capture = args.capture or args.confirm
+-    if args.confirm:
+-        methods = CONFIRMATION_METHODS
+-    elif args.capture:
+-        methods = CAPTURE_METHODS
+-    else:
+-        methods = METHODS
+-    references = {COMPACT: (BASE, JAX), DYNAMIC: (BASE, JAX)}
+-    if enable_capture:
+-        references = {candidate: (BASE, JAX, JAX + "-capture") for candidate in methods[:-2] if candidate != BASE}
+-    references[BASE] = (JAX, JAX + "-capture") if enable_capture else (JAX,)
+-    if enable_capture:
++    methods = CAPTURE_METHODS if args.capture else METHODS
++    references = ({candidate: (BASE, JAX, JAX + "-capture")
++                   for candidate in CAPTURE_METHODS[:-2] if candidate != BASE}
++                  if args.capture else {COMPACT: (BASE, JAX), DYNAMIC: (BASE, JAX)})
++    references[BASE] = (JAX, JAX + "-capture") if args.capture else (JAX,)
++    if args.capture:
+@@ -149 +142 @@
+-        "command_buffer_options": COMMANDS if enable_capture else None,
++        "command_buffer_options": COMMANDS if args.capture else None,
+@@ -188,3 +181 @@
+-    group = parser.add_mutually_exclusive_group()
+-    group.add_argument("--capture", action="store_true", help="compare optional CUDA loop command buffers")
+-    group.add_argument("--confirm", action="store_true", help="confirm the dynamic command buffer arm against both JAX controls")
++    parser.add_argument("--capture", action="store_true", help="compare optional CUDA loop command buffers")
+@@ -196,2 +186,0 @@
+-    if args.confirm and not args.frozen:
+-        parser.error("--confirm uses the frozen representative seeds")

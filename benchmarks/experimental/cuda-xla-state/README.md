@@ -88,6 +88,8 @@ Signed relative coefficient errors compare the last fixed-budget iterate to the 
 
 ## Reproduce
 
+A later installed-wheel experiment measures a shared gradient-inspection buffer and per-loop XLA command buffers. It reports both equal-update warm and fresh performance against compiled JAX. [Command-buffer replay](command-buffer.md)
+
 Use an installed 0.9.4.dev8 wheel and the versions in the raw metadata. The comparison ran with JAX/JAXLIB 0.10.2, MLX 0.32.5 and PINNx 0.0.4. Select an idle NVIDIA device. [Source and record checksums](SHA256SUMS)
 
 ```sh

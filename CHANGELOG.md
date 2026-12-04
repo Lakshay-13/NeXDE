@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev31
+
+- Define analytic scalar activations with `expr:` and preactivation `z`. NeXDE computes their coordinate derivatives and parameter gradients and stores the expression in checkpoints. [Python, JSON, CLI, and MCP](docs/python.md#choose-network-activations)
+
 ## 0.9.4.dev30
 
 - Use packaged CUDA stencils to evaluate and backpropagate common coordinate derivatives in eager tanh Adam fits. Preserve float32 operation order and use the array implementation for other derivative layouts.

@@ -27,6 +27,7 @@ def capabilities() -> dict:
             "examples": list(EXAMPLES), "generators": list(GENERATOR_KINDS), "devices": DEVICE_CHOICES,
             "executors": list(EXECUTORS), "optimizers": list(OPTIMIZERS),
             "activations": list(ACTIVATION_NAMES),
+            "activation_expression": {"prefix": "expr:", "variable": "z", "example": "expression-activation"},
             "adaptive_activations": list(ADAPTIVE_ACTIVATIONS),
             "python_builders": ["solver_1d", "solver_2d", "solver_nd", "bundle_solver", "operator_solver",
                                 "fourier_operator_solver", "mesh_operator_solver", "multifidelity_solver", "dgm_solver", "sde_solver",
@@ -98,6 +99,8 @@ def fit_and_predict(problem: Problem | Mapping, points: ArrayLike | Sequence[Map
 
 def fit_grid_predict_schema() -> dict:
     """Describe the shared Fourier operator request for Python, the CLI, and MCP."""
+    definitions = problem_schema()["$defs"]
+    activation_definitions = {name: definitions[name] for name in ("activation", "activationSpec", "activationSchedule")}
     number = {"type": "number"}
     positive = {**number, "exclusiveMinimum": 0}
     count = {"type": "integer", "minimum": 1}
@@ -142,15 +145,14 @@ def fit_grid_predict_schema() -> dict:
         "coefficients": {"type": "object", "additionalProperties": number},
         "modes": {"oneOf": [count, {**vector, "items": index, "contains": count}]}, "width": count, "layers": count,
         "periodic": {"oneOf": [boolean, {**vector, "items": boolean}]}, "positional_encoding": boolean,
-        "activation": {"oneOf": [{"enum": list(ACTIVATION_NAMES)},
-                                  {**vector, "items": {"enum": list(ACTIVATION_NAMES)}}]},
+        "activation": {"$ref": "#/$defs/activationSchedule"},
         "equation_weight": positive, "observation_weight": positive, "loss": losses, "observation_loss": losses,
         "training": problem_training}, ("coordinates", "input_fields"))
     data = {"inputs": inputs, "observations": by_name, "observation_weights": by_name}
     train = record(data, ("inputs",))
     train["dependentRequired"] = {"observation_weights": ["observations"]}
     return {"$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$defs": {"gridArray": {**vector, "oneOf": [{"items": number}, {"items": array}]}},
+            "$defs": {"gridArray": {**vector, "oneOf": [{"items": number}, {"items": array}]}, **activation_definitions},
             **record({"problem": problem, "train": train, "inputs": inputs, "interior_weights": array,
                       "validation": record(data, ("inputs", "observations")), "training": training},
                      ("problem", "train", "inputs"))}
@@ -209,10 +211,11 @@ def fit_mesh_predict_schema() -> dict:
                                               "loss", "observation_loss", "training")},
         "coordinates": {**vector(name, 2, 3), "uniqueItems": True},
         "input_fields": {**vector(name, 0), "uniqueItems": True}, "conditions": vector(condition, 0),
-        "activation": {"enum": list(ACTIVATION_NAMES)},
+        "activation": {"$ref": "#/$defs/activationSpec"},
         "stencil_degree": {"oneOf": [count, {"type": "null"}]}, "stencil_rings": count,
     }, ("coordinates", "input_fields"))
     return {"$schema": grid["$schema"],
+            "$defs": {name: grid["$defs"][name] for name in ("activation", "activationSpec")},
             **record({"problem": problem, "train": batch, "inputs": batch,
                       "validation": batch, "training": grid["properties"]["training"]}, ("problem", "train", "inputs"))}
 

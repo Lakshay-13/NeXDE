@@ -9,7 +9,7 @@ from numbers import Integral
 
 import numpy as np
 
-from ._activation import activation_derivatives
+from ._activation import activation_derivatives, bind_activations
 from .constraints import BoundConstraints
 from .jets import JetPlan
 
@@ -264,7 +264,7 @@ class FourierJets:
     def __init__(self, model, grid, points, plan, *, with_input_jets=True):
         self.xp = xp = model.backend.xp
         self.plan = plan
-        self.activations = model.activations
+        self.activations = bind_activations(model.activations, 1)
         self.outputs = model.output_dimensions
         self.spectral = _SpectralLayer(grid, model.modes, model.backend)
         self.derivatives = GridDerivatives(grid, plan.keys, model.backend)

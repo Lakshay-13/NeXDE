@@ -21,8 +21,9 @@ from ._meshgraph import MeshJets
 from ._multifidelity import MultiFidelityJets
 from ._pointwise_mse import bind_numpy_affine_mse
 from ._readout import ReadoutLeastSquares
-from ._activation import (Activation, ActivationSpec, AdaptiveActivation, activation_name, activation_schedule,
-                          adaptive_activation_mode, scaled_affine_pullback, scaled_affines, stage_activations)
+from ._activation import (ActivationSpec, AdaptiveActivation, activation_name, activation_schedule,
+                          adaptive_activation_mode, bind_activations, scaled_affine_pullback, scaled_affines,
+                          stage_activations)
 from ._operator import OperatorJets, predict_grid as _operator_grid
 from .backend import Backend, _cuda_xla_combines_affines
 from .constraints import BoundConstraints, FeatureMap, HardConstraint, fixed_graph
@@ -48,10 +49,11 @@ def _point_array(points, backend, dimensions):
 @lru_cache(maxsize=16)
 def _jax_value_prediction(jax, xp, activations, adaptive_activation, *, batched=False):
     plan = JetPlan.from_derivatives((), 0)
+    bound_activations = bind_activations(activations, 0)
 
     def evaluate(parameters, points, constraints=()):
         weights = scaled_affines(parameters, adaptive_activation)
-        jet, _ = forward(weights, points, plan, xp, retain=False, activations=activations)
+        jet, _ = forward(weights, points, plan, xp, retain=False, activations=bound_activations)
         values = jet[0]
         if not constraints:
             return values
@@ -154,7 +156,9 @@ class _FieldModel:
         return self.feature_map.stack(points, plan, self.backend)
 
     def _predict_jets(self, parameters, stack, plan):
-        values, _ = forward(parameters, stack, plan, self.backend.xp, retain=False, activations=self.activations)
+        activations = bind_activations(self.activations, len(plan.keys[-1]))
+        plan = plan.with_activation_rules(activations, retain=False)
+        values, _ = forward(parameters, stack, plan, self.backend.xp, retain=False, activations=activations)
         return values
 
     def _output_transform(self, points, plan, fields=None):
@@ -376,7 +380,7 @@ class MultiFidelity(_FieldModel):
                  low_hidden: Sequence[int] = (32, 32),
                  correction_hidden: Sequence[Sequence[int]] = ((24, 24),),
                  low_activation: ActivationSpec = "tanh",
-                 correction_activation: Activation | Sequence[ActivationSpec] = "tanh",
+                 correction_activation: str | Sequence[ActivationSpec] = "tanh",
                  residual: bool = False, trainable: Sequence[bool] | None = None,
                  device: str = "cpu", dtype: str | None = None, seed: int = 0, parameters=None,
                  coefficients: Mapping[str, float] | None = None,
@@ -479,8 +483,8 @@ class DeepGalerkin(_FieldModel):
     """
 
     def __init__(self, dimensions: int, outputs: int = 1, *, width: int = 32, layers: int = 3,
-                 gate_activation: Activation = "tanh", candidate_activation: Activation = "tanh",
-                 output_activation: Activation = "identity",
+                 gate_activation: str = "tanh", candidate_activation: str = "tanh",
+                 output_activation: str = "identity",
                  device: str = "cpu", dtype: str | None = None, seed: int = 0, parameters=None,
                  coefficients: Mapping[str, float] | None = None, hard_constraints: Sequence[HardConstraint] = (),
                  feature_map: FeatureMap | None = None):
@@ -698,7 +702,7 @@ class MeshOperator(_FieldModel):
     """Learn mappings between nodal fields on variable triangular or tetrahedral meshes."""
 
     def __init__(self, coordinates: Sequence[str], input_fields: Sequence[str], fields: Sequence[str] = ("u",), *,
-                 width: int = 32, layers: int = 2, activation: Activation = "tanh", positional_encoding: bool = True,
+                 width: int = 32, layers: int = 2, activation: str = "tanh", positional_encoding: bool = True,
                  stencil_degree: int | None = None, stencil_rings: int = 4, device: str = "cpu",
                  dtype: str | None = None, seed: int = 0, parameters=None, coefficients=None, hard_constraints=()):
         self.coordinate_names = FourierOperator._names(coordinates, "coordinates")
@@ -987,10 +991,10 @@ def _group_points(terms, backend):
 class _TermGroup:
     def __init__(self, plan, terms, backend, *, kernel_platform=None, operator=None, shared_points=False,
                  bound_operator=None, activations=(), eager_platform=None):
-        self.plan = plan
+        self.plan = plan.with_activation_rules(activations)
         self.terms = tuple(terms)
         self.xp = backend.xp
-        self.activations = activations
+        self.activations = bind_activations(activations, len(plan.keys[-1]) + 1)
         self.affine_mse = None
         self.output_slots = None
         if operator is None and backend.kind in ("numpy", "jax") and all(term.transform is None for term in self.terms):

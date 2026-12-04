@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from ._activation import bind_activations
 from ._operator import _accelerator
 from .constraints import BoundConstraints
 from .jets import forward, pullback
@@ -11,7 +12,7 @@ from .jets import forward, pullback
 
 class MultiFidelityJets:
     def __init__(self, model, points, plan, kernel_platform=None, *, counts=None):
-        backend, self.plan = model.backend, plan
+        backend = model.backend
         self.xp = backend.xp
         self.width, self.residual = model.fields_per_level, model.residual
         self.base = model._base
@@ -32,8 +33,12 @@ class MultiFidelityJets:
                           for axes in plan.keys[1:1+plan.first_count]]
                 zero = self.xp.zeros_like(fine_points)
                 self.coordinates = self.xp.stack([fine_points, *slopes, *([zero] * (len(plan.keys)-1-len(slopes)))])
-        self.base_activations = model.low_activations
-        self.stage_activations = model.correction_activations[:len(self.stages)]
+        order = len(plan.keys[-1]) + 1
+        self.base_activations = bind_activations(model.low_activations, order)
+        self.stage_activations = tuple(bind_activations(names, order)
+                                       for names in model.correction_activations[:len(self.stages)])
+        self.plan = plan.with_activation_rules((*self.base_activations,
+                                                *(name for stage in self.stage_activations for name in stage)))
         self.base_accelerator = _accelerator(backend, kernel_platform, plan, "tanh" in self.base_activations)
         self.stage_accelerators = tuple(_accelerator(backend, kernel_platform, plan, "tanh" in activations)
                                        for activations in self.stage_activations)

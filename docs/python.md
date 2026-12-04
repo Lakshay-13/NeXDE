@@ -80,7 +80,20 @@ The supported names are `tanh`, `sin`, `sigmoid`, `softplus`, `silu` (`swish`), 
 | Fourier operator | `activation` or one name per block | `problem.activation` in a grid request |
 | Mesh operator | One `activation` for all message layers | `problem.activation` in a mesh request |
 
-For multi-fidelity corrections, supply one shared name or one activation specification per correction stage. A stage accepts either a shared name or a name per hidden layer. The Deep Galerkin gate choice also sets the input embedding. Checkpoints store the selected activations, and resume and weight transfer require a matching activation configuration. `nexde capabilities` lists the names for tools.
+For multi-fidelity corrections, supply one shared activation or one activation specification per correction stage. A stage accepts either a shared activation or one per hidden layer. The Deep Galerkin gate choice also sets the input embedding. Checkpoints store the selected activations, and resume and weight transfer require a matching configuration. `nexde capabilities` lists the built-in names and expression syntax for tools.
+
+Use `expr:` followed by an analytic expression in `z` to define an activation. The variable `z` is the preactivation at each hidden unit. Expressions use the scalar equation syntax, including arithmetic, literal powers, `sin`, `cos`, `exp`, `log`, and `tanh`. The solver differentiates the expression for coordinate derivatives and parameter gradients. The same string can appear in a layer schedule, a checkpoint, or a Python, JSON, CLI, or MCP request. [Runnable ODE example](../examples/expression_activation.py)
+
+```python
+from nexde import example, solve
+
+fit = solve(example("expression-activation"), activation="expr:sin(z) + 0.05*z**3")
+print(fit([[0.4]]))
+```
+
+```sh
+nexde demo expression-activation --activation 'expr:sin(z) + 0.05*z**3'
+```
 
 ### Train activation scales
 

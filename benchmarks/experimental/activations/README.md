@@ -68,11 +68,13 @@ The recorded phase used Apple M3 Max and Intel Xeon w7-2475X hosts and an NVIDIA
 
 The 0.9.4.dev7 stream fix was verified on Apple Metal with MLX 0.27.1 and 0.32.5 and on NVIDIA with MLX 0.32.5. The current MLX routes reproduced the dev6 public example's field errors and loss exactly. Two workers agreed exactly with serial predictions on those routes and on PyTorch CUDA. The timing tables above identify the dev6 wheels that were measured. [Stream compatibility and clean-install records](stream-compatibility.json)
 
+The analytic expression replay uses the same system and counts 1,500 Adam updates in each arm. It compares the string-defined formula against DeepXDE and compiled Hessian controls. [Equal-update times and final losses](expression.md)
+
 ## Reproduce
 
 Install the wheel to replay and run from the repository. Use environments with the versions in each raw file's metadata. Build and run each device on the corresponding hardware. [Replay source](replay.py)
 
-The original replay and verifier used for these records are preserved at commit `3b9d586`. The current files also accept optional trainable scales. [Original replay](https://github.com/Lakshay-13/NeXDE/blob/3b9d58662edbdd9e2225da911a0dc3d404ca84d2/benchmarks/experimental/activations/replay.py) · [Original verifier](https://github.com/Lakshay-13/NeXDE/blob/3b9d58662edbdd9e2225da911a0dc3d404ca84d2/benchmarks/experimental/activations/verify.py) · [Trainable scale replay](../adaptive-activations/README.md)
+The original replay and verifier are preserved at commit `3b9d586`. Verify the historical checksum manifest using the replay at commit `864a496`. The current runner accepts optional trainable scales and expression activations. [Original replay](https://github.com/Lakshay-13/NeXDE/blob/3b9d58662edbdd9e2225da911a0dc3d404ca84d2/benchmarks/experimental/activations/replay.py) · [Original verifier](https://github.com/Lakshay-13/NeXDE/blob/3b9d58662edbdd9e2225da911a0dc3d404ca84d2/benchmarks/experimental/activations/verify.py) · [Trainable scale replay](../adaptive-activations/README.md)
 
 ```sh
 python -m pip install /path/to/nexde.whl

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "coordinates": {"x": [0, 1]},
+  "equations": "D(u,x,x) + sin(x) - 0.3*x",
+  "hard_constraints": {"u": {"lift": "x", "factor": "x*x"}},
+  "reference": "sin(x) + 0.05*x**3",
+  "train_generator": {"type": "gauss_legendre", "shape": 48},
+  "validation_generator": {"type": "chebyshev", "shape": 65},
+  "training": {
+    "hidden": [12],
+    "activation": "expr:sin(z) + 0.05*z**3",
+    "optimizer": "lbfgs",
+    "steps": 125,
+    "seed": 14063,
+    "accuracy_target": 0.0005
+  }
+}

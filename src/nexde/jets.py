@@ -1,7 +1,7 @@
 """Exact input derivatives and their parameter pullback through dense layers."""
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from itertools import product
 from math import comb, prod
@@ -71,6 +71,14 @@ class JetPlan:
     products: tuple = ()
     chain: tuple = ()
     last_slope: int = 0
+    activation_chain: tuple = ()
+    activation_pullback: tuple = ()
+
+    def with_activation_rules(self, names, *, retain=True):
+        if not self.first_count or all(name in ("tanh", "identity") for name in names):
+            return self
+        return replace(self, activation_chain=self.chain or _composition_rules(self.keys),
+                       activation_pullback=_product_rules(self.keys)[1] if retain else ())
 
     @property
     def univariate_order(self):
@@ -279,7 +287,7 @@ def _composed_hidden(stack, plan, xp, name, retain):
         return values, _ActivationSlopes(outer[1:], pointwise=True) if retain else None
     rows = [[value] for value in outer]
     # Compute ∂^axes g^(k)(z) from lower partials of g^(k+1)(z) and z.
-    rules = plan.chain or _composition_rules(plan.keys)
+    rules = plan.activation_chain
     for axes, rule in zip(plan.keys[1:], rules):
         for k in range(order - len(axes) + 1):
             slopes = rows[k+1]
@@ -301,7 +309,7 @@ def hidden_pullback(stack, activation, adjoint, plan, xp):
         if len(slopes) == 1:
             return adjoint * slopes[0]
         # The linearization is the jet product of g'(z) and the change in z.
-        _, reverse = _product_rules(plan.keys)
+        reverse = plan.activation_pullback
         return xp.stack([sum(c * adjoint[out] * slopes[b] for out, b, c in rule)
                          for rule in reverse], axis=0)
     if plan.chain:

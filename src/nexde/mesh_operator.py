@@ -8,7 +8,6 @@ from time import perf_counter
 
 import numpy as np
 
-from ._activation import Activation
 from .expression import EquationGraph, field
 from .formulation import Residual
 from .losses import Loss, normalized_weights
@@ -178,7 +177,7 @@ class MeshSolver:
     def __init__(self, coordinates: Sequence[str], input_fields: Sequence[str], equations: Residual | None = None, *,
                  fields: Sequence[str] = ("u",), conditions: Sequence[MeshCondition | Mapping] = (),
                  hard_constraints: Mapping | None = None, coefficients: Mapping[str, float] | None = None,
-                 width: int = 32, layers: int = 2, activation: Activation = "tanh", positional_encoding: bool = True,
+                 width: int = 32, layers: int = 2, activation: str = "tanh", positional_encoding: bool = True,
                  stencil_degree: int | None = None, stencil_rings: int = 4, equation_weight: float = 1.,
                  observation_weight: float = 1., loss: str | Loss = "mse",
                  observation_loss: str | Loss = "mse", training: Mapping | None = None):

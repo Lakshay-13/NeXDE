@@ -13,14 +13,15 @@ from nexde import (FeatureMap, MLP, Term, Trainer, capabilities, coordinate, dev
 
 
 @pytest.mark.parametrize("name", ["sin", "sigmoid", "softplus", "silu", "swish", "gelu", "relu", "elu", "selu",
-                                  "identity", "linear"])
+                                  "identity", "linear", "expr:sin(z) + 0.05*z**3"])
 @pytest.mark.parametrize("axes", [(0,), (0, 1), (0, 0, 1, 1)])
 def test_mixed_jets_and_parameter_gradients_match_autograd(name, axes):
     torch = pytest.importorskip("torch")
     functions = {"sin": torch.sin, "sigmoid": torch.sigmoid, "softplus": torch.nn.functional.softplus,
                  "silu": torch.nn.functional.silu, "swish": torch.nn.functional.silu,
                  "gelu": torch.nn.functional.gelu, "relu": torch.relu, "elu": torch.nn.functional.elu,
-                 "selu": torch.nn.functional.selu, "identity": lambda value: value, "linear": lambda value: value}
+                 "selu": torch.nn.functional.selu, "identity": lambda value: value, "linear": lambda value: value,
+                 "expr:sin(z) + 0.05*z**3": lambda value: torch.sin(value) + 0.05*value**3}
     points = np.random.default_rng(604).uniform(-.75, .75, (11, 2))
     x, y, u = coordinate(0), coordinate(1), field()
     model = MLP((2, 4, 3, 1), activation=(name, "tanh"), seed=602,
@@ -154,12 +155,75 @@ def test_shared_activation_can_be_reused_with_changed_widths():
     assert solve(example("poisson"), hidden=[], steps=1).model.activations == ()
 
 
+def test_expression_activation_round_trips_and_matches_independent_field(tmp_path):
+    from nexde import Problem
+
+    problem = example("expression-activation")
+    activation = problem["training"]["activation"]
+    validator = Draft202012Validator(fit_predict_schema())
+    x = np.linspace(.023, .989, 37)
+    expected = (np.sin(x) + .05*x**3)[:, None]
+    request = {"problem": problem, "points": x[:, None].tolist()}
+    validator.validate(request)
+    response = fit_and_predict(**request)
+    assert response["report"]["activation"] == (activation,)
+    assert response["report"]["validation"]["target_met"]
+    np.testing.assert_allclose(response["values"], expected, rtol=8e-5, atol=8e-7)
+    options = {"optimizer": "adam", "accuracy_target": None}
+    initial = solve(problem, steps=3, **options)
+    path = tmp_path / "expression-activation.npz"
+    initial.save(path)
+    assert load_model(path).activations == (activation,)
+    resumed = solve(problem, resume=path, steps=4, **options)
+    continuous = solve(problem, steps=7, **options)
+    np.testing.assert_array_equal(resumed(x[:, None]), continuous(x[:, None]))
+    with pytest.raises(ValueError, match="model architecture"):
+        solve(problem, activation="expr:cos(z)", resume=path, steps=1, **options)
+
+    for invalid in ("expr:", "expr:y + 1", "expr:z.reshape(3)", "expr:log(0)", "expr:sin(z"):
+        data = {**problem, "training": {**problem["training"], "activation": invalid}}
+        with pytest.raises(ValueError, match="invalid activation expression"):
+            Problem.from_dict(data)
+
+
+def test_expression_activation_handles_constant_slopes():
+    model = MLP((1, 1, 1), activation="expr:exp(0) + 2*z", seed=18,
+                parameters=(np.array([[3.]]), np.array([.1]), np.array([[.5]]), np.array([0.])))
+    x = np.array([[-.7], [.2], [.9]])
+    values = model.derivatives(x, [(), (0,), (0, 0, 0, 0)])
+    np.testing.assert_allclose(values[()], .6 + 3*x)
+    np.testing.assert_array_equal(values[(0,)], np.full_like(x, 3.))
+    np.testing.assert_array_equal(values[(0, 0, 0, 0)], np.zeros_like(x))
+
+
+def test_expression_activation_fullgraph_cuda_matches_eager():
+    info = device_info("cuda")
+    if not info["available"]:
+        pytest.skip(info["message"])
+    expression = "expr:sin(z) + .05*z**3"
+    points = np.linspace(.01, .99, 19)[:, None]
+    x, u = coordinate(0), field()
+    terms = [Term(points, u.d(0, 0) + u - .3*x)]
+    trainers = [Trainer(MLP((1, 4, 1), seed=601, activation=expression, device="cuda"),
+                        terms, compile=compiled) for compiled in (False, True)]
+    eager, compiled = trainers
+    for trainer in trainers:
+        trainer.fit(3)
+        assert trainer.iteration == 3
+    loss, gradients = compiled.loss_and_gradient()
+    expected_loss, expected_gradients = eager.loss_and_gradient()
+    assert loss == pytest.approx(expected_loss, rel=2e-6)
+    for value, expected in zip(gradients, expected_gradients, strict=True):
+        np.testing.assert_allclose(value, expected, rtol=3e-6, atol=2e-7)
+
+
 @pytest.mark.parametrize("name, options, model_attr, expected", [
-    ("operator", {"branch_hidden": [4, 4], "branch_activation": "sin"}, "branch_activations", ("sin", "sin")),
-    ("multifidelity", {"correction_hidden": [[4, 4]], "correction_activation": ["gelu"]},
-     "correction_activations", (("gelu", "gelu"),)),
-    ("dgm", {"gate_activation": "sigmoid", "candidate_activation": "sin", "output_activation": "gelu"},
-     "gate_activation", "sigmoid"),
+    ("operator", {"branch_hidden": [4, 4], "branch_activation": ["sin", "expr:tanh(z) + .1*z"]},
+     "branch_activations", ("sin", "expr:tanh(z) + .1*z")),
+    ("multifidelity", {"correction_hidden": [[4, 4]], "correction_activation": [["gelu", "expr:sin(z)"]]},
+     "correction_activations", (("gelu", "expr:sin(z)"),)),
+    ("dgm", {"gate_activation": "expr:sin(z)", "candidate_activation": "sigmoid", "output_activation": "gelu"},
+     "gate_activation", "expr:sin(z)"),
 ])
 def test_json_selects_model_specific_activations_and_restores_them(name, options, model_attr, expected, tmp_path):
     problem = example(name)

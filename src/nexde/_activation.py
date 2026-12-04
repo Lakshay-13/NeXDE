@@ -15,16 +15,24 @@ except ImportError:
 
 Activation = Literal["tanh", "sin", "sigmoid", "softplus", "silu", "swish", "relu", "elu", "selu", "gelu",
                      "identity", "linear"]
-ActivationSpec = Activation | Sequence[Activation]
+ActivationSpec = str | Sequence[str]
 AdaptiveActivation = Literal["shared", "layerwise"]
 ACTIVATION_NAMES = get_args(Activation)
 ADAPTIVE_ACTIVATIONS = get_args(AdaptiveActivation)
 _ALIASES = {"swish": "silu", "linear": "identity"}
+_EXPRESSION_PREFIX = "expr:"
 
 
 def activation_name(value, label):
+    if isinstance(value, str) and value.startswith(_EXPRESSION_PREFIX):
+        source = value[len(_EXPRESSION_PREFIX):].strip()
+        try:
+            _activation_expression_plan(source, 0)
+        except (ValueError, SyntaxError, TypeError, ArithmeticError) as error:
+            raise ValueError(f"{label} has an invalid activation expression in z: {error}") from error
+        return _EXPRESSION_PREFIX + source
     if not isinstance(value, str) or value not in ACTIVATION_NAMES:
-        raise ValueError(f"{label} must be one of {', '.join(ACTIVATION_NAMES)}")
+        raise ValueError(f"{label} must be one of {', '.join(ACTIVATION_NAMES)} or an 'expr:' expression in z")
     return _ALIASES.get(value, value)
 
 
@@ -135,8 +143,70 @@ def _gelu_derivatives(value, order, xp):
     return (value * cdf[0], *(value * cdf[k] + k * cdf[k-1] for k in range(1, order+1)))
 
 
+@lru_cache(maxsize=32)
+def _activation_expression(source):
+    from .constraints import fixed_graph
+    from .expression import expression
+    from .problem import _parse
+
+    parsed = expression(_parse(source, ("z",), (), reference=True))
+    fixed_graph(parsed, 1)
+    return parsed
+
+
+@lru_cache(maxsize=64)
+def _activation_expression_plan(source, order):
+    from .expression import EquationGraph, _evaluate, tensor
+
+    derivatives = [_activation_expression(source)]
+    for _ in range(order):
+        derivatives.append(derivatives[-1].d(0))
+    # One graph shares operations among the activation and its scalar slopes.
+    graph = EquationGraph(tensor(derivatives))
+    constants = {}
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        for index, (node, operands) in enumerate(graph.nodes[:graph.root]):
+            if node.op == "constant":
+                constants[index] = np.float64(node.value)
+            elif node.op != "coordinate" and all(arg in constants for arg in operands):
+                constants[index] = np.float64(_evaluate(node, tuple(constants[arg] for arg in operands), np))
+    if not all(np.isfinite(number) for number in constants.values()):
+        raise ValueError("activation expression has a nonfinite constant or constant derivative")
+    return tuple(graph.nodes[:graph.root]), graph.nodes[graph.root][1], {i: float(c) for i, c in constants.items()}
+
+
+def bind_activation(name, order):
+    """Prepare a symbolic activation before passing it into an array compiler."""
+    if name.startswith(_EXPRESSION_PREFIX):
+        return _activation_expression_plan(name[len(_EXPRESSION_PREFIX):], order)
+    return name
+
+
+def bind_activations(names, order):
+    return tuple(bind_activation(name, order) for name in names)
+
+
+def _expression_derivatives(plan, value, order, xp):
+    from .expression import _evaluate
+
+    nodes, roots, constants = plan
+    roots = roots[:order+1]
+    values = []
+    for index, (node, operands) in enumerate(nodes[:max(roots)+1]):
+        if index in constants:
+            result = constants[index]
+        elif node.op == "coordinate":
+            result = value
+        else:
+            result = _evaluate(node, tuple(values[arg] for arg in operands), xp)
+        values.append(result)
+    return tuple(xp.full_like(value, constants[root]) if root in constants else values[root] for root in roots)
+
+
 def activation_derivatives(name, value, order, xp):
     """Return derivatives from order zero through order on the supplied array runtime."""
+    if isinstance(name, tuple):
+        return _expression_derivatives(name, value, order, xp)
     if name == "sin":
         wave = xp.sin(value)
         if not order:

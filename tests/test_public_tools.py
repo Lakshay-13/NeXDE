@@ -223,6 +223,11 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert not activation.isError and activation.structuredContent["report"]["validation"]["target_met"]
             assert activation.structuredContent["report"]["activation"] == ["sin", "gelu"]
             np.testing.assert_allclose(activation.structuredContent["values"], [[np.sin(.15), .5*np.cos(.55)]], atol=.015)
+            expression_request = {"problem": example("expression-activation"), "points": [{"x": .4}]}
+            Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(expression_request)
+            expression_fit = await session.call_tool("fit_and_predict", expression_request)
+            assert not expression_fit.isError and expression_fit.structuredContent["report"]["validation"]["target_met"]
+            np.testing.assert_allclose(expression_fit.structuredContent["values"], [[np.sin(.4) + .05*.4**3]], atol=1e-6)
             activation_request["problem"]["training"]["adaptive_activation"] = "layerwise"
             Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(activation_request)
             scaled = await session.call_tool("fit_and_predict", activation_request)

@@ -77,7 +77,7 @@ For a Fokker–Planck density, use `nexde example fokker-planck` or Python's `fo
 
 Call `nexde fit-predict-schema` for the request schema and `nexde fit-predict -` to execute it. The Python equivalent is `fit_and_predict(**request)`. Use `problem` for the full problem, `points` for ordered arrays or named coordinate objects, and `bind` to fix bundle inputs before prediction. Point rows include exactly the remaining coordinates. The optional `seeds`, `repeats`, `workers`, and `executor` fields select repeat execution. Repeat results add a leading seed axis to `values`. The same function and schema power the MCP tool `fit_and_predict`.
 
-Set `problem.training.activation` to a name or an array with one name per hidden layer. `nexde capabilities` lists the available names. Run `nexde example activation-system` for a two-field PDE with periodic input features and sine and GELU layers. Its analytic field reference is used only for validation. [Python and JSON activation options](docs/python.md#choose-network-activations)
+Set `problem.training.activation` to a shared activation or an array with one entry per hidden layer. Use a built-in name or an expression like `expr:sin(z) + 0.05*z**3`, with `z` denoting preactivation. Run `nexde example expression-activation` for a JSON fit with an analytic field check. `nexde example activation-system` gives a two-field periodic PDE with sine and GELU layers. [Python and JSON activation options](docs/python.md#choose-network-activations)
 
 Set `problem.training.adaptive_activation` to `"shared"` or `"layerwise"` to train preactivation scales on a dense PINN. A fit reports `activation_scales`. [Trainable scales](docs/python.md#train-activation-scales)
 

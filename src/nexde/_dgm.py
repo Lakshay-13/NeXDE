@@ -1,5 +1,6 @@
 """Coordinate derivatives and parameter adjoints through a Deep Galerkin network."""
 
+from ._activation import bind_activation
 from ._operator import _accelerator
 from .jets import _affine_product, _product_rules, affine, hidden, initial_jet, pullback
 
@@ -7,12 +8,14 @@ from .jets import _affine_product, _product_rules, affine, hidden, initial_jet, 
 class DGMJets:
     def __init__(self, model, inputs, plan, kernel_platform=None):
         backend = model.backend
-        self.plan, self.xp = plan, backend.xp
+        self.xp = backend.xp
         self.features = inputs.shape[-1]
         self.width = model.width
-        self.gate = model.gate_activation
-        self.candidate = model.candidate_activation
-        self.output = model.output_activation
+        order = len(plan.keys[-1]) + 1
+        self.gate = bind_activation(model.gate_activation, order)
+        self.candidate = bind_activation(model.candidate_activation, order)
+        self.output = bind_activation(model.output_activation, order)
+        self.plan = plan.with_activation_rules((self.gate, self.candidate, self.output))
         self.accelerator = _accelerator(backend, kernel_platform, plan,
                                        "tanh" in (self.gate, self.candidate, self.output))
         self.inputs = initial_jet(inputs, plan, self.xp) if inputs.ndim == 2 else inputs

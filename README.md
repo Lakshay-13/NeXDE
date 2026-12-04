@@ -110,39 +110,37 @@ A matched DeepXDE ablation replaced its derivative interface with direct PyTorch
 
 ## Compare libraries
 
-The primary speed comparison uses the same seed and number of optimizer updates. Each pair must meet the independent accuracy checks and reach a final common loss within the protocol tolerance. Fresh time includes startup, setup, compilation, fitting, and validation. Warm fit time and time to the independent error target have separate clocks. The tables retain slower runs and missed gates. [Benchmark index](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/README.md)
+The primary speed comparison holds the seed, starting weights, data, precision, and completed optimizer updates fixed. Every pair must pass the held-out accuracy checks. NeXDE's final common objective may exceed the comparison loss by up to 5%, with a numerical floor for very small losses. Fresh time includes startup, setup, compilation, fitting, and validation. Warm fit time and time to the independent error target have separate clocks. The tables retain slower runs and missed gates. [Benchmark index](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/README.md) · [Equal-update scoring](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/equal-updates.md)
 
 ### Published-library benchmarks
 
-The installed NeXDE 0.9.4.dev8 preview was compared with all seven released libraries on both PDEs using the same float64 network, initialization, points, and 1,500 Adam updates. All 42 pairs passed the independent accuracy and time-to-target checks on an Apple M3 Max CPU. Each time, loss, and error cell gives NeXDE / the named library. Negative changes indicate less time for NeXDE. [Per-seed results, target time, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev8.md)
+The installed NeXDE 0.9.4.dev28 preview was paired with seven released libraries on an Apple M3 Max CPU. Both optimizers in every pair completed 1,500 Adam updates at seed 80317 with the same float64 model, starting weights, and points. All 14 pairs met the common-loss and held-out accuracy checks. Each time, loss, and error cell gives NeXDE / the named library. Negative changes indicate less time for NeXDE. [Counted updates, raw timings, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev28.md)
 
 #### 2D Poisson with 1,024 interior points
 
 | Published library | Fresh s | Warm s | Fresh / warm change | Final common loss | Held-out L2 |
 |---|---:|---:|---:|---:|---:|
-| DeepXDE 1.15.1 | 1.715 / 9.147 | 1.556 / 3.141 | −81.2% / −50.5% | 0.0217546 / 0.0217605 | 1.540% / 1.541% |
-| NeuroDiffEq 0.7.0 | 1.715 / 8.902 | 1.563 / 3.349 | −80.2% / −53.3% | 0.0217546 / 0.0217495 | 1.540% / 1.540% |
-| PINA 0.3.2.post2611 | 1.755 / 5.339 | 1.576 / 3.652 | −67.1% / −57.2% | 0.0217546 / 0.0217495 | 1.540% / 1.540% |
-| TorchPhysics 1.1.2 | 3.100 / 8.193 | 2.871 / 3.181 | −62.6% / −11.3% | 0.0217549 / 0.0217478 | 1.540% / 1.540% |
-| PhysicsNeMo 2.3.0 | 1.758 / 4.632 | 1.580 / 3.059 | −62.0% / −48.4% | 0.0217546 / 0.0217536 | 1.540% / 1.540% |
-| PINNx 0.0.4 | 1.723 / 9.439 | 1.568 / 1.968 | −81.8% / −20.4% | 0.0217546 / 0.0217547 | 1.540% / 1.540% |
-| NeuralPDE.jl 7.5.0 | 1.727 / 100.432 | 1.562 / 11.709 | −98.3% / −86.7% | 0.0217546 / 0.0217579 | 1.540% / 1.541% |
+| DeepXDE 1.15.1 | 1.552 / 9.044 | 1.413 / 2.955 | −82.8% / −52.2% | 0.02303072 / 0.02304265 | 1.552% / 1.553% |
+| NeuroDiffEq 0.7.0 | 1.553 / 7.397 | 1.414 / 3.136 | −79.0% / −54.9% | 0.02303072 / 0.02307635 | 1.552% / 1.555% |
+| PINA 0.3.2.post2611 | 1.569 / 5.790 | 1.406 / 3.405 | −72.9% / −58.7% | 0.02303072 / 0.02307635 | 1.552% / 1.555% |
+| TorchPhysics 1.1.2 | 2.829 / 8.982 | 2.619 / 2.964 | −68.5% / −11.6% | 0.02301488 / 0.02301954 | 1.551% / 1.551% |
+| PhysicsNeMo 2.3.0 | 1.584 / 5.017 | 1.420 / 2.885 | −68.4% / −50.8% | 0.02303072 / 0.02301884 | 1.552% / 1.551% |
+| PINNx 0.0.4 | 1.557 / 6.760 | 1.417 / 1.909 | −77.0% / −25.8% | 0.02303072 / 0.02306251 | 1.552% / 1.554% |
+| NeuralPDE.jl 7.5.0 | 1.549 / 96.779 | 1.410 / 11.344 | −98.4% / −87.6% | 0.02303072 / 0.02303457 | 1.552% / 1.552% |
 
 #### 1D heat with 4,096 interior points
 
 | Published library | Fresh s | Warm s | Fresh / warm change | Final common loss | Held-out L2 |
 |---|---:|---:|---:|---:|---:|
-| DeepXDE 1.15.1 | 3.554 / 13.591 | 3.329 / 7.368 | −73.8% / −54.9% | 0.00423312 / 0.00423312 | 1.011% / 1.011% |
-| NeuroDiffEq 0.7.0 | 3.560 / 13.731 | 3.340 / 8.007 | −74.2% / −58.3% | 0.00423312 / 0.00423311 | 1.011% / 1.011% |
-| PINA 0.3.2.post2611 | 3.604 / 10.094 | 3.362 / 8.266 | −64.3% / −59.4% | 0.00423312 / 0.00423311 | 1.011% / 1.011% |
-| TorchPhysics 1.1.2 | 7.836 / 12.545 | 7.447 / 7.435 | −37.6% / **+0.2%** | 0.00423311 / 0.00423312 | 1.011% / 1.011% |
-| PhysicsNeMo 2.3.0 | 3.603 / 10.682 | 3.360 / 8.914 | −66.3% / −62.3% | 0.00423312 / 0.00423312 | 1.011% / 1.011% |
-| PINNx 0.0.4 | 3.618 / 11.123 | 3.394 / 3.716 | −67.5% / −8.6% | 0.00423312 / 0.00423312 | 1.011% / 1.011% |
-| NeuralPDE.jl 7.5.0 | 3.549 / 113.855 | 3.323 / 32.896 | −96.9% / −90.1% | 0.00423312 / 0.00423312 | 1.011% / 1.011% |
+| DeepXDE 1.15.1 | 3.203 / 11.994 | 2.995 / 7.181 | −73.3% / −58.3% | 0.004518609 / 0.004518609 | 1.200% / 1.200% |
+| NeuroDiffEq 0.7.0 | 3.133 / 11.709 | 2.937 / 7.373 | −73.2% / −60.2% | 0.004518609 / 0.004518611 | 1.200% / 1.200% |
+| PINA 0.3.2.post2611 | 3.160 / 9.159 | 2.944 / 7.566 | −65.5% / −61.1% | 0.004518609 / 0.004518611 | 1.200% / 1.200% |
+| TorchPhysics 1.1.2 | 7.397 / 11.341 | 7.029 / 6.796 | −34.8% / **+3.4%** | 0.004518607 / 0.00451861 | 1.200% / 1.200% |
+| PhysicsNeMo 2.3.0 | 3.176 / 9.621 | 2.959 / 8.071 | −67.0% / −63.3% | 0.004518609 / 0.004518608 | 1.200% / 1.200% |
+| PINNx 0.0.4 | 3.131 / 8.136 | 2.933 / 3.483 | −61.5% / −15.8% | 0.004518609 / 0.004518609 | 1.200% / 1.200% |
+| NeuralPDE.jl 7.5.0 | 3.128 / 104.396 | 2.929 / 31.508 | −97.0% / −90.7% | 0.004518609 / 0.004518609 | 1.200% / 1.200% |
 
-Median fresh time was lower against each library on both cases. On the 4,096-point heat fit, TorchPhysics finished warm training 0.2% sooner. Across all 42 same-seed pairs, the largest final common loss difference was 0.20%. The NeuralPDE.jl fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen timing and accuracy rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison)
-
-The dev28 follow-up repeats both equations against all seven libraries on seed 80317 and records each optimizer's completed update count. [Dev28 timings, loss by library, and raw records](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev28.md)
+Fresh time was lower against each library on both cases. The 4,096-point heat fit took 3.4% more warm time than TorchPhysics. The largest same-seed final loss difference was 0.198%. The NeuralPDE.jl fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. An earlier three-seed replay covered the same seven libraries and qualified 42 pairs. [Frozen timing and accuracy rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison) · [Three-seed replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev8.md)
 
 ### Representative equal-update benchmarks
 
@@ -201,6 +199,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev31 preview** supports analytic activations such as `expr:sin(z) + 0.05*z**3` in Python, JSON, CLI, and MCP. NeXDE differentiates the expression in the network and retains it in checkpoints. [Activation API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#choose-network-activations) · [Same-update PDE replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/activations/expression.md)
 - **0.9.4.dev30 preview** uses precompiled, operation-ordered CUDA derivative kernels in eager tanh Adam fits. [Paired CUDA results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/eager-derivatives/README.md)
 - **0.9.4.dev29 preview** adds fixed and adaptive physical volume quadrature on affine moving domains. Run `nexde demo moving-quadrature` to fit a forced heat equation on an expanding interval. [Python example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/moving_quadrature.py)
 - **0.9.4.dev28 preview** reuses the fixed affine residual plan in CPU Adam fits. The installed benchmark reports time, final loss, and held-out error at the same 1,500 updates. [CPU replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/cpu-affine-mse/README.md)
