@@ -122,3 +122,50 @@ def test_captured_cuda_optimizer_shares_inspection_and_preserves_resume(tmp_path
     assert trainer.iteration == loaded.iteration == reference.iteration == 111
     np.testing.assert_array_equal(loaded.model.predict(points), model.predict(points))
     np.testing.assert_allclose(reference.model.predict(points), model.predict(points), atol=2e-6, rtol=1e-6)
+
+
+@pytest.mark.parametrize("device", ("cpu-xla", "cuda-xla"))
+def test_grouped_narrow_products_match_dense_gradients_and_resume(device, tmp_path, monkeypatch):
+    dtype = "float32"
+    if not device_info(device, dtype=dtype)["available"]:
+        pytest.skip(f"{device} unavailable")
+    if device == "cpu-xla":
+        monkeypatch.setattr(solver, "_cuda_xla_combines_affines", lambda _: True)
+        monkeypatch.setattr(MLP, "_prefers_cuda_vendor_gemm", lambda _: True)
+
+    def model():
+        return MLP((2, 12, 9, 1), seed=31007, device=device, dtype=dtype)
+
+    points = np.random.default_rng(31007).uniform(.05, .95, (4096, 2)).astype(dtype)
+    x, u = coordinate(0), field()
+    residual = u.d(0, 1) + .41*u.d(0, 0) + u.d(1) - x
+    boundary = Term([[0., .12], [0., .43], [1., .27], [1., .63]], u - [.2, .4, .7, .3], weight=1.7)
+    terms = (Term(points, residual), boundary)
+    trainer = Trainer(model(), terms)
+    if device == "cuda-xla" and (not trainer._grouped_affines or not trainer.model._prefers_cuda_vendor_gemm()):
+        pytest.skip("Narrow reductions require the CUDA vendor GEMM policy")
+    assert trainer._narrow_grouped_products
+    assert not Trainer(model(), (Term(points[:4095], residual), boundary))._narrow_grouped_products
+
+    reference = Trainer(model(), terms)
+    reference._narrow_grouped_products = False
+    loss, gradient = trainer.loss_and_gradient()
+    expected, expected_gradient = reference.loss_and_gradient()
+    assert loss == pytest.approx(expected, rel=3e-6)
+    for observed, wanted in zip(gradient, expected_gradient, strict=True):
+        np.testing.assert_allclose(observed, wanted, rtol=3e-5, atol=4e-7)
+
+    for arm in (trainer, reference):
+        arm.fit(51)
+    path = tmp_path / "grouped-narrow.npz"
+    trainer.save(path)
+    resumed = Trainer.load(path, terms, device=device)
+    assert resumed._narrow_grouped_products
+    for arm in (trainer, resumed, reference):
+        arm.fit(12)
+        assert arm.iteration == 63
+
+    held_out = [[.13, .24], [.55, .65], [.72, .87]]
+    assert trainer.loss() == pytest.approx(reference.loss(), rel=1e-4)
+    np.testing.assert_allclose(resumed.model.predict(held_out), trainer.model.predict(held_out), atol=1e-7)
+    np.testing.assert_allclose(reference.model.predict(held_out), trainer.model.predict(held_out), atol=5e-6)

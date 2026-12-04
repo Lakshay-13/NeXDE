@@ -36,6 +36,7 @@ from .mesh import MeshData, _MeshBatch, _pack_mesh_data
 
 _XLA_BLOCK_UPDATES = 50
 _CUDA_XLA_STATIC_JET_ROWS = 8192
+_CUDA_XLA_NARROW_PRODUCT_ROWS = 4096
 _OBSERVATION_TILE_ROWS = 512
 _MIN_TILED_OBSERVATIONS = 4096
 OPTIMIZERS = ("adam", "lbfgs", "readout")
@@ -1479,6 +1480,12 @@ class Trainer:
             and any(group.output_slots is not None for group in groups)
             and len({group.stack.ndim for group in groups}) == 1
         )
+        self._narrow_grouped_products = (
+            self._grouped_affines and self.backend.dtype_name == "float32"
+            and self.model._prefers_cuda_vendor_gemm() and self.model.output_dimensions == 1
+            and self.model.widths[0] <= 4 and groups[0].stack.ndim == 2
+            and any(group.stack.shape[0] >= _CUDA_XLA_NARROW_PRODUCT_ROWS for group in groups)
+        )
         self._term_measurement_graphs = {}
 
     def _compile_steps(self):
@@ -1638,10 +1645,12 @@ class Trainer:
             plans = tuple(group.plan for group in self.groups)
             points = tuple(group.stack for group in self.groups)
             slots = tuple(group.output_slots for group in self.groups)
-            jets, tape = grouped_forward(effective, points, plans, xp, output_slots=slots)
+            jets, tape = grouped_forward(effective, points, plans, xp, output_slots=slots,
+                                         narrow_products=self._narrow_grouped_products)
             losses, adjoints, _ = zip(*(group.loss_and_adjoint(jet, None, weights)
                                         for group, jet in zip(self.groups, jets)))
-            gradients = grouped_pullback(adjoints, tape, plans, xp, output_slots=slots)
+            gradients = grouped_pullback(adjoints, tape, plans, xp, output_slots=slots,
+                                         narrow_products=self._narrow_grouped_products)
         else:
             result = [group.loss_and_gradient(effective, coefficients, weights) for group in self.groups]
             losses, contributions = zip(*result)

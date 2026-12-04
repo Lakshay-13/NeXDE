@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev47
+
+- Fuse narrow coordinate and scalar output reductions for large grouped CUDA XLA fits on NVIDIA Blackwell. The grouped derivatives, weighted residuals, and Adam step schedule use the same public solver.
+
 ## 0.9.4.dev46
 
 - Apply eligible fixed scalar residuals and local quadrature to the hidden features before the linear readout in compiled Metal Adam fits.
