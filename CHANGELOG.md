@@ -2,7 +2,7 @@
 
 ## 0.9.4.dev61
 
-- Share mesh training across local XLA devices. Shards keep graphs and time trajectories intact, reduce the common loss and parameter gradients, and use existing Adam and L-BFGS state formats. [Coupled PDE example](examples/distributed_mesh.py)
+- Share mesh training across local XLA devices. Shards keep graphs and time trajectories intact, reduce the common loss and parameter gradients, and use existing Adam and L-BFGS state formats. [Coupled PDE example](examples/distributed_mesh.py) · [Equal-update timing and loss](benchmarks/graph/temporal/DEVICE_SHARING_RESULTS.md)
 
 ## 0.9.4.dev60
 

@@ -1,0 +1,324 @@
+{
+  "version": "0.9.4.dev61",
+  "build": {
+    "source_commit": "e1e0f936dbd2d379c587ae5451d14300e1b7756d",
+    "source_tree": "4afd012a249934c5087f188426f55299913b4790",
+    "source_tar_sha256": "3f6be5c04d5ae6ae962ab58b8c81bbeb56fdbed73f0eeca5b9f26b4ecf721c67",
+    "distributions": {
+      "nexde-0.9.4.dev61-cp313-cp313-macosx_11_0_arm64.whl": "aa86c19af31823b26817a88570860649281462ed96b2a0b28ede5d6a06914f38",
+      "nexde-0.9.4.dev61.tar.gz": "f21d841ee7c8af7c4ec891ddddc723555941b7ff13e7a9488ea4b5b34c8e4138",
+      "nexde-0.9.4.dev61-cp312-cp312-linux_x86_64.whl": "d4dc74fa27e751aef7544d427b688dca97f6e3148fdf37ded44042a18ecc25b6"
+    }
+  },
+  "distribution_check": {
+    "tool": "twine check --strict",
+    "passed": [
+      "nexde-0.9.4.dev61-cp312-cp312-linux_x86_64.whl",
+      "nexde-0.9.4.dev61-cp313-cp313-macosx_11_0_arm64.whl",
+      "nexde-0.9.4.dev61.tar.gz"
+    ]
+  },
+  "installed_examples": {
+    "Apple CPU": {
+      "focused_tests": "108 passed, 6 skipped in 59.54s",
+      "shared": [
+        {
+          "device": "cpu-xla",
+          "devices": [
+            0,
+            1
+          ],
+          "dtype": "float64",
+          "steps": 240,
+          "dimensions": 2,
+          "validation_passed": true,
+          "held_out_field_relative_l2": {
+            "u": 0.02930474822942043,
+            "v": 0.02879818986905452
+          },
+          "worst_field_error": 0.02930474822942043,
+          "final_loss": 0.0010267353861625824
+        },
+        {
+          "device": "cpu-xla",
+          "devices": [
+            0,
+            1
+          ],
+          "dtype": "float64",
+          "steps": 240,
+          "dimensions": 3,
+          "validation_passed": true,
+          "held_out_field_relative_l2": {
+            "u": 0.016966851776817116,
+            "v": 0.020073014585800696
+          },
+          "worst_field_error": 0.020073014585800696,
+          "final_loss": 0.002197337505673076
+        }
+      ]
+    },
+    "Linux CPU": {
+      "focused_tests": "110 passed, 4 skipped in 128.81s (0:02:08)",
+      "shared": [
+        {
+          "device": "cpu-xla",
+          "devices": [
+            0,
+            1
+          ],
+          "dtype": "float64",
+          "steps": 240,
+          "dimensions": 2,
+          "validation_passed": true,
+          "held_out_field_relative_l2": {
+            "u": 0.024235276581980058,
+            "v": 0.029519999410229737
+          },
+          "worst_field_error": 0.029519999410229737,
+          "final_loss": 0.0010710747373488855
+        },
+        {
+          "device": "cpu-xla",
+          "devices": [
+            0,
+            1
+          ],
+          "dtype": "float64",
+          "steps": 240,
+          "dimensions": 3,
+          "validation_passed": true,
+          "held_out_field_relative_l2": {
+            "u": 0.019834471582065354,
+            "v": 0.01932071558638503
+          },
+          "worst_field_error": 0.019834471582065354,
+          "final_loss": 0.002148692107209883
+        }
+      ]
+    }
+  },
+  "hardware": {
+    "Apple": {
+      "cpu": "Apple M3 Max",
+      "physical_cores": 14,
+      "logical_cores": 14,
+      "memory_bytes": 38654705664,
+      "source": "sysctl"
+    },
+    "Linux": {
+      "Model name": "Intel(R) Xeon(R) w7-2475X",
+      "Socket(s)": "1",
+      "Core(s) per socket": "20",
+      "Thread(s) per core": "2",
+      "CPU(s)": "40",
+      "memory_bytes": 134695038976,
+      "assigned_nvidia": "NVIDIA RTX PRO 5000 Blackwell, 580.95.05, 48935 MiB"
+    }
+  },
+  "minimum_jax_0.4.38": "7 passed in 63.33s (0:01:03)",
+  "serial_and_two_process_fit": {
+    "Apple Metal": {
+      "status": "passed",
+      "device": "metal",
+      "dtype": "float32",
+      "workers": 2,
+      "steps": 30,
+      "temporal_modes": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_prediction_delta": 2.384185791015625e-07
+    },
+    "Linux CPU XLA": {
+      "status": "passed",
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "workers": 2,
+      "steps": 30,
+      "temporal_modes": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_prediction_delta": 0.0
+    },
+    "NVIDIA CUDA XLA": {
+      "status": "passed",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "workers": 2,
+      "steps": 30,
+      "temporal_modes": 2,
+      "seeds": [
+        882,
+        883
+      ],
+      "max_prediction_delta": 0.0
+    }
+  },
+  "single_device": {
+    "Metal": {
+      "device": "metal",
+      "devices": null,
+      "dtype": "float32",
+      "steps": 240,
+      "dimensions": 3,
+      "validation_passed": true,
+      "held_out_field_relative_l2": {
+        "u": 0.01864372734745265,
+        "v": 0.021480201473092347
+      },
+      "worst_field_error": 0.021480201473092347,
+      "final_loss": 0.00227418658323586
+    },
+    "CUDA XLA": {
+      "device": "cuda-xla",
+      "devices": null,
+      "dtype": "float32",
+      "steps": 240,
+      "dimensions": 3,
+      "validation_passed": true,
+      "held_out_field_relative_l2": {
+        "u": 0.01810541746611523,
+        "v": 0.021365212769378254
+      },
+      "worst_field_error": 0.021365212769378254,
+      "final_loss": 0.0022529843263328075
+    }
+  },
+  "cuda_device_availability": {
+    "status": "passed",
+    "visible_cuda_devices": 1,
+    "requested_ordinals": [
+      0,
+      1
+    ],
+    "error": "requested devices (0, 1), but only 1 local CUDA XLA device(s) are visible. Check CUDA_VISIBLE_DEVICES."
+  },
+  "benchmark": {
+    "updates_per_fit": 1500,
+    "inputs_sha256": {
+      "compare_device_sharing.py": "ca1b4059c9954e6365dfe171a9f3f047e51d2902c92c6cb9eaca8ddd7424cfc6",
+      "DEVICE_SHARING_PLAN.md": "835b5ee5fc93405b36ef3749cf24d4b67702bb4552a4d04d1ff9ca61eec80864",
+      "device_sharing_plan.json": "0f7331e13d273f9dc0353bf653c66baeb112b0018bca1a1644eb6fc9e129d942",
+      "spectral_mesh.py": "26c02405475bcde1395a383b7a6aaa694bbbe3ec5ac7541d8da33415704d6def",
+      "moving_mesh.py": "770de969a63371895f9eabd6e3b88d08a26e75ae7736f93ba97e66354985bbab",
+      "equivariant_mesh.py": "9a9fb875607d47be657e69bee0c8051776d37d2660a2af11f3ba5ccdcaccdfa0",
+      "mesh_operator.py": "d90afa74eaa8d439c6ee16074c8c489648e278c27bbb10393bdfd5068a881032",
+      "compare_nexde.py": "8ad0d62023b1bbc69be14ca07e77b99427aca37d5a4777da8eb8d27031d6196a",
+      "matched_targets.py": "831de7d9d8292401565174bba1b26e83cfe8a140dff51df9ad8e0bc7e290f653"
+    },
+    "panels": {
+      "Apple CPU": {
+        "raw": "apple-cpu-mesh-shared.jsonl",
+        "raw_sha256": "ddf729856284a15839f164cf2c9ae1f1fe04d1fd53d436972436294290c34520",
+        "timed_fits": 36,
+        "qualified_pairs": 27,
+        "pairs": 27,
+        "wheel": "nexde-0.9.4.dev61-cp313-cp313-macosx_11_0_arm64.whl",
+        "dependencies": {
+          "nexde": "0.9.4.dev61",
+          "numpy": "2.5.5",
+          "jax": "0.10.2",
+          "jaxlib": "0.10.2",
+          "jax-cuda12-plugin": null,
+          "jax-cuda13-plugin": null
+        },
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O"
+      },
+      "Linux CPU": {
+        "raw": "linux-cpu-mesh-shared.jsonl",
+        "raw_sha256": "69fde0412d29d1ac504562b0fffb54d333fa17662c4d8e07f1e18e4ea8c16a57",
+        "timed_fits": 36,
+        "qualified_pairs": 27,
+        "pairs": 27,
+        "wheel": "nexde-0.9.4.dev61-cp312-cp312-linux_x86_64.whl",
+        "dependencies": {
+          "nexde": "0.9.4.dev61",
+          "numpy": "2.4.6",
+          "jax": "0.10.2",
+          "jaxlib": "0.10.2",
+          "jax-cuda12-plugin": "0.10.2",
+          "jax-cuda13-plugin": null
+        },
+        "platform": "Linux-6.17.0-14-generic-x86_64-with-glibc2.39"
+      }
+    }
+  },
+  "clean_install": {
+    "apple": {
+      "status": "passed",
+      "install_kind": "source-distribution",
+      "python": "3.11.15",
+      "numpy": "1.26.4",
+      "name": "nexde",
+      "version": "0.9.4.dev61",
+      "legacy_imports": true,
+      "entry_points": {
+        "nexde": "nexde.cli:main",
+        "nexde-mcp": "nexde.mcp_server:main"
+      },
+      "schema_valid": true,
+      "temporal_checkpoint_sha256": "d7e7eea47d4d3e19a9a8e4dc3f14b977c5da2ed9761e0ac43f6b16069c9acfb7",
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          42,
+          30
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.009665325858827671,
+            "relative_l2_error": 0.025920693590862968
+          },
+          "v": {
+            "absolute_field_rms": 0.01799769093882112,
+            "relative_l2_error": 0.03018751042293
+          }
+        },
+        "relative_l2_error": 0.029051174132936043,
+        "absolute_field_rms": 0.014445334940503226,
+        "target_met": true,
+        "target": 0.1
+      }
+    },
+    "linux": {
+      "status": "passed",
+      "install_kind": "wheel",
+      "python": "3.12.3",
+      "numpy": "1.26.4",
+      "name": "nexde",
+      "version": "0.9.4.dev61",
+      "legacy_imports": true,
+      "entry_points": {
+        "nexde": "nexde.cli:main",
+        "nexde-mcp": "nexde.mcp_server:main"
+      },
+      "schema_valid": true,
+      "temporal_checkpoint_sha256": "9088ae1c704f71f3792483e8d456ab09a71faeabe0ed5a709b5ddba47cf4a9d9",
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          42,
+          30
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.00907336264860225,
+            "relative_l2_error": 0.024333153014018116
+          },
+          "v": {
+            "absolute_field_rms": 0.01969380160572347,
+            "relative_l2_error": 0.03303239528119344
+          }
+        },
+        "relative_l2_error": 0.030835381970057568,
+        "absolute_field_rms": 0.015332510091936131,
+        "target_met": true,
+        "target": 0.1
+      }
+    }
+  }
+}

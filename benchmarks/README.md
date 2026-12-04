@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev61 shared-mesh replay completed 72 fits and qualified all 54 pairs at 1,500 observed Adam updates. Across two logical CPU-XLA devices, moving 3D total time fell 23.0–23.5% from the single-device NeXDE fit. The reports retain the smaller 2D gains and the longer 2D times to target. [Compiled controls, final losses, and all timing clocks](graph/temporal/DEVICE_SHARING_RESULTS.md)
+
 The installed dev60 spectral mesh replay completed 78 fits and qualified all 60 same-seed pairs at exactly 1,500 Adam updates. The 3D moving case used 60.5% less total time on Apple CPU and 33.3% less on Linux CPU. The 2D case took longer end to end on Metal and CUDA. [Every method's timing, loss, held-out error, and memory](graph/temporal/SPECTRAL_RESULTS.md)
 
 The installed dev59 moving mesh replay qualified 42 same-seed pairs at exactly 1,500 Adam updates. CPU total time fell 21.1–62.0% against compiled JAX. CUDA saved 26.7% warm time in 2D and used 6.7% more in 3D. The tables retain the Metal and NumPy timings, all final losses, and every field check. [Moving mesh results](graph/temporal/MOVING_RESULTS.md)
