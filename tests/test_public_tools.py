@@ -267,12 +267,16 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert metric["kind"] == "diagonal"
             assert len(metric["inverse_mass_min"]) == 2 and min(metric["inverse_mass_min"]) > 0
             assert estimate["coefficients"]["rate"]["mean"] == pytest.approx(2., abs=.3)
-            correlated_file = Path(__file__).resolve().parents[1] / "examples" / "bayesian_correlated.json"
-            correlated = json.loads(correlated_file.read_text(encoding="utf-8"))
-            Draft202012Validator(listing["sample_and_predict"].inputSchema).validate(correlated)
-            result = await session.call_tool("sample_and_predict", correlated)
-            assert not result.isError
-            assert min(result.structuredContent["posterior"]["acceptance_rate"]) > .5
+            for name in ("bayesian_correlated.json", "bayesian_dense.json"):
+                path = Path(__file__).resolve().parents[1] / "examples" / name
+                correlated = json.loads(path.read_text(encoding="utf-8"))
+                Draft202012Validator(listing["sample_and_predict"].inputSchema).validate(correlated)
+                result = await session.call_tool("sample_and_predict", correlated)
+                assert not result.isError
+                posterior = result.structuredContent["posterior"]
+                assert min(posterior["acceptance_rate"]) > .5
+                if name == "bayesian_dense.json":
+                    assert posterior["mass_matrix"]["kind"] == "dense"
             bad_sampling = await session.call_tool("sample_and_predict", {**sample_request, "sampling": {"noise": {}}})
             assert bad_sampling.isError
             bad = await session.call_tool("fit_and_predict", {**_request(), "points": []})

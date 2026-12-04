@@ -23,6 +23,8 @@ def run(device, method="hmc", adapt_mass=False, correlated=False, *, compile=Non
     ], optimizer="lbfgs", compile=compile)
     trainer.fit(18)
     draws, warmup = (480, 160) if method == "nuts" else (320, 100)
+    if adapt_mass == "dense":
+        draws, warmup = 600, 240
     posterior = sample_posterior(trainer, draws=draws, warmup=warmup, chains=2, step_size=.055, method=method,
                                  network_prior=(0., 2.), coefficient_priors={"k": (.2, 1.5)}, seed=27471,
                                  adapt_mass=adapt_mass,
@@ -57,6 +59,12 @@ def run(device, method="hmc", adapt_mass=False, correlated=False, *, compile=Non
         result.update(mean_trajectory_steps=posterior.trajectory_steps.mean(axis=1).tolist(),
                       divergences=posterior.divergences.sum(axis=1).tolist(),
                       depth_limit_hits=posterior.depth_limit_hits.sum(axis=1).tolist())
+    if adapt_mass == "dense":
+        metric = posterior.inverse_mass_dense
+        assert np.all(np.linalg.eigvalsh(metric) > 0)
+        mass_correlation = metric[:, 0, 2] / np.sqrt(metric[:, 0, 0] * metric[:, 2, 2])
+        assert np.all(mass_correlation > .5)
+        result["slope_coefficient_metric_correlation"] = mass_correlation.tolist()
     return result
 
 
@@ -64,7 +72,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--method", choices=("hmc", "nuts"), default="hmc")
-    parser.add_argument("--adapt-mass", action="store_true")
+    metric = parser.add_mutually_exclusive_group()
+    metric.add_argument("--adapt-mass", action="store_true")
+    metric.add_argument("--dense-mass", action="store_const", const="dense", dest="adapt_mass")
     parser.add_argument("--correlated", action="store_true")
     parser.add_argument("--compile", action=argparse.BooleanOptionalAction, default=None)
     args = parser.parse_args()

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev33
+
+- Learn a dense inverse mass during HMC and NUTS warmup over active model and coefficient parameters. Python exposes the learned matrices and the shared JSON schema accepts `adapt_mass="dense"`. [Analytic inverse example](examples/bayesian_dense.json)
+
 ## 0.9.4.dev32
 
 - Specify a Gaussian standard deviation or a covariance matrix by residual term in HMC and NUTS. Correlated likelihoods use the same field and coefficient pullbacks as independent likelihoods. [Analytic inverse example](examples/bayesian_correlated.json)

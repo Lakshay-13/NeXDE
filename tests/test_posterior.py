@@ -106,6 +106,7 @@ def test_sampling_validation_and_reproducibility():
                            ({"target_acceptance": .8, "warmup": 0}, "target_acceptance"),
                            ({"adapt_mass": "yes"}, "adapt_mass must be a boolean"),
                            ({"adapt_mass": True, "warmup": 19}, "at least 20 warmup"),
+                           ({"adapt_mass": "dense", "warmup": 19}, "at least 20 warmup"),
                            ({"coefficient_priors": {"unknown": (0., 1.)}}, "fitted coefficient names"),
                            ({"noise": {"unknown": 1}}, "each term name"), ({"noise": {"residual": 0}}, "noise")]:
         with pytest.raises(ValueError, match=text):
@@ -233,6 +234,72 @@ def test_diagonal_nuts_agrees_with_whitened_unit_dynamics():
         assert metric_info == white_info
 
 
+def test_dense_nuts_agrees_with_whitened_unit_dynamics():
+    backend = Backend("cpu")
+    lower = np.array([[.45, 0.], [.8, 1.3]])
+    inverse = np.linalg.inv(lower)
+
+    def standard(state):
+        z, = state
+        return .5 * np.dot(z, z), (z,)
+
+    def correlated(state):
+        z = inverse @ state[0]
+        return .5 * np.dot(z, z), (inverse.T @ z,)
+
+    standard_step = make_nuts_transition(backend, standard, False)
+    dense_step = make_nuts_transition(backend, correlated, False, dense=True)
+    position = (np.array([1.8, -.35]),)
+    physical = (lower @ position[0],)
+    for seed in (4, 12, 19, 62, 74, 112):
+        momentum = np.random.default_rng(seed).standard_normal(2)
+        white, *white_info = standard_step(position, (momentum,), *standard(position), .45, 5,
+                                           np.random.default_rng(seed), ())
+        transformed, *metric_info = dense_step(physical, (inverse.T @ momentum,), *correlated(physical), .45, 5,
+                                               np.random.default_rng(seed), (), lower @ lower.T)
+        np.testing.assert_allclose(inverse @ transformed[0][0], white[0][0], atol=1e-13)
+        np.testing.assert_allclose(transformed[1], white[1], atol=1e-13)
+        assert metric_info[0] == white_info[0] and metric_info[2:] == white_info[2:]
+        assert metric_info[1] == pytest.approx(white_info[1], abs=1e-13)
+
+
+@pytest.mark.parametrize(("device", "method"), [
+    ("cpu", "hmc"), ("cpu", "nuts"), ("cpu-xla", "hmc"), ("metal", "nuts"), ("mps", "hmc"),
+    ("cuda", "nuts"), ("cuda-mlx", "nuts"), ("cuda-xla", "hmc"),
+])
+def test_dense_mass_samples_a_correlated_posterior(device, method):
+    if not device_info(device)["available"]:
+        pytest.skip(f"{device} unavailable")
+    points = np.zeros((5, 1))
+    u = field()
+    model = MLP((1, 1), device=device, seed=9, coefficients={"k": .2})
+    trainer = Trainer(model, [
+        Term(points, u.d(0) + coefficient("k") - 1.2, name="physics"),
+        Term(points, u - .25, name="observation"),
+    ])
+    method_options = {"leapfrog_steps": 9} if method == "hmc" else {"max_tree_depth": 7}
+    result = sample_posterior(trainer, draws=650, warmup=260, chains=2, step_size=.055, method=method,
+                              adapt_mass="dense", noise={"physics": .15, "observation": .4},
+                              seed=71893, **method_options)
+    metric = result.inverse_mass_dense
+    assert result.inverse_mass_diagonal is None and result.inverse_mass_block_indices == (0, 1, 2)
+    assert metric.shape == (2, 3, 3) and not metric.flags.writeable
+    np.testing.assert_array_equal(metric, metric.swapaxes(1, 2))
+    assert np.linalg.eigvalsh(metric).min() > 0
+    assert np.all(metric[:, 0, 2] / np.sqrt(metric[:, 0, 0] * metric[:, 2, 2]) < -.8)
+
+    design = np.array([[1., 0., 1.], [0., 1., 0.]]) * (np.sqrt(len(points)) / np.array([[.15], [.4]]))
+    target = np.sqrt(len(points)) * np.array([1.2 / .15, .25 / .4])
+    covariance = np.linalg.inv(design.T @ design + np.eye(3))
+    mean = covariance @ (design.T @ target)
+    sigma = np.sqrt(covariance.diagonal())
+    joint = np.stack([block.reshape(-1) for block in result.samples], axis=1)
+    np.testing.assert_array_less(np.abs(joint.mean(axis=0) - mean) / sigma, .22)
+    np.testing.assert_allclose(np.cov(joint, rowvar=False) / np.outer(sigma, sigma),
+                               covariance / np.outer(sigma, sigma), atol=.24, rtol=0)
+    assert min(result.acceptance_rate) > .55
+
+
 @pytest.mark.parametrize(("device", "method"), [
     ("cpu", "hmc"), ("cpu", "nuts"), ("cpu-xla", "hmc"), ("metal", "nuts"), ("mps", "hmc"),
     ("cuda", "nuts"), ("cuda-mlx", "nuts"), ("cuda-xla", "hmc"),
@@ -326,16 +393,24 @@ def test_diagonal_mass_schema_and_json_cli():
     assert approximation["coefficients"]["k"]["mean"] == pytest.approx(1.342, abs=.14)
 
 
-def test_correlated_noise_schema_and_json_cli():
+@pytest.mark.parametrize("example_name", ("bayesian_correlated.json", "bayesian_dense.json"))
+def test_correlated_noise_schema_and_json_cli(example_name):
     from jsonschema import Draft202012Validator
 
-    request = Path(__file__).resolve().parents[1] / "examples" / "bayesian_correlated.json"
+    request = Path(__file__).resolve().parents[1] / "examples" / example_name
     raw = json.loads(request.read_text(encoding="utf-8"))
-    Draft202012Validator(sample_predict_schema()).validate(raw)
+    validator = Draft202012Validator(sample_predict_schema())
+    validator.validate(raw)
     result = subprocess.run([sys.executable, "-m", "nexde", "sample-predict", str(request)],
                             check=True, text=True, capture_output=True, timeout=50)
     estimate = json.loads(result.stdout)["posterior"]
     assert estimate == sample_and_predict(**raw)["posterior"]
+    if raw["sampling"].get("adapt_mass") == "dense":
+        assert not validator.is_valid({**raw, "sampling": {**raw["sampling"], "warmup": 19}})
+        metric = estimate["mass_matrix"]
+        assert metric["kind"] == "dense" and metric["dimension"] == 3
+        assert metric["active_block_indices"] == [0, 1, 2]
+        assert min(metric["inverse_mass_diagonal_min"]) > 0
     rows = raw["problem"]["observations"][0]
     x = np.ravel(rows["points"])
     design = np.column_stack((x, np.ones(len(x)), np.zeros(len(x))))

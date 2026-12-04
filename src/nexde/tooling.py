@@ -46,6 +46,7 @@ def capabilities() -> dict:
             "tensor_residuals": {"python": ["tensor", "tensor_operation"]},
             "posterior": {"python": "sample_posterior", "cli": "sample-predict", "mcp": "sample_and_predict",
                           "methods": list(POSTERIOR_METHODS), "diagonal_mass_adaptation": "adapt_mass",
+                          "dense_mass_adaptation": {"adapt_mass": "dense"},
                           "noise": ["standard_deviation", "row_covariance"]}}
 
 
@@ -274,8 +275,8 @@ def sample_predict_schema() -> dict:
         "type": "object", "additionalProperties": False, "properties": {
             "method": {"enum": list(POSTERIOR_METHODS), "default": "hmc"},
             "draws": count, "warmup": {"type": "integer", "minimum": 0},
-            "adapt_mass": {"type": "boolean", "default": False,
-                           "description": "Estimate a diagonal inverse mass during warmup for each chain."},
+            "adapt_mass": {"enum": [False, True, "dense"], "default": False,
+                           "description": "Estimate a diagonal (true) or dense inverse mass in each chain during warmup."},
             "chains": count, "leapfrog_steps": count, "max_tree_depth": count,
             "step_size": positive, "seed": {"type": "integer", "minimum": 0}, "network_prior": prior,
             "target_acceptance": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
@@ -285,7 +286,7 @@ def sample_predict_schema() -> dict:
         "if": {"properties": {"method": {"const": "nuts"}}, "required": ["method"]},
         "then": {"not": {"required": ["leapfrog_steps"]}},
         "else": {"not": {"required": ["max_tree_depth"]}},
-        "allOf": [{"if": {"properties": {"adapt_mass": {"const": True}}, "required": ["adapt_mass"]},
+        "allOf": [{"if": {"properties": {"adapt_mass": {"enum": [True, "dense"]}}, "required": ["adapt_mass"]},
                    "then": {"properties": {"warmup": {"minimum": MIN_MASS_WARMUP}}}}],
     }
     return schema
@@ -330,6 +331,12 @@ def sample_and_predict(problem: Problem | Mapping, points: ArrayLike | Sequence[
             "kind": "diagonal",
             "inverse_mass_min": np.min([block.min(axis=1) for block in blocks], axis=0).tolist(),
             "inverse_mass_max": np.max([block.max(axis=1) for block in blocks], axis=0).tolist()}
+    if posterior.inverse_mass_dense is not None:
+        diagonal = np.diagonal(posterior.inverse_mass_dense, axis1=1, axis2=2)
+        summary["mass_matrix"] = {"kind": "dense", "dimension": diagonal.shape[1],
+                                  "active_block_indices": list(posterior.inverse_mass_block_indices),
+                                  "inverse_mass_diagonal_min": diagonal.min(axis=1).tolist(),
+                                  "inverse_mass_diagonal_max": diagonal.max(axis=1).tolist()}
     if posterior.trajectory_steps is not None:
         summary["mean_trajectory_steps"] = posterior.trajectory_steps.mean(axis=1).tolist()
         summary["divergences"] = posterior.divergences.sum(axis=1).tolist()

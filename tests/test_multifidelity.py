@@ -125,6 +125,15 @@ def test_checkpoint_resume_freeze_warm_start_and_conditional_posterior(tmp_path)
         np.testing.assert_array_equal(inverse_mass, np.ones_like(inverse_mass))
     assert all(np.any(block != 1.) for block in adapted.inverse_mass_diagonal[2:])
 
+    dense = sample_posterior(tuned, draws=6, warmup=30, method="hmc", leapfrog_steps=3, step_size=.008,
+                             adapt_mass="dense")
+    assert dense.inverse_mass_block_indices == tuple(range(2, len(dense.samples)))
+    active_size = sum(np.prod(block.shape[2:]) for block in dense.samples[2:])
+    assert dense.inverse_mass_dense.shape == (2, active_size, active_size)
+    for before, block in zip(tuned.model.host_parameters()[:2], dense.samples[:2], strict=True):
+        np.testing.assert_array_equal(block, np.broadcast_to(before, block.shape))
+    assert np.std(dense.predict(coordinates)[0, :, 1, 1]) > 0
+
 
 def test_distinct_level_objectives_and_json_tools():
     x = np.linspace(.1, .9, 7)[:, None]

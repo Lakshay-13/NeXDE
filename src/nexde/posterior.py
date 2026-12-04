@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from itertools import accumulate
 import math
 from numbers import Real
 from typing import Literal
@@ -9,7 +10,7 @@ from typing import Literal
 import numpy as np
 from numpy.typing import ArrayLike
 
-from ._hamiltonian import MIN_MASS_WARMUP, DiagonalMass, kinetic_change, scale_blocks
+from ._hamiltonian import MIN_MASS_WARMUP, DenseMass, DiagonalMass, apply_metric, kinetic_change
 from ._nuts import make_nuts_transition
 from .jets import JetPlan
 from .losses import Loss, normalized_weights
@@ -36,6 +37,8 @@ class Posterior:
     divergences: np.ndarray | None = field(default=None, repr=False, compare=False)
     depth_limit_hits: np.ndarray | None = field(default=None, repr=False, compare=False)
     inverse_mass_diagonal: tuple[np.ndarray, ...] | None = field(default=None, repr=False, compare=False)
+    inverse_mass_dense: np.ndarray | None = field(default=None, repr=False, compare=False)
+    inverse_mass_block_indices: tuple[int, ...] | None = None
 
     @property
     def coefficient_samples(self) -> dict[str, np.ndarray]:
@@ -215,7 +218,7 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
                      coefficient_priors: Mapping[str, Sequence[float]] | None = None,
                      noise: Mapping[str, float | ArrayLike] | None = None,
                      target_acceptance: float | None = None, method: Literal["hmc", "nuts"] = "hmc",
-                     max_tree_depth: int | None = None, adapt_mass: bool = False) -> Posterior:
+                     max_tree_depth: int | None = None, adapt_mass: bool | Literal["dense"] = False) -> Posterior:
     """Draw from exp(-0.5 * training_loss) times independent normal priors.
 
     Give each named MSE term a Gaussian standard deviation or a covariance
@@ -226,8 +229,9 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
     Provide a target acceptance probability to tune the step size during warmup.
     The no-U-turn method adapts trajectory length and defaults to a warmup
     target acceptance of 0.8. Its diagnostic arrays are in chain, draw order.
-    Enable adapt_mass to estimate a diagonal inverse mass in each chain during
-    warmup. Its blocks have a leading chain axis and follow the sample order.
+    Set adapt_mass=True for a diagonal inverse mass or adapt_mass="dense" for
+    a dense inverse mass over the active parameter blocks. Warmup estimates
+    the metric separately for each chain.
     """
     trainer = fit.trainer if isinstance(fit, Solution) else fit
     if not isinstance(trainer, Trainer):
@@ -248,8 +252,9 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
                                  ("max_tree_depth", depth, 1)):
         if type(value) is not int or value < minimum:
             raise ValueError(f"{name} must be an integer of at least {minimum}")
-    if type(adapt_mass) is not bool:
-        raise ValueError("adapt_mass must be a boolean")
+    if type(adapt_mass) is not bool and (type(adapt_mass) is not str or adapt_mass != "dense"):
+        raise ValueError("adapt_mass must be a boolean or 'dense'")
+    dense = adapt_mass == "dense"
     if adapt_mass and warmup < MIN_MASS_WARMUP:
         raise ValueError(f"adapt_mass requires at least {MIN_MASS_WARMUP} warmup transitions")
     if (nuts or adapt_mass) and warmup and target_acceptance is None:
@@ -298,6 +303,14 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
             return tuple(state[positions[i]] if i in positions else block for i, block in enumerate(full_start))
 
         start = tuple(full_start[i] for i in active)
+        if dense:
+            edges = tuple(accumulate((math.prod(block.shape) for block in start), initial=0))
+            layout = tuple(zip(edges[:-1], edges[1:], (block.shape for block in start), strict=True))
+            start = (xp.concatenate([block.reshape(-1) for block in start]),)
+
+        def unpack(vector):
+            return tuple(vector[a:b].reshape(shape) for a, b, shape in layout)
+
         means = (net_mean,) * len(model.parameters)
         scales = (net_scale,) * len(model.parameters)
         if coefficient_normals:
@@ -307,7 +320,9 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
         scales = tuple(scales[i] for i in active)
         samples = tuple(np.empty((chains, draws, *block.shape), dtype=backend.dtype_name) for block in full_start)
         mass_diagonal = (tuple(np.ones((chains, *block.shape), dtype=backend.dtype_name) for block in full_start)
-                         if adapt_mass else None)
+                         if adapt_mass is True else None)
+        mass_dense = np.empty((chains, edges[-1], edges[-1]), dtype=backend.dtype_name) if dense else None
+        mass_class = DenseMass if dense else DiagonalMass
         if nuts:
             trajectory_steps = np.empty((chains, draws), dtype=np.int64)
             divergences = np.empty((chains, draws), dtype=bool)
@@ -316,12 +331,16 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
             trajectory_steps = divergences = depth_limit_hits = None
 
         def potential(parameters, *objective_weights):
+            if dense:
+                parameters = unpack(parameters[0])
             loss, gradient = trainer._loss_and_gradient(full_state(parameters), *objective_weights)
             if conditional:
                 gradient = tuple(gradient[i] for i in active)
             standardized = tuple((p - mean) / scale for p, mean, scale in zip(parameters, means, scales))
             prior_energy = sum(xp.sum(block * block) for block in standardized)
             energy_gradient = tuple(.5 * g + z / scale for g, z, scale in zip(gradient, standardized, scales))
+            if dense:
+                energy_gradient = (xp.concatenate([block.reshape(-1) for block in energy_gradient]),)
             return .5 * (loss + prior_energy), energy_gradient
 
         jax_loop = trainer.compiled and backend.kind == "jax" and not nuts
@@ -332,7 +351,7 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
 
             def advance(state, fraction):
                 q, p, _, _ = state
-                q = tuple(a + increment * b for a, b in zip(q, scale_blocks(p, inverse_mass)))
+                q = tuple(a + increment * b for a, b in zip(q, apply_metric(p, inverse_mass, dense=dense)))
                 value, grad = evaluate(q, *objective_weights)
                 p = tuple(a - fraction * increment * b for a, b in zip(p, grad))
                 return q, p, value, grad
@@ -345,10 +364,10 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
                     state = advance(state, 1.)
                     backend.evaluate(state)
             proposal, velocity, value, grad = advance(state, .5)
-            delta = value - energy + kinetic_change(xp, velocity, momentum, inverse_mass)
+            delta = value - energy + kinetic_change(xp, velocity, momentum, inverse_mass, dense=dense)
             return proposal, value, grad, delta
 
-        propose = (make_nuts_transition(backend, potential, trainer.compiled) if nuts
+        propose = (make_nuts_transition(backend, potential, trainer.compiled, dense=dense) if nuts
                    else backend.compile(transition, jax_loop))
         initialize = backend.compile(potential, jax_loop) if jax_loop else evaluate
         energy, gradient = initialize(start, *weights)
@@ -365,12 +384,12 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
             average_log_step = math.log(step)
             center = average_log_step + math.log(10.)
             adaptation_start = 0
-            mass = DiagonalMass(backend, start, warmup) if adapt_mass else None
+            mass = mass_class(backend, start, warmup) if adapt_mass else None
             for i in range(warmup + draws):
                 momentum = tuple(backend.array(rng.standard_normal(block.shape)) for block in state)
                 inverse_mass = () if mass is None else mass.inverse_mass
                 if mass is not None:
-                    momentum = scale_blocks(momentum, mass.momentum_scale)
+                    momentum = apply_metric(momentum, mass.momentum_scale, dense=dense)
                 increment = epsilon * rng.uniform(.9, 1.1)
                 if nuts:
                     (q, u, g), moved, probability, count, divergent, hit_depth = propose(
@@ -408,17 +427,23 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
                         center = average_log_step + math.log(10.)
                         adaptation_start, mean_error = i + 1, 0.
                 if i >= warmup:
-                    for dest, block in zip(samples, full_state(state)):
+                    position = unpack(state[0]) if dense else state
+                    for dest, block in zip(samples, full_state(position)):
                         dest[chain, i - warmup] = backend.host(block)
             rates.append(accepted / draws)
             warmup_rates.append(accepted_warmup / warmup if warmup else 0.)
             step_sizes.append(epsilon)
-            if mass is not None:
+            if dense:
+                mass_dense[chain] = backend.host(mass.inverse_mass)
+            elif mass_diagonal is not None:
                 for index, block in zip(active, mass.inverse_mass, strict=True):
                     mass_diagonal[index][chain] = backend.host(block)
     diagnostics = () if not nuts else (trajectory_steps, divergences, depth_limit_hits)
     for block in (*samples, *diagnostics, *(mass_diagonal or ())):
         block.setflags(write=False)
+    if mass_dense is not None:
+        mass_dense.setflags(write=False)
     return Posterior(samples, tuple(rates), tuple(warmup_rates), model, trainer.compiled, tuple(step_sizes),
                      method=method, trajectory_steps=trajectory_steps, divergences=divergences,
-                     depth_limit_hits=depth_limit_hits, inverse_mass_diagonal=mass_diagonal)
+                     depth_limit_hits=depth_limit_hits, inverse_mass_diagonal=mass_diagonal,
+                     inverse_mass_dense=mass_dense, inverse_mass_block_indices=active if dense else None)

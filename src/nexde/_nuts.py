@@ -3,7 +3,7 @@
 import math
 from typing import NamedTuple
 
-from ._hamiltonian import kinetic_change, scale_blocks
+from ._hamiltonian import apply_metric, kinetic_change
 
 
 class _Tree(NamedTuple):
@@ -17,23 +17,23 @@ class _Tree(NamedTuple):
     divergent: bool
 
 
-def make_nuts_transition(backend, potential, compiled):
+def make_nuts_transition(backend, potential, compiled, *, dense=False):
     """Compile the array work once and expand each trajectory by doubling."""
     xp = backend.xp
 
     def leapfrog(point, initial_energy, initial_momentum, increment, inverse_mass, *weights):
         position, momentum, _, gradient = point
         halfway = tuple(p - .5 * increment * g for p, g in zip(momentum, gradient))
-        velocity = scale_blocks(halfway, inverse_mass)
+        velocity = apply_metric(halfway, inverse_mass, dense=dense)
         position = tuple(q + increment * p for q, p in zip(position, velocity))
         energy, gradient = potential(position, *weights)
         momentum = tuple(p - .5 * increment * g for p, g in zip(halfway, gradient))
-        delta = energy - initial_energy + kinetic_change(xp, momentum, initial_momentum, inverse_mass)
+        delta = energy - initial_energy + kinetic_change(xp, momentum, initial_momentum, inverse_mass, dense=dense)
         return (position, momentum, energy, gradient), delta
 
     def is_turn(left, left_momentum, right, right_momentum):
-        # Under diagonal whitening, the displacement and conjugate momentum
-        # scale inversely, leaving their dot product unchanged.
+        # Euclidean whitening transforms the displacement and conjugate momentum
+        # by inverse transposes, leaving their dot product unchanged.
         distance = tuple(b - a for a, b in zip(left, right))
         toward_left = sum(xp.sum(d * p) for d, p in zip(distance, left_momentum))
         toward_right = sum(xp.sum(d * p) for d, p in zip(distance, right_momentum))
