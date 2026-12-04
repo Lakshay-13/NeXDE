@@ -9,9 +9,10 @@ import numpy as np
 import pytest
 
 from nexde import (FeatureMap, HardConstraint, MLP, Posterior, Term, Trainer, coefficient, coordinate, device_info, field,
-                   sample_and_predict, sample_posterior, sample_predict_schema)
+                   sample_and_predict, sample_posterior, sample_predict_schema, tensor)
 from nexde._nuts import make_nuts_transition
 from nexde.backend import Backend
+from nexde.posterior import _likelihood
 
 
 @pytest.mark.parametrize("device", ["cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx", "cuda-xla"])
@@ -122,6 +123,51 @@ def test_sampling_validation_and_reproducibility():
     assert first.inverse_mass_diagonal is None
     for x, y in zip(first.samples, second.samples):
         np.testing.assert_array_equal(x, y)
+
+
+def test_correlated_residual_loss_and_gradient_match_dense_precision():
+    points = np.array([[0.], [.3], [.6], [1.]])
+    weight, bias = np.array([[.8, -.3]]), np.array([.1, .7])
+    target = np.array([[.2, .1], [.4, .8], [.5, .2], [.9, .5]])
+    model = MLP((1, 2), parameters=(weight, bias))
+    expr = tensor([field(i) - target[:, i] for i in range(2)])
+    sample_weights = np.array([1., 3., 0., 2.])
+    trainer = Trainer(model, [Term(points, expr, name="data", weight=9., sample_weights=sample_weights)])
+    original_terms, original_groups = trainer.terms, trainer.groups
+    covariance = .1 * np.exp(-np.abs(points - points.T))
+    whitened, likelihood_weights = _likelihood(trainer, {"data": covariance})
+    loss, (dw, db) = whitened._loss_and_gradient(model._state(), *likelihood_weights)
+    raw = points @ weight + bias - target
+    scale = np.sqrt(len(points) * sample_weights / sample_weights.sum())[:, None]
+    residual = scale * raw
+    adjoint = np.linalg.solve(covariance, residual)
+    np.testing.assert_allclose(loss, np.sum(residual * adjoint), rtol=1e-13)
+    np.testing.assert_allclose(dw, 2 * points.T @ (scale * adjoint), rtol=1e-13)
+    np.testing.assert_allclose(db, 2 * np.sum(scale * adjoint, axis=0), rtol=1e-13)
+
+    diagonal, matrix_weights = _likelihood(trainer, {"data": np.eye(len(points)) * .25})
+    _, scalar_weights = _likelihood(trainer, {"data": .5})
+    value, gradient = diagonal._loss_and_gradient(model._state(), *matrix_weights)
+    scalar_value, scalar_gradient = trainer._loss_and_gradient(model._state(), *scalar_weights)
+    np.testing.assert_allclose(value, scalar_value, rtol=1e-13)
+    for actual, expected in zip(gradient, scalar_gradient, strict=True):
+        np.testing.assert_allclose(actual, expected, rtol=1e-13)
+    assert trainer.terms is original_terms and trainer.groups is original_groups
+    assert trainer.iteration == 0
+
+
+@pytest.mark.parametrize(("noise", "message"), [
+    ([[1.]], "shape"),
+    ([[1., .3], [.2, 1.]], "symmetric"),
+    ([[1., 1.], [1., 1.]], "positive definite"),
+    ([[1., 0.], [0., float("inf")]], "finite"),
+    ([[1., 0.], [0.]], "rectangular"),
+    ([[1., 0.], [0., 1j]], "real"),
+])
+def test_invalid_correlated_noise_has_term_specific_error(noise, message):
+    trainer = Trainer(MLP((1, 1), seed=321), [Term([[0.], [1.]], field(), name="measurements")])
+    with pytest.raises(ValueError, match=f"measurements.*{message}"):
+        sample_posterior(trainer, noise={"measurements": noise}, warmup=0, draws=1, chains=1)
 
 
 def test_nuts_depth_diagnostics_divergence_and_repeatability():
@@ -278,3 +324,26 @@ def test_diagonal_mass_schema_and_json_cli():
     assert np.all(np.array(approximation["mass_matrix"]["inverse_mass_max"]) >
                   np.array(approximation["mass_matrix"]["inverse_mass_min"]))
     assert approximation["coefficients"]["k"]["mean"] == pytest.approx(1.342, abs=.14)
+
+
+def test_correlated_noise_schema_and_json_cli():
+    from jsonschema import Draft202012Validator
+
+    request = Path(__file__).resolve().parents[1] / "examples" / "bayesian_correlated.json"
+    raw = json.loads(request.read_text(encoding="utf-8"))
+    Draft202012Validator(sample_predict_schema()).validate(raw)
+    result = subprocess.run([sys.executable, "-m", "nexde", "sample-predict", str(request)],
+                            check=True, text=True, capture_output=True, timeout=50)
+    estimate = json.loads(result.stdout)["posterior"]
+    assert estimate == sample_and_predict(**raw)["posterior"]
+    rows = raw["problem"]["observations"][0]
+    x = np.ravel(rows["points"])
+    design = np.column_stack((x, np.ones(len(x)), np.zeros(len(x))))
+    physics = np.broadcast_to([1., 0., -1.], design.shape) / raw["sampling"]["noise"]["residual"]
+    means = np.array([0., 0., .2])
+    prior = np.diag([.25, .25, 1 / 1.5**2])
+    weighted = np.linalg.solve(raw["sampling"]["noise"]["measurements"], design)
+    covariance = np.linalg.inv(physics.T @ physics + design.T @ weighted + prior)
+    mean = covariance @ (weighted.T @ rows["values"]["u"] + prior @ means)
+    assert estimate["coefficients"]["k"]["mean"] == pytest.approx(mean[2], abs=.08)
+    assert estimate["coefficients"]["k"]["std"] == pytest.approx(np.sqrt(covariance[2, 2]), rel=.2)

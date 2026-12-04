@@ -45,7 +45,8 @@ def capabilities() -> dict:
                                     "moving_example": "moving-quadrature"},
             "tensor_residuals": {"python": ["tensor", "tensor_operation"]},
             "posterior": {"python": "sample_posterior", "cli": "sample-predict", "mcp": "sample_and_predict",
-                          "methods": list(POSTERIOR_METHODS), "diagonal_mass_adaptation": "adapt_mass"}}
+                          "methods": list(POSTERIOR_METHODS), "diagonal_mass_adaptation": "adapt_mass",
+                          "noise": ["standard_deviation", "row_covariance"]}}
 
 
 def fit_predict_schema() -> dict:
@@ -263,6 +264,9 @@ def sample_predict_schema() -> dict:
     for name in ("repeats", "workers", "seeds", "executor"):
         properties.pop(name)
     positive = {"type": "number", "exclusiveMinimum": 0}
+    covariance = {"type": "array", "minItems": 1,
+                  "items": {"type": "array", "minItems": 1, "items": {"type": "number"}},
+                  "description": "Symmetric positive-definite covariance matrix in residual row order."}
     prior = {"type": "array", "prefixItems": [{"type": "number"}, positive], "items": False,
              "minItems": 2, "maxItems": 2}
     count = {"type": "integer", "minimum": 1}
@@ -276,7 +280,8 @@ def sample_predict_schema() -> dict:
             "step_size": positive, "seed": {"type": "integer", "minimum": 0}, "network_prior": prior,
             "target_acceptance": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
             "coefficient_priors": {"type": "object", "additionalProperties": prior},
-            "noise": {"type": "object", "minProperties": 1, "additionalProperties": positive}},
+            "noise": {"type": "object", "minProperties": 1,
+                      "additionalProperties": {"oneOf": [positive, covariance]}}},
         "if": {"properties": {"method": {"const": "nuts"}}, "required": ["method"]},
         "then": {"not": {"required": ["leapfrog_steps"]}},
         "else": {"not": {"required": ["max_tree_depth"]}},

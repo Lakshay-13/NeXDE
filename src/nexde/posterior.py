@@ -1,7 +1,7 @@
 """Hamiltonian sampling of a Gaussian-residual PINN posterior."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import math
 from numbers import Real
 from typing import Literal
@@ -12,8 +12,10 @@ from numpy.typing import ArrayLike
 from ._hamiltonian import MIN_MASS_WARMUP, DiagonalMass, kinetic_change, scale_blocks
 from ._nuts import make_nuts_transition
 from .jets import JetPlan
+from .losses import Loss, normalized_weights
 from .problem import Solution
-from .solver import DeepGalerkin, DeepONet, MLP, MultiFidelity, Trainer, _jax_value_prediction, _point_array
+from .solver import (DeepGalerkin, DeepONet, MLP, MultiFidelity, Trainer, _TiledObservation,
+                     _jax_value_prediction, _point_array)
 
 
 POSTERIOR_METHODS = ("hmc", "nuts")
@@ -111,43 +113,116 @@ def _normal_prior(value, name, dtype):
     return float(mean), float(scale)
 
 
-def _likelihood_weights(trainer, noise):
-    if noise is None:
-        return trainer._weight_inputs
-    names = {term.name for term in trainer.terms}
-    if not isinstance(noise, Mapping) or noise.keys() != names:
-        raise ValueError(f"noise must provide one standard deviation for each term name: {', '.join(sorted(names))}")
-    weights = np.empty(len(trainer.terms), dtype=trainer.backend.dtype_name)
+def _residual_row_counts(trainer):
+    counts = [None] * len(trainer.terms)
     for group in trainer.groups:
+        if isinstance(group, _TiledObservation):
+            index = group.weight_index
+            counts[index] = len(trainer.terms[index].points)
+            continue
         terms = (group.term,) if hasattr(group, "term") else group.terms
         for term in terms:
             index = term.weight_index
-            name = trainer.terms[index].name
-            _, sigma = _normal_prior((0, noise[name]), f"{name} noise", trainer.backend.dtype_name)
-            counts = {graph.row_counts[graph.root] // graph.result_width if graph.result_shape
-                      else graph.row_counts[graph.root] for graph in term.graphs}
-            if len(counts) != 1 or None in counts:
+            sizes = set()
+            for graph in term.graphs:
+                size = graph.row_counts[graph.root]
+                sizes.add(size // graph.result_width if size is not None and graph.result_shape else size)
+            if len(sizes) != 1 or None in sizes:
+                name = trainer.terms[index].name
                 raise ValueError(f"split {name!r} into terms with a common number of residuals before specifying noise")
+            counts[index] = sizes.pop()
+    return counts
+
+
+def _correlated_loss(noise, term, rows, backend):
+    name = term.name
+    if np.iscomplexobj(noise):
+        raise ValueError(f"{name} noise covariance must be real")
+    try:
+        covariance = np.asarray(noise, dtype=np.float64)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{name} noise covariance must contain real numbers") from None
+    if covariance.shape != (rows, rows):
+        raise ValueError(f"{name} noise covariance must have shape ({rows}, {rows}) in residual row order")
+    if not np.isfinite(covariance).all() or not np.allclose(covariance, covariance.T, rtol=1e-7, atol=0.):
+        raise ValueError(f"{name} noise covariance must be finite and symmetric")
+    try:
+        lower = np.linalg.cholesky(covariance)
+        whitening = np.linalg.solve(lower, np.eye(rows))
+    except np.linalg.LinAlgError as error:
+        raise ValueError(f"{name} noise covariance must be positive definite") from error
+    with np.errstate(over="ignore", under="ignore"):
+        whitening = whitening.astype(backend.dtype_name)
+    if np.any(whitening.diagonal() <= 0):
+        raise ValueError(f"{name} noise covariance is outside the training dtype's range")
+    if term.sample_weights is not None:
+        precision = np.sqrt(rows * normalized_weights(term.sample_weights, rows)).astype(whitening.dtype)
+        with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+            whitening *= precision
+    if not np.isfinite(whitening).all():
+        raise ValueError(f"{name} noise covariance is outside the training dtype's range")
+    factor = backend.array(whitening)
+    backend.evaluate(factor)
+
+    def square_and_gradient(residual, xp):
+        whitened = factor @ residual.reshape(rows, -1)
+        direction = 2 * (factor.T @ whitened)
+        return xp.sum(whitened * whitened), direction.reshape(residual.shape)
+
+    return Loss("gaussian_row_covariance", square_and_gradient)
+
+
+def _likelihood(trainer, noise):
+    if noise is None:
+        return trainer, trainer._weight_inputs
+    names = {term.name for term in trainer.terms}
+    if not isinstance(noise, Mapping) or noise.keys() != names:
+        raise ValueError(f"noise must describe each term name: {', '.join(sorted(names))}")
+    backend = trainer.backend
+    weights = np.empty(len(trainer.terms), dtype=backend.dtype_name)
+    terms = list(trainer.terms)
+    correlated = False
+    for index, (term, rows) in enumerate(zip(trainer.terms, _residual_row_counts(trainer), strict=True)):
+        value = noise[term.name]
+        try:
+            value = np.asarray(value)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f"{term.name} noise must be a standard deviation or a rectangular covariance") from None
+        if value.ndim == 0:
+            if np.iscomplexobj(value):
+                raise ValueError(f"{term.name} noise standard deviation must be real")
+            _, sigma = _normal_prior((0, value), f"{term.name} noise", backend.dtype_name)
             with np.errstate(divide="ignore", over="ignore", under="ignore"):
-                weights[index] = np.divide(counts.pop(), np.float64(sigma)**2)
+                weights[index] = np.divide(rows, np.float64(sigma)**2)
+        else:
+            loss = _correlated_loss(value, term, rows, backend)
+            terms[index] = replace(term, loss=loss, sample_weights=None)
+            weights[index] = 1
+            correlated = True
     if not np.isfinite(weights).all() or np.any(weights <= 0):
         raise ValueError("likelihood weights are outside the training dtype's range")
-    return (trainer.backend.array(weights),)
+    if correlated:
+        # Bind the sampling objective to the same model without modifying the fit.
+        terms = [replace(term, weight=float(weight)) for term, weight in zip(terms, weights, strict=True)]
+        trainer = Trainer(trainer.model, terms, compile=trainer.compiled, _dynamic_weights=True)
+        return trainer, trainer._weight_inputs
+    return trainer, (backend.array(weights),)
 
 
 def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int = 128,
                      chains: int = 2, step_size: float = .02, leapfrog_steps: int | None = None,
                      seed: int = 0, network_prior: Sequence[float] = (0., 1.),
                      coefficient_priors: Mapping[str, Sequence[float]] | None = None,
-                     noise: Mapping[str, float] | None = None,
+                     noise: Mapping[str, float | ArrayLike] | None = None,
                      target_acceptance: float | None = None, method: Literal["hmc", "nuts"] = "hmc",
                      max_tree_depth: int | None = None, adapt_mass: bool = False) -> Posterior:
     """Draw from exp(-0.5 * training_loss) times independent normal priors.
 
-    Give each named MSE term a Gaussian standard deviation in noise, or set
-    its fixed weight to N / sigma**2 for N independent residuals. Multiple
-    equations in one term share its weight and noise scale. Sample weights
-    specify relative residual precision. Sampling leaves the fit untouched.
+    Give each named MSE term a Gaussian standard deviation or a covariance
+    matrix in its residual row order. Each equation or tensor component uses
+    the same noise model independently. Sample weights specify relative
+    residual precision. Without noise, the fit's MSE weights define the
+    likelihood. Sampling leaves the fit untouched.
     Provide a target acceptance probability to tune the step size during warmup.
     The no-U-turn method adapts trajectory length and defaults to a warmup
     target acceptance of 0.8. Its diagnostic arrays are in chain, draw order.
@@ -205,7 +280,7 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
     rng = np.random.default_rng(seed)
     xp = backend.xp
     with backend.scope():
-        weights = _likelihood_weights(trainer, noise)
+        trainer, weights = _likelihood(trainer, noise)
         full_start = model._state()
         active = tuple(range(len(full_start)))
         if isinstance(model, MultiFidelity) and not all(model.trainable):

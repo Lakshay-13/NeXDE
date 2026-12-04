@@ -436,7 +436,7 @@ restored = MLP.load("fit.npz", device="cpu")
 
 ## Sample a Bayesian posterior
 
-`sample_posterior` takes a fitted `Solution` or a `Trainer` and uses Hamiltonian Monte Carlo with the same residual gradients and device as the fit. Provide Gaussian noise standard deviations by term name. The sampler weights each mean-square residual by its row count divided by the variance. If you omit `noise`, the current MSE term weights define the likelihood directly. Each equation in a named term shares its noise scale. Quadrature and sample weights act as relative precisions.
+`sample_posterior` takes a fitted `Solution` or a `Trainer` and uses Hamiltonian Monte Carlo with the same residual gradients and device as the fit. Provide Gaussian noise standard deviations or covariance matrices by term name. A standard deviation weights each mean-square residual by its row count divided by the variance. If you omit `noise`, the current MSE term weights define the likelihood directly.
 
 ```python
 from nexde import example, sample_posterior, solve
@@ -451,6 +451,8 @@ posterior = sample_posterior(
 print(posterior.coefficient_samples["rate"].mean())
 print(posterior.predict([[0.25], [0.50]]).shape)
 ```
+
+A covariance matrix must be real, finite, symmetric, and positive definite, with one row and column per residual row in evaluation order. Each equation or tensor component in a named term uses the same row covariance independently. Split equations with different observation covariances into named terms. When sample or quadrature weights are present, the sampler multiplies residual rows by the square roots of their relative precisions before whitening. Run `python examples/bayesian_inverse.py --correlated` to recover a coefficient and a latent field from five correlated observations. It checks both against a closed-form posterior. [Correlated observation request](../examples/bayesian_correlated.json) · [Installed-device checks](../benchmarks/bayesian-covariance/README.md)
 
 The prediction shape is `(chains, draws, points, fields)`. Each parameter block also has a leading chain and draw axis. Priors are independent normal distributions specified as `(mean, standard_deviation)`, with standard normal defaults. These arrays represent latent field uncertainty. Add the observation-noise model to obtain predictive draws for future noisy measurements. [Analytic posterior example](../examples/bayesian_inverse.py)
 

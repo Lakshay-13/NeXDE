@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev32
+
+- Specify a Gaussian standard deviation or a covariance matrix by residual term in HMC and NUTS. Correlated likelihoods use the same field and coefficient pullbacks as independent likelihoods. [Analytic inverse example](examples/bayesian_correlated.json)
+
 ## 0.9.4.dev31
 
 - Define analytic scalar activations with `expr:` and preactivation `z`. NeXDE computes their coordinate derivatives and parameter gradients and stores the expression in checkpoints. [Python, JSON, CLI, and MCP](docs/python.md#choose-network-activations)

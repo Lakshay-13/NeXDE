@@ -20,7 +20,7 @@ Install the stable package with `python -m pip install nexde`. Use `nexde[mcp]` 
 - [Solve viscous Burgers with gated Deep Galerkin layers](examples/deep_galerkin.py)
 - [Repeat experiments from Python](examples/repeat_experiments.py)
 - [Bayesian inverse fit and closed-form posterior](examples/bayesian_inverse.py)
-- [Bayesian prediction request](examples/bayesian_inverse.json)
+- [Bayesian prediction request](examples/bayesian_inverse.json) · [Correlated observation request](examples/bayesian_correlated.json)
 - [Stochastic ODE example](examples/stochastic_process.py)
 - [Time-dependent probability density example](examples/fokker_planck.py)
 - [Inverse SDE from observed moments](examples/stochastic_moments.py)

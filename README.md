@@ -201,6 +201,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev32 preview** accepts correlated observation errors in HMC and NUTS Bayesian inverse fits. Specify a covariance matrix by residual term in Python or JSON. [Closed-form inverse example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/bayesian_correlated.json)
 - **0.9.4.dev31 preview** supports analytic activations such as `expr:sin(z) + 0.05*z**3` in Python, JSON, CLI, and MCP. NeXDE differentiates the expression in the network and retains it in checkpoints. [Activation API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#choose-network-activations) · [Same-update PDE replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/activations/expression.md)
 - **0.9.4.dev30 preview** uses precompiled, operation-ordered CUDA derivative kernels in eager tanh Adam fits. [Paired CUDA results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/eager-derivatives/README.md)
 - **0.9.4.dev29 preview** adds fixed and adaptive physical volume quadrature on affine moving domains. Run `nexde demo moving-quadrature` to fit a forced heat equation on an expanding interval. [Python example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/moving_quadrature.py)
