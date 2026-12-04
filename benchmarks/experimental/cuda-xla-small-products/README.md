@@ -19,6 +19,19 @@ The smaller differential operator also qualified on the two large Poisson cases 
 
 CPU-XLA compared initialized and trained states with independent autodiff. The largest relative gradient discrepancy was 2.33 × 10⁻⁶ in float32 and 4.03 × 10⁻¹⁵ in float64. [Verification source](verify_math.py) · [Proof output](verify-math.log)
 
+## Installed dev47 on the large PDEs
+
+The Linux wheel activated the reductions on all 12 large-PDE seeds. All 60 processes completed 1,500 observed updates and all 48 same-seed comparisons passed the accuracy and common final-loss checks. At the paired medians, dev47 used 30.4% less fresh time, 26.6% less warm fitting time, and 27.7% less time to target than the fastest qualifying compiled JAX control for each clock. The largest absolute final-loss difference against the selected controls was 2.10%. Warm fitting used 20.0% less time than installed dev46. [Paired scores](installed-large-pde-score.json) · [All times, final losses, errors, memory, and wheel hashes](installed-large-pde.jsonl)
+
+Each cell lists the dev47 median followed by the median for the fastest qualifying warm control. The paired speed change uses the three seed ratios.
+
+| Workload | Warm s | Less warm time | Final common loss | Independent field L₂ |
+|---|---:|---:|---:|---:|
+| 4,096-point 2D Poisson | 0.1403 / 0.1817 | 22.3% | 0.0245256107 / 0.0244402438 | 1.124% / 1.123% |
+| 8,192-point 2D Poisson | 0.1897 / 0.2901 | 34.6% | 0.0219165757 / 0.0217847712 | 1.287% / 1.281% |
+| 4,096-point heat | 0.1228 / 0.1621 | 23.4% | 0.0053021791 / 0.0052829790 | 1.144% / 1.146% |
+| 8,192-point heat | 0.1652 / 0.2328 | 28.9% | 0.0049644085 / 0.0049800165 | 1.158% / 1.158% |
+
 ## Reproduce
 
 Select one NVIDIA device with `CUDA_VISIBLE_DEVICES`, set `CUDA_HOME`, and install the versions from the run metadata. The installed confirmation repeats the prior full roster with a longer timeout for the compiled MLX beam controls. [Installed plan](INSTALLED_PLAN.md)

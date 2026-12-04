@@ -1,0 +1,69 @@
+{
+  "fastest_jax_per_clock": {
+    "total_ratio": 0.695641358899467,
+    "warm_ratio": 0.7342162168884971,
+    "target_ratio": 0.7234684529736202
+  },
+  "versus_dev46": {
+    "total_ratio": 0.991301800249144,
+    "warm_ratio": 0.800029415864113,
+    "target_ratio": 1.0126182607206533
+  },
+  "max_abs_relative_final_loss_difference": 0.021033100048834852,
+  "cases": {
+    "poisson2d-4096": {
+      "external_medians": {
+        "total_ratio": 0.696971953056307,
+        "warm_ratio": 0.776580225547384,
+        "target_ratio": 0.7135085589759417
+      },
+      "dev46_medians": {
+        "total_ratio": 0.9915241362822502,
+        "warm_ratio": 0.8383553698179281,
+        "target_ratio": 1.0034729248107441
+      },
+      "max_abs_relative_final_loss_difference": 0.021033100048834852
+    },
+    "poisson2d-8192": {
+      "external_medians": {
+        "total_ratio": 0.6672202854129509,
+        "warm_ratio": 0.6539612515908868,
+        "target_ratio": 0.7070564481718168
+      },
+      "dev46_medians": {
+        "total_ratio": 0.9754740122116845,
+        "warm_ratio": 0.7910410488294234,
+        "target_ratio": 1.0032975216809052
+      },
+      "max_abs_relative_final_loss_difference": 0.01810667707879765
+    },
+    "heat1d-4096": {
+      "external_medians": {
+        "total_ratio": 0.7656624088877653,
+        "warm_ratio": 0.7664334754425972,
+        "target_ratio": 0.7972747504460966
+      },
+      "dev46_medians": {
+        "total_ratio": 1.0065129977524554,
+        "warm_ratio": 0.8228673979952161,
+        "target_ratio": 1.0203732752381984
+      },
+      "max_abs_relative_final_loss_difference": 0.004741272356275861
+    },
+    "heat1d-8192": {
+      "external_medians": {
+        "total_ratio": 0.6688430176276202,
+        "warm_ratio": 0.7113210876768699,
+        "target_ratio": 0.704176067832707
+      },
+      "dev46_medians": {
+        "total_ratio": 0.991079464216038,
+        "warm_ratio": 0.7587467293186727,
+        "target_ratio": 1.0157011469603139
+      },
+      "max_abs_relative_final_loss_difference": 0.012702330184011457
+    }
+  },
+  "qualified_pairs": 48,
+  "observed_updates_each": 1500
+}
