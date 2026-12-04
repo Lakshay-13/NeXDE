@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4.dev39
+
+- Select the fixed-bound CUDA XLA Adam loop for smaller jet batches. Larger batches use the established dynamic loop.
+
+## 0.9.4.dev38
+
+- Compile full CUDA XLA Adam blocks with a fixed loop bound. Partial blocks retain their exact update count and gradient inspection keeps the optimizer state intact.
+- Combine the first affine layer's coordinate weight and bias reductions in eligible float32 CUDA XLA fits.
+
 ## 0.9.4.dev37
 
 - Derive hidden constraints and consistent initial values for semi-explicit differential-algebraic systems. The DAE builder and JSON schema support forward and inverse fits. [Index-three example](examples/index_reduced_dae.py) · [Python and JSON](docs/python.md#fit-a-differential-algebraic-equation)

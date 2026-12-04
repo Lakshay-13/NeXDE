@@ -1,0 +1,52 @@
+{
+  "seed": 113017,
+  "dtype": "float32",
+  "updates_profiled": 50,
+  "preceding_updates": 150,
+  "nexde": "0.9.4.dev38",
+  "wheel_sha256": "6c64150f6b4fc39b068cf31373d53a7257fe4bfc095acee0a6fe9cb9158ee16b",
+  "gpu": "NVIDIA RTX PRO 5000 Blackwell",
+  "nsys": "2025.3.2.474",
+  "traces": [
+    {
+      "trace": "caputo-dev38",
+      "kernels": 1000,
+      "summed_kernel_ns": 1728134,
+      "kernel_span_ns": 2374634,
+      "memcpy_device_to_host": 1,
+      "stream_synchronizations": 0,
+      "cuda_graph_launches": 51,
+      "raw_sqlite_sha256": "f660734f5e14b90bd96aa0b333d6bf4165a92f88c3030f741afc6b5aebec441e"
+    },
+    {
+      "trace": "clamped-beam-dev38",
+      "kernels": 1000,
+      "summed_kernel_ns": 2014080,
+      "kernel_span_ns": 2047654,
+      "memcpy_device_to_host": 1,
+      "stream_synchronizations": 0,
+      "cuda_graph_launches": 51,
+      "raw_sqlite_sha256": "5dedf15c8bad3fc4dd370c92e3e2837b4ffc0284ee54e289d3d64c9e61fb5793"
+    },
+    {
+      "trace": "condition-bundle-dev38",
+      "kernels": 1150,
+      "summed_kernel_ns": 1917894,
+      "kernel_span_ns": 2426535,
+      "memcpy_device_to_host": 1,
+      "stream_synchronizations": 0,
+      "cuda_graph_launches": 51,
+      "raw_sqlite_sha256": "4a508b6c3ecc062a47299e838b6ebfab1812b36efae42aaee2b25031753e4fed"
+    },
+    {
+      "trace": "heat1d-4096-dev38",
+      "kernels": 1600,
+      "summed_kernel_ns": 5194523,
+      "kernel_span_ns": 5426444,
+      "memcpy_device_to_host": 1,
+      "stream_synchronizations": 0,
+      "cuda_graph_launches": 51,
+      "raw_sqlite_sha256": "78bdd3b421e8b8f15057fcd93ebb6f6eefa9d0f7d10fefe24b1640114ec0db6d"
+    }
+  ]
+}

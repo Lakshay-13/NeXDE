@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The guarded dev39 CUDA XLA wheel completed 1,500 observed updates on eight same-seed workloads. It used 23.6% less median warm time and 85.5% more time through final validation than the fastest tested JAX controls. Every selected pair met the loss and held-out accuracy checks. [Per-case times, losses, and traces](experimental/cuda-xla-affine/README.md)
+
 The dev37 preview verifies automatic index reduction on 17 installed Apple and Linux configurations. Its unit-circle replay times the same seven residuals and 1,500 updates with independently written constraints in the control implementations. [Installed coverage and timing](dae-index-reduction/README.md)
 
 The CUDA compiler replay measured six same-update workloads against a JAX control that reuses its training executable for loss inspection. The low-autotuning configuration with loop capture took 30.3% less fresh time and 14.6% more warm time. All 12 paired losses and independent accuracy checks passed. [Per-case clocks, losses and missed workloads](experimental/cuda-xla-effort/README.md)

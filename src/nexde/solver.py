@@ -34,6 +34,7 @@ from .mesh import MeshData, _MeshBatch, _pack_mesh_data
 
 
 _XLA_BLOCK_UPDATES = 50
+_CUDA_XLA_STATIC_JET_ROWS = 8192
 _OBSERVATION_TILE_ROWS = 512
 _MIN_TILED_OBSERVATIONS = 4096
 OPTIMIZERS = ("adam", "lbfgs", "readout")
@@ -1007,7 +1008,7 @@ def _group_points(terms, backend):
 
 class _TermGroup:
     def __init__(self, plan, terms, backend, *, kernel_platform=None, operator=None, shared_points=False,
-                 bound_operator=None, activations=(), eager_platform=None):
+                 bound_operator=None, activations=(), eager_platform=None, coordinate_reduction=False):
         self.plan = plan.with_activation_rules(activations)
         self.terms = tuple(terms)
         self.xp = backend.xp
@@ -1034,6 +1035,8 @@ class _TermGroup:
             self.ranges = ((0, len(self.stack)),) * len(self.terms)
         else:
             self.ranges, self.stack = _group_points(self.terms, backend)
+        self.coordinate_reduction = (coordinate_reduction and len(plan.keys[-1]) <= 1
+                                     and len(plan.keys) * self.stack.shape[-2] <= _CUDA_XLA_STATIC_JET_ROWS)
         self.operator = (operator._bind_jets(self.stack, plan, kernel_platform, self.terms[0].components)
                          if operator is not None and bound_operator is None else bound_operator)
 
@@ -1059,7 +1062,7 @@ class _TermGroup:
         loss, adjoint, coefficient_bar = self.loss_and_adjoint(jet, coefficients, weights)
         if self.operator is None:
             gradients = pullback(adjoint, tape, self.plan, self.xp, accelerator=self.accelerator,
-                                 output_slots=self.output_slots)
+                                 output_slots=self.output_slots, coordinate_reduction=self.coordinate_reduction)
         else:
             gradients = self.operator.pullback(adjoint, tape)
         if coefficients is not None:
@@ -1339,6 +1342,7 @@ class Trainer:
         self.compiled = self.backend.kind in ("mlx", "jax") if compile is None else bool(compile)
         self._cuda_eager_adam = (not self.compiled and self.backend.gpu_kernel == "cuda"
                                  and type(model) is MLP and model._has_hidden and optimizer == "adam")
+        self._cuda_xla_adam = self.compiled and self.backend.device.startswith("cuda-xla") and optimizer == "adam"
         if optimizer == "readout" and self.compiled and self.backend.device in ("cpu", "mps"):
             raise ValueError(COMPILE_CHOICES)
         self._dynamic_weights = _dynamic_weights
@@ -1419,7 +1423,8 @@ class Trainer:
                     group = _SharedFidelityGroup(plan, prepared, self.model, kernel)
                 else:
                     group = _TermGroup(plan, prepared, self.backend, kernel_platform=kernel, operator=operator,
-                                       activations=activations, eager_platform=eager_platform)
+                                       activations=activations, eager_platform=eager_platform,
+                                       coordinate_reduction=self._cuda_xla_adam and self.backend.dtype_name == "float32")
                     if bind_mse is not None:
                         group.affine_mse = bind_mse(group.terms, group.ranges, self.backend)
                 groups.append(group)
@@ -1458,7 +1463,14 @@ class Trainer:
         self._lbfgs = None
         self._readout = None
         self._training_block = None
-        compile_gradient = self.compiled and self.optimizer == "lbfgs"
+        self._full_training_block = None
+        # The static schedule reduces dispatch overhead on small jet batches.
+        # Larger batches benefit from the existing dynamic CUDA schedule.
+        static_cuda = (self._cuda_xla_adam
+                       and all(type(group) is _TermGroup and group.operator is None for group in self.groups)
+                       and sum(len(group.plan.keys) * group.stack.shape[-2]
+                               for group in self.groups) <= _CUDA_XLA_STATIC_JET_ROWS)
+        compile_gradient = self.compiled and (self.optimizer == "lbfgs" or static_cuda)
         self._evaluate_loss_gradient = self.backend.compile(self._loss_and_gradient, compile_gradient)
         if self.optimizer == "readout":
             ordinary = tuple(group for group in self.groups if type(group) is _TermGroup)
@@ -1499,22 +1511,34 @@ class Trainer:
         if self.backend.kind == "jax" and self.compiled:
             lax = self.backend.jax.lax
 
+            def advance(state, correction, weights):
+                parameters, old_m, old_v = state
+                loss, grad = self._loss_and_gradient(parameters, weights)
+                return update(parameters, old_m, old_v, correction, grad), loss, grad
+
             def block(state, corrections, count, weights=None):
                 initial = state, xp.zeros_like(corrections[0, 0]), state[1]
 
-                def advance(index, carry):
-                    (parameters, old_m, old_v), _, _ = carry
-                    loss, grad = self._loss_and_gradient(parameters, weights)
-                    state = update(parameters, old_m, old_v, corrections[index], grad)
-                    return state, loss, grad
+                def step_block(index, carry):
+                    return advance(carry[0], corrections[index], weights)
 
-                # The correction table has a fixed shape. The runtime count
-                # handles inspection, full blocks and short tails in one graph.
-                return lax.fori_loop(0, count, advance, initial)
+                return lax.fori_loop(0, count, step_block, initial)
 
             self._training_block = self.backend.compile(block, True)
-            with self.backend.scope():
-                self._inspection_corrections = self.backend.array([(0., 1.)] * _XLA_BLOCK_UPDATES)
+            if static_cuda:
+                # XLA can schedule a constant-trip-count loop on CUDA without
+                # reading a loop predicate back to the host for each update.
+                def full_block(state, corrections, weights=None):
+                    def step_full(index, carry):
+                        updated, loss, _ = advance(carry[0], corrections[index], weights)
+                        return updated, loss
+
+                    return lax.fori_loop(0, _XLA_BLOCK_UPDATES, step_full, (state, xp.zeros_like(corrections[0, 0])))
+
+                self._full_training_block = self.backend.compile(full_block, True)
+            else:
+                with self.backend.scope():
+                    self._inspection_corrections = self.backend.array([(0., 1.)] * _XLA_BLOCK_UPDATES)
 
     def replace_terms(self, terms):
         """Rebind the objective and rebuild its optimizer caches."""
@@ -1597,7 +1621,7 @@ class Trainer:
     def loss_and_gradient(self):
         """Return the current scalar loss and layer gradients as host arrays."""
         with self.backend.scope():
-            if self._training_block is None:
+            if self._training_block is None or self._full_training_block is not None:
                 loss, grad = self._evaluate_loss_gradient(self.model._state(), *self._weight_inputs)
             else:
                 state = self.model._state(), self.m, self.v
@@ -1688,7 +1712,11 @@ class Trainer:
         values.extend([(0., 1.)] * (_XLA_BLOCK_UPDATES - count))
         with self.backend.scope():
             old = self.model._state(), self.m, self.v
-            state, loss, _ = self._training_block(old, self.backend.array(values), count, *self._weight_inputs)
+            corrections = self.backend.array(values)
+            if self._full_training_block is not None and count == _XLA_BLOCK_UPDATES:
+                state, loss = self._full_training_block(old, corrections, *self._weight_inputs)
+            else:
+                state, loss, _ = self._training_block(old, corrections, count, *self._weight_inputs)
             self.backend.evaluate(state, loss)
             if report:
                 scalar = float(self.backend.host(loss))

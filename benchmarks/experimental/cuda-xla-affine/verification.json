@@ -1,0 +1,161 @@
+{
+  "nexde": "0.9.4.dev39",
+  "apple_device": "Apple M3 Max",
+  "nvidia_device": "NVIDIA RTX PRO 5000 Blackwell",
+  "tests": {
+    "apple": {
+      "passed": 527,
+      "skipped": 121
+    },
+    "linux": {
+      "passed": 570,
+      "skipped": 78
+    },
+    "cuda_xla_focused": {
+      "passed": 46,
+      "skipped": 4
+    }
+  },
+  "cli": {
+    "source_install_index3_dae": {
+      "device": "cpu",
+      "dtype": "float64",
+      "iterations": 400,
+      "final_training_loss": 1.7348778389753948e-06,
+      "heldout_relative_l2": 0.00017176238532173185
+    },
+    "apple_metal_coupled_heat": {
+      "device": "metal",
+      "dtype": "float32",
+      "iterations": 200,
+      "final_training_loss": 5.807698471471667e-05,
+      "heldout_relative_l2": 0.001332775903294995
+    },
+    "nvidia_cuda_xla_index3_dae": {
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "iterations": 400,
+      "final_training_loss": 1.047829528033617e-06,
+      "heldout_relative_l2": 9.130024726579928e-05
+    },
+    "python_3_10_numpy_1_26": {
+      "device": "cpu",
+      "dtype": "float64",
+      "iterations": 400,
+      "final_training_loss": 1.1606622345129957e-06,
+      "heldout_relative_l2": 6.838561671853128e-05
+    }
+  },
+  "public_python_tool": {
+    "example": "inverse",
+    "predictions": 2,
+    "heldout_relative_l2": 1.1476072015401479e-08
+  },
+  "checkpoint_migration": {
+    "wheel_sha256": "992bf3cd7048e172f77a78ce27fdd9bc53af11b20f975b5dd426a9955d455bae",
+    "nexde": "0.9.4.dev39",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  },
+  "repeats": {
+    "linux_cpu": {
+      "nexde": "0.9.4.dev39",
+      "device": "cpu",
+      "dtype": "float64",
+      "seeds": [
+        97,
+        101
+      ],
+      "updates": 153,
+      "workers": [
+        1,
+        2
+      ],
+      "serial_and_parallel_final_loss": [
+        [
+          3.767074360002294e-07,
+          8.175138746666034e-08
+        ],
+        [
+          3.767074360002294e-07,
+          8.175138746666034e-08
+        ]
+      ],
+      "prediction_max_delta": 0.0,
+      "heldout_relative_l2": [
+        0.00018910040492000398,
+        7.243514221063864e-05
+      ]
+    },
+    "apple_metal": {
+      "nexde": "0.9.4.dev39",
+      "device": "metal",
+      "dtype": "float32",
+      "seeds": [
+        97,
+        101
+      ],
+      "updates": 153,
+      "workers": [
+        1,
+        2
+      ],
+      "serial_and_parallel_final_loss": [
+        [
+          3.766069198718469e-07,
+          8.172038690190675e-08
+        ],
+        [
+          3.766069198718469e-07,
+          8.172038690190675e-08
+        ]
+      ],
+      "prediction_max_delta": 0.0,
+      "heldout_relative_l2": [
+        0.00018907852537875953,
+        7.23987438168805e-05
+      ]
+    },
+    "nvidia_cuda_xla": {
+      "nexde": "0.9.4.dev39",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "seeds": [
+        97,
+        101
+      ],
+      "updates": 153,
+      "workers": [
+        1,
+        2
+      ],
+      "serial_and_parallel_final_loss": [
+        [
+          3.766069198718469e-07,
+          8.172038690190675e-08
+        ],
+        [
+          3.766069198718469e-07,
+          8.172038690190675e-08
+        ]
+      ],
+      "prediction_max_delta": 0.0,
+      "heldout_relative_l2": [
+        0.00018907852537875953,
+        7.23987438168805e-05
+      ]
+    }
+  },
+  "distributions_sha256": {
+    "nexde-0.9.4.dev39-cp310-cp310-macosx_11_0_arm64.whl": "43a0de9228fd26cbf17a33ef25757c1770b91e919d99b496e1ce6863f3b75f93",
+    "nexde-0.9.4.dev39-cp312-cp312-linux_x86_64.whl": "2958a1de7cfda20ef567bfc71392bd73b5a4c8cfea98bae66f71ffc3d2ca2ef8",
+    "nexde-0.9.4.dev39-cp313-cp313-macosx_11_0_arm64.whl": "992bf3cd7048e172f77a78ce27fdd9bc53af11b20f975b5dd426a9955d455bae",
+    "nexde-0.9.4.dev39.tar.gz": "11824c1bf0d0eee247a2d3061ef81b76f9bf1726e75d5212a916107b11f62544"
+  }
+}

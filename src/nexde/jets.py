@@ -158,6 +158,19 @@ def _coordinate_weight_gradient(points, adjoint, plan, xp):
                      for i, row in enumerate(gradient)])
 
 
+def _coordinate_weight_and_bias_gradient(points, adjoint, plan, xp):
+    """Reduce the value, bias, and selected coordinate contributions together."""
+    dimensions = points.shape[1]
+    basis = xp.concatenate((points, xp.ones_like(points[:, :1])), axis=1).T
+    products = basis[..., None] * adjoint[0][None, ...]
+    reductions = xp.sum(xp.concatenate((products, adjoint[1:plan.first_count + 1])), axis=1)
+    slopes = {axis: reductions[dimensions + slot + 1]
+              for slot, (axis,) in enumerate(plan.keys[1:plan.first_count + 1])}
+    weight = xp.stack([reductions[axis] + slopes[axis] if axis in slopes else reductions[axis]
+                       for axis in range(dimensions)])
+    return weight, reductions[dimensions]
+
+
 def _add_coordinate_slopes(gradient, adjoints, plans, xp):
     by_axis = {}
     for adjoint, plan in zip(adjoints, plans):
@@ -540,7 +553,8 @@ def _scalar_readout_pullback(adjoint, weight, previous, plan, slots):
     return result
 
 
-def pullback(start, tape, plan, xp, *, accelerator=None, output_slots=None, input_adjoint=False):
+def pullback(start, tape, plan, xp, *, accelerator=None, output_slots=None, input_adjoint=False,
+             coordinate_reduction=False):
     if input_adjoint and (tape[0][0].ndim != 3 or output_slots is not None):
         raise ValueError("input adjoints require dense input and output derivative stacks")
     gradients = []
@@ -583,9 +597,12 @@ def pullback(start, tape, plan, xp, *, accelerator=None, output_slots=None, inpu
                 adjoint = xp.stack([adjoint[k] @ weight.T if k in active else zero for k in range(len(plan.keys))])
             continue
         flat = adjoint.reshape(-1, adjoint.shape[-1])
-        bias_gradient = xp.sum(adjoint[0], axis=0)
-        weight_gradient = (_coordinate_weight_gradient(layer_input, adjoint, plan, xp)
-                           if layer_input.ndim == 2 else layer_input.reshape(-1, weight.shape[0]).T @ flat)
+        if coordinate_reduction and layer_input.ndim == 2 and layer_input.shape[1] <= 4:
+            weight_gradient, bias_gradient = _coordinate_weight_and_bias_gradient(layer_input, adjoint, plan, xp)
+        else:
+            bias_gradient = xp.sum(adjoint[0], axis=0)
+            weight_gradient = (_coordinate_weight_gradient(layer_input, adjoint, plan, xp)
+                               if layer_input.ndim == 2 else layer_input.reshape(-1, weight.shape[0]).T @ flat)
         gradients.extend((bias_gradient, weight_gradient))
         if i or input_adjoint:
             adjoint = (flat @ weight.T).reshape(layer_input.shape)

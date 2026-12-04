@@ -1,0 +1,132 @@
+{
+  "seed": 113017,
+  "dtype": "float32",
+  "updates_profiled": 50,
+  "preceding_updates": 150,
+  "nexde": "0.9.4.dev37",
+  "wheel_sha256": "f206bd06b40e64b12dc61ea1249121c3d7039ba0b894ba7f8d88c580654fcd47",
+  "gpu": "NVIDIA RTX PRO 5000 Blackwell",
+  "nsys": "2025.3.2.474",
+  "traces": [
+    {
+      "trace": "caputo-jax-jet-ad-cuda",
+      "kernels": 950,
+      "summed_kernel_ns": 2368280,
+      "kernel_span_ns": 2456480,
+      "memcpy_device_to_host": 1,
+      "stream_synchronizations": 0,
+      "cuda_graph_launches": 51,
+      "raw_sqlite_sha256": "47423dae14f109cd3d30b60507e6b5fe3687bed77a163dc86175507c313c17c2"
+    },
+    {
+      "trace": "caputo-xla-current-capture",
+      "kernels": 1252,
+      "summed_kernel_ns": 2875414,
+      "kernel_span_ns": 4597119,
+      "memcpy_device_to_host": 1,
+      "stream_synchronizations": 0,
+      "cuda_graph_launches": 1,
+      "raw_sqlite_sha256": "772775ea06015c50d16e02c7e66a7920311d5b3e237cac73557759dfc0ed4d7b"
+    },
+    {
+      "trace": "caputo-xla-current",
+      "kernels": 1201,
+      "summed_kernel_ns": 2784189,
+      "kernel_span_ns": 5079061,
+      "memcpy_device_to_host": 52,
+      "stream_synchronizations": 51,
+      "cuda_graph_launches": 51,
+      "raw_sqlite_sha256": "056f3568a172be09f4e986704f3c357a7a19fe5500f8ba8764fb36adc81c5089"
+    },
+    {
+      "trace": "clamped-beam-jax-jet-ad-cuda",
+      "kernels": 1050,
+      "summed_kernel_ns": 2215456,
+      "kernel_span_ns": 2252160,
+      "memcpy_device_to_host": 1,
+      "stream_synchronizations": 0,
+      "cuda_graph_launches": 51,
+      "raw_sqlite_sha256": "b6a080be631fff8b2246936dae7d15cd781364b5c2d28145104193390c368f0d"
+    },
+    {
+      "trace": "clamped-beam-xla-current-capture",
+      "kernels": 1102,
+      "summed_kernel_ns": 2167231,
+      "kernel_span_ns": 3699006,
+      "memcpy_device_to_host": 1,
+      "stream_synchronizations": 0,
+      "cuda_graph_launches": 1,
+      "raw_sqlite_sha256": "e9caae60113c88d2e13fe09d1c4127136d6e7b581843145b68b4d1c4677142c7"
+    },
+    {
+      "trace": "clamped-beam-xla-current",
+      "kernels": 1051,
+      "summed_kernel_ns": 2105791,
+      "kernel_span_ns": 3579135,
+      "memcpy_device_to_host": 52,
+      "stream_synchronizations": 51,
+      "cuda_graph_launches": 51,
+      "raw_sqlite_sha256": "81a8de4c59f0e34148697011143e986235f03aaed415b7e18557f4e7b444dbdf"
+    },
+    {
+      "trace": "condition-bundle-jax-jet-ad-cuda",
+      "kernels": 1200,
+      "summed_kernel_ns": 2548062,
+      "kernel_span_ns": 2655358,
+      "memcpy_device_to_host": 1,
+      "stream_synchronizations": 0,
+      "cuda_graph_launches": 51,
+      "raw_sqlite_sha256": "5250971c9040863c8771d2a3b70175f70dc8c28faeb0305af31ddcfa9dceb83f"
+    },
+    {
+      "trace": "condition-bundle-xla-current-capture",
+      "kernels": 1402,
+      "summed_kernel_ns": 3102082,
+      "kernel_span_ns": 5022079,
+      "memcpy_device_to_host": 1,
+      "stream_synchronizations": 0,
+      "cuda_graph_launches": 1,
+      "raw_sqlite_sha256": "73a34f5fb04d108d06333cda52e8644f57c7b9b2a6334f87ebc383ff19158682"
+    },
+    {
+      "trace": "condition-bundle-xla-current",
+      "kernels": 1351,
+      "summed_kernel_ns": 3039103,
+      "kernel_span_ns": 5115871,
+      "memcpy_device_to_host": 52,
+      "stream_synchronizations": 51,
+      "cuda_graph_launches": 51,
+      "raw_sqlite_sha256": "1aed9729e53fbb67350b10b785cdd4cb8ce74b2753910f86ae9bfdd433d9f7c5"
+    },
+    {
+      "trace": "heat1d-4096-jax-jet-ad-cuda",
+      "kernels": 1850,
+      "summed_kernel_ns": 5247209,
+      "kernel_span_ns": 5219685,
+      "memcpy_device_to_host": 1,
+      "stream_synchronizations": 0,
+      "cuda_graph_launches": 51,
+      "raw_sqlite_sha256": "96d8e3ef2cd8bd6f7d9d39ca8f9099204c5b89185cca965f08ca929b3aeb9c4d"
+    },
+    {
+      "trace": "heat1d-4096-xla-current-capture",
+      "kernels": 1652,
+      "summed_kernel_ns": 4623031,
+      "kernel_span_ns": 7200008,
+      "memcpy_device_to_host": 1,
+      "stream_synchronizations": 0,
+      "cuda_graph_launches": 1,
+      "raw_sqlite_sha256": "669875ff8c2c9d9ef31a733dcaa283b4908fcfaf366459060bc746d2780256aa"
+    },
+    {
+      "trace": "heat1d-4096-xla-current",
+      "kernels": 1601,
+      "summed_kernel_ns": 4487960,
+      "kernel_span_ns": 7236489,
+      "memcpy_device_to_host": 52,
+      "stream_synchronizations": 51,
+      "cuda_graph_launches": 51,
+      "raw_sqlite_sha256": "2ab4d7c1f6f76422bc0c7f8cc08177758e054f66d685f88347c719386bfdb4b5"
+    }
+  ]
+}
