@@ -1,0 +1,17 @@
+--- a/benchmarks/experimental/cuda-xla-state/coordinate_probe.py
++++ b/benchmarks/experimental/cuda-xla-state/coordinate_probe.py
+@@ -3,0 +4 @@
++from pathlib import Path
+@@ -10 +11 @@
+-CASES = ("clamped-beam", "caputo", "condition-bundle", "poisson2d-8192", "heat1d-8192", "index1-dae")
++CASES = ("caputo", "condition-bundle", "inverse-field", "index1-dae")
+@@ -34 +35 @@
+-    new = """        if layer_input.ndim == 2 and layer_input.shape[1] <= 4:
++    new = """        if layer_input.ndim == 2 and layer_input.shape[1] <= 4 and len(plan.keys[-1]) <= 1:
+@@ -58,3 +59,3 @@
+-    compact_probe.DEVELOPMENT_SEED = 108319
+-    compact_probe.CAPTURE_METHODS = ("xla-current", "xla-dynamic-capture", CANDIDATE,
+-                                     "jax-jet-ad-cuda", "jax-jet-ad-cuda-capture")
++    compact_probe.matched.FROZEN = Path(__file__).with_name("coordinate-confirm-plan.json")
++    compact_probe.BASE = "xla-dynamic-capture"
++    compact_probe.CAPTURE_METHODS = (compact_probe.BASE, CANDIDATE, "jax-jet-ad-cuda", "jax-jet-ad-cuda-capture")

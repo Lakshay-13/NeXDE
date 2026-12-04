@@ -1,0 +1,82 @@
+[
+  {
+    "case": "caputo",
+    "method": "jax-jet-ad-cuda-capture",
+    "seed": 108311,
+    "updates_profiled": 50,
+    "kernel_count": 1052,
+    "gpu_kernel_ns": 2502634,
+    "gpu_span_ns": 3992177,
+    "sqlite_sha256": "d1b24f777e8acfacdc18e955d60b8a91f5cf23b56632b59fc7d19c13f34774e7"
+  },
+  {
+    "case": "caputo",
+    "method": "xla-dynamic-capture",
+    "seed": 108311,
+    "updates_profiled": 50,
+    "kernel_count": 1252,
+    "gpu_kernel_ns": 2666426,
+    "gpu_span_ns": 4398448,
+    "sqlite_sha256": "1760db8fbdf5052298ce8ccefa0387c6fa0e749200412cdb8ba6bd0f5fa2fac7"
+  },
+  {
+    "case": "clamped-beam",
+    "method": "jax-jet-ad-cuda-capture",
+    "seed": 108311,
+    "updates_profiled": 50,
+    "kernel_count": 1152,
+    "gpu_kernel_ns": 2310793,
+    "gpu_span_ns": 3906157,
+    "sqlite_sha256": "472932cecdc8f11b3d2a13cce0f0173512fa7bcc7c4bdcfd0866d487d09f43e6"
+  },
+  {
+    "case": "clamped-beam",
+    "method": "xla-dynamic-capture",
+    "seed": 108311,
+    "updates_profiled": 50,
+    "kernel_count": 1102,
+    "gpu_kernel_ns": 2135079,
+    "gpu_span_ns": 3677200,
+    "sqlite_sha256": "22236ad1b34134dd830d99b7826e8b1a43a52ecbbd6594ac9a0dfa48f66c6204"
+  },
+  {
+    "case": "condition-bundle",
+    "method": "jax-jet-ad-cuda-capture",
+    "seed": 108311,
+    "updates_profiled": 50,
+    "kernel_count": 1302,
+    "gpu_kernel_ns": 2659039,
+    "gpu_span_ns": 4473140,
+    "sqlite_sha256": "d1487e3ea5176af64f114bbc385820b33119d4c623ec79e1a0227ae0494607e3"
+  },
+  {
+    "case": "condition-bundle",
+    "method": "xla-dynamic-capture",
+    "seed": 108311,
+    "updates_profiled": 50,
+    "kernel_count": 1402,
+    "gpu_kernel_ns": 3085368,
+    "gpu_span_ns": 5014901,
+    "sqlite_sha256": "401cf1cfa194f4c92efe59e90f9b8e55eef73c0a58f642903527f611f8ae67a1"
+  },
+  {
+    "case": "poisson2d-8192",
+    "method": "jax-jet-ad-cuda-capture",
+    "seed": 108311,
+    "updates_profiled": 50,
+    "kernel_count": 2002,
+    "gpu_kernel_ns": 9438389,
+    "gpu_span_ns": 12468796,
+    "sqlite_sha256": "a590eeb0547846f6d8b78de8b7cb25e666d8626f904fb794c5b5299a8da266ce"
+  },
+  {
+    "case": "poisson2d-8192",
+    "method": "xla-dynamic-capture",
+    "seed": 108311,
+    "updates_profiled": 50,
+    "kernel_count": 1702,
+    "gpu_kernel_ns": 6626965,
+    "gpu_span_ns": 9287243,
+    "sqlite_sha256": "bfd3ef103c1f86fd0d10aac20335b6e8c99deecb710416841a5f1a0c7840b768"
+  }
+]
