@@ -153,24 +153,40 @@ def test_parallel_repeat_worker_environment(monkeypatch, device, workers, option
     assert dict(os.environ) == parent
 
 
-def test_cuda_client_gets_on_demand_allocation_before_initialization(monkeypatch):
+@pytest.mark.parametrize(("device", "platform"), (("cpu-xla", "cpu"), ("cuda-xla", "cuda")))
+@pytest.mark.parametrize(("policy", "expected"), ((None, "false"), ("true", "true")))
+def test_cuda_client_gets_allocation_policy_before_jax_initialization(monkeypatch, device, platform, policy, expected):
     env = dict(os.environ)
     for name in ("XLA_PYTHON_CLIENT_PREALLOCATE", "XLA_PYTHON_CLIENT_ALLOCATOR", "XLA_CLIENT_MEM_FRACTION",
-                 "XLA_PYTHON_CLIENT_MEM_FRACTION", "TF_GPU_ALLOCATOR", "XLA_FLAGS"):
+                 "XLA_PYTHON_CLIENT_MEM_FRACTION", "TF_GPU_ALLOCATOR", "XLA_FLAGS", "CUDA_VISIBLE_DEVICES"):
         env.pop(name, None)
+    if policy is not None:
+        env["XLA_PYTHON_CLIENT_PREALLOCATE"] = policy
     monkeypatch.setattr(os, "environ", env)
+    monkeypatch.setattr(sys, "platform", "linux")
     fake_jax = ModuleType("jax")
     fake_jax.numpy = np
 
-    def devices(platform):
-        assert platform == "cuda"
-        assert os.environ["XLA_PYTHON_CLIENT_PREALLOCATE"] == "false"
+    def devices(requested):
+        assert requested == platform
+        assert os.environ["XLA_PYTHON_CLIENT_PREALLOCATE"] == expected
         return [SimpleNamespace(compute_capability="12.0")]
 
     fake_jax.devices = devices
     monkeypatch.setitem(sys.modules, "jax", fake_jax)
     monkeypatch.setitem(sys.modules, "jax.numpy", np)
-    assert device_info("cuda-xla")["available"]
+    assert device_info(device)["available"]
+
+
+@pytest.mark.parametrize("mask", ["", "-1"])
+def test_cuda_routes_report_an_empty_device_mask_before_importing_the_runtime(monkeypatch, mask):
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", mask)
+    for name in ("jax", "mlx.core", "torch"):
+        monkeypatch.setitem(sys.modules, name, None)
+    for device in ("cuda", "cuda-mlx", "cuda-xla"):
+        info = device_info(device)
+        assert not info["available"]
+        assert info["message"] == "CUDA_VISIBLE_DEVICES hides all NVIDIA devices"
 
 
 def test_cli_repeats_and_per_seed_checkpoints(tmp_path):

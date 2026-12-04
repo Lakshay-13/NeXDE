@@ -3,6 +3,7 @@
 from contextlib import contextmanager, nullcontext
 import os
 import shlex
+import sys
 from typing import TypedDict
 
 import numpy as np
@@ -112,6 +113,10 @@ class Backend:
     def __init__(self, device="cpu", dtype=None):
         self.device, self.dtype_name = _configuration(device, dtype)
         family, _, index = self.device.partition(":")
+        if family.startswith("cuda"):
+            visible = os.environ.get("CUDA_VISIBLE_DEVICES")
+            if visible is not None and visible.strip() in ("", "-1"):
+                raise RuntimeError("CUDA_VISIBLE_DEVICES hides all NVIDIA devices")
         self.gpu_kernel = None
         self._cuda_vendor_gemm = False
         if self.device == "cpu":
@@ -126,7 +131,8 @@ class Backend:
                 import jax.numpy as jnp
             except ImportError as error:
                 raise RuntimeError(hint) from error
-            if platform == "cuda":
+            if platform == "cuda" or sys.platform == "linux":
+                # CPU discovery can initialize the CUDA client on Linux.
                 _configure_cuda_xla_allocator(os.environ)
             try:
                 devices = jax.devices(platform)

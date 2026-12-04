@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.4.dev49
+
+- Configure on-demand CUDA allocation before the first Linux XLA device lookup, including CPU-XLA. Keep explicit JAX allocator settings.
+- Report an empty CUDA device mask before loading a GPU runtime.
+
 ## 0.9.4.dev48
 
 - Share one XLA fit across local devices with `devices` in Python, JSON, and MCP, or `--devices` on the CLI.

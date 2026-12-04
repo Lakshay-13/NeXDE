@@ -445,7 +445,7 @@ Alternatively, `seed=19` keeps 19 for the first fit and derives the other seeds 
 
 Specify the desired maximum with `workers`. Explicit GPU workers use the selected accelerator concurrently. Each worker has its own model, runtime and optimizer state. [Python multiprocessing](https://docs.python.org/3.11/library/multiprocessing.html) · [Ray accelerator scheduling](https://docs.ray.io/en/latest/ray-core/scheduling/accelerators.html)
 
-NeXDE selects on-demand device memory allocation by default when it initializes CUDA XLA, including in parallel repeat workers. Set an explicit JAX allocator or memory policy before the CUDA client starts to select a different policy. [JAX GPU memory allocation](https://docs.jax.dev/en/latest/gpu_memory_allocation.html)
+NeXDE selects on-demand CUDA memory allocation by default before its first XLA device lookup on Linux, including when the lookup is for CPU-XLA. Parallel repeat workers use the same policy. Set an explicit JAX allocator or memory policy before the CUDA client starts to select a different policy. An empty CUDA device mask reports the routes as unavailable. [JAX GPU memory allocation](https://docs.jax.dev/en/latest/gpu_memory_allocation.html) · [NVIDIA device visibility](https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/environment-variables.html)
 
 On CUDA XLA, the installed dev45 wheel ran direct and serial fits followed by two parallel workers on one GPU. The two worker counts produced identical losses and predictions at 153 updates per seed. The CLI also validated two coupled-heat fits at 200 updates each. [Installed verification](../benchmarks/data/nexde-094dev45-cuda-repeats.json)
 

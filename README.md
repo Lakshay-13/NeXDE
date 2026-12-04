@@ -210,6 +210,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev49 preview** sets on-demand CUDA allocation before Linux XLA device discovery, including for a CPU-first session. An empty CUDA mask produces a normal device error. [CUDA repeat and allocator settings](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#repeat-a-fit)
 - **0.9.4.dev48 preview** shards a single collocation fit across local XLA devices and reduces the loss and gradients before each optimizer update. Python, the CLI, and agent tools accept the same device list. [API and runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#share-one-fit-across-xla-devices)
 - **0.9.4.dev47 preview** fuses the narrow coordinate and scalar-output products for large CUDA XLA fits on Blackwell. The installed wheel used 26.6% less warm time than the fastest qualifying compiled JAX control across 12 large-PDE pairs at 1,500 updates. The largest same-seed final-loss difference was 2.10%. [Per-case times, losses, and held-out errors](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-small-products/README.md#installed-dev47-on-the-large-pdes)
 - **0.9.4.dev46 preview** applies fixed affine residuals and local quadrature to the hidden features before the scalar readout in eligible Metal fits. The source archive includes the runnable examples and benchmark test inputs. [Installed Metal timings and losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev46-metal.md)
