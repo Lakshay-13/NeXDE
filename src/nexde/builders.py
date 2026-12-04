@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping, Sequence
 
-from ._activation import ActivationSpec
+from ._activation import ActivationSpec, AdaptiveActivation
 from .expression import Expr
 from .formulation import Condition, Residual
 from .problem import Solver
@@ -74,6 +74,8 @@ def operator_solver(coordinates: Mapping[str, Sequence[float]], sensors: Mapping
                     equations: Residual | None = None, *, rank: int = 16,
                     branch_hidden: Sequence[int] = (32, 32),
                     trunk_activation: ActivationSpec | None = None, branch_activation: ActivationSpec = "tanh",
+                    trunk_adaptive_activation: AdaptiveActivation | None = None,
+                    branch_adaptive_activation: AdaptiveActivation | None = None,
                     branches: Sequence[Sequence[str]] | None = None,
                     conditions: Sequence[Condition | Mapping] = (), train_generator: GeneratorInput | None = None,
                     validation_generator: GeneratorInput | None = None, **components) -> Solver:
@@ -83,6 +85,10 @@ def operator_solver(coordinates: Mapping[str, Sequence[float]], sensors: Mapping
         operator["branches"] = branches
     if trunk_activation is not None:
         components["activation"] = trunk_activation
+    if trunk_adaptive_activation is not None:
+        components["adaptive_activation"] = trunk_adaptive_activation
+    if branch_adaptive_activation is not None:
+        operator["branch_adaptive_activation"] = branch_adaptive_activation
     return bundle_solver(coordinates, sensors, equations, operator=operator, conditions=conditions,
                          train_generator=train_generator, validation_generator=validation_generator, **components)
 

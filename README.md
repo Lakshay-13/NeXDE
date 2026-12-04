@@ -210,6 +210,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev50 preview** learns shared or layer-wise activation scales in the coordinate trunk and each sensor branch of a DeepONet. The Poisson example checks four unseen forcing profiles after 1,500 updates. [Python example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/adaptive_operator.py) · [JSON example](https://github.com/Lakshay-13/NeXDE/blob/main/src/nexde/data/adaptive-operator.json)
 - **0.9.4.dev49 preview** sets on-demand CUDA allocation before Linux XLA device discovery, including for a CPU-first session. An empty CUDA mask produces a normal device error. [CUDA repeat and allocator settings](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#repeat-a-fit)
 - **0.9.4.dev48 preview** shards a single collocation fit across local XLA devices and reduces the loss and gradients before each optimizer update. Python, the CLI, and agent tools accept the same device list. [API and runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#share-one-fit-across-xla-devices)
 - **0.9.4.dev47 preview** fuses the narrow coordinate and scalar-output products for large CUDA XLA fits on Blackwell. The installed wheel used 26.6% less warm time than the fastest qualifying compiled JAX control across 12 large-PDE pairs at 1,500 updates. The largest same-seed final-loss difference was 2.10%. [Per-case times, losses, and held-out errors](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-small-products/README.md#installed-dev47-on-the-large-pdes)
@@ -270,7 +271,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 - Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
 - Shorten warm CUDA fits on the beam and condition bundle, and reduce fresh setup time on inverse and coupled systems.
-- Extend mesh operators to multiscale and rotation-equivariant models, bring trainable activation scales to operator networks, and measure single-fit scaling across physical GPUs.
+- Extend mesh operators to multiscale and rotation-equivariant models, support more operator activation modules, and measure single-fit scaling across physical GPUs.
 
 ## License and artwork
 

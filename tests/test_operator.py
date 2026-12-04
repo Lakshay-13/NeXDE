@@ -37,7 +37,8 @@ def test_linear_factors_have_exact_sparse_mixed_partials():
 
 @pytest.mark.parametrize("balanced", [False, True])
 @pytest.mark.parametrize("custom", [False, True])
-def test_factor_pullback_matches_independent_autograd(balanced, custom):
+@pytest.mark.parametrize("scaled", [False, True])
+def test_factor_pullback_matches_independent_autograd(balanced, custom, scaled):
     torch = pytest.importorskip("torch")
     coordinates = np.array([[.11], [.28], [-.61], [.73]])
     sensors = np.random.default_rng(611).uniform(-1., 1., (5, 3))
@@ -47,10 +48,17 @@ def test_factor_pullback_matches_independent_autograd(balanced, custom):
     queries = np.random.default_rng(867).permutation(queries)
     x, a, b, c = (coordinate(i) for i in range(4))
     u, v = field(), field(1)
-    model = DeepONet(1, 3, outputs=2, rank=2, trunk_hidden=(4,), branch_hidden=(3,), branches=((2, 0), (1,)),
+    model = DeepONet(1, 3, outputs=2, rank=2, trunk_hidden=(4, 5) if scaled else (4,),
+                     branch_hidden=(3,), branches=((2, 0), (1,)),
                      trunk_activation="sin" if custom else "tanh", branch_activation="gelu" if custom else "tanh",
+                     trunk_adaptive_activation="layerwise" if scaled else None,
+                     branch_adaptive_activation="shared" if scaled else None,
                      seed=11, coefficients={"k": .74}, trunk_features=FeatureMap(1, (x, x*x)),
                      hard_constraints=(HardConstraint(0, x+.2*c, 1.+.1*a*b),))
+    if scaled:
+        weights = list(model.host_parameters())
+        weights[-4:-1] = (np.array([.72, 1.23]), np.array([.91]), np.array([1.37]))
+        model._set_state((*weights, model._coefficients))
     mass = np.arange(1., len(queries)+1.)
     expressions = (u.d(0, 0) + coefficient("k")*v.d(0, 1, 3) - .2*c, v.d(0, 3, 2)-u+.16*b)
     trainer = Trainer(model, [Term(queries, expressions, weight=1.7, sample_weights=mass)])
@@ -61,15 +69,21 @@ def test_factor_pullback_matches_independent_autograd(balanced, custom):
     inputs = torch.tensor(queries, requires_grad=True)
     k = torch.tensor(.74, dtype=inputs.dtype, requires_grad=True)
 
-    def factor(value, weights, activation):
-        w0, b0, w1, b1 = weights
-        return (activation(value @ w0 + b0) @ w1 + b1).reshape(-1, 2, 2)
+    def factor(value, weights, activation, scales):
+        for index in range(0, len(weights) - 2, 2):
+            preactivation = value @ weights[index] + weights[index+1]
+            if scales is not None:
+                preactivation = preactivation * scales[index//2 if len(scales) > 1 else 0]
+            value = activation(preactivation)
+        return (value @ weights[-2] + weights[-1]).reshape(-1, 2, 2)
 
     tx, ta, tb, tc = inputs.T
     branch = torch.nn.functional.gelu if custom else torch.tanh
-    trunk = factor(torch.stack((tx, tx*tx), dim=1), parameters[:4], torch.sin if custom else torch.tanh)
-    first = factor(inputs[:, (3, 1)], parameters[4:8], branch)
-    second = factor(inputs[:, 2:3], parameters[8:12], branch)
+    trunk_stop = 6 if scaled else 4
+    trunk = factor(torch.stack((tx, tx*tx), dim=1), parameters[:trunk_stop], torch.sin if custom else torch.tanh,
+                   parameters[-4] if scaled else None)
+    first = factor(inputs[:, (3, 1)], parameters[trunk_stop:trunk_stop+4], branch, parameters[-3] if scaled else None)
+    second = factor(inputs[:, 2:3], parameters[trunk_stop+4:trunk_stop+8], branch, parameters[-2] if scaled else None)
     tu, tv = ((trunk*first*second).sum(dim=-1) + parameters[-1]).T
     tu = tx+.2*tc+(1.+.1*ta*tb)*tu
 
@@ -110,7 +124,8 @@ def test_operator_learns_from_observations_without_an_equation():
 
 
 @pytest.mark.parametrize("row_order", ["ordered", "shuffled", "repeated"])
-def test_cartesian_contraction_matches_unfactored_mixed_loss_and_gradient(monkeypatch, row_order):
+@pytest.mark.parametrize("scaled", [False, True])
+def test_cartesian_contraction_matches_unfactored_mixed_loss_and_gradient(monkeypatch, row_order, scaled):
     from nexde._operator import OperatorJets
 
     x = np.array([[.14], [.26], [.51], [.81]])
@@ -123,7 +138,13 @@ def test_cartesian_contraction_matches_unfactored_mixed_loss_and_gradient(monkey
         rows[[0, 5]] = rows[[1, 4]]
     u, v = field(), field(1)
     term = Term(rows, (u.d(0, 0) + v.d(0, 1), v.d(2, 2) - u + coordinate(0)))
-    model = DeepONet(1, 2, outputs=2, rank=4, trunk_hidden=(5,), branch_hidden=(6,), seed=619)
+    model = DeepONet(1, 2, outputs=2, rank=4, trunk_hidden=(5,), branch_hidden=(6,), seed=619,
+                     trunk_adaptive_activation="layerwise" if scaled else None,
+                     branch_adaptive_activation="shared" if scaled else None)
+    if scaled:
+        weights = list(model.host_parameters())
+        weights[-3:-1] = (np.array([.83]), np.array([1.12]))
+        model._set_state(tuple(weights))
     candidate = Trainer(model, [term])
     cartesian = candidate.groups[0].operator.cartesian
     assert (cartesian is None) == (row_order == "repeated")
@@ -154,18 +175,31 @@ def test_operator_public_example_checks_unseen_forcing_on_available_device(devic
     assert max(result["held_out_relative_l2"]) < 8e-4
 
 
-def test_operator_checkpoint_cli_mcp_schema_and_process_repeats(tmp_path):
+@pytest.mark.parametrize("scaled", [False, True])
+def test_operator_checkpoint_cli_mcp_schema_and_process_repeats(tmp_path, scaled):
     problem = example("operator")
     problem["training"].update(optimizer="adam", hidden=[5], interior=20, validation=13)
     problem["operator"]["branch_hidden"] = [7]
+    if scaled:
+        problem["training"].update(hidden=[5, 4], adaptive_activation="layerwise")
+        problem["operator"].update(branch_hidden=[7, 6], branch_adaptive_activation="shared")
+        report = validate_problem(problem)["operator"]
+        assert report["trunk_adaptive_activation"] == "layerwise"
+        assert report["branch_adaptive_activation"] == "shared"
     points = [[.26, .5, -.1, .2], [.77, -.4, .8, .9]]
     first = solve(problem, steps=8)
+    if scaled:
+        scales = first.report["operator"]["activation_scales"]
+        assert scales == first.model.activation_scales
+        assert len(scales["trunk"]) == 2 and len(scales["branches"][0]) == 1
+        assert scales != {"trunk": (1., 1.), "branches": ((1.,),)}
     path = tmp_path/"op.npz"
     first.save(path)
     assert isinstance(load_model(path), DeepONet)
     with pytest.raises(ValueError, match="operator checkpoint"):
         MLP.load(path)
     np.testing.assert_array_equal(DeepONet.load(path).predict(points), first(points))
+    assert DeepONet.load(path).activation_scales == first.model.activation_scales
     np.testing.assert_array_equal(solve(problem, resume=path, steps=9)(points), solve(problem, steps=17)(points))
     cli = subprocess.run([sys.executable, "-m", "nexde", "predict", str(path), "-"],
                          input=json.dumps(points), text=True, capture_output=True, timeout=30, check=True)
@@ -188,3 +222,25 @@ def test_operator_rejects_unknown_repeated_or_missing_sensor_groups():
             validate_problem({**problem, "operator": {"branches": branches}})
     with pytest.raises(ValueError, match="unsupported syntax 'f1'"):
         validate_problem({**problem, "features": ["x*f1"]})
+
+
+def test_branch_scales_require_hidden_layers():
+    problem = example("operator")
+    problem["operator"].update(branch_hidden=[], branch_adaptive_activation="shared")
+    assert not Draft202012Validator(problem_schema()).is_valid(problem)
+    with pytest.raises(ValueError, match="branch_adaptive_activation requires at least one hidden layer"):
+        validate_problem(problem)
+    with pytest.raises(ValueError, match="branch_adaptive_activation requires at least one hidden layer"):
+        DeepONet(1, 2, branch_hidden=(), branch_adaptive_activation="shared")
+
+
+@pytest.mark.parametrize("device", ["cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx", "cuda-xla"])
+def test_adaptive_operator_recovers_unseen_sensor_pairs(device):
+    info = device_info(device)
+    if not info["available"]:
+        pytest.skip(info["message"])
+    demo = Path(__file__).resolve().parents[1] / "examples" / "adaptive_operator.py"
+    result = runpy.run_path(str(demo))["fit_operator"](device=device, dtype=info["dtype"])
+    assert result["device"] == device and result["dtype"] == info["dtype"]
+    assert result["iterations"] == 1500
+    assert max(result["heldout_relative_l2"]) < .02

@@ -168,6 +168,8 @@ print(fit.model.predict_grid(np.linspace(0, 1, 5)[:, None], [[.2, .8], [-.4, .3]
 
 In JSON, put the sensor names under `parameters`. Set `"operator": {"rank": 3, "branch_hidden": []}` and optionally add `"branches": [["f0", "f1"], ["g0", "g1"]]` for multiple functions. Use `nexde example operator` for a complete problem or pass it to `fit_and_predict` through Python, the CLI or MCP. [Runnable analytic example](../examples/neural_operator.py) · [Packaged JSON](../src/nexde/data/operator.json)
 
+With hidden layers on the relevant network, set `trunk_adaptive_activation` or `branch_adaptive_activation` to `"shared"` or `"layerwise"`. Each branch owns its scales, starting at 1. In JSON and MCP, use `training.adaptive_activation` for the trunk and `operator.branch_adaptive_activation` for the branches. After fitting, read the learned values in `fit.model.activation_scales` or `report.operator.activation_scales`. Run `nexde demo adaptive-operator` for a Poisson problem with the solution `u(x) = a*b*sin(pi*x)`. The Python example checks four unseen pairs of sensor values. [Python](../examples/adaptive_operator.py) · [JSON](../src/nexde/data/adaptive-operator.json)
+
 ## Fit a physics-informed Fourier operator
 
 `fourier_operator_solver(coordinates, input_fields, equations, ...)` learns a mapping from complete sampled functions to a solution grid. Each layer combines pointwise mixing and learned Fourier modes across the full domain. Use equation strings, expressions or a callable receiving named symbols, as with `Solver`. Input fields can appear in equations and be differentiated with respect to physical coordinates.

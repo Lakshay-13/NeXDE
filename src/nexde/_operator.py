@@ -87,6 +87,7 @@ class OperatorJets:
         backend = model.backend
         self.xp = backend.xp
         self.outputs, self.rank = model.output_dimensions, model.rank
+        self._scaling_model = model if model._scaled_factors else None
         self.factors = []
         inverses = []
         cursor = 0
@@ -126,25 +127,30 @@ class OperatorJets:
             backend.evaluate(self.cartesian.rows, self.cartesian.restore)
 
     def forward(self, parameters, *, retain=True):
-        evaluations = tuple(forward(parameters[f.parameters], f.inputs, f.plan, self.xp,
+        raw = parameters if self._scaling_model is not None else None
+        effective = parameters if raw is None else self._scaling_model._effective_parameters(raw)
+        evaluations = tuple(forward(effective[f.parameters], f.inputs, f.plan, self.xp,
                                     retain=retain, accelerator=f.accelerator, activations=f.activations)
                             for f in self.factors)
         stored, tapes = zip(*evaluations)
         if self.cartesian is not None:
-            return self._cartesian_forward(stored, parameters[-1]), (stored, tapes) if retain else None
+            return self._cartesian_forward(stored, effective[-1]), (stored, tapes, raw) if retain else None
         jets = tuple(value if factor.index is None else value[:, factor.index, :]
                      for value, factor in zip(stored, self.factors))
         rows = []
         for indices in zip(*(factor.projected for factor in self.factors)):
             product = _product([jet[index] for jet, index in zip(jets, indices)])
             rows.append(self.xp.sum(product.reshape(-1, self.outputs, self.rank), axis=-1))
-        rows[0] = rows[0] + parameters[-1]
-        return self.xp.stack(rows), (jets, tapes) if retain else None
+        rows[0] = rows[0] + effective[-1]
+        return self.xp.stack(rows), (jets, tapes, raw) if retain else None
 
     def pullback(self, adjoint, tape):
-        jets, tapes = tape
-        if self.cartesian is not None:
-            return self._cartesian_pullback(adjoint, jets, tapes)
+        jets, tapes, raw = tape
+        gradients = (self._cartesian_pullback(adjoint, jets, tapes) if self.cartesian is not None else
+                     self._direct_pullback(adjoint, jets, tapes))
+        return gradients if raw is None else self._scaling_model._parameter_pullback(raw, gradients)
+
+    def _direct_pullback(self, adjoint, jets, tapes):
         gradients = []
         adjoint = adjoint[..., None]
         for i, factor in enumerate(self.factors):
@@ -201,11 +207,12 @@ class OperatorJets:
 def predict_grid(model, coordinates, sensors):
     """Evaluate both sides once before contracting the feature rank."""
     backend, xp = model.backend, model.backend.xp
+    parameters = model._effective_parameters(model.parameters)
     (_, trunk_widths, trunk_features, trunk_activations), *branches = model._factors
     plan = JetPlan.from_derivatives((), model.coordinates)
     inputs = coordinates if trunk_features is None else trunk_features.stack(coordinates, plan, backend)
     cursor = 2 * (len(trunk_widths) - 1)
-    values, _ = forward(model.parameters[:cursor], inputs, plan, xp, retain=False,
+    values, _ = forward(parameters[:cursor], inputs, plan, xp, retain=False,
                         activations=bind_activations(trunk_activations, 0))
     trunk_values = values.reshape(-1, model.output_dimensions, model.rank)
     branch_values = []
@@ -214,9 +221,9 @@ def predict_grid(model, coordinates, sensors):
         inputs = _columns(sensors, local, xp)
         plan = JetPlan.from_derivatives((), len(local))
         stop = cursor + 2 * (len(widths) - 1)
-        values, _ = forward(model.parameters[cursor:stop], inputs, plan, xp, retain=False,
+        values, _ = forward(parameters[cursor:stop], inputs, plan, xp, retain=False,
                             activations=bind_activations(activations, 0))
         branch_values.append(values.reshape(-1, model.output_dimensions, model.rank))
         cursor = stop
     readout = xp.swapaxes(_product(branch_values), 0, 1) @ xp.moveaxis(trunk_values, 0, -1)
-    return xp.moveaxis(readout, 0, -1) + model.parameters[-1]
+    return xp.moveaxis(readout, 0, -1) + parameters[-1]

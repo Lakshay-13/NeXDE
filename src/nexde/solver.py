@@ -296,6 +296,8 @@ class DeepONet(_FieldModel):
                  rank: int = 16, trunk_hidden: Sequence[int] = (32, 32),
                  branch_hidden: Sequence[int] = (32, 32), branches: Sequence[Sequence[int]] | None = None,
                  trunk_activation: ActivationSpec = "tanh", branch_activation: ActivationSpec = "tanh",
+                 trunk_adaptive_activation: AdaptiveActivation | None = None,
+                 branch_adaptive_activation: AdaptiveActivation | None = None,
                  trunk_features: FeatureMap | None = None, device: str = "cpu", dtype: str | None = None,
                  seed: int = 0, parameters=None, coefficients: Mapping[str, float] | None = None,
                  hard_constraints: Sequence[HardConstraint] = ()):
@@ -320,6 +322,10 @@ class DeepONet(_FieldModel):
         self.trunk_hidden, self.branch_hidden = tuple(trunk_hidden), tuple(branch_hidden)
         self.trunk_activations = activation_schedule(trunk_activation, len(self.trunk_hidden), "trunk_activation")
         self.branch_activations = activation_schedule(branch_activation, len(self.branch_hidden), "branch_activation")
+        self.trunk_adaptive_activation = adaptive_activation_mode(
+            trunk_adaptive_activation, len(self.trunk_hidden), "trunk_adaptive_activation")
+        self.branch_adaptive_activation = adaptive_activation_mode(
+            branch_adaptive_activation, len(self.branch_hidden), "branch_adaptive_activation")
         self.feature_map = trunk_features
         self._has_hidden = bool(self.trunk_hidden or self.branch_hidden)
         trunk_width = len(trunk_features.features) if trunk_features is not None else coordinates
@@ -327,8 +333,52 @@ class DeepONet(_FieldModel):
                           trunk_features, self.trunk_activations),
                          *((tuple(coordinates + i for i in group), (len(group), *self.branch_hidden, outputs * rank),
                             None, self.branch_activations) for group in self.branches))
-        self._initialize(tuple(widths for _, widths, _, _ in self._factors), device, dtype, seed, parameters, coefficients,
-                         hard_constraints, extras=((self.output_dimensions,),))
+        widths = tuple(widths for _, widths, _, _ in self._factors)
+        modes = (self.trunk_adaptive_activation,) + (self.branch_adaptive_activation,) * len(self.branches)
+        scale_index = -1 - sum(mode is not None for mode in modes)
+        cursor, scales, scaled_factors = 0, [], []
+        for layers, mode in zip(widths, modes):
+            end = cursor + 2 * (len(layers) - 1)
+            if mode is not None:
+                scaled_factors.append((slice(cursor, end), mode, scale_index))
+                scales.append(np.ones(1 if mode == "shared" else len(layers) - 2))
+                scale_index += 1
+            cursor = end
+        self._scaled_factors = tuple(scaled_factors)
+        if parameters is not None and scales:
+            parameters = tuple(parameters)
+            if len(parameters) == cursor + 1:
+                parameters = (*parameters[:-1], *scales, parameters[-1])
+        self._initialize(widths, device, dtype, seed, parameters, coefficients, hard_constraints,
+                         extras=(*(scale.shape for scale in scales), (self.output_dimensions,)),
+                         initial_extras=(*scales, np.zeros(self.output_dimensions)))
+
+    @property
+    def activation_scales(self) -> dict[str, tuple]:
+        """Return learned scales in trunk and sensor-branch order."""
+        values = iter(tuple(map(float, self.backend.host(self.parameters[index])))
+                      for _, _, index in self._scaled_factors)
+        trunk = next(values) if self.trunk_adaptive_activation is not None else ()
+        branches = tuple(next(values) if self.branch_adaptive_activation is not None else ()
+                         for _ in self.branches)
+        return {"trunk": trunk, "branches": branches}
+
+    def _effective_parameters(self, parameters):
+        if not self._scaled_factors:
+            return parameters
+        weights = list(parameters[:-len(self._scaled_factors)-1])
+        for span, mode, index in self._scaled_factors:
+            weights[span] = scaled_affines((*parameters[span], parameters[index]), mode)
+        return (*weights, parameters[-1])
+
+    def _parameter_pullback(self, parameters, gradients):
+        weights, scales = list(gradients[:-1]), []
+        for span, mode, index in self._scaled_factors:
+            parts = scaled_affine_pullback((*parameters[span], parameters[index]), gradients[span],
+                                           mode, self.backend.xp)
+            weights[span] = parts[:-1]
+            scales.append(parts[-1])
+        return (*weights, *scales, gradients[-1])
 
     def _inputs(self, points, plan):
         return points
@@ -359,10 +409,15 @@ class DeepONet(_FieldModel):
             return self.backend.host(values)
 
     def _architecture(self):
-        return {"coordinates": self.coordinates, "sensors": self.sensors, "outputs": self.output_dimensions,
+        data = {"coordinates": self.coordinates, "sensors": self.sensors, "outputs": self.output_dimensions,
                 "rank": self.rank, "trunk_hidden": self.trunk_hidden, "branch_hidden": self.branch_hidden,
                 "branches": self.branches, "trunk_activation": self.trunk_activations,
                 "branch_activation": self.branch_activations}
+        if self.trunk_adaptive_activation is not None:
+            data["trunk_adaptive_activation"] = self.trunk_adaptive_activation
+        if self.branch_adaptive_activation is not None:
+            data["branch_adaptive_activation"] = self.branch_adaptive_activation
+        return data
 
     def _checkpoint_spec(self):
         return {"format": "nexde-operator-1", "architecture": self._architecture(), **self._checkpoint_data()}
@@ -377,6 +432,10 @@ class DeepONet(_FieldModel):
             arch = spec["architecture"]
             count = 2 * (len(arch["trunk_hidden"]) + 1
                          + len(arch["branches"]) * (len(arch["branch_hidden"]) + 1)) + 1
+            if arch.get("trunk_adaptive_activation") is not None:
+                count += 1
+            if arch.get("branch_adaptive_activation") is not None:
+                count += len(arch["branches"])
             kwargs = cls._restore_kwargs(file, spec, device, dtype, count, "trunk_features")
             return cls(**arch, **kwargs)
         except (KeyError, TypeError) as error:

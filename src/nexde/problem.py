@@ -51,7 +51,8 @@ _DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 3
              "adaptive_sampling": True, "adaptive_rate": None, "adaptive_quadrature": None,
              "repeats": None, "workers": None, "seeds": None, "executor": "auto", "devices": None}
 EXAMPLES = ("poisson", "heat", "inverse", "beam", "disk", "periodic", "hard-periodic", "interface", "mesh", "moving",
-            "bundle", "spherical", "inverse-field", "operator", "stochastic", "stochastic-moments", "fokker-planck",
+            "bundle", "spherical", "inverse-field", "operator", "adaptive-operator",
+            "stochastic", "stochastic-moments", "fokker-planck",
             "cubature", "ellipsoid-poisson", "adaptive-readout", "multifidelity", "dgm", "coupled-heat", "activation-system",
             "first-order-wave", "moving-quadrature", "expression-activation", "dae-index3")
 
@@ -466,12 +467,17 @@ class _OperatorConfig:
     branch_hidden: tuple[int, ...]
     branches: tuple[tuple[int, ...], ...]
     branch_activation: tuple[str, ...]
+    branch_adaptive_activation: AdaptiveActivation | None
 
-    def report(self, parameters):
+    def report(self, parameters, trunk_adaptive_activation=None):
         report = {"type": "deeponet", "rank": self.rank,
                   "branches": [[parameters[i] for i in group] for group in self.branches]}
         if any(name != "tanh" for name in self.branch_activation):
             report["branch_activation"] = self.branch_activation
+        if trunk_adaptive_activation is not None:
+            report["trunk_adaptive_activation"] = trunk_adaptive_activation
+        if self.branch_adaptive_activation is not None:
+            report["branch_adaptive_activation"] = self.branch_adaptive_activation
         return report
 
 
@@ -479,13 +485,16 @@ def _read_operator(raw, parameters):
     if not parameters:
         raise ValueError("an operator needs at least one declared sensor parameter")
     description = _mapping(raw, "operator")
-    _known_keys(description, {"rank", "branch_hidden", "branches", "branch_activation"}, "operator")
+    _known_keys(description, {"rank", "branch_hidden", "branches", "branch_activation",
+                              "branch_adaptive_activation"}, "operator")
     rank = _positive_integer(description.get("rank", 16), "operator rank")
     hidden = description.get("branch_hidden", [32, 32])
     if not isinstance(hidden, (list, tuple)):
         raise ValueError("operator branch_hidden must be an array of layer widths")
     hidden = tuple(_positive_integer(n, "operator branch width") for n in hidden)
     activation = activation_schedule(description.get("branch_activation", "tanh"), len(hidden), "branch_activation")
+    adaptive = adaptive_activation_mode(description.get("branch_adaptive_activation"), len(hidden),
+                                        "operator.branch_adaptive_activation")
     groups = description.get("branches", (parameters,))
     if (not isinstance(groups, (list, tuple)) or not groups
             or any(not isinstance(group, (list, tuple)) or not group
@@ -495,7 +504,7 @@ def _read_operator(raw, parameters):
     if len(names) != len(parameters) or set(names) != set(parameters):
         raise ValueError("operator branches must include every declared sensor parameter exactly once")
     return _OperatorConfig(rank, hidden, tuple(tuple(parameters.index(name) for name in group) for group in groups),
-                           activation)
+                           activation, adaptive)
 
 
 @dataclass(frozen=True)
@@ -565,8 +574,8 @@ def _read_dgm(raw):
 def _check_network_training(dgm, operator, multifidelity, settings):
     if dgm is not None and settings["activation"] != "tanh" and settings["activation"] != ("tanh",)*len(settings["hidden"]):
         raise ValueError("use dgm gate_activation, candidate_activation, or output_activation instead of training.activation")
-    if settings["adaptive_activation"] is not None and any(model is not None for model in (dgm, operator, multifidelity)):
-        raise ValueError("training.adaptive_activation requires a dense MLP")
+    if settings["adaptive_activation"] is not None and (dgm is not None or multifidelity is not None):
+        raise ValueError("training.adaptive_activation requires a dense MLP or DeepONet")
     if settings["optimizer"] == "readout" and any(model is not None for model in (dgm, operator, multifidelity)):
         raise ValueError("the readout optimizer requires a dense MLP")
 
@@ -1110,7 +1119,7 @@ def validate_problem(problem: Problem | Mapping) -> dict:
     if parsed.parameters:
         report["parameter_order"] = parsed.parameters
     if parsed.operator is not None:
-        report["operator"] = parsed.operator.report(parsed.parameters)
+        report["operator"] = parsed.operator.report(parsed.parameters, parsed.training["adaptive_activation"])
     if parsed.multifidelity is not None:
         report["multifidelity"] = parsed.multifidelity.report()
     if parsed.dgm is not None:
@@ -1120,7 +1129,7 @@ def validate_problem(problem: Problem | Mapping) -> dict:
     activation = activation_schedule(parsed.training["activation"], len(parsed.training["hidden"]))
     if any(name != "tanh" for name in activation):
         report["activation"] = activation
-    if parsed.training.get("adaptive_activation") is not None:
+    if parsed.operator is None and parsed.training.get("adaptive_activation") is not None:
         report["adaptive_activation"] = parsed.training["adaptive_activation"]
     if parsed.sde is not None:
         report["stochastic"] = parsed.sde.describe()
@@ -1195,6 +1204,10 @@ def _solve_one(problem, cfg, resume):
                         "rank": operator.rank, "trunk_hidden": cfg["hidden"], "branch_hidden": operator.branch_hidden,
                         "branches": operator.branches, "trunk_activation": activation,
                         "branch_activation": operator.branch_activation}
+        if cfg["adaptive_activation"] is not None:
+            architecture["trunk_adaptive_activation"] = cfg["adaptive_activation"]
+        if operator.branch_adaptive_activation is not None:
+            architecture["branch_adaptive_activation"] = operator.branch_adaptive_activation
         definition = {**architecture, "trunk_features": problem.feature_map}
     if multifidelity is not None:
         model_type = MultiFidelity
@@ -1315,7 +1328,9 @@ def _solve_one(problem, cfg, resume):
     if problem.parameters:
         report["parameter_order"] = problem.parameters
     if operator is not None:
-        report["operator"] = operator.report(problem.parameters)
+        report["operator"] = operator.report(problem.parameters, cfg["adaptive_activation"])
+        if cfg["adaptive_activation"] is not None or operator.branch_adaptive_activation is not None:
+            report["operator"]["activation_scales"] = model.activation_scales
     if multifidelity is not None:
         report["multifidelity"] = multifidelity.report()
     if problem.dgm is not None:
@@ -1324,7 +1339,7 @@ def _solve_one(problem, cfg, resume):
         report["dae"] = problem.dae.report()
     if any(name != "tanh" for name in activation):
         report["activation"] = activation
-    if cfg["adaptive_activation"] is not None:
+    if operator is None and cfg["adaptive_activation"] is not None:
         report["adaptive_activation"] = cfg["adaptive_activation"]
         report["activation_scales"] = model.activation_scales
     if problem.sde is not None:

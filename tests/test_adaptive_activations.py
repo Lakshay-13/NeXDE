@@ -131,12 +131,12 @@ def test_scaled_solver_schema_and_cli():
                           text=True, capture_output=True, timeout=30, check=True)
     assert json.loads(demo.stdout)["adaptive_activation"] == "shared"
 
-    operator = example("operator")
-    operator["training"] = {**operator["training"], "hidden": [3], "adaptive_activation": "layerwise"}
+    dgm = example("dgm")
+    dgm["training"] = {**dgm["training"], "hidden": [3], "adaptive_activation": "layerwise"}
     schema = Draft202012Validator(problem_schema())
-    assert not schema.is_valid(operator)
-    with pytest.raises(ValueError, match="requires a dense MLP"):
-        solve(operator)
+    assert not schema.is_valid(dgm)
+    with pytest.raises(ValueError, match="requires a dense MLP or DeepONet"):
+        solve(dgm)
     no_hidden = {**problem, "training": {"hidden": [], "adaptive_activation": "shared"}}
     assert not schema.is_valid(no_hidden)
     with pytest.raises(ValueError, match="requires at least one hidden layer"):

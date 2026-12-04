@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "coordinates": {"x": [0, 1]},
+  "parameters": {"a": [0.35, 1.5], "b": [-1.2, 1.2]},
+  "operator": {
+    "rank": 4,
+    "branch_hidden": [10],
+    "branches": [["a"], ["b"]],
+    "branch_activation": "expr:z + 0.01*z**3",
+    "branch_adaptive_activation": "shared"
+  },
+  "equations": "D(u,x,x) + pi**2*a*b*sin(pi*x)",
+  "hard_constraints": {"u": {"factor": "x*(1-x)"}},
+  "reference": "a*b*sin(pi*x)",
+  "train_generator": "halton",
+  "training": {
+    "hidden": [14, 14],
+    "interior": 384,
+    "seed": 187,
+    "adaptive_activation": "layerwise",
+    "lr": 0.006,
+    "lr_schedule": [[1200, 0.0015], [1400, 0.0003]],
+    "steps": 1500
+  }
+}

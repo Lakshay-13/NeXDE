@@ -42,7 +42,7 @@
         "required": ["adaptive_activation"], "properties": {"adaptive_activation": {"enum": ["shared", "layerwise"]}}
       }}},
       "then": {
-        "not": {"anyOf": [{"required": ["operator"]}, {"required": ["multifidelity"]}, {"required": ["dgm"]}]},
+        "not": {"anyOf": [{"required": ["multifidelity"]}, {"required": ["dgm"]}]},
         "properties": {"training": {"properties": {"hidden": {"minItems": 1}}}}
       }
     },
@@ -114,11 +114,16 @@
       "type": "object",
       "additionalProperties": false,
       "description": "Use coordinate trunk and sensor branch networks. Parameter names identify sensor values.",
+      "if": {"required": ["branch_adaptive_activation"],
+             "properties": {"branch_adaptive_activation": {"enum": ["shared", "layerwise"]}}},
+      "then": {"properties": {"branch_hidden": {"minItems": 1}}},
       "properties": {
         "rank": {"type": "integer", "minimum": 1, "default": 16},
         "branch_hidden": {"type": "array", "items": {"type": "integer", "minimum": 1}, "default": [32, 32]},
         "branch_activation": {"$ref": "#/$defs/activationSchedule", "default": "tanh",
                               "description": "Activation shared by the sensor branches. Use training.activation for the trunk."},
+        "branch_adaptive_activation": {"enum": ["shared", "layerwise", null], "default": null,
+                                       "description": "Train a shared or per-layer activation scale independently in each sensor branch."},
         "branches": {
           "type": "array", "minItems": 1,
           "items": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
@@ -448,7 +453,7 @@
         "adaptive_activation": {
           "enum": ["shared", "layerwise", null],
           "default": null,
-          "description": "Train a shared preactivation scale or a separate scale per hidden layer of a dense PINN."
+          "description": "Train a shared preactivation scale or one per hidden layer of a dense PINN or DeepONet trunk."
         },
         "hidden": {
           "type": "array",

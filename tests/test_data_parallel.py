@@ -83,9 +83,11 @@ def _check_fixed_updates_and_resume(tmp_path):
 
 
 def _check_public_operators_and_heat():
-    for name in ("operator", "multifidelity", "dgm", "periodic"):
+    scaled_operator = example("adaptive-operator")
+    scaled_operator["training"].update(interior=27, validation=13)
+    problems = [*(example(name) for name in ("operator", "multifidelity", "dgm", "periodic")), scaled_operator]
+    for problem in problems:
         options = dict(device="cpu-xla", steps=4, seed=7, record_every=2)
-        problem = example(name)
         serial = solve(problem, **options)
         parallel = solve(problem, devices=DEVICES, **options)
         _close(serial.report["final_training_loss"], parallel.report["final_training_loss"])

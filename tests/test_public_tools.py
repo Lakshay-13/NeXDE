@@ -150,6 +150,18 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             operator = await session.call_tool("fit_and_predict", operator_request)
             assert not operator.isError and operator.structuredContent["report"]["validation"]["target_met"]
             np.testing.assert_allclose(operator.structuredContent["values"], [[-.09375], [-.125]], atol=1e-7)
+            adaptive_problem = await session.call_tool("example_problem", {"name": "adaptive-operator"})
+            assert not adaptive_problem.isError and adaptive_problem.structuredContent == example("adaptive-operator")
+            adaptive_request = {"problem": adaptive_problem.structuredContent, "steps": 4,
+                                "points": [{"x": .25, "a": .5, "b": -.75}]}
+            Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(adaptive_request)
+            adaptive = await session.call_tool("fit_and_predict", adaptive_request)
+            assert not adaptive.isError, adaptive.structuredContent
+            expected = json.loads(json.dumps(fit_and_predict(**adaptive_request)))
+            report = adaptive.structuredContent["report"]
+            assert report["iterations"] == 4
+            assert report["operator"]["activation_scales"] == expected["report"]["operator"]["activation_scales"]
+            np.testing.assert_array_equal(adaptive.structuredContent["values"], expected["values"])
             from nexde import fit_grid_and_predict, fit_grid_predict_schema
             from test_fourier_operator import grid_request
             grid = grid_request()
