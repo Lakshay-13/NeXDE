@@ -1,0 +1,118 @@
+{
+  "version": "0.9.4.dev46",
+  "build_source_commit": "e9c3d106da3324cdba990080ad3c11b70593c554",
+  "artifact_sha256": {
+    "nexde-0.9.4.dev46-cp313-cp313-macosx_11_0_arm64.whl": "dcd9fe59b2e6376b48ee3f220604cee432caae04de76fb06ef469937d834465d",
+    "nexde-0.9.4.dev46-cp312-cp312-linux_x86_64.whl": "3276f98f8b5e12a460d4ee164dfde9036ff6a35280aa342f29ecce12c0459ab3",
+    "nexde-0.9.4.dev46.tar.gz": "b4a95bc742d38dc92133536f465ebc9f149edcc4d51be314fdf62d9a9c1df356"
+  },
+  "twine_strict": "passed for both wheels and the source distribution",
+  "apple": {
+    "installed_tests": {
+      "passed": 554,
+      "skipped": 123,
+      "warnings": 0,
+      "seconds": 269.76
+    },
+    "identical_package_runtime_files_in_repacked_wheel": 124,
+    "extracted_archive_tests": {
+      "passed": 29,
+      "skipped": 0,
+      "warnings": 0,
+      "seconds": 3.62
+    },
+    "clean_source_cpu_relative_l2": 0.0011558186051676546,
+    "metal_beam_python_repeats": {
+      "version": "0.9.4.dev46",
+      "device": "metal",
+      "seeds": [
+        97,
+        101
+      ],
+      "updates_per_fit": 1500,
+      "workers": [
+        1,
+        2
+      ],
+      "losses": [
+        [
+          1.5748149962746538e-05,
+          2.3173730369308032e-05
+        ],
+        [
+          1.5748149962746538e-05,
+          2.3173730369308032e-05
+        ]
+      ],
+      "max_prediction_delta": 0.0,
+      "validation": {
+        "target_met": true,
+        "relative_l2_error": {
+          "mean": 0.0006970298558183,
+          "std": 0.0002775707824763881,
+          "min": 0.0004194590733419119,
+          "max": 0.0009746006382946881
+        },
+        "absolute_field_rms": {
+          "mean": 2.7972551530243916e-05,
+          "std": 1.1344951221652468e-05,
+          "min": 1.662760030859145e-05,
+          "max": 3.9317502751896385e-05
+        }
+      }
+    },
+    "python_tool_predictions": 2,
+    "cli_schema": "passed",
+    "legacy_checkpoint_migration": {
+      "wheel_sha256": "dcd9fe59b2e6376b48ee3f220604cee432caae04de76fb06ef469937d834465d",
+      "nexde": "0.9.4.dev46",
+      "status": "passed",
+      "weights_from": "pinnrun 0.1.6",
+      "weight_rows": 33,
+      "weight_max_delta": 0.0,
+      "optimizer_from": "pinnfit 0.6.0",
+      "optimizer_iterations": 24,
+      "resumed_rows": 29,
+      "resumed_max_delta": 0.0
+    }
+  },
+  "linux": {
+    "clean_wheel_cpu_relative_l2": 0.0012270169166718027,
+    "cuda_xla_repeat_workers": 2,
+    "cuda_xla_repeat_seeds": [
+      97,
+      938443845
+    ],
+    "cuda_xla_repeat_updates": [
+      200,
+      200
+    ],
+    "cuda_xla_repeat_validation": {
+      "target_met": true,
+      "relative_l2_error": {
+        "mean": 0.001970635785398428,
+        "std": 0.0008270001424885772,
+        "min": 0.0011436356429098508,
+        "max": 0.0027976359278870052
+      },
+      "absolute_field_rms": {
+        "mean": 0.0005775060189458955,
+        "std": 0.0002423570928200234,
+        "min": 0.0003351489261258721,
+        "max": 0.0008198631117659189
+      }
+    },
+    "extracted_archive_installed_tests": {
+      "passed": 584,
+      "skipped": 93,
+      "warnings": 14,
+      "seconds": 1000.92
+    },
+    "fresh_cache_test_configuration": {
+      "MLX_PTX_CACHE_DIR": "new test-private cache",
+      "XLA_PYTHON_CLIENT_PREALLOCATE": "false",
+      "NVIDIA_TF32_OVERRIDE": "0"
+    },
+    "prior_mixed_runtime_verification": "stopped after an MLX CUDA illegal memory access; the first failing test passed in isolation on both dev44 and dev46"
+  }
+}

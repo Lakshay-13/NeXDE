@@ -145,15 +145,15 @@ The installed NeXDE 0.9.4.dev44 preview ran the same two problems as seven relea
 
 ### Representative equal-update benchmarks
 
-Each panel uses the same 13 ODE, PDE and DAE workloads, three seeds and 1,500 observed Adam updates. The Apple panels use dev44 and the CUDA XLA panel uses dev43. Bold values cleared the 15% confidence gate against the fastest eligible independent control for each clock.
+Each panel uses the same 13 ODE, PDE and DAE workloads, three seeds and 1,500 observed Adam updates. The panels use dev44 on Apple CPU, dev46 on Apple Metal, and dev43 on CUDA XLA. Bold values cleared the 15% confidence gate against the fastest eligible independent control for each clock.
 
 | Device and preview | Fresh pairs qualified | Fresh time change | Warm fit change | Time to common target change |
 |---|---:|---:|---:|---:|
 | Apple CPU dev44 | 39/39 | **−40.4%** | **−17.5%** | **−70.6%** |
-| Apple Metal dev44 | 39/39 | **−27.6%** | **−36.4%** | −17.0% |
+| Apple Metal dev46 | 39/39 | **−31.3%** | **−37.6%** | **−20.9%** |
 | NVIDIA CUDA XLA dev43 | 39/39 | **−17.6%** | −12.5% | **−16.8%** |
 
-The largest absolute final loss difference against the selected controls was 0.31% on Apple CPU, 2.58% on Metal, and 2.13% on CUDA XLA. A supplemental CUDA replay recovered the three compiled MLX autodiff beam controls while keeping the original 140-second timeout records. The selected comparisons stayed the same and the full CUDA warm-fit gate still misses. The Apple CPU-XLA route used 17.5–25.7% less warm time than compiled JAX across four large PDEs. Some native CPU warm fits still take longer. [Dev44 CPU results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev44-cpu.md) · [Dev44 Metal results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev44-metal.md) · [Recovered CUDA beam scores](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-beam-control/README.md) · [Original CUDA XLA results and timeouts](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev43-cuda-xla.md)
+The largest absolute final loss difference against the selected controls was 0.31% on Apple CPU, 3.16% on Metal, and 2.13% on CUDA XLA. A supplemental CUDA replay recovered the three compiled MLX autodiff beam controls while keeping the original 140-second timeout records. The selected comparisons stayed the same and the full CUDA warm-fit gate still misses. The Apple CPU-XLA route used 17.5–25.7% less warm time than compiled JAX across four large PDEs. Some native CPU warm fits still take longer. [Dev44 CPU results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev44-cpu.md) · [Dev46 Metal results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev46-metal.md) · [Recovered CUDA beam scores](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-beam-control/README.md) · [Original CUDA XLA results and timeouts](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev43-cuda-xla.md)
 
 The dev17 CUDA follow-up tested both MLX launch policies and staged readout on the two inverse problems. It reached common held-out targets 11.3% sooner with direct launches, below the 15% target-time gate. PINNx led each warm comparison. [318-run CUDA replay with losses and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev17-cuda.md)
 
@@ -206,7 +206,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
-- **0.9.4.dev46 preview** applies fixed affine residuals and local quadrature to the hidden features before the scalar readout in eligible Metal fits. [Equation and loss API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#supply-terms-and-losses)
+- **0.9.4.dev46 preview** applies fixed affine residuals and local quadrature to the hidden features before the scalar readout in eligible Metal fits. The source archive includes the runnable examples and benchmark test inputs. [Installed Metal timings and losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev46-metal.md)
 - **0.9.4.dev45 preview** defaults CUDA XLA to on-demand GPU memory allocation so an existing fit and parallel repeat workers can share a device. [Python repeat settings](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#repeat-a-fit)
 - **0.9.4.dev44 preview** uses the fused native coordinate and scalar reverse kernels for smaller eligible derivative batches on Apple silicon. [Counted CPU measurements](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/apple-cpu-warm/README.md)
 - **0.9.4.dev43 preview** compiles CUDA XLA value prediction with vendor GEMM for eligible scalar, coupled, and inverse fits on NVIDIA Blackwell. [CUDA startup and warm-fit results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-coupled/README.md)

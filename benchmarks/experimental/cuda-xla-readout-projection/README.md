@@ -19,6 +19,8 @@ All 156 representative processes completed 1,500 updates. The installed and proj
 | Installed dev45 | 0.677 / 0.679 | 0.626 / 0.630 | 0.758 / 0.763 |
 | Dev45 with projection | 0.654 / 0.668 | 0.604 / 0.607 | 0.755 / 0.758 |
 
+The installed dev46 wheel subsequently passed all three confidence gates through the normal benchmark entry point. [Installed wheel replay](../../representative-dev46-metal.md)
+
 ## NVIDIA CUDA
 
 All 56 processes completed exactly 1,500 updates and every one of the 96 candidate-control comparisons passed. Combining projection with the direct tanh pullback cut beam fresh and warm time by 9.7% and 13.5% against installed dev45 at the paired median. It used 23.9% less fresh and 7.0% less warm time than the fastest qualifying compiled JAX arms. Projected Caputo fresh time increased by 25.8% to 44.6% compared with the installed route. The combined condition-bundle arm took longer to fit on both clocks at both seeds. The CUDA preview retains its existing route. [Per-case scores, losses and memory](cuda.jsonl) · [CUDA screening plan](PLAN.md)

@@ -8,7 +8,9 @@ The dev44 representative Apple CPU replay qualified all 39 same-seed pairs at 1,
 
 The dev44 Metal replay also qualified all 39 same-seed pairs at 1,500 observed updates. It used 27.6% less fresh time and 36.4% less warm time. Its fixed-budget confidence gates passed, and its 0.85164 upper time-to-target ratio missed the 0.85 cutoff. [Dev44 Metal timings, losses and memory](representative-dev44-metal.md)
 
-The dev43 CUDA XLA replay qualified all 39 selected same-seed pairs at 1,500 updates. The measured median reductions were 17.6% fresh, 12.5% warm and 16.8% to the independent target. Three compiled MLX autodiff beam controls timed out, and the complete-roster confidence score remains open. [CUDA loss values, controls and timed-out runs](representative-dev43-cuda-xla.md)
+The installed dev46 Metal replay qualified all 39 pairs again. The one-sided 95% upper fresh and warm timing ratios were 0.72109 and 0.62976 at 1,500 observed updates. Its separate time-to-target bound was 0.82207. [Dev46 Metal timings, losses and memory](representative-dev46-metal.md)
+
+The dev43 CUDA XLA replay qualified all 39 selected same-seed pairs at 1,500 updates. The measured median reductions were 17.6% fresh, 12.5% warm and 16.8% to the independent target. The supplemental beam replay completed the comparator roster. Fresh time and time to target passed the 15% confidence gate, while warm fitting missed. [Recovered CUDA controls and confidence scores](experimental/cuda-beam-control/README.md) · [Original loss values and timed-out runs](representative-dev43-cuda-xla.md)
 
 The dev42 representative Apple panels qualified all 39 same-seed pairs per device. Apple CPU used 36.9% less fresh time and 16.8% less warm time. Metal used 19.4% less fresh time and 36.5% less warm time. CPU fresh and Metal warm cleared the 15% confidence gate. The CPU warm and Metal fresh upper ratios were 0.85002749 and 0.85930580. [Full timings, losses, accuracy and memory](representative-dev42-counted.md)
 
