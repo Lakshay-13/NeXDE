@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev45
+
+- Default to on-demand GPU allocation when NeXDE initializes CUDA XLA, including parallel repeat workers sharing a device.
+
 ## 0.9.4.dev44
 
 - Fuse the native coordinate and scalar readout pullbacks at smaller jet batches on Apple silicon. The installed wheel clears the fixed-update fresh and warm CPU timing gates. [Representative timings and losses](benchmarks/representative-dev44-cpu.md)

@@ -1,13 +1,16 @@
 from importlib.util import find_spec
 import json
+import os
 from pathlib import Path
+import pickle
 import subprocess
 import sys
+from types import ModuleType, SimpleNamespace
 
 import numpy as np
 import pytest
 
-from nexde import RepeatResult, Solution, example, field, operation, solve
+from nexde import RepeatResult, Solution, device_info, example, field, operation, solve
 from nexde import repeats as scheduling
 
 
@@ -116,6 +119,58 @@ def test_gpu_defaults_to_one_worker_and_windows_can_select_ray(monkeypatch):
     monkeypatch.setattr(scheduling.sys, "platform", "win32")
     monkeypatch.setattr(scheduling, "find_spec", lambda _: object())
     assert scheduling._workers({"device": "cpu", "workers": 2, "executor": "auto"}, 5) == ("ray", 2)
+
+
+@pytest.mark.parametrize(("device", "workers", "option", "value", "preallocate"), (
+    ("cuda-xla:1", 2, None, None, "false"),
+    ("cuda-xla", 1, None, None, None),
+    ("cpu", 2, None, None, None),
+    ("cuda-xla", 2, "XLA_PYTHON_CLIENT_PREALLOCATE", "true", "true"),
+    ("cuda-xla", 2, "XLA_PYTHON_CLIENT_ALLOCATOR", "platform", None),
+    ("cuda-xla", 2, "XLA_CLIENT_MEM_FRACTION", ".25", None),
+    ("cuda-xla", 2, "XLA_PYTHON_CLIENT_MEM_FRACTION", ".25", None),
+    ("cuda-xla", 2, "TF_GPU_ALLOCATOR", "cuda_malloc_async", None),
+    ("cuda-xla", 2, "XLA_FLAGS", "--xla_gpu_memory_fraction_policy=0.25", None),
+))
+def test_parallel_repeat_worker_environment(monkeypatch, device, workers, option, value, preallocate):
+    for name in ("XLA_PYTHON_CLIENT_PREALLOCATE", "XLA_PYTHON_CLIENT_ALLOCATOR", "XLA_CLIENT_MEM_FRACTION",
+                 "XLA_PYTHON_CLIENT_MEM_FRACTION", "TF_GPU_ALLOCATOR", "XLA_FLAGS"):
+        monkeypatch.delenv(name, raising=False)
+    if option is not None:
+        monkeypatch.setenv(option, value)
+    parent = dict(os.environ)
+
+    def worker(args, *, env, **_):
+        assert env.get("XLA_PYTHON_CLIENT_PREALLOCATE") == preallocate
+        if option is not None:
+            assert env[option] == value
+        Path(args[-1]).write_bytes(pickle.dumps(()))
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(scheduling.subprocess, "run", worker)
+    result = solve(example("inverse"), device=device, seeds=[7, 9], workers=workers, executor="process")
+    assert result.executor == "process" and result.workers == workers
+    assert dict(os.environ) == parent
+
+
+def test_cuda_client_gets_on_demand_allocation_before_initialization(monkeypatch):
+    env = dict(os.environ)
+    for name in ("XLA_PYTHON_CLIENT_PREALLOCATE", "XLA_PYTHON_CLIENT_ALLOCATOR", "XLA_CLIENT_MEM_FRACTION",
+                 "XLA_PYTHON_CLIENT_MEM_FRACTION", "TF_GPU_ALLOCATOR", "XLA_FLAGS"):
+        env.pop(name, None)
+    monkeypatch.setattr(os, "environ", env)
+    fake_jax = ModuleType("jax")
+    fake_jax.numpy = np
+
+    def devices(platform):
+        assert platform == "cuda"
+        assert os.environ["XLA_PYTHON_CLIENT_PREALLOCATE"] == "false"
+        return [SimpleNamespace(compute_capability="12.0")]
+
+    fake_jax.devices = devices
+    monkeypatch.setitem(sys.modules, "jax", fake_jax)
+    monkeypatch.setitem(sys.modules, "jax.numpy", np)
+    assert device_info("cuda-xla")["available"]
 
 
 def test_cli_repeats_and_per_seed_checkpoints(tmp_path):

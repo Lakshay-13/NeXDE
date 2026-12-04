@@ -19,6 +19,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from ._checkpoint import write_new
+from .backend import _configure_cuda_xla_allocator
 from .mesh import MeshData
 from .prediction import SolutionSlice, _bind_prediction
 from .solver import FieldModel, load_model
@@ -204,6 +205,8 @@ def _run_parallel(problem, settings, jobs, engine, workers, solve_one):
         if workers > 1:
             for name in ("OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS"):
                 env.setdefault(name, "1")
+            if settings["device"].partition(":")[0] == "cuda-xla":
+                _configure_cuda_xla_allocator(env)
         process = subprocess.run(
             [sys.executable, "-m", f"{__package__}._repeat_worker", str(input_file), str(result_file)],
             capture_output=True, check=False, env=env,

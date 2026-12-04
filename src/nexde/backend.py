@@ -20,12 +20,20 @@ _CUDA_CAPTURED_ADAM_OPTIONS = {
 }
 
 
-def _xla_flags():
+def _xla_flags(env=None):
+    env = os.environ if env is None else env
     flags = {}
-    for flag in shlex.split(os.environ.get("XLA_FLAGS", "")):
+    for flag in shlex.split(env.get("XLA_FLAGS", "")):
         name, _, value = flag.partition("=")
         flags[name] = value.casefold()
     return flags
+
+
+def _configure_cuda_xla_allocator(env):
+    explicit = ("XLA_PYTHON_CLIENT_PREALLOCATE", "XLA_PYTHON_CLIENT_ALLOCATOR",
+                "XLA_CLIENT_MEM_FRACTION", "XLA_PYTHON_CLIENT_MEM_FRACTION", "TF_GPU_ALLOCATOR")
+    if env.keys().isdisjoint(explicit) and "--xla_gpu_memory_fraction_policy" not in _xla_flags(env):
+        env.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
 
 
 def _cuda_xla_combines_affines(device):
@@ -118,6 +126,8 @@ class Backend:
                 import jax.numpy as jnp
             except ImportError as error:
                 raise RuntimeError(hint) from error
+            if platform == "cuda":
+                _configure_cuda_xla_allocator(os.environ)
             try:
                 devices = jax.devices(platform)
             except RuntimeError as error:

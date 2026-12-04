@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev45 CUDA XLA wheel passed serial and two-worker Python and CLI checks with default on-demand GPU memory allocation on the RTX PRO 5000 Blackwell. Serial and two-worker Python fits returned identical final losses and predictions at 153 updates per seed. The dev44 Linux wheel also passed 573 tests with the JAX allocator configured for sharing. [Default allocator verification](data/nexde-094dev45-cuda-repeats.json) · [Dev44 Linux build and device checks](data/nexde-094dev44-linux.json)
+
 The installed dev44 wheel beat all seven released libraries on both Apple CPU examples at seed 80317 and 1,500 observed Adam updates. All 14 final-loss and independent accuracy pairs qualified. Warm-time reductions ranged from 15.5% to 90.7%. [Both times and final losses against every library](published-cpu-dev44-counted.md)
 
 The dev44 Apple CPU replay qualified all 39 pairs at exactly 1,500 observed Adam updates. It used 40.4% less fresh time and 17.5% less warm time against the fastest eligible controls. Both clocks cleared the 15% confidence gate. The largest absolute final-loss difference against the selected controls was 0.31%. [Full timings, losses, memory and remaining workload misses](representative-dev44-cpu.md)

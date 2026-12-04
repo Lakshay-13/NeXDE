@@ -1,0 +1,95 @@
+{
+  "nexde": "0.9.4.dev44",
+  "gpu": "NVIDIA RTX PRO 5000 Blackwell",
+  "tests": {
+    "passed": 573,
+    "skipped": 90,
+    "warnings": 14
+  },
+  "cuda_memory_setting": "XLA_PYTHON_CLIENT_PREALLOCATE=false",
+  "clean_cpu_install": "passed",
+  "examples": {
+    "clean-cpu-heat": {
+      "device": "cpu",
+      "updates": 200,
+      "dtype": "float64",
+      "heldout_relative_l2": 0.0012270169166718027
+    },
+    "cpu-heat": {
+      "device": "cpu",
+      "updates": 200,
+      "dtype": "float64",
+      "heldout_relative_l2": 0.0012270169166718027
+    },
+    "cuda-dae": {
+      "device": "cuda-xla",
+      "updates": 400,
+      "dtype": "float32",
+      "heldout_relative_l2": 9.130024726579928e-05
+    }
+  },
+  "repeats": {
+    "cpu": {
+      "nexde": "0.9.4.dev44",
+      "device": "cpu",
+      "dtype": "float64",
+      "seeds": [
+        97,
+        101
+      ],
+      "updates": 153,
+      "workers": [
+        1,
+        2
+      ],
+      "serial_and_parallel_final_loss": [
+        [
+          3.767074360002294e-07,
+          8.175138746666034e-08
+        ],
+        [
+          3.767074360002294e-07,
+          8.175138746666034e-08
+        ]
+      ],
+      "prediction_max_delta": 0.0,
+      "heldout_relative_l2": [
+        0.00018910040492000398,
+        7.243514221063864e-05
+      ]
+    },
+    "cuda-xla": {
+      "nexde": "0.9.4.dev44",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "seeds": [
+        97,
+        101
+      ],
+      "updates": 153,
+      "workers": [
+        1,
+        2
+      ],
+      "serial_and_parallel_final_loss": [
+        [
+          3.766069198718469e-07,
+          8.172038690190675e-08
+        ],
+        [
+          3.766069198718469e-07,
+          8.172038690190675e-08
+        ]
+      ],
+      "prediction_max_delta": 0.0,
+      "heldout_relative_l2": [
+        0.00018907852537875953,
+        7.23987438168805e-05
+      ]
+    }
+  },
+  "artifact_sha256": {
+    "nexde-0.9.4.dev44-cp312-cp312-linux_x86_64.whl": "4bfa38b106bb565fab59c78f1f5af83a6b6433e8b1f7d525cda2d1323943f0ff",
+    "nexde-0.9.4.dev44.tar.gz": "87193397ecce4e7656b1e4e438769392c755b0e9bc3ea389ddd44b1847599319"
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "nexde": "0.9.4.dev45",
+  "nvidia": "NVIDIA RTX PRO 5000 Blackwell",
+  "initial_jax_memory_overrides": "unset",
+  "tests": {
+    "apple_full": {
+      "passed": 550,
+      "skipped": 123
+    },
+    "linux_allocator_and_worker_policy": {
+      "passed": 10,
+      "deselected": 11
+    }
+  },
+  "old_default_outcome": "v44 exhausted device memory during the two-worker CUDA repeat after a preceding local CUDA fit",
+  "python_repeat_api": {
+    "nexde": "0.9.4.dev45",
+    "device": "cuda-xla",
+    "dtype": "float32",
+    "seeds": [
+      97,
+      101
+    ],
+    "updates": 153,
+    "workers": [
+      1,
+      2
+    ],
+    "serial_and_parallel_final_loss": [
+      [
+        3.766069198718469e-07,
+        8.172038690190675e-08
+      ],
+      [
+        3.766069198718469e-07,
+        8.172038690190675e-08
+      ]
+    ],
+    "prediction_max_delta": 0.0,
+    "heldout_relative_l2": [
+      0.00018907852537875953,
+      7.23987438168805e-05
+    ]
+  },
+  "cli_coupled_heat": {
+    "device": "cuda-xla",
+    "executor": "process",
+    "workers": 2,
+    "seeds": [
+      97,
+      101
+    ],
+    "validation": {
+      "target_met": true,
+      "relative_l2_error": {
+        "mean": 0.0015186913410394757,
+        "std": 0.0004237359885530447,
+        "min": 0.001094955352486431,
+        "max": 0.0019424273295925204
+      },
+      "absolute_field_rms": {
+        "mean": 0.00044506113045845563,
+        "std": 0.00012417824016318485,
+        "min": 0.0003208828902952708,
+        "max": 0.0005692393706216405
+      }
+    },
+    "updates": [
+      200,
+      200
+    ],
+    "final_losses": [
+      3.713317710207775e-05,
+      8.089745824690908e-05
+    ]
+  },
+  "artifact_sha256": {
+    "nexde-0.9.4.dev45-cp312-cp312-linux_x86_64.whl": "ebe7e3e8328fdb93200e081ef8afeead6f791c527e0928fb99009c11417e12b1",
+    "nexde-0.9.4.dev45-cp313-cp313-macosx_11_0_arm64.whl": "6a240203378b2c980b9002bbd02ec6f365cdf35c0073a4c5da1a10b40048a976",
+    "nexde-0.9.4.dev45.tar.gz": "3b9ff6ac7c1cd073e895cc6df0e1626ad13263631e644c20a77274deb21d8cb1"
+  }
+}

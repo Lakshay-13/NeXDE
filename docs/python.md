@@ -422,6 +422,10 @@ Alternatively, `seed=19` keeps 19 for the first fit and derives the other seeds 
 
 Specify the desired maximum with `workers`. Explicit GPU workers use the selected accelerator concurrently. Each worker has its own model, runtime and optimizer state. [Python multiprocessing](https://docs.python.org/3.11/library/multiprocessing.html) · [Ray accelerator scheduling](https://docs.ray.io/en/latest/ray-core/scheduling/accelerators.html)
 
+NeXDE selects on-demand device memory allocation by default when it initializes CUDA XLA, including in parallel repeat workers. Set an explicit JAX allocator or memory policy before the CUDA client starts to select a different policy. [JAX GPU memory allocation](https://docs.jax.dev/en/latest/gpu_memory_allocation.html)
+
+On CUDA XLA, the installed dev45 wheel ran direct and serial fits followed by two parallel workers on one GPU. The two worker counts produced identical losses and predictions at 153 updates per seed. The CLI also validated two coupled-heat fits at 200 updates each. [Installed verification](../benchmarks/data/nexde-094dev45-cuda-repeats.json)
+
 Separate CUDA XLA processes can select different kernels for the same seed. For the verified deterministic configuration, start Python with `XLA_FLAGS="--xla_gpu_autotune_level=0 --xla_gpu_deterministic_ops=true"`. Serial and two-worker predictions matched exactly on both checked seeds. [CUDA XLA compiler behavior](https://openxla.org/xla/determinism) · [Repeat verification](../benchmarks/experimental/grouped-xla/README.md#installed-wheel-verification)
 
 The Windows CPU check uses two Ray workers for the inverse ODE example and a repeated mesh fit. The mesh predictions agree exactly with serial execution. [Seeds, loss, and held-out results](../benchmarks/data/nexde-093dev34-windows-ray.json)
