@@ -1,0 +1,5 @@
+# Installed CUDA XLA prediction replay
+
+Compare the installed dev43 and dev42 Linux wheels on the same RTX PRO 5000 Blackwell. Run the 13 representative workloads at each of the three frozen seeds, with exactly 1,500 observed float32 Adam updates. Keep initialization, optimizer schedule, points and evaluation fixed. The candidate uses the normal CUDA XLA trainer and public value predictor. Use the previous installed CUDA XLA route to isolate the preview change.
+
+The independent controls are released PINNx, compiled MLX autodiff and analytic jets, and compiled JAX with default, vendor, shared-vendor, and shared-untuned-vendor compilation. Select the fastest independently accurate control separately for fresh fitting, warm fitting, and time to target. Apply the same-seed final common-loss and independent field and coefficient tests to both fixed-budget clocks. Include host and GPU memory. The representative gate needs all 39 qualifying pairs and a one-sided 95% upper timing ratio no higher than 0.85. [Representative workloads](../../target_suite.json) · [Equal-update criteria](../../equal-updates.md)

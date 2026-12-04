@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from nexde import HardConstraint, MLP, Term, Trainer, coefficient, coordinate, device_info, field
+from nexde import solver
 
 
 @pytest.mark.parametrize("derivative", ((0,), (0, 0)))
@@ -60,18 +61,28 @@ def test_large_cuda_xla_jet_batches_keep_the_dynamic_schedule():
     ("cpu-xla", "float64", 1e-12),
     ("cuda-xla", "float32", 2e-6),
 ))
-def test_xla_value_prediction_matches_hard_constraints_and_mixed_derivatives(device, dtype, tolerance):
+def test_xla_value_prediction_matches_hard_constraints_and_mixed_derivatives(device, dtype, tolerance, monkeypatch):
     if not device_info(device, dtype=dtype)["available"]:
         pytest.skip(f"{device} is unavailable")
     x, t = coordinate(0), coordinate(1)
     conditions = (HardConstraint(0, 1 + t, x * (1 - x)), HardConstraint(2, -.5, t))
-    model = MLP((2, 12, 3), device=device, dtype=dtype, seed=206, hard_constraints=conditions)
+    model = MLP((2, 12, 3), device=device, dtype=dtype, seed=206, hard_constraints=conditions,
+                coefficients={"rate": .31})
     points = np.array([[0., .25], [1., .75], [.35, 0.], [.39, .64], [.75, .4]])
     reference = MLP((2, 12, 3), device="cpu", dtype=dtype, parameters=model.host_parameters())
     expected = reference.predict(points)
     expected[:, 0] = 1 + points[:, 1] + points[:, 0] * (1 - points[:, 0]) * expected[:, 0]
     expected[:, 2] = -.5 + points[:, 1] * expected[:, 2]
+    compiler_policies = []
+    compile_prediction = solver._jax_value_prediction
+
+    def record_policy(*args, **kwargs):
+        compiler_policies.append(kwargs["cuda_vendor_gemm"])
+        return compile_prediction(*args, **kwargs)
+
+    monkeypatch.setattr(solver, "_jax_value_prediction", record_policy)
     values = model.predict(points)
+    assert compiler_policies == [model.backend._cuda_vendor_gemm]
     np.testing.assert_allclose(values, expected, atol=tolerance, rtol=tolerance)
     derivatives = model.derivatives(points, ((), (0,), (0, 1)))
     np.testing.assert_allclose(values, derivatives[()], atol=tolerance, rtol=tolerance)

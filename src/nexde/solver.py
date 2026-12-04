@@ -69,8 +69,11 @@ def _jax_value_prediction(jax, xp, activations, adaptive_activation, *, batched=
 
     if batched:
         evaluate = jax.vmap(evaluate, in_axes=(0, None, None))
-    return (jax.jit(evaluate, compiler_options=_CUDA_VENDOR_GEMM_OPTIONS) if cuda_vendor_gemm
-            else jax.jit(evaluate))
+    if cuda_vendor_gemm:
+        # Value-only evaluation can cheaply compile with vendor GEMM independently of Adam.
+        options = {**_CUDA_VENDOR_GEMM_OPTIONS, "xla_gpu_autotune_level": 0}
+        return jax.jit(evaluate, compiler_options=options)
+    return jax.jit(evaluate)
 
 
 class _FieldModel:
@@ -130,8 +133,7 @@ class _FieldModel:
             self.parameters = state
 
     def _prefers_cuda_vendor_gemm(self):
-        return (self.backend._cuda_vendor_gemm and type(self) is MLP and self.output_dimensions == 1
-                and not self.coefficient_names and self.feature_map is None
+        return (self.backend._cuda_vendor_gemm and type(self) is MLP and self.feature_map is None
                 and self.adaptive_activation is None and all(name == "tanh" for name in self.activations))
 
     def predict(self, points):
@@ -1481,6 +1483,7 @@ class Trainer:
         ordinary_cuda = (self._cuda_xla_adam
                          and all(type(group) is _TermGroup and group.operator is None for group in self.groups))
         captured_cuda = (ordinary_cuda and self.model._prefers_cuda_vendor_gemm()
+                         and self.model.output_dimensions == 1 and not self.model.coefficient_names
                          and not self._dynamic_weights and all(term.loss == "mse" for term in self.terms))
         # The static schedule reduces dispatch overhead on small jet batches.
         # Larger batches benefit from the existing dynamic CUDA schedule.

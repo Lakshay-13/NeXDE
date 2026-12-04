@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev43
+
+- Compile value prediction independently for eligible CUDA XLA tanh networks on Blackwell, including coupled fields and inverse models.
+
 ## 0.9.4.dev42
 
 - Use system Accelerate for eligible dense jet products on Apple silicon with OpenBLAS-linked NumPy.

@@ -34,3 +34,9 @@ export XLA_FLAGS=--xla_cpu_multi_thread_eigen=false
 export PYTHONPATH=benchmarks:benchmarks/experimental/cuda-xla-state
 python benchmarks/experimental/cuda-xla-coupled/replay.py --wheel "$DEV41_WHEEL" > pilot.jsonl
 ```
+
+## Installed dev43 verification
+
+Dev43 compiles value prediction with vendor GEMM for eligible tanh models on Blackwell, including coupled fields and trainable physical coefficients. The focused CUDA XLA tests exercised constrained multi-field predictions, mixed derivatives, and optimizer resume. All six passed. The installed Apple suite passed 538 tests. Coupled heat on Apple CPU and Metal and the index-three DAE on NVIDIA CUDA each met its independent accuracy target. One-worker and two-worker Apple repeats matched losses and predictions exactly. Both legacy checkpoint migrations reproduced the reference fields exactly. A separate clean `pip install nexde` resolved version 0.9.3 from PyPI and passed the coupled heat example. [Installed checks and artifact hashes](verification-dev43.json)
+
+The representative replay measures the installed release and preceding wheel alongside PINNx and the compiled controls. It reports both equal-update clocks separately from time to the independent accuracy target. [Frozen representative comparison](INSTALLED_PLAN.md) · [Installed replay](installed.py) · [Scorer](score_installed.py)
