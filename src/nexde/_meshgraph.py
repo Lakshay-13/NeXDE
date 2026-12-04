@@ -949,3 +949,28 @@ class MeshJets:
         parts = [block.pullback(output_bar[a:b], tape)
                  for (a, b, block), tape in zip(self.messages, tapes)]
         return tuple(sum(column) for column in zip(*parts))
+
+
+class MeshShardJets:
+    """Bind the disjoint graphs once and retain a primary-device evaluation path."""
+
+    def __init__(self, model, batch, plan, count):
+        backend = model.backend
+        self.xp = backend.xp
+        self.shards = tuple((rows, MeshJets(model, local, backend.array(local.points), plan))
+                            for rows, local in batch.shards(count))
+        self.parameter_shapes = tuple(backend.jax.ShapeDtypeStruct(value.shape, value.dtype)
+                                      for value in model.parameters)
+        positions = np.concatenate([rows for rows, _ in self.shards])
+        order = np.empty_like(positions)
+        order[positions] = np.arange(len(positions))
+        self.order = order
+
+    def forward(self, parameters, retain=True):
+        jets, tapes = zip(*(operator.forward(parameters, retain=retain) for _, operator in self.shards))
+        return self.xp.concatenate(jets, axis=1)[:, self.order], tapes
+
+    def pullback(self, adjoint, tapes):
+        parts = (operator.pullback(adjoint[:, rows], tape)
+                 for (rows, operator), tape in zip(self.shards, tapes))
+        return tuple(sum(column) for column in zip(*parts))

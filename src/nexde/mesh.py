@@ -1,7 +1,7 @@
 """Volume and exterior-surface sampling on conforming simplex meshes."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 
 import numpy as np
@@ -224,6 +224,42 @@ class _MeshBatch:
             return self.split(values)
         return tuple(values[self.offsets[series.start]:self.offsets[series.stop]].reshape(
             len(series.times), len(self.masses[series.start]), *values.shape[1:]) for series in self.timelines)
+
+    def shards(self, count):
+        """Balance whole meshes or time trajectories and retain their global row indices."""
+        series = self.timelines
+        bounds = (tuple((row.start, row.stop) for row in series) if series else
+                  tuple((i, i+1) for i in range(len(self.data))))
+        if len(bounds) < count:
+            raise ValueError(f"sharing a mesh fit across {count} devices needs at least {count} independent "
+                             f"meshes or complete trajectories, got {len(bounds)}")
+        offsets = self.offsets
+        edge_offsets = np.r_[0, np.cumsum(self.degree)]
+        work = [edge_offsets[offsets[stop]] - edge_offsets[offsets[start]] + offsets[stop] - offsets[start]
+                for start, stop in bounds]
+        loads, assigned = [0] * count, [[] for _ in range(count)]
+        for index in sorted(range(len(bounds)), key=work.__getitem__, reverse=True):
+            rank = min(range(count), key=loads.__getitem__)
+            assigned[rank].append(index)
+            loads[rank] += work[index]
+
+        for indices in assigned:
+            frames, rows, edges, local_offsets, local_series = [], [], [], [0], []
+            for index in sorted(indices):
+                start, stop = bounds[index]
+                if series:
+                    local_series.append(replace(series[index], start=len(frames)))
+                a, b = offsets[start], offsets[stop]
+                offset = local_offsets[-1]
+                frames.extend(range(start, stop))
+                rows.append(np.arange(a, b, dtype=np.intp))
+                edges.append(self.edges[edge_offsets[a]:edge_offsets[b]] - a + offset)
+                local_offsets.extend(offset + end - a for end in offsets[start+1:stop+1])
+            rows = np.concatenate(rows)
+            local = _MeshBatch(tuple(self.data[i] for i in frames), self.input_fields, self.points[rows],
+                               tuple(local_offsets), np.concatenate(edges), self.degree[rows], self.boundary[rows],
+                               tuple(self.masses[i] for i in frames), tuple(local_series))
+            yield rows, local
 
     @property
     def vertex_counts(self):

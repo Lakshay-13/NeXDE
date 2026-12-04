@@ -101,6 +101,8 @@ For prescribed motion, include `frame_vertices` with shape `(frames, vertices, s
 
 Set `problem.temporal_modes` to a positive integer to mix Fourier modes across the supplied frames of each trajectory. Both fixed and prescribed moving meshes accept regular or irregular times. Run `python examples/spectral_mesh.py --request` for a complete two-field request. [Temporal Fourier API](docs/python.md#mix-time-samples-with-fourier-modes)
 
+Share a mesh fit across local XLA devices with `MeshSolver.fit(..., device="cpu-xla", devices=[0, 1])`. In JSON CLI or MCP requests set `training.device` and `training.devices`. Include one independent mesh or complete trajectory per device, and include the primary ordinal. [Runnable shared mesh example](examples/distributed_mesh.py) · [Mesh device-sharing API](docs/python.md#share-a-fit-over-multiple-meshes)
+
 ## CLI contract
 
 1. Run `nexde schema` to read the schema and `nexde example inverse` to retrieve a runnable example.

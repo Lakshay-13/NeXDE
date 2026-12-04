@@ -474,9 +474,20 @@ XLA_FLAGS=--xla_force_host_platform_device_count=3 JAX_PLATFORMS=cpu \
 
 Use the CPU command to check collectives on three logical XLA devices. For JSON problems use `training.device` and `training.devices`. The `fit_and_predict` Python, JSON CLI, and MCP request also accepts `device` and `devices` at the top level.
 
-Dense PINNs, Deep Galerkin, DeepONet, and stacked multi-fidelity models accept device sharing. Pointwise residual groups can evaluate their loss locally when their rows are independent. Periodic pairs, integral constraints, and custom residuals can use a gather of the field values and required derivatives. Validation, prediction, and posterior sampling run on the primary device. Checkpoints retain the same format, and you can select a different device list on resume. Repeats using a shared device list run serially.
+Dense PINNs, Deep Galerkin, DeepONet, stacked multi-fidelity models, and mesh operators accept device sharing. Pointwise residual groups can evaluate their loss locally when their rows are independent. Periodic pairs, integral constraints, and custom residuals can use a gather of the field values and required derivatives. Validation, prediction, and posterior sampling run on the primary device. Checkpoints retain the same format, and you can select a different device list on resume. Repeats using a shared device list run serially.
 
-Fourier and mesh domain decomposition and multi-host orchestration remain separate workflows. [Feature matrix](feature-matrix.md)
+### Share a fit over multiple meshes
+
+Pass `devices=[0, 1]` to `MeshSolver.fit` with `device="cpu-xla"` or `device="cuda-xla"`. The fit needs at least one independent mesh or complete trajectory per device. It assigns whole graphs by estimated work and normalizes each loss term over the full batch. Integral conditions and custom losses that couple rows receive fields and derivatives in the original batch order. [Runnable mesh example](../examples/distributed_mesh.py)
+
+```sh
+export XLA_FLAGS=--xla_force_host_platform_device_count=2
+export JAX_PLATFORMS=cpu
+python examples/distributed_mesh.py --device cpu-xla --devices 0 1
+python examples/distributed_mesh.py --device cpu-xla --devices 0 1 --request | nexde fit-mesh-predict -
+```
+
+The same JSON request uses `training.devices` with the MCP tool `fit_mesh_and_predict`. Use `--dimensions 3` for moving tetrahedra or `--device cuda-xla --devices 0 1` in an environment with two visible, usable NVIDIA GPUs. [Feature matrix](feature-matrix.md)
 
 ## Stop at a held-out target
 

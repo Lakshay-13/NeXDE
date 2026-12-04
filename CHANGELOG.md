@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev61
+
+- Share mesh training across local XLA devices. Shards keep graphs and time trajectories intact, reduce the common loss and parameter gradients, and use existing Adam and L-BFGS state formats. [Coupled PDE example](examples/distributed_mesh.py)
+
 ## 0.9.4.dev60
 
 - Add trainable temporal Fourier modes to fixed and moving mesh trajectories. Python, CLI, and MCP share the `temporal_modes` setting. Checkpoints store the modal weights and can predict at new sample times. [Oscillatory diffusion example](examples/spectral_mesh.py)

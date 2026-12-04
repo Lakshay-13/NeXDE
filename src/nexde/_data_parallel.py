@@ -3,9 +3,11 @@
 from collections.abc import Sequence
 from copy import copy
 from dataclasses import replace
+import math
 
 import numpy as np
 
+from ._meshgraph import MeshShardJets
 from ._multifidelity import MultiFidelityJets
 from ._operator import OperatorJets
 from .losses import Loss
@@ -52,14 +54,16 @@ def _shard_transform(transform, add):
     return local
 
 
-def _pointwise_loss(term, rows, local_rows, add, dtype):
-    """Keep additive scalar losses local, with the full objective's normalization."""
-    if isinstance(term.loss_function, Loss) or any(
+def _additive_loss(term, rows):
+    return not isinstance(term.loss_function, Loss) and not any(
             graph.maps or graph.tensors or graph.row_counts[graph.root] != rows
             or any(node.op == "custom" for node, _ in graph.nodes)
             or (samples is not None and samples.shape != (rows,))
-            for graph, samples, _ in term.objectives):
-        return None
+            for graph, samples, _ in term.objectives)
+
+
+def _pointwise_loss(term, rows, local_rows, add, dtype):
+    """Keep additive scalar losses local, with the full objective's normalization."""
     mass = term.sample_weights
     if mass is None:
         mass = np.full(rows, 1 / rows, dtype=dtype)
@@ -81,6 +85,29 @@ def _pointwise_loss(term, rows, local_rows, add, dtype):
         return local.loss_and_adjoint(jets, coefficients, weight)
 
     return evaluate
+
+
+def _mesh_tape_layout(jax, operator, parameters):
+    _, tape = jax.eval_shape(operator.forward, parameters)
+    leaves, tree = jax.tree_util.tree_flatten(tape)
+    ends = tuple(map(int, np.cumsum([0, *(math.prod(leaf.shape) for leaf in leaves)])))
+    return leaves, tree, ends
+
+
+def _mesh_jet_branches(jax, xp, operator, rows, layout, max_rows, max_tape):
+    leaves, tree, ends = layout
+
+    def forward(parameters):
+        jets, tape = operator.forward(parameters)
+        flat = xp.concatenate([block.reshape(-1) for block in jax.tree_util.tree_leaves(tape)])
+        return xp.pad(jets, ((0, 0), (0, max_rows-rows), (0, 0))), xp.pad(flat, (0, max_tape-ends[-1]))
+
+    def pullback(adjoint, flat):
+        blocks = [flat[a:b].reshape(leaf.shape).astype(leaf.dtype)
+                  for leaf, a, b in zip(leaves, ends[:-1], ends[1:], strict=True)]
+        return operator.pullback(adjoint[:, :rows], jax.tree_util.tree_unflatten(tree, blocks))
+
+    return forward, pullback
 
 
 class DataParallel:
@@ -116,6 +143,8 @@ class DataParallel:
         return self.jax.device_put(array, sharding), spec
 
     def _bind_group(self, group):
+        if isinstance(group.operator, MeshShardJets):
+            return self._bind_mesh_group(group), (), ()
         rows = group.stack.shape[-2]
         local_rows = (rows + self.size - 1) // self.size
         padding = local_rows * self.size - rows
@@ -133,8 +162,9 @@ class DataParallel:
         if isinstance(operator, MultiFidelityJets):
             coordinates = None if operator.coordinates is None else add(operator.coordinates, -2)
             transforms = tuple(_shard_transform(transform, add) for transform in operator.transforms)
-        pointwise = (_pointwise_loss(group.terms[0], rows, local_rows, add, self.backend.dtype_name)
-                     if len(group.terms) == 1 else None)
+        pointwise = None
+        if len(group.terms) == 1 and _additive_loss(group.terms[0], rows):
+            pointwise = _pointwise_loss(group.terms[0], rows, local_rows, add, self.backend.dtype_name)
 
         xp, lax = self.backend.xp, self.jax.lax
 
@@ -174,6 +204,70 @@ class DataParallel:
 
         arrays, specs = zip(*batches)
         return evaluate, arrays, specs
+
+    def _bind_mesh_group(self, group):
+        xp, lax = self.backend.xp, self.jax.lax
+        shards = group.operator.shards
+        rows = group.stack.shape[-2]
+        if all(_additive_loss(term, rows) for term in group.terms):
+            host = {}
+
+            def bind(indices, operator):
+                arrays = []
+
+                def add(array, axis, *, zero=False):
+                    if not isinstance(array, np.ndarray):
+                        key = id(array)
+                        if key not in host:
+                            host[key] = self.backend.host(array)
+                        array = host[key]
+                    arrays.append(np.take(array, indices, axis=axis))
+                    return len(arrays) - 1
+
+                terms = tuple(_pointwise_loss(term, rows, len(indices), add, self.backend.dtype_name)
+                              for term in group.terms)
+
+                def evaluate(parameters, coefficients, weights):
+                    jets, tape = operator.forward(parameters)
+                    losses, adjoints, coefficient_bars = zip(*(term(jets, coefficients, weights, arrays)
+                                                              for term in terms))
+                    gradients = operator.pullback(sum(adjoints), tape)
+                    if coefficients is not None:
+                        gradients = (*gradients, sum(coefficient_bars))
+                    return sum(losses), gradients
+
+                return evaluate
+
+            branches = tuple(bind(indices, operator) for indices, operator in shards)
+
+            def local(parameters, coefficients, weights, rank, arrays):
+                return lax.switch(rank, branches, parameters, coefficients, weights)
+
+            return local
+
+        lengths = tuple(len(indices) for indices, _ in shards)
+        max_rows = max(lengths)
+        layouts = tuple(_mesh_tape_layout(self.jax, operator, group.operator.parameter_shapes)
+                        for _, operator in shards)
+        max_tape = max(layout[2][-1] for layout in layouts)
+        forwards, pullbacks = zip(*(_mesh_jet_branches(self.jax, xp, operator, count, layout, max_rows, max_tape)
+                                   for (_, operator), count, layout in zip(shards, lengths, layouts)))
+        indices = np.stack([np.pad(order, (0, max_rows-count)) for (order, _), count in zip(shards, lengths)])
+        order = np.empty(rows, dtype=np.intp)
+        for rank, (global_rows, _) in enumerate(shards):
+            order[global_rows] = rank * max_rows + np.arange(len(global_rows))
+
+        def coupled(parameters, coefficients, weights, rank, arrays):
+            jet, tape = lax.switch(rank, forwards, parameters)
+            gathered = lax.all_gather(jet, self.axis, axis=1, tiled=True)
+            loss, adjoint, coefficient_bar = group.loss_and_adjoint(gathered[:, order], coefficients, weights)
+            gradients = lax.switch(rank, pullbacks, adjoint[:, xp.asarray(indices)[rank]], tape)
+            # The objective and its direct coefficient derivative were replicated by the gather.
+            if coefficients is not None:
+                gradients = (*gradients, xp.where(rank == 0, coefficient_bar, 0))
+            return xp.where(rank == 0, loss, 0), gradients
+
+        return coupled
 
     def bind(self, groups):
         bound, batches, specs = zip(*(self._bind_group(group) for group in groups))

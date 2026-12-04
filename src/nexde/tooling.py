@@ -44,7 +44,7 @@ def capabilities() -> dict:
             "mesh_operator": {"cli": "fit-mesh-predict", "mcp": "fit_mesh_and_predict",
                               "schema": "fit-mesh-predict-schema", "equivariance": "problem.equivariance",
                               "time_axis": "problem.time_axis", "moving_vertices": "frame_vertices",
-                              "temporal_modes": "problem.temporal_modes"},
+                              "temporal_modes": "problem.temporal_modes", "devices": "training.devices"},
             "warm_start": {"python": "warm_start", "cli": "--warm-start"},
             "stop_on_target": {"python": "stop_on_target", "training": "stop_on_target", "cli": "--stop-on-target"},
             "adaptive_quadrature": {"python": "AdaptiveQuadrature", "training": "adaptive_quadrature",
@@ -231,13 +231,17 @@ def fit_mesh_predict_schema() -> dict:
                     ("mesh",))
     sample["dependentRequired"] = {"observation_weights": ["observations"], "frame_vertices": ["times"]}
     batch = {"oneOf": [sample, vector(sample)]}
+    training = grid["properties"]["training"]
+    training = {**training, "properties": {**training["properties"], "devices": {"$ref": "#/$defs/localDevices"}}}
+    problem_training = {**grid_problem["training"], "properties": training["properties"]}
     condition = record({"residual": grid_problem["equations"], "name": name,
                         "boundary": {"oneOf": [name, {"type": "null"}]}, "time": {"enum": ["initial", "final", None]},
                         "weight": grid_problem["equation_weight"], "loss": grid_problem["loss"]}, ("residual",))
     problem = record({
         **{key: grid_problem[key] for key in ("equations", "fields", "hard_constraints", "coefficients", "width",
                                               "layers", "equation_weight", "observation_weight",
-                                              "loss", "observation_loss", "training")},
+                                              "loss", "observation_loss")},
+        "training": problem_training,
         "coordinates": {**vector(name, 2, 3), "uniqueItems": True},
         "time_axis": {"oneOf": [name, {"type": "null"}], "description": "Time coordinate appended after spatial axes"},
         "temporal_modes": {"type": "integer", "minimum": 0, "default": 0,
@@ -252,10 +256,11 @@ def fit_mesh_predict_schema() -> dict:
                          "description": "Enable rigid-motion symmetry and declare vector fields in coordinate order"},
         "stencil_degree": {"oneOf": [count, {"type": "null"}]}, "stencil_rings": count,
     }, ("coordinates", "input_fields"))
-    return {"$schema": grid["$schema"],
-            "$defs": {name: grid["$defs"][name] for name in ("activation", "activationSpec")},
+    definitions = {name: grid["$defs"][name] for name in ("activation", "activationSpec")}
+    definitions["localDevices"] = problem_schema()["$defs"]["localDevices"]
+    return {"$schema": grid["$schema"], "$defs": definitions,
             **record({"problem": problem, "train": batch, "inputs": batch,
-                      "validation": batch, "training": grid["properties"]["training"]}, ("problem", "train", "inputs"))}
+                      "validation": batch, "training": training}, ("problem", "train", "inputs"))}
 
 
 def _mesh_request(data):

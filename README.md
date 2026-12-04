@@ -105,7 +105,7 @@ With MLX 0.32.5 and later, NeXDE uses full float32 matrix multiplication within 
 
 On `cuda-mlx`, pass `compile=False` in Python or `--no-compile` on the CLI to skip graph compilation. The preview wheel packages CUDA kernels for common tanh derivative patterns and fixed affine residuals on this route. The derivative kernels preserve the eager solver's float32 operation order. [Python example](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#choose-cuda-compilation)
 
-Pass `devices=[0, 1]` with `device="cuda-xla"` to split one fit's collocation work across local GPUs, or try the same collective operations with logical CPU-XLA devices. This preview supports compiled Adam and L-BFGS. [Python, CLI, and JSON examples](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#share-one-fit-across-xla-devices)
+Pass `devices=[0, 1]` with `device="cuda-xla"` to share one compiled Adam or L-BFGS fit across local GPUs. PINNs split collocation rows, and mesh operators assign whole graphs or trajectories. The same collective operations run on logical CPU-XLA devices. [Python, CLI, and JSON examples](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#share-one-fit-across-xla-devices)
 
 ## What makes it fast
 
@@ -295,6 +295,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev61 preview** shares one mesh fit across local XLA devices with `devices`. [Coupled diffusion example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/distributed_mesh.py)
 - **0.9.4.dev60 preview** learns temporal Fourier modes on regular and irregular mesh trajectories through `temporal_modes`. [Oscillatory diffusion example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/spectral_mesh.py) · [Fixed-update timings and final loss](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/SPECTRAL_RESULTS.md)
 - **0.9.4.dev59 preview** fits coupled PDEs on deforming triangle and tetrahedron meshes. Supply per-frame positions to use physical time derivatives and boundary normals through Python, JSON, CLI, or MCP. [Moving mesh example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/moving_mesh.py)
 - **0.9.4.dev58 preview** reads built-in CUDA mesh losses from the compiled Adam executable to shorten the complete fit. [Matched 1,500-update replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/LOSS_RESULTS.md)

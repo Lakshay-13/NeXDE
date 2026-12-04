@@ -20,7 +20,7 @@ from .repeats import RepeatResult, repeat_seeds, run_repeats
 from .solver import FourierOperator, MeshOperator, Term, Trainer, _FitTarget
 
 
-_FIT_OPTIONS = ("steps", "device", "dtype", "compile", "seed", "lr", "lr_schedule", "optimizer", "history_size", "record_every",
+_FIT_OPTIONS = ("steps", "device", "devices", "dtype", "compile", "seed", "lr", "lr_schedule", "optimizer", "history_size", "record_every",
                 "repeats", "workers", "seeds", "executor", "accuracy_target", "stop_on_target")
 
 
@@ -265,11 +265,12 @@ class MeshSolver:
 
     def fit(self, train: MeshData | Sequence[MeshData], steps: int | None = None, *,
             validation: MeshData | Sequence[MeshData] | None = None, resume: str | Path | None = None,
-            repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
+            devices: Sequence[int] | None = None, repeats: int | None = None,
+            workers: int | None = None, seeds: Sequence[int] | None = None,
             executor: str | None = None, stop_on_target: bool | None = None, **overrides) -> MeshSolution | RepeatResult:
-        """Fit complete training meshes and optionally score independent meshes."""
+        """Fit complete training meshes, optionally sharing the work across local XLA devices."""
         options = {**overrides, **{name: value for name, value in
-                    (("steps", steps), ("repeats", repeats), ("workers", workers), ("seeds", seeds),
+                    (("steps", steps), ("devices", devices), ("repeats", repeats), ("workers", workers), ("seeds", seeds),
                      ("executor", executor), ("stop_on_target", stop_on_target)) if value is not None}}
         _known_keys(options, _FIT_OPTIONS, "mesh operator training")
         cfg = _settings({**self.training, **options})
@@ -332,9 +333,10 @@ def _fit_one(request, cfg, resume):
     terms = _mesh_terms(solver, model, batch)
     if resume is None:
         trainer = Trainer(model, terms, compile=cfg["compile"], optimizer=cfg["optimizer"], lr=cfg["lr"],
-                          history_size=cfg["history_size"], lr_schedule=cfg["lr_schedule"])
+                          history_size=cfg["history_size"], lr_schedule=cfg["lr_schedule"], devices=cfg["devices"])
     else:
-        trainer = Trainer.load(resume, terms, device=cfg["device"], dtype=cfg["dtype"], compile=cfg["compile"])
+        trainer = Trainer.load(resume, terms, device=cfg["device"], dtype=cfg["dtype"], compile=cfg["compile"],
+                               devices=cfg["devices"])
         if not isinstance(trainer.model, MeshOperator) or trainer.model._architecture() != model._architecture():
             raise ValueError("checkpoint mesh architecture differs from the requested architecture")
         model = trainer.model
@@ -358,6 +360,8 @@ def _fit_one(request, cfg, resume):
               "steps": trainer.iteration, "initial_training_loss": initial, "final_training_loss": final,
               "validation": validated, "time_seconds": {"prepare": setup, "fit": fit_time,
                                                         "total": perf_counter()-start}}
+    if trainer.devices is not None:
+        report["devices"] = list(trainer.devices)
     if target is not None:
         report.update(target.summary(cfg["steps"], trainer.iteration - initial_iteration))
     if model.graph_levels > 1:

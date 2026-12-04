@@ -20,7 +20,7 @@ from ._gpu_jets import eager_cuda_activation, eager_metal_activation, gpu_activa
 from ._lbfgs import LBFGS
 from ._mesh_equivariance import MeshEquivariance, _MeshEquivariance, _mesh_positional_encoding
 from ._mesh_spectral import _temporal_modes
-from ._meshgraph import MeshJets
+from ._meshgraph import MeshJets, MeshShardJets
 from ._multifidelity import MultiFidelityJets
 from ._pointwise_mse import bind_numpy_affine_mse
 from ._readout import ReadoutLeastSquares
@@ -1223,7 +1223,7 @@ class _TermGroup:
         return total
 
 
-def _prepare_coupled_terms(terms, model):
+def _prepare_coupled_terms(terms, model, *, mesh_shards=None):
     first = terms[0].points
     is_mesh = isinstance(model, MeshOperator)
     if is_mesh:
@@ -1242,7 +1242,10 @@ def _prepare_coupled_terms(terms, model):
         prepared = [_PreparedTerm(term, model, grid_data=(points, plan)) for term in terms]
         for index, term in enumerate(prepared):
             term.weight_index = index
-        bound = MeshJets(model, first, points, plan) if is_mesh else None
+        bound = None
+        if is_mesh:
+            bound = (MeshJets(model, first, points, plan) if mesh_shards is None else
+                     MeshShardJets(model, first, plan, mesh_shards))
         group = _TermGroup(plan, prepared, model.backend, operator=model, shared_points=True, bound_operator=bound)
     return terms, (group,)
 
@@ -1485,8 +1488,8 @@ class Trainer:
         self._checkpoint_adaptation = None
         self.backend = model.backend
         self.devices = data_parallel_devices(devices, device=self.backend.device, compile=compile, optimizer=optimizer)
-        if self.devices is not None and isinstance(model, (FourierOperator, MeshOperator)):
-            raise ValueError("devices cannot shard Fourier grids or mesh graphs")
+        if self.devices is not None and isinstance(model, FourierOperator):
+            raise ValueError("devices cannot shard Fourier grids")
         self._data_parallel = None if self.devices is None else DataParallel(self.backend, self.devices)
         self._adaptive_activation = getattr(model, "adaptive_activation", None)
         self.iteration = 0
@@ -1541,7 +1544,8 @@ class Trainer:
         if not terms:
             raise ValueError("training needs at least one loss term")
         if isinstance(self.model, (FourierOperator, MeshOperator)):
-            return _prepare_coupled_terms(terms, self.model)
+            shards = None if self.devices is None else len(self.devices)
+            return _prepare_coupled_terms(terms, self.model, mesh_shards=shards)
         kernel = self.backend.gpu_kernel if self.compiled and self.model._has_hidden else None
         operator = self.model if isinstance(self.model, (DeepONet, MultiFidelity, DeepGalerkin)) else None
         activations = self.model.activations if operator is None else ()
