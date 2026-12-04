@@ -21,7 +21,25 @@
   "tests": {
     "apple_focused": "53 passed, 2 skipped in 15.99s",
     "apple_full": "622 passed, 133 skipped in 247.03s (0:04:07)",
-    "linux_focused": "54 passed, 1 skipped in 26.89s"
+    "linux_focused": "54 passed, 1 skipped in 26.89s",
+    "linux_full": {
+      "status": "passed_across_two_runs",
+      "collected": 755,
+      "passed": 660,
+      "skipped": 95,
+      "first_run": {
+        "status": "time_limit_reached",
+        "exit_code": 124,
+        "time_limit_seconds": 720,
+        "collected": 755,
+        "completed": 480,
+        "passed": 425,
+        "skipped": 55,
+        "pending": 275,
+        "first_pending": "tests/test_posterior.py::test_normal_posterior_with_hard_constraint_and_unchanged_fit[nuts-cuda]"
+      },
+      "remainder": "235 passed, 40 skipped, 14 warnings in 379.38s (0:06:19)"
+    }
   },
   "analytic_routes": {
     "apple": {

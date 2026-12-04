@@ -42,6 +42,8 @@ Each value is a median across three seeds. Fresh time includes process startup, 
 | NVIDIA CUDA XLA | 3D | NeXDE | 9.974 | 0.497 | 5.836 | 7.40899559e-05 | 0.726% | 1701.5 / 133.7 |
 | NVIDIA CUDA XLA | 3D | Compiled JAX autodiff | 10.112 | 0.545 | 5.946 | 7.40900869e-05 | 0.726% | 1702.4 / 133.7 |
 
+On NVIDIA, the 3D warm fit accounted for about 5% of NeXDE's fresh run. Both arms spent most of the total time in setup and independent validation, including compilation of the validation predictions.
+
 The runner left the Metal system shader cache enabled. First-block times ranged from 0.071 to 2.887 seconds, consistent with some processes paying kernel compilation. The warm comparisons exclude the first block on every arm. [MLX compiler-cache documentation](https://ml-explore.github.io/mlx/build/html/install.html#binary-size-minimization)
 
 A supplemental Metal rerun used the same plan, wheel, and 1,500-update budget after the device checks. All six same-seed pairs again matched final loss and held-out accuracy. In 2D, median fresh time fell 28.9% and warm time fell 3.2%. In 3D, fresh time rose 5.7% and warm time fell 4.0%. Its first blocks ranged from 0.075 to 4.284 seconds. The fresh-time advantage varied across the two replays, and the warm gains stayed below 15% in both. [Supplemental per-seed records](apple-metal-repeat.jsonl)
@@ -58,4 +60,4 @@ python examples/equivariant_mesh.py --dimensions 3 --device cpu
 python examples/equivariant_mesh.py --request | nexde fit-mesh-predict -
 ```
 
-The installed verification checks both analytic systems on Apple and Linux CPU, CPU XLA, Apple Metal, MPS, PyTorch CUDA, CUDA MLX, and CUDA XLA. It records dtype and compilation mode, serial and two-worker predictions, legacy mesh checkpoint resume, and the clean-install JSON CLI and MCP tests. [Installed checks and artifact hashes](installed.json)
+The installed verification checks both analytic systems on Apple and Linux CPU, CPU XLA, Apple Metal, MPS, PyTorch CUDA, CUDA MLX, and CUDA XLA. It records dtype and compilation mode, serial and two-worker predictions, legacy mesh checkpoint resume, and the clean-install JSON CLI and MCP tests. The installed suites passed 622 tests on Apple and 660 on Linux. Linux resumed at the first unfinished test after the initial run reached its time limit. [Installed checks and artifact hashes](installed.json)
