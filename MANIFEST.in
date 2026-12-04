@@ -17,3 +17,4 @@ include benchmarks/graph/equivariance/compare.py benchmarks/graph/equivariance/p
 include benchmarks/graph/equivariance/PLAN.md
 include benchmarks/graph/temporal/compare.py benchmarks/graph/temporal/plan.json
 include benchmarks/graph/temporal/PLAN.md
+include benchmarks/graph/temporal/replay_loss.py benchmarks/graph/temporal/LOSS_REPLAY.md

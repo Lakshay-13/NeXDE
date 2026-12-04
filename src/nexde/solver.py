@@ -1433,6 +1433,14 @@ def _normalize_lr_schedule(schedule):
     return tuple(stages)
 
 
+def _uses_builtin_objective(terms):
+    return all(not isinstance(term.loss, Loss) and
+               all(node.op not in ("custom", "tensor_call") for equation in
+                   (term.residual if isinstance(term.residual, (tuple, list)) else (term.residual,))
+                   for node, _ in EquationGraph(equation).nodes)
+               for term in terms)
+
+
 class Trainer:
     """Minimize full-batch losses with Adam, L-BFGS, or readout refinement."""
 
@@ -1619,6 +1627,9 @@ class Trainer:
         self._readout = None
         self._training_block = None
         self._full_training_block = None
+        native_gradient = getattr(self._loss_and_gradient, "__func__", None) is Trainer._loss_and_gradient
+        self._reuse_cuda_mesh_loss = (self._cuda_xla_adam and type(self.model) is MeshOperator and native_gradient
+                                     and _uses_builtin_objective(self.terms))
         ordinary_cuda = (self._cuda_xla_adam
                          and all(type(group) is _TermGroup and group.operator is None for group in self.groups))
         captured_cuda = (ordinary_cuda and self.model._prefers_cuda_vendor_gemm()
@@ -1645,12 +1656,8 @@ class Trainer:
             self._lbfgs = LBFGS(self.backend, evaluator, self.model._state(), self.history_size)
             self._reuse_lbfgs = (
                 type(self.model) in (MLP, DeepONet, MultiFidelity, DeepGalerkin, FourierOperator, MeshOperator)
-                and getattr(self._loss_and_gradient, "__func__", None) is Trainer._loss_and_gradient
-                and all(not isinstance(term.loss, Loss) and
-                        all(node.op not in ("custom", "tensor_call") for equation in
-                            (term.residual if isinstance(term.residual, (tuple, list)) else (term.residual,))
-                            for node, _ in EquationGraph(equation).nodes)
-                        for term in self.terms)
+                and native_gradient
+                and _uses_builtin_objective(self.terms)
             )
             return
 
@@ -1804,7 +1811,8 @@ class Trainer:
     def loss(self):
         """Evaluate the current scalar training loss."""
         with self.backend.scope():
-            if self._data_parallel is not None:
+            if self._data_parallel is not None or self._reuse_cuda_mesh_loss:
+                # Reuse the Adam executable for value reads on CUDA meshes.
                 value, _ = self._gradient_arrays()
             else:
                 weights = scaled_affines(self.model.parameters, self._adaptive_activation)

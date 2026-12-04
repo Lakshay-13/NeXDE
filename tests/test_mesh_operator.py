@@ -7,7 +7,7 @@ import sys
 import numpy as np
 import pytest
 
-from nexde import (MeshCondition, MeshData, MeshOperator, SimplexMesh, Term, Trainer, coefficient, field,
+from nexde import (Loss, MeshCondition, MeshData, MeshOperator, SimplexMesh, Term, Trainer, coefficient, field,
                    device_info, fit_mesh_and_predict, fit_mesh_predict_schema, load_model, mesh_operator_solver,
                    residual_values)
 from nexde import _meshgraph
@@ -46,6 +46,48 @@ def identity(axes, graph_levels=1):
     parameters = [np.zeros_like(p) for p in shape.host_parameters()]
     parameters[0][0, 0] = parameters[-2][0, 0] = 1.
     return MeshOperator(axes, ("f",), parameters=parameters, **options)
+
+
+@pytest.mark.parametrize("dtype", ["float32", "float64"])
+def test_cuda_mesh_loss_reuses_adam_without_advancing_state(dtype, monkeypatch):
+    if not device_info("cuda-xla", dtype=dtype)["available"]:
+        pytest.skip("CUDA XLA is unavailable")
+    model = MeshOperator(("x", "y"), ("f",), width=4, layers=1, device="cuda-xla", dtype=dtype)
+    mesh = triangles(4, 4, 52)
+    batch = model.training_points(MeshData(mesh, {"f": mesh.vertices[:, 0]}))
+    equation = field(0).d(0) - field(1)
+    trainer = Trainer(model, (Term(batch, equation),), optimizer="adam")
+    expected, _ = trainer.loss_and_gradient()
+    with model.backend.scope():
+        eager = trainer.groups[0].loss(model.parameters)
+        eager = float(model.backend.host(eager))
+    assert expected == pytest.approx(eager, rel=2e-6, abs=1e-9)
+
+    def state():
+        blocks = (*model._state(), *trainer.m, *trainer.v)
+        return tuple(model.backend.host(value) for value in blocks)
+
+    def unexpected(*args):
+        pytest.fail("loss used the wrong evaluation path")
+
+    before = state()
+    with monkeypatch.context() as patch:
+        patch.setattr(trainer.groups[0], "loss", unexpected)
+        assert trainer.loss() == expected
+    assert trainer.iteration == 0
+    for old, current in zip(before, state(), strict=True):
+        np.testing.assert_array_equal(old, current)
+
+    trainer.fit(3, record_every=3)
+    expected = trainer.loss()
+    trainer.replace_terms((Term(batch, equation, weight=2.),))
+    assert trainer.loss() == pytest.approx(2*expected, rel=2e-6, abs=1e-9)
+    assert trainer.iteration == 3
+
+    custom = Loss("scaled-square", lambda r, xp: (xp.mean(r*r), 2*r/r.shape[0]))
+    trainer.replace_terms((Term(batch, equation, loss=custom),))
+    monkeypatch.setattr(trainer, "_gradient_arrays", unexpected)
+    assert trainer.loss() == pytest.approx(expected, rel=2e-6, abs=1e-9)
 
 
 def test_mesh_derivatives_are_polynomial_exact_on_ragged_batches():
