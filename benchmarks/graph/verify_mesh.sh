@@ -6,6 +6,7 @@ platform="$2"
 root="$3"
 records="$4"
 scripts="$5"
+graph_levels=${6:-1}
 mkdir -p "$records"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 export PYTORCH_ENABLE_MPS_FALLBACK=0 MLX_ENABLE_TF32=0 NVIDIA_TF32_OVERRIDE=0
@@ -25,7 +26,7 @@ for entry in "${configs[@]}"; do
     flag=--no-compile
     if [[ "$mode" == compiled ]]; then flag=--compile; fi
     code=0
-    "$python" "$scripts/verify_mesh.py" "$root" --device "$route" --dtype "$dtype" "$flag" \
+    "$python" "$scripts/verify_mesh.py" "$root" --device "$route" --dtype "$dtype" "$flag" --graph-levels "$graph_levels" \
         > "$records/$name.json" 2> "$records/$name.log" || code=$?
     printf '%s\t%s\n' "$name" "$code" >> "$records/routes.tsv"
     (( code == 0 )) || status=1

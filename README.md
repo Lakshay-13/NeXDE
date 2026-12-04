@@ -188,6 +188,19 @@ Medians across three paired seeds using NeXDE 0.9.3.dev25. Each pair of numbers 
 
 Apple CPU cleared the 15% fresh-time gate at both mesh sizes. On Linux CPU, the larger mesh used 34.6% less fresh time than the fastest eligible controls at matched accuracy. The smaller Linux mesh missed the common-loss gate. Metal was within 1% of compiled MLX across the paired cases. CUDA remained slower than compiled MLX. [Per-seed results, memory, and time to target](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/message-blocks/RESULTS.md) · [Earlier full accelerator roster](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/SCORES.md)
 
+### Multiscale mesh at 600 updates
+
+All 36 runs on the 4,981-vertex screened-diffusion problem completed exactly 600 full-batch Adam updates. Across three matched seeds, all 27 pairs passed the final-loss and held-out gates. The largest final-loss difference was 0.000050%. These are median paired time changes for the fastest NeXDE route on each device against the fastest tested compiled control.
+
+| Device | Comparator | Fresh time change | Warm fit change |
+|---|---|---:|---:|
+| Apple CPU XLA | Compiled JAX | +4.7% | +8.6% |
+| Linux CPU XLA | Compiled JAX | −1.0% | +2.9% |
+| Apple Metal | Compiled MLX | −29.7% | −8.4% |
+| NVIDIA CUDA XLA | Compiled JAX | −13.9% | +4.4% |
+
+The common validation target was first reached at update 120 in every arm. The report includes the separate target clock and every starting seed, loss, error, and memory measurement. [Multiscale fixed-update results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/multiscale/RESULTS.md)
+
 ## Use from an LLM or another program
 
 The local MCP server exposes capability discovery, schemas, validation, fitting, and prediction. JSON requests and result fields are shared by Python, CLI, and MCP.
@@ -214,7 +227,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
-- **0.9.4.dev54 preview** adds multiscale mesh operators. Set `graph_levels` to pass messages across coarse and fine resolutions of each mesh. [Mesh API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#fit-a-physics-informed-mesh-operator)
+- **0.9.4.dev54 preview** adds multiscale mesh operators. Set `graph_levels` to pass messages across coarse and fine resolutions of each mesh. [Mesh API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#fit-a-physics-informed-mesh-operator) · [Fixed-update comparison](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/multiscale/RESULTS.md)
 - **0.9.4.dev53 preview** selects a faster contraction for thin CUDA-XLA operator fits. At 6,144 points, warm time fell 12.8% from dev52, and all six comparisons met the loss and independent accuracy checks. [Installed CUDA comparison](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/adaptive-operator/README.md#installed-dev53-confirmation)
 - **0.9.4.dev52 preview** reuses trunk and sensor derivatives across full Cartesian grids. For 6,144 collocation rows, the same 1,500 updates took 62.6% less warm time on Apple CPU-XLA than dev50. The largest same-seed loss difference was 0.015%. Small float32 fits preserve their established reduction order. [Matched run times and losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/adaptive-operator/README.md)
 - **0.9.4.dev50 preview** learns shared or layer-wise activation scales in the coordinate trunk and each sensor branch of a DeepONet. The Poisson example checks four unseen forcing profiles after 1,500 updates. [Python example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/adaptive_operator.py) · [JSON example](https://github.com/Lakshay-13/NeXDE/blob/main/src/nexde/data/adaptive-operator.json)

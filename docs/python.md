@@ -226,7 +226,7 @@ Set `graph_levels=4` to request up to four graph resolutions. At each coarse lev
 from nexde import MeshData, SimplexMesh, mesh_operator_solver
 
 triangle = SimplexMesh([[0, 0], [1, 0], [0, 1]], [[0, 1, 2]])
-solver = mesh_operator_solver(("x", "y"), ("source",), "u - source", width=4, layers=1)
+solver = mesh_operator_solver(("x", "y"), ("source",), "u - source", width=4, layers=1, graph_levels=3)
 train = MeshData(triangle, inputs={"source": [0.2, 0.5, -0.1]},
                  observations={"u": [0.2, 0.5, -0.1]})
 fit = solver.fit(train, 80, optimizer="lbfgs")

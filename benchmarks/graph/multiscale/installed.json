@@ -1,0 +1,3922 @@
+{
+  "version": "0.9.4.dev54",
+  "build_source": {
+    "commit": "9d57b5d3a8c21fb301231a4e66eb723382614f57",
+    "git_tree": "5c07c18d3fb412392cfee0157e743ab853de1a0d",
+    "git_archive_sha256": "829aaeba3bc5ca12be6b826780f51b91727d6c4a1858b513ab5a2737e3bc59fb"
+  },
+  "wheel_and_sdist_sha256": {
+    "nexde-0.9.4.dev54-cp312-cp312-linux_x86_64.whl": "56b9ca72ba610beb4cab5ee561b85d13582b57f2bd5e2198be416ee18b18e9fa",
+    "nexde-0.9.4.dev54-cp313-cp313-macosx_11_0_arm64.whl": "a17872e4584ea48d36bac6290500723130524fc89f5080adf31c581a0caac86a",
+    "nexde-0.9.4.dev54.tar.gz": "d5c8cb7ac27bd3a90f1c78ba0ff0ae8cd34ed0e73d4e14d185dd09f84bd5c065"
+  },
+  "benchmark_sha256": {
+    "apple-cpu.jsonl": "e728dec1da4dd895c9447b7a462c1adeb4ec5a4c56b93047c0f15bffdd95668a",
+    "apple-metal.jsonl": "192b54fd07af9a995b661c13dd23548a0b97b5a74b25ff4a4cdad947dc058444",
+    "linux-cpu.jsonl": "c6f6f2276c8d41b25a8fcd430f51212312089124c210581a65f827e53c6b556d",
+    "nvidia-cuda.jsonl": "5016ea055dc14c901b91cf4ee82ed99ec3b940080ce804748bbebe32ee5159e1"
+  },
+  "distribution_metadata_checks": "All wheels and the source distribution passed twine check --strict.",
+  "test_summaries": {
+    "apple_full": "606 passed, 131 skipped in 324.06s (0:05:24)",
+    "linux_full": {
+      "completed_before_timeout": 533,
+      "before_timeout_passed": 468,
+      "before_timeout_skipped": 65,
+      "collection_count": 737,
+      "remaining_count": 204,
+      "first_remaining": "tests/test_readout.py::test_readout_fits_weak_integral_and_fractional_equations[cpu-xla]",
+      "initial_time_limit_seconds": 900,
+      "remaining_summary": "174 passed, 30 skipped, 14 warnings in 201.56s (0:03:21)",
+      "combined_passed": 642,
+      "combined_skipped": 95
+    },
+    "apple_mesh_and_tools": "37 passed in 9.48s",
+    "linux_mesh_and_tools": "36 passed, 1 skipped in 14.66s"
+  },
+  "apple": {
+    "processor": "Apple M3 Max",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.13.8",
+    "runtime_versions": {
+      "nexde": "0.9.4.dev54",
+      "numpy": "2.5.5",
+      "mcp": "1.30.0",
+      "jax": "0.10.2",
+      "jaxlib": "0.10.2",
+      "mlx": "0.32.5",
+      "torch": "2.15.0"
+    },
+    "routes": {
+      "cpu-float64-eager": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cpu",
+          "dtype": "float64",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "numpy",
+          "native_derivatives": "cpu",
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 1.9095836023552692e-14,
+          "2:(1, 1)": 6.217248937900877e-14,
+          "3:(0, 1)": 2.0650148258027912e-14,
+          "3:(1, 1)": 3.2862601528904634e-14,
+          "3:(0, 2)": 1.9761969838327786e-14
+        },
+        "polynomial_absolute_tolerance": 1e-10,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu",
+          "dtype": "float64",
+          "compile": false,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146954944955,
+          "final_training_loss": 0.0014757571762401356,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011536384774819709,
+                "relative_l2_error": 0.06964395761046892
+              }
+            },
+            "relative_l2_error": 0.06964395761046892,
+            "absolute_field_rms": 0.011536384774819709,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 0.06373666599392891,
+            "fit": 1.5468042083084583,
+            "total": 1.6174813751131296
+          },
+          "graph_levels": 4
+        }
+      },
+      "cpu-float32-eager": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cpu",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "numpy",
+          "native_derivatives": "cpu",
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 3.814697265625e-06,
+          "2:(1, 1)": 1.430511474609375e-05,
+          "3:(0, 1)": 2.1457672119140625e-06,
+          "3:(1, 1)": 3.337860107421875e-06,
+          "3:(0, 2)": 9.5367431640625e-07
+        },
+        "polynomial_absolute_tolerance": 0.0006,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu",
+          "dtype": "float32",
+          "compile": false,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146690368652,
+          "final_training_loss": 0.0014396633487194777,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.010808439971383352,
+                "relative_l2_error": 0.0652494303800719
+              }
+            },
+            "relative_l2_error": 0.0652494303800719,
+            "absolute_field_rms": 0.010808439971383352,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 0.06374958157539368,
+            "fit": 1.0043979603797197,
+            "total": 1.074081165716052
+          },
+          "graph_levels": 4
+        }
+      },
+      "cpu-xla-float64-compiled": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "jax",
+          "native_derivatives": null,
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 1.9095836023552692e-14,
+          "2:(1, 1)": 6.217248937900877e-14,
+          "3:(0, 1)": 2.0650148258027912e-14,
+          "3:(1, 1)": 3.2862601528904634e-14,
+          "3:(0, 2)": 1.9761969838327786e-14
+        },
+        "polynomial_absolute_tolerance": 1e-10,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "compile": true,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146954944955,
+          "final_training_loss": 0.0014829979831555732,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011456336820983569,
+                "relative_l2_error": 0.06916071642073875
+              }
+            },
+            "relative_l2_error": 0.06916071642073875,
+            "absolute_field_rms": 0.011456336820983569,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 1.364567082375288,
+            "fit": 1.716656792908907,
+            "total": 3.7628610003739595
+          },
+          "graph_levels": 4
+        }
+      },
+      "cpu-xla-float32-compiled": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "jax",
+          "native_derivatives": null,
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 3.814697265625e-06,
+          "2:(1, 1)": 1.430511474609375e-05,
+          "3:(0, 1)": 2.1457672119140625e-06,
+          "3:(1, 1)": 3.337860107421875e-06,
+          "3:(0, 2)": 9.5367431640625e-07
+        },
+        "polynomial_absolute_tolerance": 0.0006,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "compile": true,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146690368652,
+          "final_training_loss": 0.0014371428405866027,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011212177792365535,
+                "relative_l2_error": 0.06768675370441167
+              }
+            },
+            "relative_l2_error": 0.06768675370441167,
+            "absolute_field_rms": 0.011212177792365535,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 1.4262264985591173,
+            "fit": 1.5164324175566435,
+            "total": 3.6304237488657236
+          },
+          "graph_levels": 4
+        }
+      },
+      "metal-float32-eager": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "metal",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32"
+          ],
+          "available": true,
+          "runtime": "mlx",
+          "native_derivatives": "metal",
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 3.814697265625e-06,
+          "2:(1, 1)": 1.430511474609375e-05,
+          "3:(0, 1)": 1.9073486328125e-06,
+          "3:(1, 1)": 3.337860107421875e-06,
+          "3:(0, 2)": 9.5367431640625e-07
+        },
+        "polynomial_absolute_tolerance": 0.0006,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "metal",
+          "dtype": "float32",
+          "compile": false,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134147882461548,
+          "final_training_loss": 0.0014576469548046589,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011344299555498158,
+                "relative_l2_error": 0.0684843590765134
+              }
+            },
+            "relative_l2_error": 0.0684843590765134,
+            "absolute_field_rms": 0.011344299555498158,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 0.06602474860846996,
+            "fit": 0.7968482095748186,
+            "total": 0.8713387083262205
+          },
+          "graph_levels": 4
+        }
+      },
+      "metal-float32-compiled": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "metal",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32"
+          ],
+          "available": true,
+          "runtime": "mlx",
+          "native_derivatives": "metal",
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 3.814697265625e-06,
+          "2:(1, 1)": 1.430511474609375e-05,
+          "3:(0, 1)": 3.0994415283203125e-06,
+          "3:(1, 1)": 3.337860107421875e-06,
+          "3:(0, 2)": 1.7285346984863281e-06
+        },
+        "polynomial_absolute_tolerance": 0.0006,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "metal",
+          "dtype": "float32",
+          "compile": true,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134147882461548,
+          "final_training_loss": 0.001445638481527567,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011181796398766404,
+                "relative_l2_error": 0.0675033443843114
+              }
+            },
+            "relative_l2_error": 0.0675033443843114,
+            "absolute_field_rms": 0.011181796398766404,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 0.06299358420073986,
+            "fit": 1.4443004578351974,
+            "total": 1.5140035413205624
+          },
+          "graph_levels": 4
+        }
+      },
+      "mps-float32-eager": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "mps",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32"
+          ],
+          "available": true,
+          "runtime": "torch",
+          "native_derivatives": null,
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 3.814697265625e-06,
+          "2:(1, 1)": 1.430511474609375e-05,
+          "3:(0, 1)": 2.6226043701171875e-06,
+          "3:(1, 1)": 2.86102294921875e-06,
+          "3:(0, 2)": 1.1920928955078125e-06
+        },
+        "polynomial_absolute_tolerance": 0.0006,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "mps",
+          "dtype": "float32",
+          "compile": false,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134147882461548,
+          "final_training_loss": 0.0014545194571837783,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011521920870632182,
+                "relative_l2_error": 0.06955664052198929
+              }
+            },
+            "relative_l2_error": 0.06955664052198929,
+            "absolute_field_rms": 0.011521920870632182,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 0.23089183494448662,
+            "fit": 1.7877787910401821,
+            "total": 2.045791333541274
+          },
+          "graph_levels": 4
+        }
+      }
+    }
+  },
+  "linux": {
+    "processor": "Intel Xeon w7-2475X",
+    "gpu": "NVIDIA RTX PRO 5000 Blackwell",
+    "python": "Python 3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+    "runtime_versions": {
+      "nexde": "0.9.4.dev54",
+      "numpy": "2.4.6",
+      "mcp": "1.30.0",
+      "jax": "0.10.2",
+      "jaxlib": "0.10.2",
+      "jax-cuda12-pjrt": "0.10.2",
+      "jax-cuda12-plugin": "0.10.2",
+      "mlx": "0.32.5",
+      "mlx-cuda-12": "0.32.5",
+      "torch": "2.10.0+cu130"
+    },
+    "routes": {
+      "cpu-float64-eager": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cpu",
+          "dtype": "float64",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "numpy",
+          "native_derivatives": "cpu",
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 2.1316282072803006e-14,
+          "2:(1, 1)": 7.993605777301127e-14,
+          "3:(0, 1)": 1.5987211554602254e-14,
+          "3:(1, 1)": 3.375077994860476e-14,
+          "3:(0, 2)": 1.1102230246251565e-14
+        },
+        "polynomial_absolute_tolerance": 1e-10,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu",
+          "dtype": "float64",
+          "compile": false,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146954944955,
+          "final_training_loss": 0.001462184104599504,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011899425504945977,
+                "relative_l2_error": 0.07183559682095829
+              }
+            },
+            "relative_l2_error": 0.07183559682095829,
+            "absolute_field_rms": 0.011899425504945977,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 0.11378927435725927,
+            "fit": 2.88828588090837,
+            "total": 3.0104229068383574
+          },
+          "graph_levels": 4
+        }
+      },
+      "cpu-float32-eager": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cpu",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "numpy",
+          "native_derivatives": "cpu",
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 3.814697265625e-06,
+          "2:(1, 1)": 1.430511474609375e-05,
+          "3:(0, 1)": 2.1457672119140625e-06,
+          "3:(1, 1)": 3.337860107421875e-06,
+          "3:(0, 2)": 9.5367431640625e-07
+        },
+        "polynomial_absolute_tolerance": 0.0006,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu",
+          "dtype": "float32",
+          "compile": false,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146690368652,
+          "final_training_loss": 0.0014600746799260378,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.012008184924563728,
+                "relative_l2_error": 0.07249216614986367
+              }
+            },
+            "relative_l2_error": 0.07249216614986367,
+            "absolute_field_rms": 0.012008184924563728,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 0.09261636529117823,
+            "fit": 1.8062695115804672,
+            "total": 1.9081732453778386
+          },
+          "graph_levels": 4
+        }
+      },
+      "cpu-xla-float64-compiled": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "jax",
+          "native_derivatives": null,
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 2.1316282072803006e-14,
+          "2:(1, 1)": 7.993605777301127e-14,
+          "3:(0, 1)": 1.5987211554602254e-14,
+          "3:(1, 1)": 3.375077994860476e-14,
+          "3:(0, 2)": 1.1102230246251565e-14
+        },
+        "polynomial_absolute_tolerance": 1e-10,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "compile": true,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146954944955,
+          "final_training_loss": 0.0014780824781514762,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011461038397764437,
+                "relative_l2_error": 0.06918909935182335
+              }
+            },
+            "relative_l2_error": 0.06918909935182335,
+            "absolute_field_rms": 0.011461038397764437,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 2.1995283840224147,
+            "fit": 3.035785554908216,
+            "total": 6.201590067707002
+          },
+          "graph_levels": 4
+        }
+      },
+      "cpu-xla-float32-compiled": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "jax",
+          "native_derivatives": null,
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 3.814697265625e-06,
+          "2:(1, 1)": 1.430511474609375e-05,
+          "3:(0, 1)": 2.1457672119140625e-06,
+          "3:(1, 1)": 3.337860107421875e-06,
+          "3:(0, 2)": 9.5367431640625e-07
+        },
+        "polynomial_absolute_tolerance": 0.0006,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cpu-xla",
+          "dtype": "float32",
+          "compile": true,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146690368652,
+          "final_training_loss": 0.0014538223622366786,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011025524951105006,
+                "relative_l2_error": 0.06655994987302462
+              }
+            },
+            "relative_l2_error": 0.06655994987302462,
+            "absolute_field_rms": 0.011025524951105006,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 2.1591909117996693,
+            "fit": 2.9428387973457575,
+            "total": 6.177292948588729
+          },
+          "graph_levels": 4
+        }
+      },
+      "cuda-float64-eager": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cuda",
+          "dtype": "float64",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "torch",
+          "native_derivatives": null,
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 2.1316282072803006e-14,
+          "2:(1, 1)": 7.993605777301127e-14,
+          "3:(0, 1)": 1.7763568394002505e-14,
+          "3:(1, 1)": 3.375077994860476e-14,
+          "3:(0, 2)": 1.1546319456101628e-14
+        },
+        "polynomial_absolute_tolerance": 1e-10,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cuda",
+          "dtype": "float64",
+          "compile": false,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146954944955,
+          "final_training_loss": 0.0014717134973405183,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011970599816022283,
+                "relative_l2_error": 0.07226526875027636
+              }
+            },
+            "relative_l2_error": 0.07226526875027636,
+            "absolute_field_rms": 0.011970599816022283,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 0.12700487859547138,
+            "fit": 0.7707488965243101,
+            "total": 0.9063407108187675
+          },
+          "graph_levels": 4
+        }
+      },
+      "cuda-float32-eager": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cuda",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "torch",
+          "native_derivatives": null,
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 3.814697265625e-06,
+          "2:(1, 1)": 1.430511474609375e-05,
+          "3:(0, 1)": 2.384185791015625e-06,
+          "3:(1, 1)": 4.76837158203125e-06,
+          "3:(0, 2)": 8.940696716308594e-07
+        },
+        "polynomial_absolute_tolerance": 0.0006,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cuda",
+          "dtype": "float32",
+          "compile": false,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146690368652,
+          "final_training_loss": 0.001459259889088571,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011417895016932456,
+                "relative_l2_error": 0.06892864723926959
+              }
+            },
+            "relative_l2_error": 0.06892864723926959,
+            "absolute_field_rms": 0.011417895016932456,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 0.10207123309373856,
+            "fit": 0.49271014519035816,
+            "total": 0.5996612859889865
+          },
+          "graph_levels": 4
+        }
+      },
+      "cuda-float32-compiled": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cuda",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "torch",
+          "native_derivatives": null,
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 3.814697265625e-06,
+          "2:(1, 1)": 1.430511474609375e-05,
+          "3:(0, 1)": 2.384185791015625e-06,
+          "3:(1, 1)": 4.76837158203125e-06,
+          "3:(0, 2)": 9.5367431640625e-07
+        },
+        "polynomial_absolute_tolerance": 0.0006,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cuda",
+          "dtype": "float32",
+          "compile": true,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146690368652,
+          "final_training_loss": 0.0014529277104884386,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011717057690097512,
+                "relative_l2_error": 0.07073466124931002
+              }
+            },
+            "relative_l2_error": 0.07073466124931002,
+            "absolute_field_rms": 0.011717057690097512,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 0.8291304856538773,
+            "fit": 6.006922137923539,
+            "total": 6.841238813474774
+          },
+          "graph_levels": 4
+        }
+      },
+      "cuda-mlx-float32-eager": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cuda-mlx",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32"
+          ],
+          "available": true,
+          "runtime": "mlx",
+          "native_derivatives": "cuda",
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 3.814697265625e-06,
+          "2:(1, 1)": 1.430511474609375e-05,
+          "3:(0, 1)": 1.9073486328125e-06,
+          "3:(1, 1)": 4.76837158203125e-06,
+          "3:(0, 2)": 1.3113021850585938e-06
+        },
+        "polynomial_absolute_tolerance": 0.0006,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cuda-mlx",
+          "dtype": "float32",
+          "compile": false,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146690368652,
+          "final_training_loss": 0.001457819133065641,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011905641285135571,
+                "relative_l2_error": 0.07187312084087352
+              }
+            },
+            "relative_l2_error": 0.07187312084087352,
+            "absolute_field_rms": 0.011905641285135571,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 0.0984198423102498,
+            "fit": 0.5740835461765528,
+            "total": 0.6797529561445117
+          },
+          "graph_levels": 4
+        }
+      },
+      "cuda-mlx-float32-compiled": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cuda-mlx",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32"
+          ],
+          "available": true,
+          "runtime": "mlx",
+          "native_derivatives": "cuda",
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 3.814697265625e-06,
+          "2:(1, 1)": 1.430511474609375e-05,
+          "3:(0, 1)": 2.384185791015625e-06,
+          "3:(1, 1)": 3.814697265625e-06,
+          "3:(0, 2)": 9.5367431640625e-07
+        },
+        "polynomial_absolute_tolerance": 0.0006,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cuda-mlx",
+          "dtype": "float32",
+          "compile": true,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146690368652,
+          "final_training_loss": 0.0014614686369895935,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.011261607136439492,
+                "relative_l2_error": 0.0679851535246841
+              }
+            },
+            "relative_l2_error": 0.0679851535246841,
+            "absolute_field_rms": 0.011261607136439492,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 0.11098809819668531,
+            "fit": 34.398939706385136,
+            "total": 34.51716014929116
+          },
+          "graph_levels": 4
+        }
+      },
+      "cuda-xla-float64-compiled": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cuda-xla",
+          "dtype": "float64",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "jax",
+          "native_derivatives": null,
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 1.9539925233402755e-14,
+          "2:(1, 1)": 7.993605777301127e-14,
+          "3:(0, 1)": 1.5987211554602254e-14,
+          "3:(1, 1)": 3.552713678800501e-14,
+          "3:(0, 2)": 1.199040866595169e-14
+        },
+        "polynomial_absolute_tolerance": 1e-10,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cuda-xla",
+          "dtype": "float64",
+          "compile": true,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146954944955,
+          "final_training_loss": 0.0014920269031864232,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.012305721765376202,
+                "relative_l2_error": 0.07428836517872457
+              }
+            },
+            "relative_l2_error": 0.07428836517872457,
+            "absolute_field_rms": 0.012305721765376202,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 4.127258297987282,
+            "fit": 5.082522634416819,
+            "total": 11.261252257041633
+          },
+          "graph_levels": 4
+        }
+      },
+      "cuda-xla-float32-compiled": {
+        "version": "0.9.4.dev54",
+        "device_info": {
+          "device": "cuda-xla",
+          "dtype": "float32",
+          "supported_dtypes": [
+            "float32",
+            "float64"
+          ],
+          "available": true,
+          "runtime": "jax",
+          "native_derivatives": null,
+          "message": null
+        },
+        "polynomial_max_errors": {
+          "2:(0, 1)": 3.814697265625e-06,
+          "2:(1, 1)": 1.430511474609375e-05,
+          "3:(0, 1)": 2.1457672119140625e-06,
+          "3:(1, 1)": 4.76837158203125e-06,
+          "3:(0, 2)": 9.5367431640625e-07
+        },
+        "polynomial_absolute_tolerance": 0.0006,
+        "training": {
+          "version": 1,
+          "status": "completed",
+          "device": "cuda-xla",
+          "dtype": "float32",
+          "compile": true,
+          "optimizer": "lbfgs",
+          "seed": 882,
+          "coordinate_order": [
+            "x",
+            "y"
+          ],
+          "input_fields": [
+            "f",
+            "k",
+            "b"
+          ],
+          "fields": [
+            "u"
+          ],
+          "mesh_vertex_counts": [
+            64,
+            99,
+            90,
+            132,
+            80,
+            72,
+            110,
+            99,
+            96,
+            90,
+            80,
+            121,
+            72,
+            108,
+            100,
+            88,
+            88,
+            81
+          ],
+          "coefficients": {},
+          "steps": 180,
+          "initial_training_loss": 0.7134146690368652,
+          "final_training_loss": 0.0014205879997462034,
+          "validation": {
+            "meshes": 2,
+            "mesh_vertex_counts": [
+              154,
+              182
+            ],
+            "fields": {
+              "u": {
+                "absolute_field_rms": 0.010420253806185543,
+                "relative_l2_error": 0.06290599078771231
+              }
+            },
+            "relative_l2_error": 0.06290599078771231,
+            "absolute_field_rms": 0.010420253806185543,
+            "target_met": true,
+            "target": 0.085
+          },
+          "time_seconds": {
+            "prepare": 3.816122217103839,
+            "fit": 4.918997864238918,
+            "total": 10.686112817376852
+          },
+          "graph_levels": 4
+        }
+      }
+    }
+  },
+  "process_repeats": {
+    "apple-cpu": {
+      "status": "passed",
+      "version": "0.9.4.dev54",
+      "device": "cpu",
+      "dtype": "float64",
+      "executor": "process",
+      "workers": 2,
+      "shapes": [
+        [
+          2,
+          4,
+          1
+        ],
+        [
+          2,
+          3,
+          1
+        ]
+      ],
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 0.0,
+      "serial": {
+        "version": 1,
+        "status": "completed",
+        "repeats": 2,
+        "executor": "serial",
+        "workers": 1,
+        "elapsed_seconds": 0.03703724965453148,
+        "device": "cpu",
+        "dtype": "float64",
+        "coordinate_order": [
+          "x",
+          "y"
+        ],
+        "mesh_vertex_counts": [
+          3,
+          3,
+          3,
+          5,
+          5,
+          5,
+          5
+        ],
+        "input_fields": [
+          "f"
+        ],
+        "fields": [
+          "u"
+        ],
+        "seeds": [
+          882,
+          883
+        ],
+        "validation": {
+          "target_met": true,
+          "relative_l2_error": {
+            "mean": 5.336838115955464e-09,
+            "std": 5.336837956349921e-09,
+            "min": 1.5960554292542113e-16,
+            "max": 1.0673676072305385e-08
+          },
+          "absolute_field_rms": {
+            "mean": 2.692504029434852e-09,
+            "std": 2.6925039489117864e-09,
+            "min": 8.052306592588048e-17,
+            "max": 5.385007978346638e-09
+          }
+        },
+        "coefficient_summary": {},
+        "runs": [
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cpu",
+            "dtype": "float64",
+            "compile": false,
+            "optimizer": "lbfgs",
+            "seed": 882,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 1.4615938216685755,
+            "final_training_loss": 3.3672792114733414e-18,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 5.385007978346638e-09,
+                  "relative_l2_error": 1.0673676072305385e-08
+                }
+              },
+              "relative_l2_error": 1.0673676072305385e-08,
+              "absolute_field_rms": 5.385007978346638e-09,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.001837708055973053,
+              "fit": 0.01622300036251545,
+              "total": 0.018603624776005745
+            },
+            "graph_levels": 3
+          },
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cpu",
+            "dtype": "float64",
+            "compile": false,
+            "optimizer": "lbfgs",
+            "seed": 883,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 0.6158492223463878,
+            "final_training_loss": 5.159291188164206e-33,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 8.052306592588048e-17,
+                  "relative_l2_error": 1.5960554292542113e-16
+                }
+              },
+              "relative_l2_error": 1.5960554292542113e-16,
+              "absolute_field_rms": 8.052306592588048e-17,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.0017379578202962875,
+              "fit": 0.01358829252421856,
+              "total": 0.015950458124279976
+            },
+            "graph_levels": 3
+          }
+        ]
+      },
+      "parallel": {
+        "version": 1,
+        "status": "completed",
+        "repeats": 2,
+        "executor": "process",
+        "workers": 2,
+        "elapsed_seconds": 0.2659967914223671,
+        "device": "cpu",
+        "dtype": "float64",
+        "coordinate_order": [
+          "x",
+          "y"
+        ],
+        "mesh_vertex_counts": [
+          3,
+          3,
+          3,
+          5,
+          5,
+          5,
+          5
+        ],
+        "input_fields": [
+          "f"
+        ],
+        "fields": [
+          "u"
+        ],
+        "seeds": [
+          882,
+          883
+        ],
+        "validation": {
+          "target_met": true,
+          "relative_l2_error": {
+            "mean": 5.336838115955464e-09,
+            "std": 5.336837956349921e-09,
+            "min": 1.5960554292542113e-16,
+            "max": 1.0673676072305385e-08
+          },
+          "absolute_field_rms": {
+            "mean": 2.692504029434852e-09,
+            "std": 2.6925039489117864e-09,
+            "min": 8.052306592588048e-17,
+            "max": 5.385007978346638e-09
+          }
+        },
+        "coefficient_summary": {},
+        "runs": [
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cpu",
+            "dtype": "float64",
+            "compile": false,
+            "optimizer": "lbfgs",
+            "seed": 882,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 1.4615938216685755,
+            "final_training_loss": 3.3672792114733414e-18,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 5.385007978346638e-09,
+                  "relative_l2_error": 1.0673676072305385e-08
+                }
+              },
+              "relative_l2_error": 1.0673676072305385e-08,
+              "absolute_field_rms": 5.385007978346638e-09,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.0051782503724098206,
+              "fit": 0.01725470833480358,
+              "total": 0.02318420819938183
+            },
+            "graph_levels": 3
+          },
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cpu",
+            "dtype": "float64",
+            "compile": false,
+            "optimizer": "lbfgs",
+            "seed": 883,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 0.6158492223463878,
+            "final_training_loss": 5.159291188164206e-33,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 8.052306592588048e-17,
+                  "relative_l2_error": 1.5960554292542113e-16
+                }
+              },
+              "relative_l2_error": 1.5960554292542113e-16,
+              "absolute_field_rms": 8.052306592588048e-17,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.005306331440806389,
+              "fit": 0.01356624998152256,
+              "total": 0.019454332068562508
+            },
+            "graph_levels": 3
+          }
+        ]
+      }
+    },
+    "apple-metal": {
+      "status": "passed",
+      "version": "0.9.4.dev54",
+      "device": "metal",
+      "dtype": "float32",
+      "executor": "process",
+      "workers": 2,
+      "shapes": [
+        [
+          2,
+          4,
+          1
+        ],
+        [
+          2,
+          3,
+          1
+        ]
+      ],
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 6.854534149169922e-07,
+      "serial": {
+        "version": 1,
+        "status": "completed",
+        "repeats": 2,
+        "executor": "serial",
+        "workers": 1,
+        "elapsed_seconds": 1.0268805418163538,
+        "device": "metal",
+        "dtype": "float32",
+        "coordinate_order": [
+          "x",
+          "y"
+        ],
+        "mesh_vertex_counts": [
+          3,
+          3,
+          3,
+          5,
+          5,
+          5,
+          5
+        ],
+        "input_fields": [
+          "f"
+        ],
+        "fields": [
+          "u"
+        ],
+        "seeds": [
+          882,
+          883
+        ],
+        "validation": {
+          "target_met": true,
+          "relative_l2_error": {
+            "mean": 4.222032042202578e-07,
+            "std": 2.7826828218497186e-07,
+            "min": 1.4393492203528594e-07,
+            "max": 7.004714864052297e-07
+          },
+          "absolute_field_rms": {
+            "mean": 2.1300699101303532e-07,
+            "std": 1.4038995651881668e-07,
+            "min": 7.261703449421862e-08,
+            "max": 3.53396947531852e-07
+          }
+        },
+        "coefficient_summary": {},
+        "runs": [
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "metal",
+            "dtype": "float32",
+            "compile": true,
+            "optimizer": "lbfgs",
+            "seed": 882,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 1.4615938663482666,
+            "final_training_loss": 4.134026291863907e-14,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 3.53396947531852e-07,
+                  "relative_l2_error": 7.004714864052297e-07
+                }
+              },
+              "relative_l2_error": 7.004714864052297e-07,
+              "absolute_field_rms": 3.53396947531852e-07,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.056125834584236145,
+              "fit": 0.8418601248413324,
+              "total": 0.9013924170285463
+            },
+            "graph_levels": 3
+          },
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "metal",
+            "dtype": "float32",
+            "compile": true,
+            "optimizer": "lbfgs",
+            "seed": 883,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 0.6158492565155029,
+            "final_training_loss": 5.58780520226905e-15,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 7.261703449421862e-08,
+                  "relative_l2_error": 1.4393492203528594e-07
+                }
+              },
+              "relative_l2_error": 1.4393492203528594e-07,
+              "absolute_field_rms": 7.261703449421862e-08,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.0036009177565574646,
+              "fit": 0.11744983308017254,
+              "total": 0.12280216813087463
+            },
+            "graph_levels": 3
+          }
+        ]
+      },
+      "parallel": {
+        "version": 1,
+        "status": "completed",
+        "repeats": 2,
+        "executor": "process",
+        "workers": 2,
+        "elapsed_seconds": 2.32024016790092,
+        "device": "metal",
+        "dtype": "float32",
+        "coordinate_order": [
+          "x",
+          "y"
+        ],
+        "mesh_vertex_counts": [
+          3,
+          3,
+          3,
+          5,
+          5,
+          5,
+          5
+        ],
+        "input_fields": [
+          "f"
+        ],
+        "fields": [
+          "u"
+        ],
+        "seeds": [
+          882,
+          883
+        ],
+        "validation": {
+          "target_met": true,
+          "relative_l2_error": {
+            "mean": 8.520279295998468e-08,
+            "std": 3.981119532010118e-08,
+            "min": 4.539159763988351e-08,
+            "max": 1.2501398828008586e-07
+          },
+          "absolute_field_rms": {
+            "mean": 4.298591382751558e-08,
+            "std": 2.0085264249541434e-08,
+            "min": 2.290064957797415e-08,
+            "max": 6.307117807705702e-08
+          }
+        },
+        "coefficient_summary": {},
+        "runs": [
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "metal",
+            "dtype": "float32",
+            "compile": true,
+            "optimizer": "lbfgs",
+            "seed": 882,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 1.4615938663482666,
+            "final_training_loss": 8.403647650803356e-15,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 6.307117807705702e-08,
+                  "relative_l2_error": 1.2501398828008586e-07
+                }
+              },
+              "relative_l2_error": 1.2501398828008586e-07,
+              "absolute_field_rms": 6.307117807705702e-08,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.19002695754170418,
+              "fit": 1.8785868342965841,
+              "total": 2.070492707192898
+            },
+            "graph_levels": 3
+          },
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "metal",
+            "dtype": "float32",
+            "compile": true,
+            "optimizer": "lbfgs",
+            "seed": 883,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 0.6158492565155029,
+            "final_training_loss": 5.038932087613e-15,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 2.290064957797415e-08,
+                  "relative_l2_error": 4.539159763988351e-08
+                }
+              },
+              "relative_l2_error": 4.539159763988351e-08,
+              "absolute_field_rms": 2.290064957797415e-08,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.1874538753181696,
+              "fit": 1.565820874646306,
+              "total": 1.7553136255592108
+            },
+            "graph_levels": 3
+          }
+        ]
+      }
+    },
+    "linux-cpu": {
+      "status": "passed",
+      "version": "0.9.4.dev54",
+      "device": "cpu",
+      "dtype": "float64",
+      "executor": "process",
+      "workers": 2,
+      "shapes": [
+        [
+          2,
+          4,
+          1
+        ],
+        [
+          2,
+          3,
+          1
+        ]
+      ],
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 0.0,
+      "serial": {
+        "version": 1,
+        "status": "completed",
+        "repeats": 2,
+        "executor": "serial",
+        "workers": 1,
+        "elapsed_seconds": 0.05223336070775986,
+        "device": "cpu",
+        "dtype": "float64",
+        "coordinate_order": [
+          "x",
+          "y"
+        ],
+        "mesh_vertex_counts": [
+          3,
+          3,
+          3,
+          5,
+          5,
+          5,
+          5
+        ],
+        "input_fields": [
+          "f"
+        ],
+        "fields": [
+          "u"
+        ],
+        "seeds": [
+          882,
+          883
+        ],
+        "validation": {
+          "target_met": true,
+          "relative_l2_error": {
+            "mean": 1.2735460233705884e-09,
+            "std": 1.273545332212698e-09,
+            "min": 6.911578902575349e-16,
+            "max": 2.5470913555832865e-09
+          },
+          "absolute_field_rms": {
+            "mean": 6.425204821829482e-10,
+            "std": 6.425201334848307e-10,
+            "min": 3.486981175109029e-16,
+            "max": 1.2850406156677789e-09
+          }
+        },
+        "coefficient_summary": {},
+        "runs": [
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cpu",
+            "dtype": "float64",
+            "compile": false,
+            "optimizer": "lbfgs",
+            "seed": 882,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 1.4615938216685753,
+            "final_training_loss": 4.0704611703745096e-18,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 1.2850406156677789e-09,
+                  "relative_l2_error": 2.5470913555832865e-09
+                }
+              },
+              "relative_l2_error": 2.5470913555832865e-09,
+              "absolute_field_rms": 1.2850406156677789e-09,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.0022821975871920586,
+              "fit": 0.024307153187692165,
+              "total": 0.02740848809480667
+            },
+            "graph_levels": 3
+          },
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cpu",
+            "dtype": "float64",
+            "compile": false,
+            "optimizer": "lbfgs",
+            "seed": 883,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 0.6158492223463875,
+            "final_training_loss": 6.882173089843188e-32,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 3.486981175109029e-16,
+                  "relative_l2_error": 6.911578902575349e-16
+                }
+              },
+              "relative_l2_error": 6.911578902575349e-16,
+              "absolute_field_rms": 3.486981175109029e-16,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.0021103834733366966,
+              "fit": 0.01906030811369419,
+              "total": 0.02193118818104267
+            },
+            "graph_levels": 3
+          }
+        ]
+      },
+      "parallel": {
+        "version": 1,
+        "status": "completed",
+        "repeats": 2,
+        "executor": "process",
+        "workers": 2,
+        "elapsed_seconds": 0.30962774250656366,
+        "device": "cpu",
+        "dtype": "float64",
+        "coordinate_order": [
+          "x",
+          "y"
+        ],
+        "mesh_vertex_counts": [
+          3,
+          3,
+          3,
+          5,
+          5,
+          5,
+          5
+        ],
+        "input_fields": [
+          "f"
+        ],
+        "fields": [
+          "u"
+        ],
+        "seeds": [
+          882,
+          883
+        ],
+        "validation": {
+          "target_met": true,
+          "relative_l2_error": {
+            "mean": 1.2735460233705884e-09,
+            "std": 1.273545332212698e-09,
+            "min": 6.911578902575349e-16,
+            "max": 2.5470913555832865e-09
+          },
+          "absolute_field_rms": {
+            "mean": 6.425204821829482e-10,
+            "std": 6.425201334848307e-10,
+            "min": 3.486981175109029e-16,
+            "max": 1.2850406156677789e-09
+          }
+        },
+        "coefficient_summary": {},
+        "runs": [
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cpu",
+            "dtype": "float64",
+            "compile": false,
+            "optimizer": "lbfgs",
+            "seed": 882,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 1.4615938216685753,
+            "final_training_loss": 4.0704611703745096e-18,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 1.2850406156677789e-09,
+                  "relative_l2_error": 2.5470913555832865e-09
+                }
+              },
+              "relative_l2_error": 2.5470913555832865e-09,
+              "absolute_field_rms": 1.2850406156677789e-09,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.0071039265021681786,
+              "fit": 0.025089284405112267,
+              "total": 0.03301236033439636
+            },
+            "graph_levels": 3
+          },
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cpu",
+            "dtype": "float64",
+            "compile": false,
+            "optimizer": "lbfgs",
+            "seed": 883,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 0.6158492223463875,
+            "final_training_loss": 6.882173089843188e-32,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 3.486981175109029e-16,
+                  "relative_l2_error": 6.911578902575349e-16
+                }
+              },
+              "relative_l2_error": 6.911578902575349e-16,
+              "absolute_field_rms": 3.486981175109029e-16,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.007107502780854702,
+              "fit": 0.01976922992616892,
+              "total": 0.027696914970874786
+            },
+            "graph_levels": 3
+          }
+        ]
+      }
+    },
+    "nvidia-cuda-mlx": {
+      "status": "passed",
+      "version": "0.9.4.dev54",
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "executor": "process",
+      "workers": 2,
+      "shapes": [
+        [
+          2,
+          4,
+          1
+        ],
+        [
+          2,
+          3,
+          1
+        ]
+      ],
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 1.7881393432617188e-06,
+      "serial": {
+        "version": 1,
+        "status": "completed",
+        "repeats": 2,
+        "executor": "serial",
+        "workers": 1,
+        "elapsed_seconds": 9.998426708392799,
+        "device": "cuda-mlx",
+        "dtype": "float32",
+        "coordinate_order": [
+          "x",
+          "y"
+        ],
+        "mesh_vertex_counts": [
+          3,
+          3,
+          3,
+          5,
+          5,
+          5,
+          5
+        ],
+        "input_fields": [
+          "f"
+        ],
+        "fields": [
+          "u"
+        ],
+        "seeds": [
+          882,
+          883
+        ],
+        "validation": {
+          "target_met": true,
+          "relative_l2_error": {
+            "mean": 2.5440058260814694e-07,
+            "std": 1.6817916727949513e-07,
+            "min": 8.622141532865183e-08,
+            "max": 4.225797498876421e-07
+          },
+          "absolute_field_rms": {
+            "mean": 1.2834839260256958e-07,
+            "std": 8.48485705821281e-08,
+            "min": 4.349982202044149e-08,
+            "max": 2.1319696318469768e-07
+          }
+        },
+        "coefficient_summary": {},
+        "runs": [
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cuda-mlx",
+            "dtype": "float32",
+            "compile": true,
+            "optimizer": "lbfgs",
+            "seed": 882,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 1.4615938663482666,
+            "final_training_loss": 2.567988410893257e-14,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 2.1319696318469768e-07,
+                  "relative_l2_error": 4.225797498876421e-07
+                }
+              },
+              "relative_l2_error": 4.225797498876421e-07,
+              "absolute_field_rms": 2.1319696318469768e-07,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.3974445257335901,
+              "fit": 9.514765679836273,
+              "total": 9.917678149417043
+            },
+            "graph_levels": 3
+          },
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cuda-mlx",
+            "dtype": "float32",
+            "compile": true,
+            "optimizer": "lbfgs",
+            "seed": 883,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 0.6158491969108582,
+            "final_training_loss": 4.252153676094581e-15,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 4.349982202044149e-08,
+                  "relative_l2_error": 8.622141532865183e-08
+                }
+              },
+              "relative_l2_error": 8.622141532865183e-08,
+              "absolute_field_rms": 4.349982202044149e-08,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.006525668315589428,
+              "fit": 0.06646494660526514,
+              "total": 0.07590569742023945
+            },
+            "graph_levels": 3
+          }
+        ]
+      },
+      "parallel": {
+        "version": 1,
+        "status": "completed",
+        "repeats": 2,
+        "executor": "process",
+        "workers": 2,
+        "elapsed_seconds": 1.346742114983499,
+        "device": "cuda-mlx",
+        "dtype": "float32",
+        "coordinate_order": [
+          "x",
+          "y"
+        ],
+        "mesh_vertex_counts": [
+          3,
+          3,
+          3,
+          5,
+          5,
+          5,
+          5
+        ],
+        "input_fields": [
+          "f"
+        ],
+        "fields": [
+          "u"
+        ],
+        "seeds": [
+          882,
+          883
+        ],
+        "validation": {
+          "target_met": true,
+          "relative_l2_error": {
+            "mean": 8.498514755077354e-07,
+            "std": 6.691149798401194e-07,
+            "min": 1.8073649566761613e-07,
+            "max": 1.5189664553478548e-06
+          },
+          "absolute_field_rms": {
+            "mean": 4.287610889647655e-07,
+            "std": 3.375771833866462e-07,
+            "min": 9.11839055781193e-08,
+            "max": 7.663382723514117e-07
+          }
+        },
+        "coefficient_summary": {},
+        "runs": [
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cuda-mlx",
+            "dtype": "float32",
+            "compile": true,
+            "optimizer": "lbfgs",
+            "seed": 882,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 1.4615938663482666,
+            "final_training_loss": 7.730038939675332e-14,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 7.663382723514117e-07,
+                  "relative_l2_error": 1.5189664553478548e-06
+                }
+              },
+              "relative_l2_error": 1.5189664553478548e-06,
+              "absolute_field_rms": 7.663382723514117e-07,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.46340505965054035,
+              "fit": 0.29258775245398283,
+              "total": 0.7641209485009313
+            },
+            "graph_levels": 3
+          },
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cuda-mlx",
+            "dtype": "float32",
+            "compile": true,
+            "optimizer": "lbfgs",
+            "seed": 883,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 0.6158491969108582,
+            "final_training_loss": 9.910908052091546e-15,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 9.11839055781193e-08,
+                  "relative_l2_error": 1.8073649566761613e-07
+                }
+              },
+              "relative_l2_error": 1.8073649566761613e-07,
+              "absolute_field_rms": 9.11839055781193e-08,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.5495467334985733,
+              "fit": 0.296760025434196,
+              "total": 0.8538896953687072
+            },
+            "graph_levels": 3
+          }
+        ]
+      }
+    },
+    "nvidia-cuda-xla": {
+      "status": "passed",
+      "version": "0.9.4.dev54",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "executor": "process",
+      "workers": 2,
+      "shapes": [
+        [
+          2,
+          4,
+          1
+        ],
+        [
+          2,
+          3,
+          1
+        ]
+      ],
+      "seeds": [
+        882,
+        883
+      ],
+      "max_delta": 5.364418029785156e-07,
+      "serial": {
+        "version": 1,
+        "status": "completed",
+        "repeats": 2,
+        "executor": "serial",
+        "workers": 1,
+        "elapsed_seconds": 7.951347755268216,
+        "device": "cuda-xla",
+        "dtype": "float32",
+        "coordinate_order": [
+          "x",
+          "y"
+        ],
+        "mesh_vertex_counts": [
+          3,
+          3,
+          3,
+          5,
+          5,
+          5,
+          5
+        ],
+        "input_fields": [
+          "f"
+        ],
+        "fields": [
+          "u"
+        ],
+        "seeds": [
+          882,
+          883
+        ],
+        "validation": {
+          "target_met": true,
+          "relative_l2_error": {
+            "mean": 2.4792464192229554e-07,
+            "std": 2.074536421337889e-08,
+            "min": 2.2717927770891668e-07,
+            "max": 2.6867000613567446e-07
+          },
+          "absolute_field_rms": {
+            "mean": 1.2508119655648636e-07,
+            "std": 1.0466305239730154e-08,
+            "min": 1.146148913167562e-07,
+            "max": 1.355475017962165e-07
+          }
+        },
+        "coefficient_summary": {},
+        "runs": [
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cuda-xla",
+            "dtype": "float32",
+            "compile": true,
+            "optimizer": "lbfgs",
+            "seed": 882,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 1.4615941047668457,
+            "final_training_loss": 1.602739140948821e-14,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 1.355475017962165e-07,
+                  "relative_l2_error": 2.6867000613567446e-07
+                }
+              },
+              "relative_l2_error": 2.6867000613567446e-07,
+              "absolute_field_rms": 1.355475017962165e-07,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 3.4140893891453743,
+              "fit": 2.5223251515999436,
+              "total": 7.364186653867364
+            },
+            "graph_levels": 3
+          },
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cuda-xla",
+            "dtype": "float32",
+            "compile": true,
+            "optimizer": "lbfgs",
+            "seed": 883,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 0.6158491969108582,
+            "final_training_loss": 1.8831600707524924e-14,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 1.146148913167562e-07,
+                  "relative_l2_error": 2.2717927770891668e-07
+                }
+              },
+              "relative_l2_error": 2.2717927770891668e-07,
+              "absolute_field_rms": 1.146148913167562e-07,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 0.018276095390319824,
+              "fit": 0.5476197861135006,
+              "total": 0.578305990435183
+            },
+            "graph_levels": 3
+          }
+        ]
+      },
+      "parallel": {
+        "version": 1,
+        "status": "completed",
+        "repeats": 2,
+        "executor": "process",
+        "workers": 2,
+        "elapsed_seconds": 8.695973979309201,
+        "device": "cuda-xla",
+        "dtype": "float32",
+        "coordinate_order": [
+          "x",
+          "y"
+        ],
+        "mesh_vertex_counts": [
+          3,
+          3,
+          3,
+          5,
+          5,
+          5,
+          5
+        ],
+        "input_fields": [
+          "f"
+        ],
+        "fields": [
+          "u"
+        ],
+        "seeds": [
+          882,
+          883
+        ],
+        "validation": {
+          "target_met": true,
+          "relative_l2_error": {
+            "mean": 2.3608680821184946e-07,
+            "std": 1.2645179438590537e-07,
+            "min": 1.0963501382594407e-07,
+            "max": 3.6253860259775483e-07
+          },
+          "absolute_field_rms": {
+            "mean": 1.1910885595468611e-07,
+            "std": 6.379656990070839e-08,
+            "min": 5.531228605397772e-08,
+            "max": 1.829054258553945e-07
+          }
+        },
+        "coefficient_summary": {},
+        "runs": [
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cuda-xla",
+            "dtype": "float32",
+            "compile": true,
+            "optimizer": "lbfgs",
+            "seed": 882,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 1.4615941047668457,
+            "final_training_loss": 1.2214146489738283e-14,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 1.829054258553945e-07,
+                  "relative_l2_error": 3.6253860259775483e-07
+                }
+              },
+              "relative_l2_error": 3.6253860259775483e-07,
+              "absolute_field_rms": 1.829054258553945e-07,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 3.6283787423744798,
+              "fit": 3.021906125359237,
+              "total": 7.9843969298526645
+            },
+            "graph_levels": 3
+          },
+          {
+            "version": 1,
+            "status": "completed",
+            "device": "cuda-xla",
+            "dtype": "float32",
+            "compile": true,
+            "optimizer": "lbfgs",
+            "seed": 883,
+            "coordinate_order": [
+              "x",
+              "y"
+            ],
+            "input_fields": [
+              "f"
+            ],
+            "fields": [
+              "u"
+            ],
+            "mesh_vertex_counts": [
+              3,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5
+            ],
+            "coefficients": {},
+            "steps": 100,
+            "initial_training_loss": 0.6158491969108582,
+            "final_training_loss": 8.691989524509981e-15,
+            "validation": {
+              "meshes": 2,
+              "mesh_vertex_counts": [
+                4,
+                3
+              ],
+              "fields": {
+                "u": {
+                  "absolute_field_rms": 5.531228605397772e-08,
+                  "relative_l2_error": 1.0963501382594407e-07
+                }
+              },
+              "relative_l2_error": 1.0963501382594407e-07,
+              "absolute_field_rms": 5.531228605397772e-08,
+              "target_met": true,
+              "target": 0.0001
+            },
+            "time_seconds": {
+              "prepare": 3.5712341191247106,
+              "fit": 2.4985515074804425,
+              "total": 7.398349601775408
+            },
+            "graph_levels": 3
+          }
+        ]
+      }
+    }
+  },
+  "cli": {
+    "apple": {
+      "version": 1,
+      "status": "completed",
+      "device": "cpu",
+      "dtype": "float64",
+      "compile": false,
+      "optimizer": "lbfgs",
+      "seed": 882,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "mesh_vertex_counts": [
+        3,
+        3,
+        3,
+        5,
+        5,
+        5,
+        5
+      ],
+      "coefficients": {},
+      "steps": 100,
+      "initial_training_loss": 1.4615938216685755,
+      "final_training_loss": 3.3672792114733414e-18,
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          4,
+          3
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 5.385007978346638e-09,
+            "relative_l2_error": 1.0673676072305385e-08
+          }
+        },
+        "relative_l2_error": 1.0673676072305385e-08,
+        "absolute_field_rms": 5.385007978346638e-09,
+        "target_met": true,
+        "target": 0.0001
+      },
+      "time_seconds": {
+        "prepare": 0.0016856249421834946,
+        "fit": 0.016915416345000267,
+        "total": 0.01913304068148136
+      },
+      "graph_levels": 3
+    },
+    "linux": {
+      "version": 1,
+      "status": "completed",
+      "device": "cpu",
+      "dtype": "float64",
+      "compile": false,
+      "optimizer": "lbfgs",
+      "seed": 882,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "mesh_vertex_counts": [
+        3,
+        3,
+        3,
+        5,
+        5,
+        5,
+        5
+      ],
+      "coefficients": {},
+      "steps": 100,
+      "initial_training_loss": 1.4615938216685753,
+      "final_training_loss": 4.0704611703745096e-18,
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          4,
+          3
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 1.2850406156677789e-09,
+            "relative_l2_error": 2.5470913555832865e-09
+          }
+        },
+        "relative_l2_error": 2.5470913555832865e-09,
+        "absolute_field_rms": 1.2850406156677789e-09,
+        "target_met": true,
+        "target": 0.0001
+      },
+      "time_seconds": {
+        "prepare": 0.002061881124973297,
+        "fit": 0.025038614869117737,
+        "total": 0.027911260724067688
+      },
+      "graph_levels": 3
+    }
+  },
+  "mcp": {
+    "status": "passed",
+    "version": "0.9.4.dev54",
+    "json_schema": "2020-12",
+    "schema_matches_cli_and_python": true,
+    "exact_cli_prediction": true,
+    "mesh_input_counts": [
+      3,
+      3,
+      3,
+      5,
+      5,
+      5,
+      5
+    ],
+    "validation": {
+      "meshes": 2,
+      "mesh_vertex_counts": [
+        4,
+        3
+      ],
+      "fields": {
+        "u": {
+          "absolute_field_rms": 5.385007978346638e-09,
+          "relative_l2_error": 1.0673676072305385e-08
+        }
+      },
+      "relative_l2_error": 1.0673676072305385e-08,
+      "absolute_field_rms": 5.385007978346638e-09,
+      "target_met": true,
+      "target": 0.0001
+    },
+    "device": "cpu",
+    "dtype": "float64",
+    "graph_levels": 3
+  },
+  "clean_sdist_install": {
+    "version": "0.9.4.dev54",
+    "console_scripts": [
+      "nexde",
+      "nexde-mcp"
+    ],
+    "metadata_name": "nexde",
+    "legacy_imports": true,
+    "native_extension": true,
+    "example": {
+      "version": 1,
+      "status": "completed",
+      "device": "cpu",
+      "dtype": "float64",
+      "compile": false,
+      "optimizer": "lbfgs",
+      "seed": 882,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "mesh_vertex_counts": [
+        3,
+        3,
+        3,
+        5,
+        5,
+        5,
+        5
+      ],
+      "coefficients": {},
+      "steps": 100,
+      "initial_training_loss": 1.4615938216685755,
+      "final_training_loss": 3.3672792114733414e-18,
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          4,
+          3
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 5.385007978346638e-09,
+            "relative_l2_error": 1.0673676072305385e-08
+          }
+        },
+        "relative_l2_error": 1.0673676072305385e-08,
+        "absolute_field_rms": 5.385007978346638e-09,
+        "target_met": true,
+        "target": 0.0001
+      },
+      "time_seconds": {
+        "prepare": 0.0018030833452939987,
+        "fit": 0.016041375696659088,
+        "total": 0.018868500366806984
+      },
+      "graph_levels": 3
+    }
+  },
+  "mesh_checkpoint_migration": {
+    "status": "passed",
+    "checkpoint_version": "0.9.4.dev53",
+    "tested_version": "0.9.4.dev54",
+    "legacy_format": "nexde-mesh-1",
+    "graph_levels": 1,
+    "restored_updates": 12,
+    "resumed_updates": 19,
+    "prediction_max_delta": 0.0,
+    "resumed_max_delta": 0.0,
+    "checkpoint_sha256": "b1d0b0bb0d280ba0860e3e51a609cb511ba34b1d7dd6add94ceb5ec0a1860510"
+  },
+  "clean_linux_wheel_install": {
+    "status": "passed",
+    "version": "0.9.4.dev54",
+    "python": "3.12.3",
+    "numpy": "2.5.5",
+    "console_scripts": [
+      "nexde",
+      "nexde-mcp"
+    ],
+    "metadata_name": "nexde",
+    "native_extension": true,
+    "legacy_imports": true,
+    "report": {
+      "version": 1,
+      "status": "completed",
+      "device": "cpu",
+      "dtype": "float64",
+      "compile": false,
+      "optimizer": "lbfgs",
+      "seed": 882,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "mesh_vertex_counts": [
+        3,
+        3,
+        3,
+        5,
+        5,
+        5,
+        5
+      ],
+      "coefficients": {},
+      "steps": 100,
+      "initial_training_loss": 1.4615938216685753,
+      "final_training_loss": 4.0704611703745096e-18,
+      "validation": {
+        "meshes": 2,
+        "mesh_vertex_counts": [
+          4,
+          3
+        ],
+        "fields": {
+          "u": {
+            "absolute_field_rms": 1.2850406156677789e-09,
+            "relative_l2_error": 2.5470913555832865e-09
+          }
+        },
+        "relative_l2_error": 2.5470913555832865e-09,
+        "absolute_field_rms": 1.2850406156677789e-09,
+        "target_met": true,
+        "target": 0.0001
+      },
+      "time_seconds": {
+        "prepare": 0.002746446058154106,
+        "fit": 0.025357200764119625,
+        "total": 0.028883115388453007
+      },
+      "graph_levels": 3
+    }
+  },
+  "numpy_1_26_sdist_install": {
+    "python": "3.11.15",
+    "numpy": "1.26.4",
+    "status": "passed",
+    "native_extension": true,
+    "exact_cli_prediction": true,
+    "graph_levels": 3,
+    "validation": {
+      "meshes": 2,
+      "mesh_vertex_counts": [
+        4,
+        3
+      ],
+      "fields": {
+        "u": {
+          "absolute_field_rms": 1.5925308975023473e-09,
+          "relative_l2_error": 3.1565707986744297e-09
+        }
+      },
+      "relative_l2_error": 3.1565707986744297e-09,
+      "absolute_field_rms": 1.5925308975023473e-09,
+      "target_met": true,
+      "target": 0.0001
+    }
+  },
+  "apple_cpu_development": {
+    "seed": 882,
+    "fine_vertices": 4954,
+    "profile_block": {
+      "updates": 30,
+      "total_s": 0.875,
+      "message_forward_and_pullback_s": 0.817,
+      "stencil_forward_and_pullback_s": 0.019
+    },
+    "block_trials": [
+      {
+        "repeat": 0,
+        "seed": 882,
+        "block": 8192,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.604546707123518,
+        "final_loss": 0.027958798140342703
+      },
+      {
+        "repeat": 0,
+        "seed": 882,
+        "block": 2048,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.6254198756068945,
+        "final_loss": 0.027958798140342696
+      },
+      {
+        "repeat": 0,
+        "seed": 882,
+        "block": 16384,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.5852072089910507,
+        "final_loss": 0.027958798140342724
+      },
+      {
+        "repeat": 0,
+        "seed": 882,
+        "block": 4096,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.586064875125885,
+        "final_loss": 0.027958798140342647
+      },
+      {
+        "repeat": 0,
+        "seed": 882,
+        "block": null,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.598083209246397,
+        "final_loss": 0.027958798140342602
+      },
+      {
+        "repeat": 1,
+        "seed": 882,
+        "block": 4096,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.5903115421533585,
+        "final_loss": 0.027958798140342647
+      },
+      {
+        "repeat": 1,
+        "seed": 882,
+        "block": 2048,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.628857959061861,
+        "final_loss": 0.027958798140342696
+      },
+      {
+        "repeat": 1,
+        "seed": 882,
+        "block": 8192,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.5787715837359428,
+        "final_loss": 0.027958798140342703
+      },
+      {
+        "repeat": 1,
+        "seed": 882,
+        "block": null,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.5996692068874836,
+        "final_loss": 0.027958798140342602
+      },
+      {
+        "repeat": 1,
+        "seed": 882,
+        "block": 16384,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.5857740007340908,
+        "final_loss": 0.027958798140342724
+      },
+      {
+        "repeat": 2,
+        "seed": 882,
+        "block": 4096,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.5904058329761028,
+        "final_loss": 0.027958798140342647
+      },
+      {
+        "repeat": 2,
+        "seed": 882,
+        "block": 2048,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.6311772912740707,
+        "final_loss": 0.027958798140342696
+      },
+      {
+        "repeat": 2,
+        "seed": 882,
+        "block": 16384,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.5918281655758619,
+        "final_loss": 0.027958798140342724
+      },
+      {
+        "repeat": 2,
+        "seed": 882,
+        "block": 8192,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.5795365404337645,
+        "final_loss": 0.027958798140342703
+      },
+      {
+        "repeat": 2,
+        "seed": 882,
+        "block": null,
+        "fine_vertices": 4954,
+        "warm_updates": 30,
+        "total_updates": 40,
+        "warm_s": 0.5983570404350758,
+        "final_loss": 0.027958798140342602
+      }
+    ]
+  }
+}
