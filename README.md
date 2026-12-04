@@ -115,33 +115,33 @@ The primary speed comparison holds the seed, starting weights, data, precision, 
 
 ### Published-library benchmarks
 
-The installed NeXDE 0.9.4.dev44 preview was paired with seven released libraries on Apple M3 Max CPU. Both solvers completed 1,500 observed Adam updates at seed 80317 using the same float64 model, starting weights, and points. Each time, loss, and error cell lists NeXDE first. Negative changes indicate less time for NeXDE. [Per-library runs, accuracy, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev44-counted.md)
+The installed NeXDE 0.9.4.dev44 preview ran the same two problems as seven released libraries on Apple M3 Max CPU at three matched seeds. Both arms completed 1,500 observed full-batch Adam updates with the same float64 model, starting weights, and points in each qualified pair. Each time, loss, and error cell shows the median for NeXDE followed by its comparator. Time changes are medians of the paired changes. [Exact timings and final losses for every seed](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev44-three-seed.md)
 
 #### 2D Poisson with 1,024 interior points
 
-| Published library | Fresh s | Warm s | Fresh / warm change | Final common loss | Held-out L2 |
-|---|---:|---:|---:|---:|---:|
-| DeepXDE 1.15.1 | 1.189 / 7.146 | 1.060 / 2.947 | −83.4% / −64.0% | 0.0230307236 / 0.0230426459 | 1.552% / 1.553% |
-| NeuroDiffEq 0.7.0 | 1.187 / 6.281 | 1.060 / 3.146 | −81.1% / −66.3% | 0.0230307236 / 0.0230763458 | 1.552% / 1.555% |
-| PINA 0.3.2.post2611 | 1.218 / 5.722 | 1.068 / 3.387 | −78.7% / −68.5% | 0.0230307236 / 0.0230763458 | 1.552% / 1.555% |
-| TorchPhysics 1.1.2 | 1.301 / 8.885 | 1.146 / 2.959 | −85.4% / −61.3% | 0.0230075735 / 0.0230195358 | 1.551% / 1.551% |
-| PhysicsNeMo 2.3.0 | 1.211 / 4.949 | 1.062 / 2.879 | −75.5% / −63.1% | 0.0230307236 / 0.0230188438 | 1.552% / 1.551% |
-| PINNx 0.0.4 | 1.190 / 5.516 | 1.063 / 1.891 | −78.4% / −43.8% | 0.0230307236 / 0.0230625102 | 1.552% / 1.554% |
-| NeuralPDE.jl 7.5.0 | 1.186 / 96.622 | 1.060 / 11.147 | −98.8% / −90.5% | 0.0230307236 / 0.0230345677 | 1.552% / 1.552% |
+| Library | Qualified pairs | Fresh s | Warm s | Fresh / warm time change | Final common loss | Held-out L2 |
+|---|---:|---:|---:|---:|---:|---:|
+| PINA 0.3.2.post2611 | 3/3 | 1.348 / 5.531 | 1.169 / 3.804 | −75.7% / −69.3% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
+| DeepXDE 1.15.1 | 3/3 | 1.352 / 7.452 | 1.197 / 3.406 | −81.8% / −64.9% | 0.0217545941 / 0.0217604933 | 1.540% / 1.541% |
+| NeuroDiffEq 0.7.0 | 3/3 | 1.346 / 7.217 | 1.193 / 3.568 | −81.3% / −66.6% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
+| TorchPhysics 1.1.2 | 3/3 | 1.455 / 8.673 | 1.272 / 3.309 | −83.3% / −61.6% | 0.0217538204 / 0.0217478199 | 1.540% / 1.540% |
+| PhysicsNeMo 2.3.0 | 3/3 | 1.345 / 4.876 | 1.172 / 3.220 | −72.4% / −63.6% | 0.0217545941 / 0.0217536494 | 1.540% / 1.540% |
+| PINNx 0.0.4 | 3/3 | 1.321 / 6.030 | 1.168 / 2.054 | −78.1% / −43.1% | 0.0217545941 / 0.0217546611 | 1.540% / 1.540% |
+| NeuralPDE.jl 7.5.0 | 3/3 | 1.328 / 111.592 | 1.170 / 13.276 | −98.8% / −91.2% | 0.0217545941 / 0.0217578913 | 1.540% / 1.541% |
 
-#### 1D heat with 4,096 interior points
+#### 1D transient heat with 4,096 interior points
 
-| Published library | Fresh s | Warm s | Fresh / warm change | Final common loss | Held-out L2 |
-|---|---:|---:|---:|---:|---:|
-| DeepXDE 1.15.1 | 3.133 / 10.282 | 2.937 / 6.802 | −69.5% / −56.8% | 0.00451860935 / 0.00451860918 | 1.200% / 1.200% |
-| NeuroDiffEq 0.7.0 | 3.134 / 10.591 | 2.938 / 7.383 | −70.4% / −60.2% | 0.00451860935 / 0.00451861052 | 1.200% / 1.200% |
-| PINA 0.3.2.post2611 | 3.169 / 9.173 | 2.952 / 7.567 | −65.5% / −61.0% | 0.00451860935 / 0.00451861052 | 1.200% / 1.200% |
-| TorchPhysics 1.1.2 | 3.251 / 11.508 | 3.022 / 6.926 | −71.7% / −56.4% | 0.0045186083 / 0.00451861032 | 1.200% / 1.200% |
-| PhysicsNeMo 2.3.0 | 3.154 / 9.642 | 2.935 / 8.103 | −67.3% / −63.8% | 0.00451860935 / 0.00451860803 | 1.200% / 1.200% |
-| PINNx 0.0.4 | 3.137 / 6.774 | 2.939 / 3.479 | −53.7% / −15.5% | 0.00451860935 / 0.00451860897 | 1.200% / 1.200% |
-| NeuralPDE.jl 7.5.0 | 3.145 / 104.261 | 2.944 / 31.606 | −97.0% / −90.7% | 0.00451860935 / 0.00451860877 | 1.200% / 1.200% |
+| Library | Qualified pairs | Fresh s | Warm s | Fresh / warm time change | Final common loss | Held-out L2 |
+|---|---:|---:|---:|---:|---:|---:|
+| PINA 0.3.2.post2611 | 3/3 | 3.627 / 10.761 | 3.372 / 8.819 | −66.3% / −61.8% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
+| DeepXDE 1.15.1 | 3/3 | 3.724 / 12.352 | 3.486 / 8.138 | −69.9% / −57.4% | 0.00423311619 / 0.00423311973 | 1.011% / 1.011% |
+| NeuroDiffEq 0.7.0 | 3/3 | 3.590 / 12.819 | 3.358 / 8.975 | −71.3% / −60.9% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
+| TorchPhysics 1.1.2 | 3/3 | 3.773 / 13.477 | 3.510 / 7.906 | −71.9% / −55.6% | 0.00423311834 / 0.00423311837 | 1.011% / 1.011% |
+| PhysicsNeMo 2.3.0 | 3/3 | 3.639 / 11.223 | 3.382 / 9.340 | −67.6% / −63.8% | 0.00423311619 / 0.00423311617 | 1.011% / 1.011% |
+| PINNx 0.0.4 | 3/3 | 3.589 / 7.785 | 3.356 / 3.861 | −53.9% / −13.1% | 0.00423311619 / 0.00423311513 | 1.011% / 1.011% |
+| NeuralPDE.jl 7.5.0 | 3/3 | 3.202 / 113.325 | 3.000 / 35.287 | −97.0% / −90.7% | 0.00423311619 / 0.00423311916 | 1.011% / 1.011% |
 
-All 14 pairs qualified and NeXDE used less fresh and warm time in every pair. Warm-time reductions ranged from 15.5% to 90.7%. The largest absolute same-seed final loss difference was 0.198%. The NeuralPDE.jl fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen timing and accuracy rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison) · [Earlier dev40 results, including the TorchPhysics warm-time miss](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev40-counted.md)
+42 of 42 pairs qualified. NeXDE used less fresh time in 42 pairs and less warm time in 42. The largest absolute same-seed final-loss difference was 0.198%. Median warm-time reductions across the library and equation combinations ranged from 13.1% to 91.2%. The NeuralPDE.jl fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen comparison rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison) · [Earlier single-seed replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev44-counted.md)
 
 ### Representative equal-update benchmarks
 
