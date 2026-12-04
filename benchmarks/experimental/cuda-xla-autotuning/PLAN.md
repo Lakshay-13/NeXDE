@@ -1,0 +1,7 @@
+# CUDA XLA optimizer compilation screen
+
+Use the installed dev44 wheel on the RTX PRO 5000 Blackwell. Test reducing the optimizer's permitted GEMM search while keeping the default accuracy and buffer checking. Another arm omits cuDNN GEMM fusion from the search and retains Triton. Compare exact-count captured optimizer arms with either capped Triton or vendor GEMM. Keep the existing value predictor. The installed solver and three independent compiled JAX controls run on the same workload and seed.
+
+The workloads are inverse diffusion at seed 80329, and inverse field, index-one DAE, damped oscillator, condition bundle, 4,096-point heat and the fourth-order clamped beam at seed 146181. Retain the same float32 data, model, initial arrays, schedule, 1,500 observed Adam updates, and independent checks. Time first-use compilation as part of the fresh clock. Report warm time, final common loss, independent field and coefficient errors, time to target and memory. Use the fastest eligible independent control for each clock. [Fixed-update criteria](../../equal-updates.md) · [OpenXLA compiler options](https://github.com/openxla/xla/blob/main/xla/xla.proto)
+
+Option parsing was checked on JAX 0.10.2 before this screen. The test uses the available `xla_gpu_autotune_max_solutions` and cuDNN candidate-limit options. The currently documented `xla_gpu_blas_max_algorithms` and `xla_gpu_autotune_num_timed_runs` options are absent from this installed JAX compiler.

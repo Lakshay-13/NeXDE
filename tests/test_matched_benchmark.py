@@ -54,8 +54,8 @@ def test_scoring_requires_the_frozen_roster_and_comparable_field_accuracy(tmp_pa
     assert result["upper_total_ratio"] == pytest.approx(.65)
 
 
-@pytest.mark.parametrize("qualified", [True, False])
-def test_report_accepts_a_scoped_direct_comparison_and_checks_actual_updates(tmp_path, qualified):
+@pytest.mark.parametrize("mismatch", [None, "updates", "final_loss"])
+def test_report_accepts_scoped_direct_results_and_requires_comparable_updates_and_loss(tmp_path, mismatch):
     manifest = json.loads((BENCHMARKS / "nexde_compare.json").read_text())
     steps, seed = manifest["steps"], manifest["seeds"][1]
     metadata = {"kind": "metadata", "frozen_run": False, "require_observed_updates": True,
@@ -65,8 +65,12 @@ def test_report_accepts_a_scoped_direct_comparison_and_checks_actual_updates(tmp
                "total_s": 2., "warm_s": 1., "host_peak_rss_bytes": 1024,
                "device_peak_allocated_bytes": None, "time_to_target": None,
                "validation": [{"updates": steps, "field_relative_l2": .01}]}
-    candidate = {**metrics, "method": "nexde", "observed_updates": steps if qualified else steps - 1}
-    control = {**metrics, "method": "deepxde", "total_s": 4.}
+    candidate = {**metrics, "method": "nexde"}
+    if mismatch == "updates":
+        candidate["observed_updates"] -= 1
+    elif mismatch == "final_loss":
+        candidate["final_loss"] = .04
+    control = {**metrics, "method": "deepxde", "total_s": 4., "warm_s": 2.5}
     pair = {"kind": "pair", "case": "poisson2d", "seed": seed, "qualified": True}
     complete = {"kind": "complete", "trials": 2, "errors": 0}
     raw = tmp_path / "direct.jsonl"
@@ -74,8 +78,14 @@ def test_report_accepts_a_scoped_direct_comparison_and_checks_actual_updates(tmp
     command = [sys.executable, str(BENCHMARKS / "summarize_nexde.py"), str(raw)]
     response = subprocess.run(command, check=True, capture_output=True, text=True, timeout=30)
     result, = json.loads(response.stdout)["published"]
+    qualified = mismatch is None
     assert result["planned"] == 1 and result["qualified"] == int(qualified)
     assert result["total_ratio"] == (.5 if qualified else None)
+    assert result["warm_ratio"] == (.4 if qualified else None)
+    detail, = result["paired_seeds"]
+    assert detail["seed"] == seed and detail["qualified"] is qualified
+    assert detail["observed_updates"] == [candidate["observed_updates"], steps]
+    assert detail["final_loss"] == [candidate["final_loss"], control["final_loss"]]
 
     metadata["library"] = None
     raw.write_text("\n".join(map(json.dumps, (metadata, candidate, control, pair, complete))))

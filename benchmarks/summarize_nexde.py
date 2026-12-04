@@ -56,17 +56,28 @@ def published(records):
         if complete:
             theirs = _metrics([samples[seed, library] for seed in complete])
             ours = _metrics([samples[seed, "nexde"] for seed in complete])
-            eligible = []
+            details = []
             for seed in complete:
                 test, control = samples[seed, "nexde"], samples[seed, library]
-                if (pairs.get((case, seed), {}).get("qualified") and test["steps"] == frozen["steps"]
-                        and _same_updates(test, control, require_observed=require_observed)
-                        and _matched_final_loss(test, control, frozen)):
-                    eligible.append(seed)
+                qualified = (pairs.get((case, seed), {}).get("qualified", False)
+                             and test["steps"] == frozen["steps"]
+                             and _same_updates(test, control, require_observed=require_observed)
+                             and _matched_final_loss(test, control, frozen))
+                details.append({"seed": seed, "qualified": qualified,
+                                "observed_updates": [arm.get("observed_updates") for arm in (test, control)],
+                                "total_s": [test["total_s"], control["total_s"]],
+                                "warm_s": [test["warm_s"], control["warm_s"]],
+                                "final_loss": [test["final_loss"], control["final_loss"]],
+                                "field_relative_l2": [arm["validation"][-1]["field_relative_l2"]
+                                                      for arm in (test, control)]})
+            eligible = [row for row in details if row["qualified"]]
+            ratios = {}
+            for name, key in (("total_ratio", "total_s"), ("warm_ratio", "warm_s")):
+                values = [row[key][0] / row[key][1] for row in eligible if row[key][1] > 0]
+                ratios[name] = median(values) if values else None
             results.append({"case": case, "library": library, "qualified": len(eligible), "runs": len(complete),
                             "planned": len(meta["seeds"]), "candidate": ours, "comparator": theirs,
-                            "total_ratio": median(samples[seed, "nexde"]["total_s"]/samples[seed, library]["total_s"]
-                                                  for seed in eligible) if eligible else None})
+                            "paired_seeds": details, **ratios})
         else:
             results.append({"case": case, "library": library, "qualified": 0, "runs": 0,
                             "planned": len(meta["seeds"])})
@@ -145,8 +156,8 @@ def suite(records, *, base=None, frozen=None, roster_for=None):
 
 
 def markdown(rows):
-    head = ("| Example | Library | Total s | Warm fit s | Final loss | Held-out relative L2 | Qualified |\n"
-            "|---|---|---:|---:|---:|---:|---:|")
+    head = ("| Example | Library | Total s | Warm fit s | Paired total / warm ratio | Final loss | "
+            "Held-out relative L2 | Qualified |\n|---|---|---:|---:|---:|---:|---:|---:|")
     labels = {"poisson2d": "2D Poisson (1,024)", "heat1d-large": "1D heat (4,096)"}
     lines = [head]
     for row in rows:
@@ -154,11 +165,14 @@ def markdown(rows):
         label = labels.get(row["case"], row["case"])
         score = f'{row["qualified"]}/{row["planned"]}'
         if not row["runs"]:
-            lines.append(f"| {label} | {library} | — | — | — | — | {score} |")
+            lines.append(f"| {label} | {library} | — | — | — | — | — | {score} |")
             continue
         a, b = row["candidate"], row["comparator"]
+        ratios = " / ".join(f"{r:.3f}" if r is not None else "—"
+                            for r in (row["total_ratio"], row["warm_ratio"]))
         lines.append(f"| {label} | {library} | {a['total_s']:.3f} / {b['total_s']:.3f} | "
-                     f"{a['warm_s']:.3f} / {b['warm_s']:.3f} | {a['final_loss']:.3g} / {b['final_loss']:.3g} | "
+                     f"{a['warm_s']:.3f} / {b['warm_s']:.3f} | {ratios} | "
+                     f"{a['final_loss']:.6g} / {b['final_loss']:.6g} | "
                      f"{a['field_relative_l2']:.3%} / {b['field_relative_l2']:.3%} | {score} |")
     return "\n".join(lines)
 
