@@ -111,7 +111,7 @@ A matched DeepXDE ablation replaced its derivative interface with direct PyTorch
 
 ## Compare libraries
 
-The primary speed comparison holds the seed, starting weights, data, precision, and optimizer updates fixed. Fresh scores require an update count from both solvers and independent held-out accuracy checks. NeXDE's final common objective may exceed the comparison loss by up to 5%, with a numerical floor for very small losses. Fresh time includes startup, setup, compilation, fitting, and validation. Warm fit time and time to the independent error target have separate clocks. The tables retain slower runs and missed gates. [Benchmark index](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/README.md) · [Equal-update scoring](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/equal-updates.md)
+The primary comparison runs every solver to the same optimizer budget with the same seed, starting weights, data, and precision. On the full-batch Adam suite, each update is one epoch, and both solvers must report all 1,500 updates even if they reach the held-out target sooner. The loss comparison evaluates the same weighted objective at each solver's final parameters. NeXDE qualifies with a lower loss or one within 5% of the comparator, with a numerical floor for very small losses. Both solvers must also pass independent held-out accuracy checks. Fresh time includes startup, setup, compilation, fitting, and validation. Warm fit time and time to the independent error target have separate clocks. The tables retain slower runs and missed gates. [Benchmark index](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/README.md) · [Equal-update scoring](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/equal-updates.md)
 
 ### Published-library benchmarks
 
@@ -159,7 +159,7 @@ The dev17 CUDA follow-up tested both MLX launch policies and staged readout on t
 
 An experimental CUDA XLA loop used 13.3% less total time and 9.2% less warm fit time than the fastest of two compiled JAX configurations across 39 qualified pairs at 1,500 counted updates. Both suite scores fell short of the 15% gate. Beam, Caputo, and the condition bundle were slower in warm fitting. [156-run confirmation with per-case losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-state/confirmation.md)
 
-The CUDA compiler study measures fresh and warm time at exactly 1,500 updates, with matched seeds, final objective, and held-out accuracy. It reports compiler settings and the effect of sharing one compiled optimizer executable with loss inspection. [Per-case CUDA compiler comparisons](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-effort/README.md)
+The CUDA compiler study measures fresh and warm time at exactly 1,500 updates, with matched seeds, final objective, and held-out accuracy. The loop follow-up and differential-operator study retain the per-seed losses and show where faster Poisson fitting coincided with slower heat fits. [CUDA compiler comparisons](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-effort/README.md) · [CUDA loop scheduling](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-loop-schedule/README.md) · [Differential operator measurements](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-contracted-operator/README.md)
 
 A follow-up on the installed dev45 CUDA wheel found that vendor GEMM cut fresh time on four inverse and coupled fits. The current default kept the faster warm fit. All same-seed final-loss and accuracy checks passed. [Both clocks, controls, and final losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-autotuning/README.md)
 
@@ -262,7 +262,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 ## What's next
 
 - Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
-- Improve fractional and small-system time to target on GPU. Close the CUDA warm-fit gap against PINNx.
+- Improve fractional and small-system time to target on GPU. Close the representative CUDA warm-fit gap against compiled JAX.
 - Extend mesh operators to multiscale and rotation-equivariant models, bring trainable activation scales to operator networks, and investigate distributed fitting of a single field.
 
 ## License and artwork

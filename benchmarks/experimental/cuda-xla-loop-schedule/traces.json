@@ -1,0 +1,78 @@
+{
+  "dtype": "float32",
+  "seed": 74231,
+  "updates_profiled": 50,
+  "preceding_updates": 150,
+  "wheel": "nexde-0.9.4.dev46-cp312-cp312-linux_x86_64.whl",
+  "wheel_sha256": "3276f98f8b5e12a460d4ee164dfde9036ff6a35280aa342f29ecce12c0459ab3",
+  "gpu": "NVIDIA RTX PRO 5000 Blackwell",
+  "nsys": "2025.3.2.474",
+  "traces": [
+    {
+      "trace": "clamped-beam-jax-fused-default",
+      "raw_sqlite_sha256": "fbbfeddb05e3617df4199e0f96a4278172c331c1cfbd83c26de1226e5d4008e1",
+      "kernels": 1050,
+      "streams": 1,
+      "kernel_ns": 2249679,
+      "span_ns": 2601381,
+      "cuda_graph_launches": 51,
+      "while_gaps": 0,
+      "median_while_gap_ns": null
+    },
+    {
+      "trace": "clamped-beam-xla-default",
+      "raw_sqlite_sha256": "f702d76978a3c3606029483713100b2d3de44479a81fc94acc7838f5a6511306",
+      "kernels": 1102,
+      "streams": 2,
+      "kernel_ns": 2269319,
+      "span_ns": 3853657,
+      "cuda_graph_launches": 1,
+      "while_gaps": 50,
+      "median_while_gap_ns": 31712.0
+    },
+    {
+      "trace": "condition-bundle-jax-fused-default",
+      "raw_sqlite_sha256": "202bd4e23a9c26259e8a148d2ba18ec244ce59adaff1ccfcc9159e138c165fe8",
+      "kernels": 1200,
+      "streams": 1,
+      "kernel_ns": 2518467,
+      "span_ns": 2821921,
+      "cuda_graph_launches": 51,
+      "while_gaps": 0,
+      "median_while_gap_ns": null
+    },
+    {
+      "trace": "condition-bundle-xla-default",
+      "raw_sqlite_sha256": "9ccf17f9d6264363b4357fde3ffff429855ffacfc33a82af92196d5f3e76e611",
+      "kernels": 1302,
+      "streams": 2,
+      "kernel_ns": 2186438,
+      "span_ns": 4189587,
+      "cuda_graph_launches": 1,
+      "while_gaps": 50,
+      "median_while_gap_ns": 36767.5
+    },
+    {
+      "trace": "heat1d-4096-jax-fused-default",
+      "raw_sqlite_sha256": "325dcd750c91c7c57b1487f70621fadb86ddddbb211415dece7c9d3957e15f47",
+      "kernels": 1850,
+      "streams": 1,
+      "kernel_ns": 5079860,
+      "span_ns": 5067242,
+      "cuda_graph_launches": 51,
+      "while_gaps": 0,
+      "median_while_gap_ns": null
+    },
+    {
+      "trace": "heat1d-4096-xla-default",
+      "raw_sqlite_sha256": "940fe30aefa8416dad7035568277a8c12cb3a49204f6dacdd382418f3989fccc",
+      "kernels": 1552,
+      "streams": 2,
+      "kernel_ns": 4342828,
+      "span_ns": 6699410,
+      "cuda_graph_launches": 1,
+      "while_gaps": 50,
+      "median_while_gap_ns": 48527.5
+    }
+  ]
+}

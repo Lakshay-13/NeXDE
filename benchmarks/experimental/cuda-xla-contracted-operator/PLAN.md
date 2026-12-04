@@ -1,0 +1,9 @@
+# Contract a linear differential operator through hidden layers
+
+A fixed affine scalar residual may only need a combination of the network's coordinate derivatives. For one second-order operator, propagate that combination and the first derivatives needed by its quadratic chain rule. For example, evaluate the Laplacian from two first partials and one contracted second-order value. The heat operator can replace separate time and spatial second derivatives with one operator value. Keep boundary values on their original points and reuse the installed grouped affine products and Adam trainer.
+
+Test constant derivative coefficients, pointwise MSE, float32 dense scalar tanh networks, and a single derivative group with a smaller contracted plan. Leave inverse coefficients, nonlinear residuals, hard transforms, nonlocal operators, multiple derivative objectives, and nonprofitable plans on the original route. Verify the closed-form chain rule and its transpose with mixed derivatives, nonzero drift and a value term against the existing jet solver and JAX autodiff in float32 and float64.
+
+The NVIDIA development screen uses seeds 154019 and 154027 for 4,096- and 8,192-point Poisson and heat, and guards on 1D Poisson, inverse diffusion and the condition bundle. Freeze the input data, widths, initialization and the 1,500 full-batch float32 Adam updates. Compare the installed route and the contracted route against the three compiled JAX arms from the previous CUDA study. Record common final loss, independent target checks, fresh time, warm time and time to target.
+
+Advance the contraction only if all active pairs qualify in the same-seed checks, the active median uses at least 8% less warm time than the installed route, and its fresh median costs at most 3% more. Any full-suite claim requires a separate installed-wheel representative run. [Equal-update rules](../../equal-updates.md)

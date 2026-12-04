@@ -1,0 +1,6 @@
+poisson2d-4096 float32 {"accepted_updates": 57, "common_loss_delta": 0.0, "planes": [5, 4], "relative_gradient_errors": [1.0109936383627344e-07, 1.705917596855066e-07, 9.313464596530812e-07]}
+poisson2d-4096 float64 {"accepted_updates": 57, "common_loss_delta": 2.220446049250313e-16, "planes": [5, 4], "relative_gradient_errors": [2.5940615387138214e-16, 4.493702861412583e-16, 1.6813785281987994e-15]}
+heat1d-4096 float32 {"accepted_updates": 57, "common_loss_delta": 9.613625517879143e-08, "planes": [4, 3], "relative_gradient_errors": [8.601991521019311e-08, 1.726498041022334e-07, 1.2853954702140834e-06]}
+heat1d-4096 float64 {"accepted_updates": 57, "common_loss_delta": 0.0, "planes": [4, 3], "relative_gradient_errors": [2.0990692786385796e-16, 3.3625427172591196e-16, 2.0218092483021593e-15]}
+mixed-with-drift float32 {"accepted_updates": 57, "common_loss_delta": 0.0, "planes": [6, 4], "relative_gradient_errors": [8.512301886530947e-08, 2.104160226251667e-07, 7.639997632147275e-07]}
+mixed-with-drift float64 {"accepted_updates": 57, "common_loss_delta": 0.0, "planes": [6, 4], "relative_gradient_errors": [1.6122648347146998e-16, 5.972640929967181e-16, 1.4572795302667488e-15]}
