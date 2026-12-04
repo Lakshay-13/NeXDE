@@ -115,33 +115,33 @@ The primary comparison runs every solver to the same optimizer budget with the s
 
 ### Published-library benchmarks
 
-The installed NeXDE 0.9.4.dev44 preview ran the same two problems as seven released libraries on Apple M3 Max CPU at three matched seeds. Both arms completed 1,500 observed full-batch Adam updates with the same float64 model, starting weights, and points in each qualified pair. Each time, loss, and error cell shows the median for NeXDE followed by its comparator. Time changes are medians of the paired changes. [Exact timings and final losses for every seed](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev44-three-seed.md)
+The installed NeXDE 0.9.4.dev47 preview ran the same two problems as seven released libraries on Apple M3 Max CPU at three matched seeds. Both arms completed 1,500 observed full-batch Adam updates with the same float64 model, starting weights, and points in each pair. Each time, loss, and error cell shows the median for NeXDE followed by its comparator. Time changes are medians of the paired changes. [Exact timings and final losses for every seed](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev47-three-seed.md)
 
 #### 2D Poisson with 1,024 interior points
 
 | Library | Qualified pairs | Fresh s | Warm s | Fresh / warm time change | Final common loss | Held-out L2 |
 |---|---:|---:|---:|---:|---:|---:|
-| PINA 0.3.2.post2611 | 3/3 | 1.348 / 5.531 | 1.169 / 3.804 | −75.7% / −69.3% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
-| DeepXDE 1.15.1 | 3/3 | 1.352 / 7.452 | 1.197 / 3.406 | −81.8% / −64.9% | 0.0217545941 / 0.0217604933 | 1.540% / 1.541% |
-| NeuroDiffEq 0.7.0 | 3/3 | 1.346 / 7.217 | 1.193 / 3.568 | −81.3% / −66.6% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
-| TorchPhysics 1.1.2 | 3/3 | 1.455 / 8.673 | 1.272 / 3.309 | −83.3% / −61.6% | 0.0217538204 / 0.0217478199 | 1.540% / 1.540% |
-| PhysicsNeMo 2.3.0 | 3/3 | 1.345 / 4.876 | 1.172 / 3.220 | −72.4% / −63.6% | 0.0217545941 / 0.0217536494 | 1.540% / 1.540% |
-| PINNx 0.0.4 | 3/3 | 1.321 / 6.030 | 1.168 / 2.054 | −78.1% / −43.1% | 0.0217545941 / 0.0217546611 | 1.540% / 1.540% |
-| NeuralPDE.jl 7.5.0 | 3/3 | 1.328 / 111.592 | 1.170 / 13.276 | −98.8% / −91.2% | 0.0217545941 / 0.0217578913 | 1.540% / 1.541% |
+| PINA 0.3.2.post2611 | 3/3 | 1.292 / 5.236 | 1.089 / 3.625 | −75.1% / −70.0% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
+| DeepXDE 1.15.1 | 3/3 | 1.299 / 6.921 | 1.146 / 3.140 | −81.7% / −64.3% | 0.0217545941 / 0.0217604933 | 1.540% / 1.541% |
+| NeuroDiffEq 0.7.0 | 3/3 | 1.247 / 6.529 | 1.099 / 3.255 | −81.2% / −66.5% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
+| TorchPhysics 1.1.2 | 3/3 | 1.362 / 8.208 | 1.193 / 3.148 | −83.4% / −63.1% | 0.0217538204 / 0.0217478199 | 1.540% / 1.540% |
+| PhysicsNeMo 2.3.0 | 3/3 | 1.298 / 4.592 | 1.126 / 3.068 | −73.0% / −63.6% | 0.0217545941 / 0.0217536494 | 1.540% / 1.540% |
+| PINNx 0.0.4 | 3/3 | 1.289 / 6.010 | 1.138 / 2.036 | −78.5% / −43.8% | 0.0217545941 / 0.0217546611 | 1.540% / 1.540% |
+| NeuralPDE.jl 7.5.0 | 3/3 | 1.274 / 99.068 | 1.102 / 11.552 | −98.8% / −90.5% | 0.0217545941 / 0.0217578913 | 1.540% / 1.541% |
 
 #### 1D transient heat with 4,096 interior points
 
 | Library | Qualified pairs | Fresh s | Warm s | Fresh / warm time change | Final common loss | Held-out L2 |
 |---|---:|---:|---:|---:|---:|---:|
-| PINA 0.3.2.post2611 | 3/3 | 3.627 / 10.761 | 3.372 / 8.819 | −66.3% / −61.8% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
-| DeepXDE 1.15.1 | 3/3 | 3.724 / 12.352 | 3.486 / 8.138 | −69.9% / −57.4% | 0.00423311619 / 0.00423311973 | 1.011% / 1.011% |
-| NeuroDiffEq 0.7.0 | 3/3 | 3.590 / 12.819 | 3.358 / 8.975 | −71.3% / −60.9% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
-| TorchPhysics 1.1.2 | 3/3 | 3.773 / 13.477 | 3.510 / 7.906 | −71.9% / −55.6% | 0.00423311834 / 0.00423311837 | 1.011% / 1.011% |
-| PhysicsNeMo 2.3.0 | 3/3 | 3.639 / 11.223 | 3.382 / 9.340 | −67.6% / −63.8% | 0.00423311619 / 0.00423311617 | 1.011% / 1.011% |
-| PINNx 0.0.4 | 3/3 | 3.589 / 7.785 | 3.356 / 3.861 | −53.9% / −13.1% | 0.00423311619 / 0.00423311513 | 1.011% / 1.011% |
-| NeuralPDE.jl 7.5.0 | 3/3 | 3.202 / 113.325 | 3.000 / 35.287 | −97.0% / −90.7% | 0.00423311619 / 0.00423311916 | 1.011% / 1.011% |
+| PINA 0.3.2.post2611 | 3/3 | 3.295 / 9.632 | 3.072 / 7.950 | −66.1% / −61.7% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
+| DeepXDE 1.15.1 | 3/3 | 3.309 / 11.228 | 3.104 / 7.236 | −69.8% / −56.9% | 0.00423311619 / 0.00423311973 | 1.011% / 1.011% |
+| NeuroDiffEq 0.7.0 | 3/3 | 3.419 / 11.715 | 3.169 / 7.994 | −70.8% / −60.3% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
+| TorchPhysics 1.1.2 | 3/3 | 3.482 / 12.504 | 3.229 / 7.429 | −72.0% / −56.7% | 0.00423311834 / 0.00423311837 | 1.011% / 1.011% |
+| PhysicsNeMo 2.3.0 | 3/3 | 3.374 / 10.477 | 3.126 / 8.760 | −67.6% / −63.9% | 0.00423311619 / 0.00423311617 | 1.011% / 1.011% |
+| PINNx 0.0.4 | 3/3 | 3.566 / 7.794 | 3.340 / 3.879 | −52.9% / −10.7% | 0.00423311619 / 0.00423311513 | 1.011% / 1.011% |
+| NeuralPDE.jl 7.5.0 | 3/3 | 3.361 / 110.418 | 3.128 / 32.525 | −96.9% / −90.5% | 0.00423311619 / 0.00423311916 | 1.011% / 1.011% |
 
-42 of 42 pairs qualified. NeXDE used less fresh time in 42 pairs and less warm time in 42. The largest absolute same-seed final-loss difference was 0.198%. Median warm-time reductions across the library and equation combinations ranged from 13.1% to 91.2%. The NeuralPDE.jl fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen comparison rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison) · [Earlier single-seed replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev44-counted.md)
+42 of 42 pairs qualified. NeXDE used less fresh time and less warm time in all 42. The largest absolute same-seed final-loss difference was 0.198%. Median warm-time reductions across the library and equation combinations ranged from 10.7% to 90.5%. NeuralPDE.jl's fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen comparison rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison) · [Earlier three-seed replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev44-three-seed.md)
 
 ### Representative equal-update benchmarks
 
