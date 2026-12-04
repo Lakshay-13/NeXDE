@@ -51,6 +51,8 @@ The raw records retain every run, pair, and miss. [Apple CPU](apple-cpu-mesh-sha
 - Apple CPU installed calls passed the 2D Python and moving 3D CLI cases with two logical devices. The largest per-field errors were 2.930% and 2.007%.
 - Linux CPU installed calls passed the 2D Python and moving 3D CLI cases with two logical devices. The largest per-field errors were 2.952% and 1.983%.
 
+The full installed test suites passed 654 tests on macOS and 693 on Linux.
+
 Single-device Metal and CUDA smoke tests passed. The assigned NVIDIA host exposed one authorized GPU. Physical two-GPU accuracy and scaling remain unverified. [Installed checks](device-sharing-installed.json)
 
 ## Reproduce

@@ -116,7 +116,10 @@
       "assigned_nvidia": "NVIDIA RTX PRO 5000 Blackwell, 580.95.05, 48935 MiB"
     }
   },
-  "minimum_jax_0.4.38": "7 passed in 63.33s (0:01:03)",
+  "minimum_jax_0.4.38": {
+    "source": "7 passed in 63.33s (0:01:03)",
+    "installed_source_distribution": "7 passed in 56.82s"
+  },
   "serial_and_two_process_fit": {
     "Apple Metal": {
       "status": "passed",
@@ -320,5 +323,9 @@
         "target": 0.1
       }
     }
+  },
+  "full_installed_tests": {
+    "Apple": "654 passed, 137 skipped in 276.93s (0:04:36)",
+    "Linux": "693 passed, 98 skipped, 14 warnings in 1160.86s (0:19:20)"
   }
 }
