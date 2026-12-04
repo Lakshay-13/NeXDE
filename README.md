@@ -145,15 +145,15 @@ The installed NeXDE 0.9.4.dev47 preview ran the same two problems as seven relea
 
 ### Representative equal-update benchmarks
 
-Each panel uses the same 13 ODE, PDE and DAE workloads, three seeds and 1,500 observed Adam updates. The Apple panels use dev47. The CUDA XLA panel uses dev43. Bold values cleared the 15% confidence gate against the fastest eligible independent control for each clock.
+All three dev47 panels use the same 13 ODE, PDE and DAE workloads, three seeds and 1,500 observed Adam updates. Bold values cleared the 15% confidence gate against the fastest eligible independent control for each clock.
 
 | Device and preview | Fresh pairs qualified | Fresh time change | Warm fit change | Time to common target change |
 |---|---:|---:|---:|---:|
 | Apple CPU dev47 | 39/39 | **−39.9%** | **−17.4%** | **−70.1%** |
 | Apple Metal dev47 | 39/39 | **−33.8%** | **−42.1%** | **−25.8%** |
-| NVIDIA CUDA XLA dev43 | 39/39 | **−17.6%** | −12.5% | **−16.8%** |
+| NVIDIA CUDA XLA dev47 | 39/39 | **−18.7%** | **−17.8%** | **−17.7%** |
 
-The largest absolute final loss difference against the selected controls was 0.31% on Apple CPU, 3.16% on Metal, and 2.13% on CUDA XLA. The Apple CPU-XLA route used 19.3–26.0% less warm time than compiled JAX across four large PDEs. Some native CPU warm fits still take longer. The dev43 CUDA warm-fit result fell short of the suite gate after the supplemental replay recovered the compiled MLX beam controls. [Dev47 CPU and Metal results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev47-apple.md) · [Complete dev43 CUDA results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-beam-control/README.md) · [Original CUDA XLA results and timeouts](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev43-cuda-xla.md)
+The largest absolute final loss difference against the selected controls was 0.31% on Apple CPU, 3.16% on Metal, and 2.73% on CUDA XLA. Across four large PDEs, warm time was 19.3–26.0% lower on Apple CPU-XLA and 23.2–33.6% lower on CUDA XLA against compiled JAX. Compiled JAX still leads warm fitting on some native CPU workloads and on the CUDA beam and condition bundle. [Apple CPU and Metal results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev47-apple.md) · [CUDA results and slower cases](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev47-cuda-xla.md) · [Earlier CUDA timeouts and recovery](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-beam-control/README.md)
 
 The dev17 CUDA follow-up tested both MLX launch policies and staged readout on the two inverse problems. It reached common held-out targets 11.3% sooner with direct launches, below the 15% target-time gate. PINNx led each warm comparison. [318-run CUDA replay with losses and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev17-cuda.md)
 
@@ -263,7 +263,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 ## What's next
 
 - Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
-- Improve fractional and small-system time to target on GPU. Close the representative CUDA warm-fit gap against compiled JAX.
+- Shorten warm CUDA fits on the beam and condition bundle, and reduce fresh setup time on inverse and coupled systems.
 - Extend mesh operators to multiscale and rotation-equivariant models, bring trainable activation scales to operator networks, and investigate distributed fitting of a single field.
 
 ## License and artwork
