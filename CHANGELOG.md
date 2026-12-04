@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev52
+
+- Retain the established reduction order below 1,024 rows in float32 multi-branch DeepONet fits.
+
 ## 0.9.4.dev51
 
 - Share coordinate and sensor derivatives on complete Cartesian collocation products with multiple DeepONet branches. Reduce parameter adjoints over reused branch inputs, including repeated sensor values.

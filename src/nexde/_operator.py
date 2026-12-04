@@ -9,6 +9,9 @@ from ._gpu_jets import gpu_activation
 from .jets import JetPlan, forward, pullback
 
 
+_MULTI_BRANCH_FP32_GRID_MIN_ROWS = 1024
+
+
 def _columns(array, axes, xp):
     first = axes[0]
     if axes == tuple(range(first, first + len(axes))):
@@ -146,7 +149,10 @@ class OperatorJets:
         self._cartesian_keys = ()
         self._cartesian_groups = ()
         indices = ()
-        if all(inverse is not None for inverse in inverses):
+        # Keep the established reduction order for small float32 multi-branch fits.
+        use_cartesian = (len(self.factors) == 2 or backend.dtype_name != "float32"
+                         or points.shape[0] >= _MULTI_BRANCH_FP32_GRID_MIN_ROWS)
+        if use_cartesian and all(inverse is not None for inverse in inverses):
             self.cartesian = _Cartesian.from_factors(inverses, self.factors, backend,
                                                      host_points[:, model.coordinates:])
         if self.cartesian is not None:

@@ -171,6 +171,20 @@ def test_cartesian_contraction_matches_unfactored_mixed_loss_and_gradient(monkey
         np.testing.assert_allclose(actual, reference, atol=5e-14, rtol=1e-13)
 
 
+@pytest.mark.parametrize(("count", "branches", "dtype", "cartesian"), [
+    (32, ((0,), (1,)), "float32", False),
+    (128, ((0,), (1,)), "float32", True),
+    (32, None, "float32", True),
+    (32, ((0,), (1,)), "float64", True),
+])
+def test_cartesian_route_for_grid_size_and_precision(count, branches, dtype, cartesian):
+    x = np.linspace(.015, .985, count)[:, None]
+    sensors = np.random.default_rng(241).uniform(-1., 1., size=(8, 2))
+    model = DeepONet(1, 2, rank=4, trunk_hidden=(5,), branch_hidden=(6,), branches=branches, dtype=dtype)
+    operator = Trainer(model, [Term(_grid(x, sensors), field().d(0, 0))]).groups[0].operator
+    assert (operator.cartesian is not None) == cartesian
+
+
 @pytest.mark.parametrize("device", ["cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx", "cuda-xla"])
 def test_operator_public_example_checks_unseen_forcing_on_available_device(device):
     info = device_info(device)
