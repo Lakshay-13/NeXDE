@@ -8,11 +8,43 @@ The released DeepXDE arm uses `MIONetCartesianProd` and PyTorch JVP. The compile
 
 ## Measured results
 
-At 6,144 rows on Apple CPU, dev52's native route used 38.7% less total time than compiled JAX. NeXDE XLA cut warm fit time by 62.6% compared with dev50 and used 7.9% more warm time than compiled JAX. The largest same-seed loss change between dev50 and dev52 on CPU-XLA was 0.015%. On Apple Metal, dev52 used 86.5% less total time than DeepXDE. Compiled MLX used less time on both clocks. Every large Apple case passed the three-seed loss and held-out accuracy checks. [All timings and losses](RESULTS.md)
+At 6,144 rows, all dev52 comparisons passed the three-seed loss and held-out checks. The best NeXDE route can differ between a fresh fit and a warm fit. The table uses paired changes against the fastest eligible independent control for each clock. Negative values indicate less time for NeXDE. [All timings and losses](RESULTS.md)
+
+| Device | Fastest control | NeXDE fresh change | NeXDE warm change |
+|---|---|---:|---:|
+| Apple CPU | Compiled JAX | −38.7% native | +7.9% XLA |
+| Linux CPU | Compiled JAX | −44.6% native | +9.0% XLA |
+| Apple Metal | Compiled MLX | +11.1% | +5.8% |
+| NVIDIA CUDA | Compiled JAX | +3.9% XLA | +18.0% XLA |
+
+Against dev50, the new contraction cut warm CPU-XLA fit time by 62.6% on Apple and 66.2% on Linux. Warm CUDA-XLA time rose by 11.3%. Against DeepXDE on the large case, dev52 CUDA XLA used 72.2% less fresh time and 99.2% less warm time. The largest same-seed CUDA XLA loss difference against DeepXDE was 0.056%. [Per-solver losses and timing](RESULTS.md)
+
+### Thin CUDA-XLA contraction screen
+
+All 15 fresh processes completed 1,500 updates, and all 21 pairs passed the loss and field gates. At 6,144 rows, the rowwise arm used 15.5% less warm time and 8.6% less fresh time than the Cartesian arm. Against compiled JAX, its paired time was 4.2% lower fresh and 0.8% lower warm. The largest final-loss difference against JAX was 0.077%. The rowwise arm also used 32 MiB less median device memory than the Cartesian arm. [Frozen screen](CUDA_CONTRACTION_PLAN.md) · [Per-seed evidence](cuda-contraction.jsonl)
+
+| CUDA-XLA arm | Fresh change vs Cartesian | Warm change vs Cartesian | Warm change vs JAX | Median final loss | Device MiB |
+|---|---:|---:|---:|---:|---:|
+| Cartesian | 0.0% | 0.0% | +17.6% | 0.000209577 | 160.5 |
+| Rowwise | −8.6% | −15.5% | −0.8% | 0.000209577 | 128.6 |
+| Forward reduction | −0.3% | −2.3% | +14.9% | 0.000209574 | 160.5 |
+| Forward and transpose reduction | −5.3% | −13.0% | +2.4% | 0.000209574 | 160.5 |
+
+### Installed dev53 confirmation
+
+The dev53 wheel selects the rowwise contraction for float32 scalar multi-branch networks of rank four or below on CUDA XLA. At 6,144 rows it used 8.5% less fresh time and 12.8% less warm time than dev52, with a largest same-seed loss difference of 0.327%. Against compiled JAX it used 3.6% less fresh time and 2.1% more warm time. All six pairs passed the frozen loss and accuracy checks at 1,500 observed updates. [Confirmation plan](CUDA_CONFIRMATION_PLAN.md) · [Per-seed times and loss](cuda-confirmation.jsonl)
+
+| CUDA-XLA solver | Fresh s | Warm s | Final loss | Held-out relative L2 | Device MiB |
+|---|---:|---:|---:|---:|---:|
+| NeXDE dev52 | 5.201 | 0.128 | 0.000209577 | 0.177% | 160.5 |
+| NeXDE dev53 | 4.757 | 0.113 | 0.000209577 | 0.177% | 128.6 |
+| Compiled JAX | 4.934 | 0.111 | 0.000209583 | 0.177% | 160.1 |
 
 The 384-row problem missed the 2.5% independent target at seed 197. On Metal, the unguarded dev51 fit at seed 191 had a lower loss and increased the worst held-out profile error from 1.94% to 2.24%. That exceeded the paired error allowance. Dev52 uses the established float32 calculation below 1,024 rows and reproduced dev50's final loss and profile error at this seed. [Recovery criteria](PRECISION_PLAN.md) · [Dev51 Metal](dev51-apple-metal.jsonl) · [Dev52 Metal](dev52-apple-metal.jsonl)
 
-The dev52 wheel passed 595 tests on Apple and 83 focused tests on Linux. The package loaded the old `pinnrun` weights and resumed `pinnfit` and unscaled dev49 DeepONet checkpoints with identical predictions. The documented Cartesian solver example also ran after installing the source distribution. [Installed verification, package hashes, and route precision](installed.json)
+The dev52 wheel passed 595 tests on Apple and 83 focused tests on Linux. The analytic example passed on all nine default device paths, with a worst held-out relative L2 below 0.447%. The NVIDIA PyTorch and XLA paths also passed in float64. Serial and two-worker runs matched predictions and losses on CPU, Apple Metal, CUDA MLX, and CUDA XLA. The package loaded the old `pinnrun` weights and resumed `pinnfit` and unscaled dev49 DeepONet checkpoints with identical predictions. The documented Cartesian solver example also ran after installing the source distribution. [Installed verification, package hashes, and route precision](installed.json)
+
+The dev53 wheel passed the same nine-route analytic check. Its two-worker check had identical losses and a maximum prediction difference of `1.49e-8` on CUDA XLA. The other checked worker routes reproduced the serial predictions exactly. The installed `nexde-mcp` command served the shared fit schema and ran the packaged adaptive-operator example. [Dev53 wheel and source installation records](installed.json)
 
 ## Reproduce
 
@@ -27,3 +59,11 @@ python "$bench/verify_routes.py" --routes cpu cpu-xla --repeat-routes cpu
 ```
 
 Use `--device metal` on Apple silicon or `--device cuda` on Linux with NVIDIA. The installed functional check accepts the Python device routes individually, including `metal`, `mps`, `cuda`, `cuda-mlx`, and `cuda-xla`. It fits the published Poisson example and checks seeded process-worker predictions and final losses against a serial fit.
+
+With the recorded dev52 wheel installed, run `python "$bench/screen_cuda.py" --wheel "$DEV52_WHEEL"` for the contraction screen. Run the confirmation from the dev53 environment with the two recorded wheels.
+
+```sh
+python "$bench/confirm_cuda.py" --wheel "$DEV53_WHEEL" \
+    --previous-python "$DEV52_PYTHON" --previous-wheel "$DEV52_WHEEL"
+(cd "$bench" && shasum -a 256 -c SHA256SUMS)
+```

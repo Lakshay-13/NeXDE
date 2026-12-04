@@ -1,0 +1,3 @@
+# Direct CPU comparison with the dev52 wheel
+
+Replay the frozen dev47 comparison with the installed dev52 wheel. Use the same 2D Poisson and 1D transient heat cases, seeds 80311, 80317 and 80329, float64 precision, starting weights and collocation arrays. Require 1,500 observed Adam updates in both arms, the existing common training-loss comparison and independent held-out accuracy gates. Preserve the pinned versions of all seven released controls and the original fresh, warm, and target clocks. Run the libraries sequentially on the same Apple CPU. Retain each library's raw rows and the actual runtime and wheel hashes. [Prior frozen replay](../published-dev47-three-seed/PLAN.md) · [Scoring protocol](../../nexde-protocol.md#frozen-direct-comparison)

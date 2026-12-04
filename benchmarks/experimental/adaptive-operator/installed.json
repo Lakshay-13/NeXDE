@@ -26,7 +26,18 @@
       "distributions_sha256": {
         "nexde-0.9.4.dev52-cp312-cp312-linux_x86_64.whl": "444905f964c7030870f6f29aaae6597dfc928d360d47d4336d245d4cd5800e52",
         "nexde-0.9.4.dev52-cp313-cp313-macosx_11_0_arm64.whl": "4ca437dccdde25608c75dca7b0a40a503669d520f83c5d41f96323485dfee65d",
-        "nexde-0.9.4.dev52.tar.gz": "0155f3f38038b251035613e33982ffbcf3590c7d4944a3d135dee82746594083"
+        "nexde-0.9.4.dev52.tar.gz": "0155f3f38038b251035613e33982ffbcf3590c7d4944a3d135dee82746594083",
+        "nexde-0.9.4.dev52-cp311-cp311-macosx_26_0_arm64.whl": "da565692398b634093658d59a3e2b806e6e5631db7ddfbabf8204706907190b1"
+      }
+    },
+    "0.9.4.dev53": {
+      "commit": "ebd5ee670514b288caedae129efd1ba9c29ea911",
+      "git_tree": "cc598374b6cb0a5bbab3da17d6c0781a0d95ae45",
+      "source_archive_sha256": "3a98b26e5a8df97efd48433efb70e9ba69f274029082c2acc36843672cfd3a43",
+      "distributions_sha256": {
+        "nexde-0.9.4.dev53-cp312-cp312-linux_x86_64.whl": "0c5220e509501119918b386c57096293ae50f5b4e6b625e625fd821c342caa0b",
+        "nexde-0.9.4.dev53-cp313-cp313-macosx_11_0_arm64.whl": "2692d55c331258004394a9646310c38ed90535b9ef9054d334cf31634ab96325",
+        "nexde-0.9.4.dev53.tar.gz": "5a100e58cca1c6f75bea42db6fef316f9d03f2e2277057c0de22323372ee086b"
       }
     }
   },
@@ -210,7 +221,243 @@
       "worst_heldout_l2": 0.005667960589457215,
       "training_loss": 6.971654607422526e-05
     },
-    "twine_strict": "passed"
+    "twine_strict": "passed",
+    "linux_routes": {
+      "package": "0.9.4.dev52",
+      "routes": [
+        {
+          "device": "cpu",
+          "dtype": "float64",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.0024485277272899442,
+            0.004462503764292688,
+            0.00014498206458973372,
+            0.001883898507253222
+          ],
+          "final_training_loss": 0.00022385552661696107,
+          "activation_scales": {
+            "trunk": [
+              1.1348745450628694,
+              1.1242898024038401
+            ],
+            "branches": [
+              [
+                1.0517660027274573
+              ],
+              [
+                1.044264348888566
+              ]
+            ]
+          }
+        },
+        {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.0024485277272897456,
+            0.0044625037642928205,
+            0.00014498206458975392,
+            0.0018838985072532238
+          ],
+          "final_training_loss": 0.0002238555266169625,
+          "activation_scales": {
+            "trunk": [
+              1.1348745450628677,
+              1.1242898024038395
+            ],
+            "branches": [
+              [
+                1.0517660027274576
+              ],
+              [
+                1.044264348888567
+              ]
+            ]
+          }
+        },
+        {
+          "device": "cuda",
+          "dtype": "float32",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.0024483224112567285,
+            0.004462450050219938,
+            0.0001449683273450404,
+            0.0018837897157507823
+          ],
+          "final_training_loss": 0.00022385541524272412,
+          "activation_scales": {
+            "trunk": [
+              1.134878158569336,
+              1.124298095703125
+            ],
+            "branches": [
+              [
+                1.0517592430114746
+              ],
+              [
+                1.044260025024414
+              ]
+            ]
+          }
+        },
+        {
+          "device": "cuda-mlx",
+          "dtype": "float32",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.002448156697608878,
+            0.004462466997134857,
+            0.0001449939413324236,
+            0.0018836476851212458
+          ],
+          "final_training_loss": 0.00022385758347809315,
+          "activation_scales": {
+            "trunk": [
+              1.1348780393600464,
+              1.1242977380752563
+            ],
+            "branches": [
+              [
+                1.0517607927322388
+              ],
+              [
+                1.0442591905593872
+              ]
+            ]
+          }
+        },
+        {
+          "device": "cuda-xla",
+          "dtype": "float32",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.002448278674386264,
+            0.004462449831865722,
+            0.00014499677851747414,
+            0.0018836977436569539
+          ],
+          "final_training_loss": 0.0002238536544609815,
+          "activation_scales": {
+            "trunk": [
+              1.134878396987915,
+              1.124298095703125
+            ],
+            "branches": [
+              [
+                1.0517609119415283
+              ],
+              [
+                1.0442585945129395
+              ]
+            ]
+          }
+        }
+      ],
+      "repeats": [
+        {
+          "device": "cpu",
+          "dtype": "float64",
+          "workers": 2,
+          "seeds": [
+            187,
+            197
+          ],
+          "updates": [
+            10,
+            10
+          ],
+          "prediction_max_abs_difference": 0.0,
+          "loss_max_abs_difference": 0.0
+        },
+        {
+          "device": "cuda-mlx",
+          "dtype": "float32",
+          "workers": 2,
+          "seeds": [
+            187,
+            197
+          ],
+          "updates": [
+            10,
+            10
+          ],
+          "prediction_max_abs_difference": 0.0,
+          "loss_max_abs_difference": 0.0
+        },
+        {
+          "device": "cuda-xla",
+          "dtype": "float32",
+          "workers": 2,
+          "seeds": [
+            187,
+            197
+          ],
+          "updates": [
+            10,
+            10
+          ],
+          "prediction_max_abs_difference": 0.0,
+          "loss_max_abs_difference": 0.0
+        }
+      ]
+    },
+    "additional_cuda_float64": [
+      {
+        "device": "cuda",
+        "dtype": "float64",
+        "iterations": 1500,
+        "heldout_relative_l2": [
+          0.002448527727289854,
+          0.004462503764292989,
+          0.00014498206458974736,
+          0.0018838985072535295
+        ],
+        "final_training_loss": 0.00022385552661696273,
+        "activation_scales": {
+          "trunk": [
+            1.1348745450628697,
+            1.1242898024038388
+          ],
+          "branches": [
+            [
+              1.0517660027274578
+            ],
+            [
+              1.0442643488885677
+            ]
+          ]
+        }
+      },
+      {
+        "device": "cuda-xla",
+        "dtype": "float64",
+        "iterations": 1500,
+        "heldout_relative_l2": [
+          0.0024485277272897617,
+          0.00446250376429327,
+          0.0001449820645897273,
+          0.0018838985072534814
+        ],
+        "final_training_loss": 0.00022385552661696124,
+        "activation_scales": {
+          "trunk": [
+            1.1348745450628683,
+            1.1242898024038401
+          ],
+          "branches": [
+            [
+              1.051766002727457
+            ],
+            [
+              1.0442643488885681
+            ]
+          ]
+        }
+      }
+    ]
   },
   "public_install": {
     "index": "https://pypi.org/simple",
@@ -218,5 +465,365 @@
     "version": "0.9.3",
     "device": "cpu",
     "poisson_update_count": 3
+  },
+  "dev53_installed": {
+    "apple_focused_tests": {
+      "passed": 64,
+      "skipped": 13
+    },
+    "linux_cuda_dispatch_tests": {
+      "passed": 4
+    },
+    "apple_routes": {
+      "package": "0.9.4.dev53",
+      "routes": [
+        {
+          "device": "cpu",
+          "dtype": "float64",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.002448527727290067,
+            0.00446250376429297,
+            0.0001449820645897105,
+            0.0018838985072533684
+          ],
+          "final_training_loss": 0.0002238555266169607,
+          "activation_scales": {
+            "trunk": [
+              1.1348745450628683,
+              1.1242898024038412
+            ],
+            "branches": [
+              [
+                1.0517660027274573
+              ],
+              [
+                1.0442643488885672
+              ]
+            ]
+          }
+        },
+        {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.002448527727289766,
+            0.0044625037642931084,
+            0.00014498206458972234,
+            0.0018838985072534315
+          ],
+          "final_training_loss": 0.00022385552661696178,
+          "activation_scales": {
+            "trunk": [
+              1.134874545062868,
+              1.1242898024038392
+            ],
+            "branches": [
+              [
+                1.0517660027274576
+              ],
+              [
+                1.0442643488885681
+              ]
+            ]
+          }
+        },
+        {
+          "device": "metal",
+          "dtype": "float32",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.0024482087547349203,
+            0.004462615617426571,
+            0.00014496847163343008,
+            0.0018836319905466466
+          ],
+          "final_training_loss": 0.00022385572083294392,
+          "activation_scales": {
+            "trunk": [
+              1.1348786354064941,
+              1.1242974996566772
+            ],
+            "branches": [
+              [
+                1.0517607927322388
+              ],
+              [
+                1.0442596673965454
+              ]
+            ]
+          }
+        },
+        {
+          "device": "mps",
+          "dtype": "float32",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.0024485351013799,
+            0.004462444989245671,
+            0.0001449701057322766,
+            0.0018836641309906087
+          ],
+          "final_training_loss": 0.0002238552551716566,
+          "activation_scales": {
+            "trunk": [
+              1.1348782777786255,
+              1.124297857284546
+            ],
+            "branches": [
+              [
+                1.0517604351043701
+              ],
+              [
+                1.0442595481872559
+              ]
+            ]
+          }
+        }
+      ],
+      "repeats": [
+        {
+          "device": "cpu",
+          "dtype": "float64",
+          "workers": 2,
+          "seeds": [
+            187,
+            197
+          ],
+          "updates": [
+            10,
+            10
+          ],
+          "prediction_max_abs_difference": 0.0,
+          "loss_max_abs_difference": 0.0
+        },
+        {
+          "device": "metal",
+          "dtype": "float32",
+          "workers": 2,
+          "seeds": [
+            187,
+            197
+          ],
+          "updates": [
+            10,
+            10
+          ],
+          "prediction_max_abs_difference": 0.0,
+          "loss_max_abs_difference": 0.0
+        }
+      ]
+    },
+    "linux_routes": {
+      "package": "0.9.4.dev53",
+      "routes": [
+        {
+          "device": "cpu",
+          "dtype": "float64",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.0024485277272899442,
+            0.004462503764292688,
+            0.00014498206458973372,
+            0.001883898507253222
+          ],
+          "final_training_loss": 0.00022385552661696107,
+          "activation_scales": {
+            "trunk": [
+              1.1348745450628694,
+              1.1242898024038401
+            ],
+            "branches": [
+              [
+                1.0517660027274573
+              ],
+              [
+                1.044264348888566
+              ]
+            ]
+          }
+        },
+        {
+          "device": "cpu-xla",
+          "dtype": "float64",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.0024485277272897456,
+            0.0044625037642928205,
+            0.00014498206458975392,
+            0.0018838985072532238
+          ],
+          "final_training_loss": 0.0002238555266169625,
+          "activation_scales": {
+            "trunk": [
+              1.1348745450628677,
+              1.1242898024038395
+            ],
+            "branches": [
+              [
+                1.0517660027274576
+              ],
+              [
+                1.044264348888567
+              ]
+            ]
+          }
+        },
+        {
+          "device": "cuda",
+          "dtype": "float32",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.0024483224112567285,
+            0.004462450050219938,
+            0.0001449683273450404,
+            0.0018837897157507823
+          ],
+          "final_training_loss": 0.00022385541524272412,
+          "activation_scales": {
+            "trunk": [
+              1.134878158569336,
+              1.124298095703125
+            ],
+            "branches": [
+              [
+                1.0517592430114746
+              ],
+              [
+                1.044260025024414
+              ]
+            ]
+          }
+        },
+        {
+          "device": "cuda-mlx",
+          "dtype": "float32",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.002448156697608878,
+            0.004462466997134857,
+            0.0001449939413324236,
+            0.0018836476851212458
+          ],
+          "final_training_loss": 0.00022385758347809315,
+          "activation_scales": {
+            "trunk": [
+              1.1348780393600464,
+              1.1242977380752563
+            ],
+            "branches": [
+              [
+                1.0517607927322388
+              ],
+              [
+                1.0442591905593872
+              ]
+            ]
+          }
+        },
+        {
+          "device": "cuda-xla",
+          "dtype": "float32",
+          "iterations": 1500,
+          "heldout_relative_l2": [
+            0.002448278674386264,
+            0.004462449831865722,
+            0.00014499677851747414,
+            0.0018836977436569539
+          ],
+          "final_training_loss": 0.0002238536544609815,
+          "activation_scales": {
+            "trunk": [
+              1.134878396987915,
+              1.124298095703125
+            ],
+            "branches": [
+              [
+                1.0517609119415283
+              ],
+              [
+                1.0442585945129395
+              ]
+            ]
+          }
+        }
+      ],
+      "repeats": [
+        {
+          "device": "cpu",
+          "dtype": "float64",
+          "workers": 2,
+          "seeds": [
+            187,
+            197
+          ],
+          "updates": [
+            10,
+            10
+          ],
+          "prediction_max_abs_difference": 0.0,
+          "loss_max_abs_difference": 0.0
+        },
+        {
+          "device": "cuda-mlx",
+          "dtype": "float32",
+          "workers": 2,
+          "seeds": [
+            187,
+            197
+          ],
+          "updates": [
+            10,
+            10
+          ],
+          "prediction_max_abs_difference": 0.0,
+          "loss_max_abs_difference": 0.0
+        },
+        {
+          "device": "cuda-xla",
+          "dtype": "float32",
+          "workers": 2,
+          "seeds": [
+            187,
+            197
+          ],
+          "updates": [
+            10,
+            10
+          ],
+          "prediction_max_abs_difference": 1.4901161193847656e-08,
+          "loss_max_abs_difference": 0.0
+        }
+      ]
+    },
+    "legacy_checkpoints": {
+      "wheel_sha256": "2692d55c331258004394a9646310c38ed90535b9ef9054d334cf31634ab96325",
+      "nexde": "0.9.4.dev53",
+      "status": "passed",
+      "weights_from": "pinnrun 0.1.6",
+      "weight_rows": 33,
+      "weight_max_delta": 0.0,
+      "optimizer_from": "pinnfit 0.6.0",
+      "optimizer_iterations": 24,
+      "resumed_rows": 29,
+      "resumed_max_delta": 0.0
+    },
+    "source_install": {
+      "package": "nexde",
+      "version": "0.9.4.dev53",
+      "entry_points": [
+        "nexde",
+        "nexde-mcp"
+      ],
+      "example_updates": 3
+    },
+    "mcp_stdio": {
+      "server": "nexde",
+      "shared_fit_schema": true,
+      "example": "adaptive-operator",
+      "updates": 4
+    },
+    "twine_strict": "passed"
   }
 }

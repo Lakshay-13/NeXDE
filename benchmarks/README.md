@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The dev52 direct replay compared seven released libraries across two PDE cases at 1,500 observed updates. All 42 pairs met the loss and held-out gates, with a largest same-seed final-loss difference of 0.198%. The paired median warm-time reductions ranged from 40.3% to 90.2%. [Every library's timings, final losses, and memory](published-cpu-dev52-three-seed.md)
+
 The adaptive DeepONet benchmark measures final PDE loss and independent field error at 1,500 observed updates. It compares DeepXDE and compiled JAX and MLX controls on Apple CPU, Apple Metal, Linux CPU, and NVIDIA CUDA. The Apple CPU-XLA warm time at 6,144 rows fell 62.6% after reusing Cartesian derivatives. [Results, misses, and raw records](experimental/adaptive-operator/README.md)
 
 The dev49 CUDA scalar and optimizer screens completed 96 fresh processes at 1,500 updates. All initial and final numerical checks passed, and both screens missed the advance gate for the beam and condition bundle. [Timing, loss, and raw records](experimental/cuda-xla-scalar-reductions/README.md)
