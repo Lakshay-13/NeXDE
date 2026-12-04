@@ -6,6 +6,8 @@ The installed dev44 wheel compared seven released libraries on Poisson and heat 
 
 The dev44 representative Apple CPU replay qualified all 39 same-seed pairs at 1,500 observed updates. Both fixed-budget timing gates passed at paired medians of 40.4% less fresh time and 17.5% less warm time. Field and coefficient checks passed and the largest absolute final-loss difference was 0.31%. [Dev44 CPU route, losses and per-workload results](representative-dev44-cpu.md)
 
+The dev44 Metal replay also qualified all 39 same-seed pairs at 1,500 observed updates. It used 27.6% less fresh time and 36.4% less warm time. Its fixed-budget confidence gates passed, and its 0.85164 upper time-to-target ratio missed the 0.85 cutoff. [Dev44 Metal timings, losses and memory](representative-dev44-metal.md)
+
 The dev42 representative Apple panels qualified all 39 same-seed pairs per device. Apple CPU used 36.9% less fresh time and 16.8% less warm time. Metal used 19.4% less fresh time and 36.5% less warm time. CPU fresh and Metal warm cleared the 15% confidence gate. The CPU warm and Metal fresh upper ratios were 0.85002749 and 0.85930580. [Full timings, losses, accuracy and memory](representative-dev42-counted.md)
 
 At exactly 1,500 observed Adam updates and the published seed, the dev42 Apple CPU heat fit used 3.063 s warm versus 6.799 s for TorchPhysics in the shared NumPy 1.26 environment. The common final losses were 0.00451860830 and 0.00451861032. Both qualifying workloads are recorded alongside the eight comparisons with the prior NeXDE wheel. [Dev42 TorchPhysics replay](experimental/apple-cpu-blas/README.md#torchphysics-on-the-shared-numpy-126-environment)
