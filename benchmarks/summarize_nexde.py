@@ -38,6 +38,7 @@ def published(records):
     meta = records[0]
     library = meta["library"]
     case_order = meta["cases"]
+    require_observed = meta.get("require_observed_updates", False)
     frozen = json.loads((HERE/"nexde_compare.json").read_text())
     by_case = defaultdict(dict)
     for row in records:
@@ -55,7 +56,8 @@ def published(records):
             for seed in complete:
                 test, control = samples[seed, "nexde"], samples[seed, library]
                 if (pairs.get((case, seed), {}).get("qualified") and test["steps"] == frozen["steps"]
-                        and _same_updates(test, control) and _matched_final_loss(test, control, frozen)):
+                        and _same_updates(test, control, require_observed=require_observed)
+                        and _matched_final_loss(test, control, frozen)):
                     eligible.append(seed)
             results.append({"case": case, "library": library, "qualified": len(eligible), "runs": len(complete),
                             "planned": len(meta["seeds"]), "candidate": ours, "comparator": theirs,
@@ -69,6 +71,7 @@ def published(records):
 
 def suite(records, *, base=None, frozen=None, roster_for=None):
     meta = records[0]
+    require_observed = meta.get("require_observed_updates", False)
     if base is None:
         base = json.loads((HERE/"target_suite.json").read_text())
     if frozen is None:
@@ -96,7 +99,8 @@ def suite(records, *, base=None, frozen=None, roster_for=None):
                 result = {"case": name, "seed": seed, "method": method, "fixed_qualified": False}
                 eligible = [p for p in pairs[name, seed, method] if p.get("initial_matched")]
                 accuracy = [p for p in eligible if p["comparator_within_accuracy"] and test["steps"] == frozen["steps"]
-                            and _same_updates(test, trials[name, seed, p["comparator"]])]
+                            and _same_updates(test, trials[name, seed, p["comparator"]],
+                                              require_observed=require_observed)]
                 if accuracy:
                     selected = min(accuracy, key=lambda r: trials[name, seed, r["comparator"]]["total_s"])
                     fixed_control = trials[name, seed, selected["comparator"]]
@@ -199,6 +203,7 @@ def suite_markdown(data):
 
 def scoped_cuda(records):
     meta = records[0]
+    require_observed = meta.get("require_observed_updates", False)
     frozen = json.loads((HERE/"nexde_compare.json").read_text())
     pairs = {(r["case"], r["comparator"], r["seed"]): r for r in records if r["kind"] == "pair"}
     trials = {(r["case"], r["method"], r["seed"]): r for r in records if r["kind"] == "result"}
@@ -212,7 +217,8 @@ def scoped_cuda(records):
             for pair in matches:
                 candidate = trials[case, pair["candidate"], pair["seed"]]
                 control = trials[case, method, pair["seed"]]
-                if pair["qualified"] and _same_updates(candidate, control) and _matched_final_loss(candidate, control, frozen):
+                if (pair["qualified"] and _same_updates(candidate, control, require_observed=require_observed)
+                        and _matched_final_loss(candidate, control, frozen)):
                     qualified += 1
             summary = {"case": case, "method": method, "runs": len(rows), "planned": len(meta["seeds"]),
                        "qualified": qualified if matches else None,

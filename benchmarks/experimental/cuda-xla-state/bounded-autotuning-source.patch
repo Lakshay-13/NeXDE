@@ -1,0 +1,77 @@
+--- a/benchmarks/experimental/cuda-xla-state/compile_budget_probe.py
++++ b/benchmarks/experimental/cuda-xla-state/compile_budget_probe.py
+@@ -20,8 +20,10 @@
+-SEED = 108353
+-BASE = "coordinate-default"
+-CANDIDATE = "coordinate-no-autotune"
+-CONTROLS = ("jax-default", "jax-command-buffers", "jax-no-autotune")
+-METHODS = (BASE, CANDIDATE, *CONTROLS)
+-ALIASES = {BASE: "xla-dynamic-capture", CANDIDATE: "xla-dynamic-capture",
+-           "jax-default": "jax-jet-ad-cuda", "jax-command-buffers": "jax-jet-ad-cuda-capture",
+-           "jax-no-autotune": "jax-jet-ad-cuda-capture"}
++SEEDS = (108359, 108367)
++CANDIDATES = ("coordinate-default", "coordinate-no-autotune", "coordinate-four-solutions")
++CONTROLS = ("jax-default", "jax-command-buffers", "jax-no-autotune", "jax-four-solutions")
++METHODS = (*CANDIDATES, *CONTROLS)
++ALIASES = {**{key: "xla-dynamic-capture" for key in CANDIDATES}, "jax-default": "jax-jet-ad-cuda",
++           **{key: "jax-jet-ad-cuda-capture" for key in CONTROLS[1:]}}
++TUNING = {"coordinate-no-autotune": {"xla_gpu_autotune_level": 0},
++          "jax-no-autotune": {"xla_gpu_autotune_level": 0},
++          "coordinate-four-solutions": {"xla_gpu_autotune_max_solutions": 4},
++          "jax-four-solutions": {"xla_gpu_autotune_max_solutions": 4}}
+@@ -33 +35 @@
+-    if method in (BASE, CANDIDATE):
++    if method in CANDIDATES:
+@@ -35 +37 @@
+-    if method in (CANDIDATE, "jax-no-autotune"):
++    if method in TUNING:
+@@ -40 +42 @@
+-        def without_autotuning(*args, **kwargs):
++        def with_budget(*args, **kwargs):
+@@ -42 +44 @@
+-            return compile_jit(*args, compiler_options={**(options or {}), "xla_gpu_autotune_level": 0}, **kwargs)
++            return compile_jit(*args, compiler_options={**(options or {}), **TUNING[method]}, **kwargs)
+@@ -44 +46 @@
+-        jax.jit = without_autotuning
++        jax.jit = with_budget
+@@ -60 +62 @@
+-    emit({"kind": "metadata", "cases": CASES, "seed": SEED, "methods": METHODS, "steps": plan["steps"],
++    emit({"kind": "metadata", "cases": CASES, "seeds": SEEDS, "tuning": TUNING, "methods": METHODS, "steps": plan["steps"],
+@@ -70,17 +72,20 @@
+-            methods = METHODS[i:] + METHODS[:i]
+-            records, gradients = {}, {}
+-            for method in reversed(methods) if i % 2 else methods:
+-                path = Path(directory, f"{method}.npy")
+-                row = _trial(args, method, name, SEED, path)
+-                if row["status"] == "ok":
+-                    if row["observed_updates"] != plan["steps"]:
+-                        raise RuntimeError(f"{method} did not complete the declared update budget")
+-                    gradients[method] = np.load(path, allow_pickle=False)
+-                else:
+-                    errors += 1
+-                count += 1
+-                records[method] = row
+-                emit(row)
+-            for candidate, controls in ((BASE, CONTROLS), (CANDIDATE, (*CONTROLS, BASE))):
+-                for comparator in controls:
+-                    emit(_pair(records[candidate], records[comparator], gradients, cases[name], plan))
++            for j, seed in enumerate(SEEDS):
++                offset = (i + j) % len(METHODS)
++                methods = METHODS[offset:] + METHODS[:offset]
++                records, gradients = {}, {}
++                for method in reversed(methods) if j % 2 else methods:
++                    path = Path(directory, f"{method}.npy")
++                    row = _trial(args, method, name, seed, path)
++                    if row["status"] == "ok":
++                        if row["observed_updates"] != plan["steps"]:
++                            raise RuntimeError(f"{method} did not complete the declared update budget")
++                        gradients[method] = np.load(path, allow_pickle=False)
++                    else:
++                        errors += 1
++                    count += 1
++                    records[method] = row
++                    emit(row)
++                for candidate in CANDIDATES:
++                    controls = (*CONTROLS, *(other for other in CANDIDATES if other != candidate))
++                    for comparator in controls:
++                        emit(_pair(records[candidate], records[comparator], gradients, cases[name], plan))

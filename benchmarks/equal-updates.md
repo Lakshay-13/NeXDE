@@ -1,12 +1,14 @@
 # Equal-update speed and loss audit
 
-The primary score pairs the same seed, data, model, precision, and optimizer budget. Both arms must finish the same number of planned updates and meet the independent field and coefficient checks. For each pair, NeXDE's final common loss may exceed the reference loss by at most the greater of 5% or the numerical floor of `1e-12` in float64 and `1e-8` in float32. The scorer applies these rules per pair before aggregating the times. [Protocol](nexde-protocol.md) · [Scoring code](summarize_nexde.py)
+The primary score pairs the same seed, data, model, precision, and optimizer budget. Fresh runs record `observed_updates` for each solver. Both observed counts must equal the budget and both fits must meet the independent field and coefficient checks. For each pair, NeXDE's final common loss may exceed the reference loss by at most the greater of 5% or the numerical floor of `1e-12` in float64 and `1e-8` in float32. The scorer applies these rules per pair before aggregating the times. Archived runs from before the count requirement remain reproducible from their recorded budget and final validation checkpoints. [Protocol](nexde-protocol.md) · [Scoring code](summarize_nexde.py)
 
-All 42 published-library pairs passed at 1,500 Adam updates. The largest absolute relative difference in final common loss was 0.198%, in a Poisson pair. NeXDE used less fresh time against all seven tested libraries on both equations. TorchPhysics led one of the 14 warm comparisons, on the 4,096-point heat equation, by 0.2%. [Every library's times, losses, and errors](published-cpu-dev8.md)
+All 42 historical published-library pairs passed the loss and accuracy gates under the scheduled 1,500-update budget. The largest absolute relative difference in final common loss was 0.198%, in a Poisson pair. NeXDE used less fresh time against all seven tested libraries on both equations. TorchPhysics led one of the 14 warm comparisons, on the 4,096-point heat equation, by 0.2%. [Every library's times, losses, and errors](published-cpu-dev8.md)
 
-The dev28 follow-up verified each optimizer's count on one seed against all seven libraries. The dev29 moving-domain replay counted each optimizer invocation and recorded accepted line-search steps separately. [Verified Adam counts](published-cpu-dev28.md) · [Counted L-BFGS runs](moving-quadrature/README.md)
+The dev33 follow-up verified each optimizer's count on one seed against all seven libraries. All 14 pairs passed at 1,500 updates and the largest absolute final loss difference was 0.198%. The dev29 moving-domain replay counted each optimizer invocation and recorded accepted line-search steps separately. [Verified Adam counts and per-library losses](published-cpu-dev33-counted.md) · [Counted L-BFGS runs](moving-quadrature/README.md)
 
-The 13-workload dev12 representative replay has 39 qualified equal-update pairs on each platform. Each timing ratio is the median NeXDE time divided by the fastest eligible comparator time for that seed and clock. The 15% gate needs the one-sided 95% upper ratio to be at most 0.85.
+The dev33 representative replay recorded 1,500 completed Adam updates in all 483 trials. Apple CPU and Metal passed all 39 fixed-budget pairs and the 15% fresh-time gate. Metal also cleared the warm gate. CUDA qualified 38 of 39 fresh pairs. The remaining pair matched the loss and missed the paired coefficient check. [Counted results, per-case loss, and raw records](representative-dev33-counted.md)
+
+The historical 13-workload dev12 replay has 39 loss- and accuracy-qualified pairs per platform at the same recorded optimizer budget. Each timing ratio is the median NeXDE time divided by the fastest eligible comparator time for that seed and clock. The 15% gate needs the one-sided 95% upper ratio to be at most 0.85.
 
 | Device | Fresh ratio / upper | Warm ratio / upper | Target ratio / upper |
 |---|---:|---:|---:|
@@ -25,6 +27,8 @@ The installed dev30 CUDA stencil replay records 1,500 optimizer updates on every
 The CUDA command-buffer experiment ran six workloads at the same 1,500 observed Adam updates and completed every loss and accuracy check. Warm time against the fastest compiled JAX control was 7.7% lower at the median, with misses on the beam and Caputo. [Times, final losses, and raw pairs](experimental/cuda-xla-state/command-buffer.md)
 
 The frozen follow-up qualified all 39 equal-update pairs over 13 CUDA workloads. Relative to the fastest compiled JAX control, the experimental loop used 13.3% less total time and 9.2% less warm fit time. The beam, Caputo, and condition bundle lost the warm comparison. Its largest absolute same-seed final loss difference was 3.01%. [Full matrix, loss, and memory](experimental/cuda-xla-state/confirmation.md)
+
+The four-workload autotuning replay also recorded 1,500 updates across all 56 runs. The fastest fresh NeXDE policy used 14.0% less total time than compiled JAX and 12.2% more warm time. The largest same-seed final loss difference was 1.36% across all 96 NeXDE–JAX pairs. [Autotuning trade-offs and final losses](experimental/cuda-xla-state/bounded-autotuning.md)
 
 ## Reproduce
 

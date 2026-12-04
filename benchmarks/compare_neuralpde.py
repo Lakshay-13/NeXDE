@@ -79,6 +79,7 @@ def main():
           "cases": cases, "seeds": seeds, "library": "neuralpde", "versions": {**_versions(["nexde", "numpy"]),
           "julia": julia, "NeuralPDE.jl": "7.5.0"}, "wheel_sha256": verify_wheel(args.wheel), "wheel": args.wheel.name,
           "inputs_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
+          "require_observed_updates": True,
           "frozen_run": all(v is None for v in (args.case, args.dev_steps, args.seed))})
     errors, total = 0, 0
     for index, name in enumerate(cases):
@@ -97,7 +98,8 @@ def main():
                     errors += row["status"] != "ok"
                     emit(row)
                     total += 1
-                emit(_pair(samples["nexde"], samples["neuralpde"], gradients, specs[name], cfg))
+                emit(_pair(samples["nexde"], samples["neuralpde"], gradients, specs[name], cfg,
+                           require_observed=True))
     emit({"kind": "complete", "trials": total, "errors": errors})
     return int(bool(errors))
 

@@ -1,0 +1,104 @@
+--- a/benchmarks/experimental/cuda-xla-state/compile_budget_probe.py
++++ b/benchmarks/experimental/cuda-xla-state/compile_budget_probe.py
+@@ -3,0 +4,2 @@
++from collections import Counter
++from functools import partial
+@@ -20,8 +22,10 @@
+-SEED = 108353
+-BASE = "coordinate-default"
+-CANDIDATE = "coordinate-no-autotune"
+-CONTROLS = ("jax-default", "jax-command-buffers", "jax-no-autotune")
+-METHODS = (BASE, CANDIDATE, *CONTROLS)
+-ALIASES = {BASE: "xla-dynamic-capture", CANDIDATE: "xla-dynamic-capture",
+-           "jax-default": "jax-jet-ad-cuda", "jax-command-buffers": "jax-jet-ad-cuda-capture",
+-           "jax-no-autotune": "jax-jet-ad-cuda-capture"}
++SEEDS = (108371,)
++CANDIDATES = ("coordinate-default", "coordinate-no-autotune", "coordinate-fit-tuning")
++CONTROLS = ("jax-default", "jax-command-buffers", "jax-no-autotune", "jax-fit-tuning")
++METHODS = (*CANDIDATES, *CONTROLS)
++ALIASES = {**{key: "xla-dynamic-capture" for key in CANDIDATES}, "jax-default": "jax-jet-ad-cuda",
++           **{key: "jax-jet-ad-cuda-capture" for key in CONTROLS[1:]}}
++TUNING = {"coordinate-no-autotune": "disabled", "coordinate-fit-tuning": "fit_only",
++          "jax-no-autotune": "disabled", "jax-fit-tuning": "fit_only"}
++FIT_EXECUTABLES = {"coordinate-fit-tuning": "block", "jax-fit-tuning": "repeat"}
++DISABLE_AUTOTUNE = {"xla_gpu_autotune_level": 0}
+@@ -33 +37 @@
+-    if method in (BASE, CANDIDATE):
++    if method in CANDIDATES:
+@@ -35 +39 @@
+-    if method in (CANDIDATE, "jax-no-autotune"):
++    if method in TUNING:
+@@ -36,0 +41 @@
++        import compare_nexde as matched
+@@ -38 +43,2 @@
+-        compile_jit = jax.jit
++        compile_jit, original_emit = jax.jit, matched.emit
++        programs = Counter()
+@@ -40,3 +46,10 @@
+-        def without_autotuning(*args, **kwargs):
+-            options = kwargs.pop("compiler_options", None)
+-            return compile_jit(*args, compiler_options={**(options or {}), "xla_gpu_autotune_level": 0}, **kwargs)
++        def with_budget(function=None, /, *, compiler_options=None, **kwargs):
++            if function is None:
++                return partial(with_budget, compiler_options=compiler_options, **kwargs)
++            name = getattr(function, "__name__", type(function).__name__)
++            if TUNING[method] == "disabled" or name != FIT_EXECUTABLES[method]:
++                compiler_options = {**(compiler_options or {}), **DISABLE_AUTOTUNE}
++                programs["autotune_disabled"] += 1
++            else:
++                programs["fit_autotune_default"] += 1
++            return compile_jit(function, compiler_options=compiler_options, **kwargs)
+@@ -44 +57,4 @@
+-        jax.jit = without_autotuning
++        def emit_trial(row):
++            original_emit({**row, "autotuning_program_counts": programs})
++
++        jax.jit, matched.emit = with_budget, emit_trial
+@@ -59,2 +75,3 @@
+-               Path(matched.__file__), FROZEN, specification)
+-    emit({"kind": "metadata", "cases": CASES, "seed": SEED, "methods": METHODS, "steps": plan["steps"],
++               Path(matched.__file__), Path(matched.__file__).with_name("matched_adapters.py"), FROZEN, specification)
++    emit({"kind": "metadata", "cases": CASES, "seeds": SEEDS, "tuning": TUNING, "methods": METHODS, "steps": plan["steps"],
++          "fit_executable_names": FIT_EXECUTABLES, "inspection_options": DISABLE_AUTOTUNE,
+@@ -70,17 +87,24 @@
+-            methods = METHODS[i:] + METHODS[:i]
+-            records, gradients = {}, {}
+-            for method in reversed(methods) if i % 2 else methods:
+-                path = Path(directory, f"{method}.npy")
+-                row = _trial(args, method, name, SEED, path)
+-                if row["status"] == "ok":
+-                    if row["observed_updates"] != plan["steps"]:
+-                        raise RuntimeError(f"{method} did not complete the declared update budget")
+-                    gradients[method] = np.load(path, allow_pickle=False)
+-                else:
+-                    errors += 1
+-                count += 1
+-                records[method] = row
+-                emit(row)
+-            for candidate, controls in ((BASE, CONTROLS), (CANDIDATE, (*CONTROLS, BASE))):
+-                for comparator in controls:
+-                    emit(_pair(records[candidate], records[comparator], gradients, cases[name], plan))
++            for j, seed in enumerate(SEEDS):
++                offset = (i + j) % len(METHODS)
++                methods = METHODS[offset:] + METHODS[:offset]
++                records, gradients = {}, {}
++                for method in reversed(methods) if j % 2 else methods:
++                    path = Path(directory, f"{method}.npy")
++                    row = _trial(args, method, name, seed, path)
++                    if row["status"] == "ok":
++                        if row["observed_updates"] != plan["steps"]:
++                            raise RuntimeError(f"{method} did not complete the declared update budget")
++                        if method in FIT_EXECUTABLES:
++                            programs = row["autotuning_program_counts"]
++                            if programs.get("fit_autotune_default", 0) == 0 or programs.get("autotune_disabled", 0) == 0:
++                                raise RuntimeError(f"{method} did not compile both policies")
++                        gradients[method] = np.load(path, allow_pickle=False)
++                    else:
++                        errors += 1
++                    count += 1
++                    records[method] = row
++                    emit(row)
++                for candidate in CANDIDATES:
++                    controls = (*CONTROLS, *(other for other in CANDIDATES if other != candidate))
++                    for comparator in controls:
++                        emit(_pair(records[candidate], records[comparator], gradients, cases[name], plan))

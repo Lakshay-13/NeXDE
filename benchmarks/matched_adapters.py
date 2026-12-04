@@ -239,7 +239,12 @@ class ArrayAD:
 
             if jax is not None:
                 def repeat(state, corrections):
-                    return jax.lax.scan(lambda last, rate: (step(*last, rate), None), state, corrections)[0]
+                    def advance(carry, correction):
+                        current, count = carry
+                        return (step(*current, correction), count + 1), None
+
+                    return jax.lax.scan(advance, (state, 0), corrections)[0]
+
                 self._repeat = self.backend.compile(repeat, True)
             else:
                 self._step = self.backend.compile(step, compiled)
@@ -255,18 +260,24 @@ class ArrayAD:
     def fit(self, steps, rate):
         t = self.iteration
         corrections = [(rate/(1-.9**i), math.sqrt(1-.999**i)) for i in range(t+1, t+steps+1)]
+        completed = 0
         with self.backend.scope():
             state = self.params, self.m, self.v
             if self._repeat is not None:
-                state = self._repeat(state, self.backend.array(corrections))
+                state, observed = self._repeat(state, self.backend.array(corrections))
+                completed = int(self.backend.host(observed))
             else:
-                for index, row in enumerate(corrections, 1):
+                for completed, row in enumerate(corrections, 1):
                     state = self._step(*state, self.backend.array(row))
-                    if index % 8 == 0:
+                    if completed % 8 == 0:
                         self.backend.evaluate(state)
             self.params, self.m, self.v = state
             self.backend.evaluate(*state)
-        self.iteration += steps
+        self.iteration += completed
+
+    @property
+    def completed_updates(self):
+        return self.iteration or None
 
     def prediction(self, x):
         with self.backend.scope():

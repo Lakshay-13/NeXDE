@@ -36,7 +36,7 @@ def fixture():
                 steps = 220 if method == "nexde-readout" else config["steps"]
                 rows.append({
                     "kind": "result", "case": case, "seed": seed, "method": method, "status": "ok",
-                    "steps": steps, "dtype": "float32",
+                    "steps": steps, "observed_updates": steps, "dtype": "float32",
                     "total_s": total, "warm_s": .6*total, "time_to_target": {"elapsed_s": .8*total},
                     "validation": [{"field_relative_l2": .01, "updates": steps}], "final_loss": .001,
                     "host_peak_rss_bytes": 2000, "device_peak_allocated_bytes": 1000,
@@ -81,11 +81,19 @@ def test_representative_scores_preserve_the_original_adam_failure(tmp_path, diff
         assert methods[:3] == ["nexde-readout"] * 3
 
 
-def test_equal_update_score_requires_matched_loss_and_completed_updates(tmp_path):
+@pytest.mark.parametrize("require_observed", (False, True))
+def test_equal_update_score_requires_matched_loss_and_completed_updates(tmp_path, require_observed):
     rows = fixture()
+    if require_observed:
+        rows[0]["require_observed_updates"] = True
     seeds = rows[0]["seeds"]
+    refs = json.loads((BENCHMARKS / "target_suite.json").read_text())["platforms"]["cuda"]["references"]
     for row in rows:
-        if row.get("method") != "nexde" or row.get("seed") != seeds[0]:
+        if row.get("seed") != seeds[0]:
+            continue
+        if row.get("method") in refs and row["case"] == "poisson2d-8192":
+            del row["observed_updates"]
+        if row.get("method") != "nexde":
             continue
         if row["case"] == "clamped-beam":
             row["final_loss"] = .001051
@@ -95,18 +103,23 @@ def test_equal_update_score_requires_matched_loss_and_completed_updates(tmp_path
             row["final_loss"] = .001049
         elif row["case"] == "condition-bundle":
             row["observed_updates"] = row["steps"] - 1
+        elif row["case"] == "inverse-field":
+            del row["observed_updates"]
     raw = tmp_path / "equal-updates.jsonl"
     raw.write_text("".join(json.dumps(row) + "\n" for row in rows))
     score = subprocess.run([sys.executable, str(DRIVER), "--summary", str(raw)],
                            check=True, text=True, capture_output=True, timeout=30)
     result = json.loads(score.stdout)["original_adam"]
-    assert result["summary"]["fixed_total"]["qualified"] == 35
-    assert result["summary"]["warm"]["qualified"] == 35
+    expected = 33 if require_observed else 35
+    assert result["summary"]["fixed_total"]["qualified"] == expected
+    assert result["summary"]["warm"]["qualified"] == expected
     assert result["summary"]["target"]["qualified"] == 39
     pairs = {r["case"]: r for r in result["pairs"] if r["method"] == "nexde" and r["seed"] == seeds[0]}
     assert not pairs["clamped-beam"]["fixed_total"]["matched_final_loss"]
     assert not pairs["clamped-beam"]["fixed_total"]["qualifies"]
     assert "fixed_total" not in pairs["heat1d-8192"]
     assert "fixed_total" not in pairs["condition-bundle"]
+    assert ("fixed_total" in pairs["inverse-field"]) is not require_observed
+    assert ("fixed_total" in pairs["poisson2d-8192"]) is not require_observed
     assert pairs["caputo"]["fixed_total"]["matched_final_loss"]
     assert pairs["caputo"]["fixed_total"]["qualifies"]

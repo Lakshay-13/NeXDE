@@ -163,7 +163,7 @@ def _trial(args, method, name, seed, filename, *, python=None):
             "process_wall_s": perf_counter() - start, **row}
 
 
-def _pair(test, control, directions, spec, cfg):
+def _pair(test, control, directions, spec, cfg, *, require_observed=False):
     import numpy as np
 
     a, b = test["method"], control["method"]
@@ -179,7 +179,7 @@ def _pair(test, control, directions, spec, cfg):
     test_accuracy = within_target(test["validation"][-1], spec)
     control_accuracy = within_target(control["validation"][-1], spec)
     paired_accuracy = _paired_ok(test, control, cfg)
-    same_updates = _same_updates(test, control)
+    same_updates = _same_updates(test, control, require_observed=require_observed)
     matched_loss = _matched_final_loss(test, control, cfg)
     matched_target = initial and test["time_to_target"] is not None and control["time_to_target"] is not None
     return {**result, "initial_loss_delta": loss_delta, "initial_gradient_delta": grad_delta, "initial_matched": initial,
@@ -238,6 +238,7 @@ def _run(args, cfg, full, specs):
           "wheel_sha256": verify_wheel(args.wheel), "wheel": args.wheel.name, "library": args.library,
           "versions": _versions(["nexde", "numpy", "torch", "mlx", "jax", "jaxlib", *[x[0] for x in controls.values()]]),
           "inputs_sha256": {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in frozen_paths},
+          "require_observed_updates": True,
           "frozen_run": args.case is None and args.seed is None and args.dev_steps is None})
     errors, rows = 0, 0
     with TemporaryDirectory(prefix="nexde-compare-") as directory:
@@ -270,7 +271,8 @@ def _run(args, cfg, full, specs):
                     rows += 1
                 for candidate in candidates:
                     for comparator in comparators:
-                        emit(_pair(trials[candidate], trials[comparator], directions, spec, cfg))
+                        emit(_pair(trials[candidate], trials[comparator], directions, spec, cfg,
+                                   require_observed=True))
     emit({"kind": "complete", "trials": rows, "errors": errors})
     return int(bool(errors))
 

@@ -6,6 +6,8 @@ Disabling autotuning used 57.1% less setup time and 42.4% less full time at the 
 
 The candidate with autotuning disabled used 10.2% less total time and 9.6% more warm time against the fastest eligible JAX configuration for each clock. The largest same-seed final loss change from the NeXDE candidate with default autotuning was 0.00035%. This was a single-seed screen. [Checksums](coordinate.SHA256SUMS)
 
+A two-seed replay added an intermediate four-solution search budget. It measured 2.6% less fresh time versus NeXDE's default tuning and essentially the same warm time. [Bounded replay and same-update loss](bounded-autotuning.md)
+
 | Workload | Fresh ratio vs default NeXDE tuning | Warm ratio vs default NeXDE tuning | Fresh ratio vs fastest JAX | Warm ratio vs fastest JAX |
 |---|---:|---:|---:|---:|
 | Caputo fractional ODE | 0.556 | 1.055 | 0.964 | 0.922 |

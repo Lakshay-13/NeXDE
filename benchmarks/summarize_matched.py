@@ -41,7 +41,7 @@ def _paired_ok(candidate, comparator, manifest):
         error <= factor*b_coefficients[k] + floor for k, error in a_coefficients.items())
 
 
-def _same_updates(candidate, comparator):
+def _same_updates(candidate, comparator, *, require_observed=False):
     steps = candidate.get("steps")
     dtype = candidate.get("dtype")
     if (type(steps) is not int or steps < 1 or steps != comparator.get("steps")
@@ -52,7 +52,7 @@ def _same_updates(candidate, comparator):
         return False
     for row in (candidate, comparator):
         validation = row.get("validation")
-        observed = row.get("observed_updates", steps)
+        observed = row.get("observed_updates", None if require_observed else steps)
         if not validation or validation[-1].get("updates") != steps or type(observed) is not int or observed != steps:
             return False
     return True
