@@ -19,6 +19,7 @@ from ._fractional_affine import compact as compact_fractional
 from ._gpu_jets import eager_cuda_activation, eager_metal_activation, gpu_activation
 from ._lbfgs import LBFGS
 from ._mesh_equivariance import MeshEquivariance, _MeshEquivariance, _mesh_positional_encoding
+from ._mesh_spectral import _temporal_modes
 from ._meshgraph import MeshJets
 from ._multifidelity import MultiFidelityJets
 from ._pointwise_mse import bind_numpy_affine_mse
@@ -796,13 +797,14 @@ class MeshOperator(_FieldModel):
     def __init__(self, coordinates: Sequence[str], input_fields: Sequence[str], fields: Sequence[str] = ("u",), *,
                  width: int = 32, layers: int = 2, activation: str = "tanh", positional_encoding: bool | None = None,
                  graph_levels: int = 1, equivariance: MeshEquivariance | None = None, time_axis: str | None = None,
-                 stencil_degree: int | None = None, stencil_rings: int = 4, device: str = "cpu",
+                 temporal_modes: int = 0, stencil_degree: int | None = None, stencil_rings: int = 4, device: str = "cpu",
                  dtype: str | None = None, seed: int = 0, parameters=None, coefficients=None, hard_constraints=()):
         self.coordinate_names = FourierOperator._names(coordinates, "coordinates")
         self.spatial_dimensions = len(self.coordinate_names)
         if self.spatial_dimensions not in (2, 3):
             raise ValueError("a mesh operator needs two triangle or three tetrahedron coordinates")
         self.time_axis = time_axis
+        self.temporal_modes = _temporal_modes(temporal_modes, time_axis)
         if time_axis is not None:
             self.coordinate_names = FourierOperator._names((*self.coordinate_names, time_axis), "mesh coordinates and time")
         self.input_fields = () if isinstance(input_fields, (tuple, list)) and not input_fields else (
@@ -837,19 +839,21 @@ class MeshOperator(_FieldModel):
             heads = self._equivariance.head_shapes(width)
         level_feature = int(graph_levels > 1)
         time_feature = int(time_axis is not None)
-        shapes = ((node_inputs + level_feature + time_feature, width), (width,),
-                  (edge_inputs + level_feature + time_feature, width), (width,),
-                  *((width, 2*width), (width, width), (width,), (width, width), (width, width), (width,)) * layers,
-                  *heads)
+        graph = ((node_inputs + level_feature + time_feature, width), (width,),
+                 (edge_inputs + level_feature + time_feature, width), (width,),
+                 *((width, 2*width), (width, width), (width,), (width, width), (width, width), (width,)) * layers)
+        spectral = ((1+2*temporal_modes, width, width),) * layers if temporal_modes else ()
+        shapes = (*graph, *spectral, *heads)
         if parameters is None:
             rng = np.random.default_rng(seed)
             parameters = []
-            for i, shape in enumerate(shapes):
+            for i, shape in enumerate((*graph, *heads)):
                 if len(shape) == 1:
                     parameters.append(np.zeros(shape))
                 else:
                     radius = math.sqrt(6 / sum(shape)) * (.5 if 4 <= i < 4+6*layers else 1.)
                     parameters.append(rng.uniform(-radius, radius, shape))
+            parameters[len(graph):len(graph)] = [np.zeros(shape) for shape in spectral]
         self._initialize((), device, dtype, seed, parameters, coefficients, hard_constraints, extras=shapes,
                          constraint_dimensions=len(self.coordinate_names))
 
@@ -894,7 +898,7 @@ class MeshOperator(_FieldModel):
         return (self.coordinate_names, self.input_fields, self.fields, self.width, self.layers, self.activation,
                 self.positional_encoding, self.graph_levels, self.stencil_degree, self.stencil_rings,
                 tuple(c.to_spec(len(self.coordinate_names)) for c in self.hard_constraints), self.coefficient_names,
-                self.equivariance, self.time_axis)
+                self.equivariance, self.time_axis, self.temporal_modes)
 
     def _checkpoint_spec(self):
         version = "nexde-mesh-2" if self.graph_levels > 1 else "nexde-mesh-1"
@@ -905,6 +909,9 @@ class MeshOperator(_FieldModel):
         if self.time_axis is not None:
             version = "nexde-mesh-4"
             levels = {"graph_levels": self.graph_levels, "equivariance": self.equivariance, "time_axis": self.time_axis}
+        if self.temporal_modes:
+            version = "nexde-mesh-5"
+            levels["temporal_modes"] = self.temporal_modes
         return {"format": version, **self._checkpoint_data(), **levels,
                 "coordinates": self.coordinate_names[:self.spatial_dimensions],
                 "input_fields": self.input_fields, "fields": self.fields, "width": self.width,
@@ -915,21 +922,26 @@ class MeshOperator(_FieldModel):
     def _from_checkpoint(cls, file, spec, device, dtype):
         try:
             version = spec.get("format")
-            if version not in ("nexde-mesh-1", "nexde-mesh-2", "nexde-mesh-3", "nexde-mesh-4"):
+            if version not in ("nexde-mesh-1", "nexde-mesh-2", "nexde-mesh-3", "nexde-mesh-4", "nexde-mesh-5"):
                 raise ValueError("checkpoint does not contain a MeshOperator")
-            symmetry = spec["equivariance"] if version in ("nexde-mesh-3", "nexde-mesh-4") else None
-            time_axis = spec["time_axis"] if version == "nexde-mesh-4" else None
+            timed = version in ("nexde-mesh-4", "nexde-mesh-5")
+            symmetry = spec["equivariance"] if timed or version == "nexde-mesh-3" else None
+            time_axis = spec["time_axis"] if timed else None
             if (symmetry is not None or version == "nexde-mesh-3") and not isinstance(symmetry, Mapping):
                 raise ValueError("equivariant mesh checkpoint needs an equivariance object")
-            if version == "nexde-mesh-4" and not isinstance(time_axis, str):
+            if timed and not isinstance(time_axis, str):
                 raise ValueError("space-time mesh checkpoint needs a named time axis")
+            modes = _temporal_modes(spec["temporal_modes"], time_axis) if version == "nexde-mesh-5" else 0
+            if version == "nexde-mesh-5" and not modes:
+                raise ValueError("spectral mesh checkpoint needs positive temporal_modes")
             vector_weights = 2 if symmetry is not None and symmetry.get("vector_outputs") else 0
-            kwargs = cls._restore_kwargs(file, spec, device, dtype, 6 + 6*spec["layers"] + vector_weights, "features")
+            weight_count = 6 + (7 if modes else 6)*spec["layers"] + vector_weights
+            kwargs = cls._restore_kwargs(file, spec, device, dtype, weight_count, "features")
             kwargs.pop("features")
             return cls(spec["coordinates"], spec["input_fields"], spec["fields"], width=spec["width"],
                        layers=spec["layers"], activation=spec["activation"], positional_encoding=spec["positional_encoding"],
                        graph_levels=1 if version == "nexde-mesh-1" else spec["graph_levels"], equivariance=symmetry,
-                       time_axis=time_axis, stencil_degree=spec["stencil_degree"],
+                       time_axis=time_axis, temporal_modes=modes, stencil_degree=spec["stencil_degree"],
                        stencil_rings=spec["stencil_rings"], **kwargs)
         except (KeyError, TypeError) as error:
             raise ValueError("checkpoint contains incomplete mesh operator metadata") from error
@@ -939,7 +951,7 @@ def _model_from_checkpoint(file, spec, device, dtype):
     architectures = {"nexde-operator-1": DeepONet, "nexde-multifidelity-1": MultiFidelity, "nexde-dgm-1": DeepGalerkin,
                      "nexde-fourier-1": FourierOperator, "nexde-fourier-2": FourierOperator,
                      "nexde-mesh-1": MeshOperator, "nexde-mesh-2": MeshOperator, "nexde-mesh-3": MeshOperator,
-                     "nexde-mesh-4": MeshOperator}
+                     "nexde-mesh-4": MeshOperator, "nexde-mesh-5": MeshOperator}
     model_type = architectures.get(spec.get("format"), MLP)
     return model_type._from_checkpoint(file, spec, device, dtype)
 

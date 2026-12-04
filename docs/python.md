@@ -322,6 +322,30 @@ python examples/moving_mesh.py --request | nexde fit-mesh-predict -
 
 The example fits a coupled diffusion system with a lateral Robin condition and checks held-out values on independently generated, rotated and reflected moving meshes. [Example](../examples/moving_mesh.py) · [Derivative, boundary, and checkpoint tests](../tests/test_moving_mesh.py)
 
+#### Mix time samples with Fourier modes
+
+Pass `temporal_modes` to the mesh solver when a field depends on the trajectory across many time samples. Use a positive integer to select the maximum number of positive Fourier frequencies. The mean mode is included. Each trajectory uses the frequencies its supplied times can resolve. Set `temporal_modes=0` to use the adjacent-frame graph alone.
+
+```python
+solver = mesh_operator_solver(
+    ("x", "y"), ("forcing",), "D(u,t) - .02*(D(u,x,x)+D(u,y,y)) - forcing",
+    time_axis="t", temporal_modes=2, graph_levels=3,
+    conditions=[MeshCondition.initial("u"), MeshCondition("u")],
+)
+fit = solver.fit(training_trajectories, 1500, validation=held_out)
+```
+
+At each graph level, a learned channel transform mixes the retained Fourier coefficients of corresponding vertices over the supplied time window. Regular samples use the real Fourier basis. Irregular samples use a quadrature-weighted least-squares projection in that basis. The period is the time window plus its mean sample interval. The spectral layer can use any supplied frame in the same trajectory. Physical PDE derivatives still use the frame geometry and the recorded times. [Equivariant temporal Fourier layers](https://proceedings.mlr.press/v235/xu24j.html)
+
+Use `problem.temporal_modes` for JSON, CLI, and MCP requests. Checkpoints store the modal weights alongside the spatial graph weights. Prediction accepts a compatible batch with different spatial resolutions and time grids.
+
+```sh
+python examples/spectral_mesh.py --dimensions 3 --device cpu
+python examples/spectral_mesh.py --request | nexde fit-mesh-predict -
+```
+
+The examples verify two coupled oscillatory fields on uniform fixed meshes and irregular moving meshes. The tests cover the complex multiplier in real coordinates, its transpose, rigid-motion symmetry, checkpoint resume, and the public tools. [Spectral mesh example](../examples/spectral_mesh.py) · [Regression tests](../tests/test_mesh_spectral.py)
+
 ## Fit a stacked multi-fidelity model
 
 `multifidelity_solver` uses independent measurements at each level. Higher levels receive the input features and the preceding level's constrained predictions. The network learns an affine readout and a gated nonlinear correction at each stage. Set `residual=True` to learn corrections around the preceding prediction. Each level can contain multiple fields and refer to any level in an equation, condition, observation, or analytic reference. Training and validation generators follow the same interface as `solver_nd`.

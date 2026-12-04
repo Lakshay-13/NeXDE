@@ -12,6 +12,7 @@ from ._activation import activation_derivatives, bind_activation
 from ._fourier import grid_plan
 from ._gpu_mesh import launch_mesh_kernel, mesh_kernel
 from ._mesh_equivariance import _equivariant_features, _VectorReadout
+from ._mesh_spectral import _TemporalMix
 from .constraints import BoundConstraints
 from .jets import JetPlan, _CPU_TANH, _cpu_compatible, _cpu_jets
 
@@ -552,16 +553,19 @@ def _coarse_levels(points, edges, mass, count, *, equivariant=False):
     return tuple(levels)
 
 
-def _time_edges(batch, start, stop, frame_levels):
-    for series in batch.timelines:
-        if start <= series.start and series.stop <= stop:
-            levels = frame_levels[series.start-start:series.stop-start]
-            for previous, current in zip(levels, levels[1:]):
-                for (left, size), (right, _) in zip(previous, current):
-                    rows = np.arange(size)
-                    edges = np.column_stack((left + rows, right + rows))
-                    yield edges
-                    yield edges[:, ::-1]
+def _time_layouts(batch, start, stop, frame_levels):
+    return tuple((series.times, frame_levels[series.start-start:series.stop-start]) for series in batch.timelines
+                 if start <= series.start and series.stop <= stop)
+
+
+def _time_edges(layouts):
+    for _, levels in layouts:
+        for previous, current in zip(levels, levels[1:]):
+            for (left, size), (right, _) in zip(previous, current):
+                rows = np.arange(size)
+                edges = np.column_stack((left + rows, right + rows))
+                yield edges
+                yield edges[:, ::-1]
 
 
 def _hierarchical_graph(batch, start, stop, degree_offsets, partitions, graph_levels, *, equivariant=False):
@@ -608,10 +612,11 @@ def _hierarchical_graph(batch, start, stop, degree_offsets, partitions, graph_le
             offset += partition.size
         if batch.timelines:
             frame_levels.append(frame)
-    edges.extend(_time_edges(batch, start, stop, frame_levels))
+    layouts = _time_layouts(batch, start, stop, frame_levels)
+    edges.extend(_time_edges(layouts))
     edges = np.concatenate(edges)
     degree = np.bincount(edges[:, 0], minlength=offset)
-    return np.concatenate(nodes), np.concatenate(levels), edges, degree
+    return np.concatenate(nodes), np.concatenate(levels), edges, degree, layouts
 
 
 def _mesh_features(model, rows, xp):
@@ -626,8 +631,8 @@ def _mesh_features(model, rows, xp):
 
 def _hierarchical_message(model, batch, start, stop, degree_offsets, partitions):
     equivariant = model._equivariance is not None
-    nodes, levels, edges, degree = _hierarchical_graph(batch, start, stop, degree_offsets, partitions,
-                                                       model.graph_levels, equivariant=equivariant)
+    nodes, levels, edges, degree, layouts = _hierarchical_graph(batch, start, stop, degree_offsets, partitions,
+                                                                model.graph_levels, equivariant=equivariant)
     backend = model.backend
     if backend.kind == "jax" or equivariant:
         xp = np
@@ -637,15 +642,17 @@ def _hierarchical_message(model, batch, start, stop, degree_offsets, partitions)
     features, positions, times = _mesh_features(model, nodes, xp)
     readout_size = batch.offsets[stop] - batch.offsets[start]
     return _MessagePassing(model, xp.concatenate((features, levels), axis=1), positions, edges, degree,
-                           levels=levels, readout_size=readout_size, times=times)
+                           levels=levels, readout_size=readout_size, times=times, layouts=layouts)
 
 
 class _MessagePassing:
-    def __init__(self, model, nodes, positions, edges, degree, *, levels=None, readout_size=None, times=None):
+    def __init__(self, model, nodes, positions, edges, degree, *,
+                 levels=None, readout_size=None, times=None, layouts=()):
         backend, self.width = model.backend, model.width
         self.xp, self.layers = backend.xp, model.layers
         self.readout_size = readout_size
         self.activation = bind_activation(model.activation, 1)
+        self.temporal = (_TemporalMix(layouts, model.temporal_modes, backend) if model.temporal_modes else None)
         self.receiver = _RowSum(edges[:, 0], len(nodes), backend)
         self.sender = _RowSum(edges[:, 1], len(nodes), backend)
         self.mean_scale = backend.array(1 / degree[:, None])
@@ -711,9 +718,9 @@ class _MessagePassing:
         nodes = self.nodes @ parameters[0] + parameters[1]
         encoder, offset = parameters[2:4]
         edges = self.edges @ encoder + offset
-        tape = []
+        tape, modes = [], []
         source, target = self.sender.groups, self.receiver.groups
-        for start in range(4, 4 + 6*self.layers, 6):
+        for index, start in enumerate(range(4, 4 + 6*self.layers, 6)):
             link, edge, edge_bias, local, message, node_bias = parameters[start:start+6]
             ends = nodes @ link
             if self.fold_edge_input and start == 4:
@@ -735,6 +742,12 @@ class _MessagePassing:
             next_edges = edges + edge_update
             messages = self.receiver(next_edges) * self.mean_scale
             update = nodes @ local + messages @ message + node_bias
+            if self.temporal is not None:
+                weight = parameters[4+6*self.layers+index]
+                mixed, coefficients = self.temporal.forward(nodes, weight)
+                update = update + mixed
+                if retain:
+                    modes.append((weight, coefficients))
             node_update, node_cache = self._activate(update, retain)
             if retain:
                 tape.append((nodes, edges, messages, node_cache, edge_cache, link, edge, local, message))
@@ -747,10 +760,10 @@ class _MessagePassing:
         else:
             read = parameters[-4:]
             output = self.vector_readout.forward(nodes, edges, read)
-        return output, (tape, nodes, edges, read, encoder, offset)
+        return output, (tape, nodes, edges, read, encoder, offset, modes)
 
     def pullback(self, output_bar, tape):
-        layers, nodes, edges, read, encoder, offset = tape
+        layers, nodes, edges, read, encoder, offset, modes = tape
         xp = self.xp
         if self.vector_readout is None:
             read_gradients = nodes.T @ output_bar, xp.sum(output_bar, axis=0)
@@ -758,7 +771,7 @@ class _MessagePassing:
             edge_bar = xp.zeros_like(edges)
         else:
             node_bar, edge_bar, read_gradients = self.vector_readout.pullback(output_bar, nodes, edges, read)
-        gradient = [read_gradients]
+        gradient, temporal_gradient = [], []
         if self.readout_size is not None:
             padding = xp.broadcast_to(xp.zeros_like(node_bar[:1]), (len(self.nodes)-self.readout_size, self.width))
             node_bar = xp.concatenate((node_bar, padding), axis=0)
@@ -798,10 +811,16 @@ class _MessagePassing:
                 node_bar += link_step @ link.T
             else:
                 node_bar = node_bar + node_step @ local.T + link_step @ link.T
+            if self.temporal is not None:
+                weight, coefficients = modes[index]
+                source_bar, weight_bar = self.temporal.pullback(node_step, weight, coefficients)
+                node_bar = node_bar + source_bar
+                temporal_gradient.append(weight_bar)
         if encoded_edge_gradients is None:
             encoded_edge_gradients = self.edges.T @ edge_bar, xp.sum(edge_bar, axis=0)
         gradient.append((self.nodes.T @ node_bar, xp.sum(node_bar, axis=0), *encoded_edge_gradients))
-        return tuple(array for layer in reversed(gradient) for array in layer)
+        graph_gradient = tuple(array for layer in reversed(gradient) for array in layer)
+        return (*graph_gradient, *reversed(temporal_gradient), *read_gradients)
 
 
 def _cpu_edge_block(model):
@@ -818,12 +837,14 @@ def _single_level_message(model, batch, nodes, positions, times, start, stop, ed
     first, last = batch.offsets[start], batch.offsets[stop]
     edges = batch.edges[edge_offsets[first]:edge_offsets[last]] - first
     degree = batch.degree[first:last]
+    layouts = ()
     if times is not None:
         frames = [((batch.offsets[i]-first, len(batch.masses[i])),) for i in range(start, stop)]
-        edges = np.concatenate((edges, *_time_edges(batch, start, stop, frames)))
+        layouts = _time_layouts(batch, start, stop, frames)
+        edges = np.concatenate((edges, *_time_edges(layouts)))
         degree = np.bincount(edges[:, 0], minlength=last-first)
     return _MessagePassing(model, nodes[first:last], positions[first:last], edges, degree,
-                           times=None if times is None else times[first:last])
+                           times=None if times is None else times[first:last], layouts=layouts)
 
 
 def _message_blocks(model, batch, nodes, positions, times):

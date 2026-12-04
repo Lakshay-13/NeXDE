@@ -99,6 +99,8 @@ For a mesh trajectory, set `problem.time_axis` to `"t"` and include a strictly i
 
 For prescribed motion, include `frame_vertices` with shape `(frames, vertices, spatial_dimensions)` in each moving sample. Keep cell connectivity and vertex IDs consistent across frames. `D(u,t)` evaluates at a fixed physical location. Run `python examples/moving_mesh.py --request` to generate a coupled moving-mesh request. [Moving mesh API](docs/python.md#fit-on-prescribed-moving-meshes)
 
+Set `problem.temporal_modes` to a positive integer to mix Fourier modes across the supplied frames of each trajectory. Both fixed and prescribed moving meshes accept regular or irregular times. Run `python examples/spectral_mesh.py --request` for a complete two-field request. [Temporal Fourier API](docs/python.md#mix-time-samples-with-fourier-modes)
+
 ## CLI contract
 
 1. Run `nexde schema` to read the schema and `nexde example inverse` to retrieve a runnable example.

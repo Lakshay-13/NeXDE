@@ -19,3 +19,4 @@ include benchmarks/graph/temporal/compare.py benchmarks/graph/temporal/plan.json
 include benchmarks/graph/temporal/PLAN.md
 include benchmarks/graph/temporal/replay_loss.py benchmarks/graph/temporal/LOSS_REPLAY.md
 include benchmarks/graph/temporal/compare_moving.py benchmarks/graph/temporal/moving_plan.json benchmarks/graph/temporal/MOVING_PLAN.md
+include benchmarks/graph/temporal/compare_spectral.py benchmarks/graph/temporal/spectral_plan.json benchmarks/graph/temporal/SPECTRAL_PLAN.md

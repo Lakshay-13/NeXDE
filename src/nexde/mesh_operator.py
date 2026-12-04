@@ -9,6 +9,7 @@ from time import perf_counter
 import numpy as np
 
 from ._mesh_equivariance import MeshEquivariance, _MeshEquivariance, _mesh_positional_encoding
+from ._mesh_spectral import _temporal_modes
 from .expression import EquationGraph, field
 from .formulation import Residual
 from .losses import Loss, normalized_weights
@@ -221,7 +222,7 @@ class MeshSolver:
                  hard_constraints: Mapping | None = None, coefficients: Mapping[str, float] | None = None,
                  width: int = 32, layers: int = 2, activation: str = "tanh", positional_encoding: bool | None = None,
                  graph_levels: int = 1, equivariance: MeshEquivariance | None = None, time_axis: str | None = None,
-                 stencil_degree: int | None = None, stencil_rings: int = 4, equation_weight: float = 1.,
+                 temporal_modes: int = 0, stencil_degree: int | None = None, stencil_rings: int = 4, equation_weight: float = 1.,
                  observation_weight: float = 1., loss: str | Loss = "mse",
                  observation_loss: str | Loss = "mse", training: Mapping | None = None):
         self.coordinates = FourierOperator._names(coordinates, "coordinates")
@@ -252,7 +253,7 @@ class MeshSolver:
                              layout.spec(self.input_fields, self.fields),
                              "positional_encoding": _mesh_positional_encoding(positional_encoding, layout),
                              "stencil_degree": stencil_degree, "time_axis": time_axis,
-                             "stencil_rings": stencil_rings}
+                             "stencil_rings": stencil_rings, "temporal_modes": _temporal_modes(temporal_modes, time_axis)}
         self.equation_weight = _number(equation_weight, "equation_weight")
         self.observation_weight = _number(observation_weight, "observation_weight")
         if self.equation_weight <= 0 or self.observation_weight <= 0:
@@ -365,6 +366,8 @@ def _fit_one(request, cfg, resume):
         report["equivariance"] = model.equivariance
     if batch.timelines:
         report["mesh_time_counts"] = tuple(len(series.times) for series in batch.timelines)
+    if model.temporal_modes:
+        report["temporal_modes"] = model.temporal_modes
     if batch.moving:
         report["moving_meshes"] = sum(series.moving for series in batch.timelines)
     return MeshSolution(model, report, tuple(history), trainer)

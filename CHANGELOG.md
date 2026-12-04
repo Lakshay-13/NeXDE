@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev60
+
+- Add trainable temporal Fourier modes to fixed and moving mesh trajectories. Python, CLI, and MCP share the `temporal_modes` setting. Checkpoints store the modal weights and can predict at new sample times. [Oscillatory diffusion example](examples/spectral_mesh.py)
+
 ## 0.9.4.dev59
 
 - Fit prescribed moving triangular and tetrahedral mesh trajectories through Python, CLI, and MCP. Time derivatives evaluate at fixed physical locations. Lateral boundaries use each frame's surface normals and weights. [Coupled diffusion example](examples/moving_mesh.py)

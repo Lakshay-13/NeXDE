@@ -199,10 +199,12 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             np.testing.assert_array_equal(temporal_fit.structuredContent["values"],
                                           fit_mesh_and_predict(**temporal)["values"])
             moving = temporal_request(moving=True)
+            moving["problem"]["temporal_modes"] = 2
             Draft202012Validator(listing["fit_mesh_and_predict"].inputSchema).validate(moving)
             moving_fit = await session.call_tool("fit_mesh_and_predict", moving)
             assert not moving_fit.isError and moving_fit.structuredContent["report"]["validation"]["target_met"]
             assert moving_fit.structuredContent["report"]["moving_meshes"] == 1
+            assert moving_fit.structuredContent["report"]["temporal_modes"] == 2
             np.testing.assert_array_equal(moving_fit.structuredContent["values"], fit_mesh_and_predict(**moving)["values"])
             stacked_request = {"problem": example("multifidelity"), "points": [{"x": .25}, {"x": .5}]}
             Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(stacked_request)

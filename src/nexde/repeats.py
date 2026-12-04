@@ -117,7 +117,7 @@ class RepeatResult:
                 **({"parameter_order": first["parameter_order"]} if "parameter_order" in first else {}),
                 **({"stochastic": first["stochastic"]} if "stochastic" in first else {}),
                 **({name: first[name] for name in ("grid_shape", "mesh_vertex_counts", "mesh_time_counts", "moving_meshes",
-                                                  "input_fields", "devices")
+                                                  "temporal_modes", "input_fields", "devices")
                     if name in first}),
                 "fields": first["fields"], "seeds": self.seeds,
                 "validation": {"target_met": all(targets) if targets else None,
