@@ -38,4 +38,5 @@ export JAX_ENABLE_COMPILATION_CACHE=false
 python benchmarks/compare_nexde.py --device cpu --seed 80317 --library deepxde --wheel "$WHEEL"
 python benchmarks/compare_neuralpde.py --julia julia --project benchmarks/neuralpde-env \
   --seed 80317 --wheel "$WHEEL"
+python benchmarks/summarize_nexde.py --markdown benchmarks/data/published-dev33-counted/*.jsonl
 ```

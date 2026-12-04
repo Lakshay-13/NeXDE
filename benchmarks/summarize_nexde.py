@@ -19,8 +19,12 @@ NAMES = {"nexde": "nexde", "nexde-xla": "nexde CPU-XLA", "pina": "PINA", "deepxd
 
 def read_records(path):
     records = [json.loads(line) for line in path.read_text().splitlines() if line]
-    if records[0]["kind"] != "metadata" or records[-1]["kind"] != "complete" or not records[0]["frozen_run"]:
-        raise ValueError(f"{path} does not contain a complete frozen run")
+    if not records or records[0]["kind"] != "metadata" or records[-1]["kind"] != "complete":
+        raise ValueError(f"{path} does not contain a complete run")
+    metadata = records[0]
+    counted_direct = metadata.get("library") and metadata.get("require_observed_updates")
+    if not metadata.get("frozen_run") and not counted_direct:
+        raise ValueError(f"{path} requires a full frozen run or a counted direct comparison")
     return records
 
 

@@ -52,3 +52,33 @@ def test_scoring_requires_the_frozen_roster_and_comparable_field_accuracy(tmp_pa
     assert result["planned_pairs"] == 30
     assert result["accuracy_pairs"] == (29 if condition == "relative_error" else 30)
     assert result["upper_total_ratio"] == pytest.approx(.65)
+
+
+@pytest.mark.parametrize("qualified", [True, False])
+def test_report_accepts_a_scoped_direct_comparison_and_checks_actual_updates(tmp_path, qualified):
+    manifest = json.loads((BENCHMARKS / "nexde_compare.json").read_text())
+    steps, seed = manifest["steps"], manifest["seeds"][1]
+    metadata = {"kind": "metadata", "frozen_run": False, "require_observed_updates": True,
+                "library": "deepxde", "cases": ["poisson2d"], "seeds": [seed]}
+    metrics = {"kind": "result", "status": "ok", "case": "poisson2d", "seed": seed,
+               "dtype": "float64", "steps": steps, "observed_updates": steps, "final_loss": .02,
+               "total_s": 2., "warm_s": 1., "host_peak_rss_bytes": 1024,
+               "device_peak_allocated_bytes": None, "time_to_target": None,
+               "validation": [{"updates": steps, "field_relative_l2": .01}]}
+    candidate = {**metrics, "method": "nexde", "observed_updates": steps if qualified else steps - 1}
+    control = {**metrics, "method": "deepxde", "total_s": 4.}
+    pair = {"kind": "pair", "case": "poisson2d", "seed": seed, "qualified": True}
+    complete = {"kind": "complete", "trials": 2, "errors": 0}
+    raw = tmp_path / "direct.jsonl"
+    raw.write_text("\n".join(map(json.dumps, (metadata, candidate, control, pair, complete))))
+    command = [sys.executable, str(BENCHMARKS / "summarize_nexde.py"), str(raw)]
+    response = subprocess.run(command, check=True, capture_output=True, text=True, timeout=30)
+    result, = json.loads(response.stdout)["published"]
+    assert result["planned"] == 1 and result["qualified"] == int(qualified)
+    assert result["total_ratio"] == (.5 if qualified else None)
+
+    metadata["library"] = None
+    raw.write_text("\n".join(map(json.dumps, (metadata, candidate, control, pair, complete))))
+    rejected = subprocess.run(command, capture_output=True, text=True, timeout=30)
+    assert rejected.returncode == 1
+    assert "requires a full frozen run or a counted direct comparison" in rejected.stderr

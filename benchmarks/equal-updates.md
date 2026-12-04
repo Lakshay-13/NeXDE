@@ -33,6 +33,8 @@ The four-workload autotuning replay also recorded 1,500 updates across all 56 ru
 ## Reproduce
 
 ```sh
+python benchmarks/summarize_nexde.py --markdown benchmarks/data/published-dev33-counted/*.jsonl \
+  benchmarks/data/representative-dev33-counted/*-counted.jsonl
 python benchmarks/summarize_nexde.py --markdown benchmarks/data/published-dev8/*.jsonl \
   benchmarks/data/representative-dev12/cpu.jsonl benchmarks/data/representative-dev12/metal.jsonl \
   benchmarks/data/representative-dev12/cuda.jsonl
