@@ -147,6 +147,64 @@ def test_message_passing_is_permutation_equivariant_and_batch_independent(graph_
     assert np.any(influenced[1:] > 1e-6)
 
 
+@pytest.mark.parametrize("device", ["cpu-xla", "cuda-xla"])
+def test_xla_multiscale_mesh_matches_host_predictions_and_gradients(device, monkeypatch):
+    dtype = "float64" if device == "cpu-xla" else "float32"
+    if not device_info(device, dtype=dtype)["available"]:
+        pytest.skip(f"{device} is unavailable")
+    axes = ("x", "y")
+    options = dict(fields=("u", "v"), width=12, layers=2, graph_levels=3, dtype=dtype, coefficients={"k": .42})
+    parameters = list(MeshOperator(axes, ("f",), seed=573, **options).host_parameters())
+    parameters[3][:] = np.linspace(-.13, .21, options["width"])
+    data = [MeshData(mesh, {"f": mesh.vertices @ [.35, -.22] + .19 * np.prod(mesh.vertices, axis=1)})
+            for mesh in (triangles(7, 6, 81), triangles(8, 8, 83), triangles(8, 6, 87))]
+    u, v, f = map(field, range(3))
+    physics = (u.d(0, 1) + coefficient("k")*v - f.d(0, 1), v.d(1) + u*v - f.d(0))
+
+    def build(route):
+        model = MeshOperator(axes, ("f",), parameters=parameters, device=route, **options)
+        batch = model.training_points(data)
+        terms = (Term(batch, physics, sample_weights=np.arange(1, len(batch)+1.)),
+                 Term(batch, u - f, weight=.4))
+        return Trainer(model, terms, compile=route != "cpu")
+
+    host = build("cpu")
+    expected_predictions = host.model.predict(data)
+    expected_loss, expected_gradients = host.loss_and_gradient()
+    # Exercise the tiled XLA path and the prescribed-field fallback without a C extension.
+    monkeypatch.setattr(_meshgraph, "_XLA_CPU_EDGE_BLOCK_BYTES", 16 * 1024)
+    monkeypatch.setattr(_meshgraph, "_mesh_stencil_forward", None)
+    candidate = build(device)
+    graphs = candidate.groups[0].operator.messages
+    if device == "cpu-xla":
+        assert len(graphs) > 1
+    else:
+        assert graphs[0][2].fold_edge_input
+    tolerance = {"rtol": 2e-12, "atol": 2e-12} if dtype == "float64" else {"rtol": 6e-5, "atol": 1e-5}
+    for actual, expected in zip(candidate.model.predict(data), expected_predictions):
+        np.testing.assert_allclose(actual, expected, **tolerance)
+    loss, gradients = candidate.loss_and_gradient()
+    np.testing.assert_allclose(loss, expected_loss, **tolerance)
+    for actual, expected in zip(gradients, expected_gradients):
+        np.testing.assert_allclose(actual, expected, **tolerance)
+
+
+def test_cuda_mesh_row_sum_handles_empty_and_unbalanced_rows():
+    if not device_info("cuda-xla")["available"]:
+        pytest.skip("CUDA XLA is unavailable")
+    backend = Backend("cuda-xla", "float32")
+    with backend.scope():
+        for groups, padded in (([1, 0, 0, 1, 1, 3, 3, 3, 4, 4, 4], True), ([0] * 16 + [2], False)):
+            indices = np.array(groups)
+            sum_rows = _meshgraph._RowSum(indices, 5, backend)
+            assert (sum_rows.gather is not None) is padded
+            values = np.arange(len(groups)*2, dtype=np.float32).reshape(-1, 2)
+            result = backend.compile(sum_rows, True)(backend.array(values))
+            expected = np.zeros((5, 2), dtype=values.dtype)
+            np.add.at(expected, indices, values)
+            np.testing.assert_array_equal(backend.host(result), expected)
+
+
 def test_hierarchy_extends_the_receptive_field_within_each_connected_mesh():
     left = triangles(20, 4, 886)
     right = triangles(6, 4, 887)

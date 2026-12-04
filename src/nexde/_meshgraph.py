@@ -22,6 +22,8 @@ _mesh_stencil_forward = getattr(_cpu_jets, "mesh_stencil_forward", None)
 _mesh_stencil_pullback = getattr(_cpu_jets, "mesh_stencil_pullback", None)
 _METAL_SEGMENTED_MIN_VERTICES = 4096
 _CPU_EDGE_BLOCK_BYTES = 384 * 1024
+_XLA_CPU_EDGE_BLOCK_BYTES = 768 * 1024
+_XLA_CPU_MAX_BLOCKS = 4
 
 
 def _index(values, backend):
@@ -39,6 +41,18 @@ class _RowSum:
         self.size = size
         self.groups = _index(groups, backend)
         self.gpu = None
+        self.gather = None
+        if backend.kind == "jax" and backend.device.startswith("cuda-xla") and len(groups):
+            counts = np.bincount(np.asarray(groups, dtype=np.intp), minlength=size)
+            width = int(counts.max())
+            if width * size <= 2 * len(groups):
+                order = np.argsort(groups, kind="stable")
+                starts = np.r_[0, np.cumsum(counts[:-1])]
+                column = np.arange(len(groups)) - starts[groups[order]]
+                # Out-of-range slots contribute zero. Bound the padded table on ragged meshes.
+                lookup = np.full((size, width), len(groups), dtype=np.int32)
+                lookup[groups[order], column] = order
+                self.gather = _index(lookup, backend)
         if size >= _METAL_SEGMENTED_MIN_VERTICES and backend.gpu_kernel == "metal":
             # One thread per destination cell avoids atomics at shared vertices.
             self.gpu = mesh_kernel(backend.xp, "rows")
@@ -57,6 +71,8 @@ class _RowSum:
         if self.gpu is not None:
             flat = values.reshape(values.shape[0], -1)
             return launch_mesh_kernel(self.gpu, shape, flat, self.order, self.offsets)
+        if self.gather is not None:
+            return xp.sum(xp.take(values, self.gather, axis=0, mode="fill", fill_value=0.), axis=1)
         if self.backend.kind == "numpy":
             if _scatter_rows is not None:
                 result = np.empty(shape, dtype=values.dtype)
@@ -154,11 +170,24 @@ def _neighborhood(mesh, edges, degree, derivative_keys, degree_limit, rings):
     return np.repeat(np.arange(len(points)), list(map(len, chosen))), np.concatenate(chosen), np.concatenate(weights)
 
 
+def _forward_mesh_stencil_on_host(values, weights, center, neighbor, offsets):
+    if _mesh_stencil_forward is not None:
+        result = np.empty((1 + weights.shape[1], *values.shape), dtype=values.dtype)
+        _mesh_stencil_forward(np.ascontiguousarray(values), weights, offsets, neighbor, result)
+        return result
+    delta = values[neighbor] - values[center]
+    derivatives = np.add.reduceat(weights[..., None] * delta[:, None, :], offsets[:-1], axis=0)
+    return np.concatenate((values[None, ...], derivatives.swapaxes(0, 1)), axis=0)
+
+
 class _MeshDerivatives:
-    def __init__(self, batch, plan, backend, degree, rings):
+    def __init__(self, batch, plan, backend, degree, rings, *, prescribed=None):
         self.xp = backend.xp
         self.active = len(plan.keys) > 1
+        self.fixed = None
         if not self.active:
+            if prescribed is not None:
+                self.fixed = backend.array(prescribed[None, ...])
             return
         keys = plan.keys[1:]
         order = max(map(len, keys))
@@ -181,16 +210,25 @@ class _MeshDerivatives:
             neighbors.append(neighbor + start)
             weights.append(weight)
         center, neighbor = np.concatenate(centers), np.concatenate(neighbors)
+        weights = np.concatenate(weights)
         self.center = _RowSum(center, len(batch), backend)
         self.neighbor = _RowSum(neighbor, len(batch), backend)
-        self.weights = backend.array(np.concatenate(weights)[..., None])
+        self.weights = backend.array(weights[..., None])
         self.gpu = (tuple(mesh_kernel(backend.xp, op)
                           for op in ("stencil", "transpose_edges", "transpose_rows"))
                     if self.center.gpu is not None else None)
         self.cpu_offsets = None
-        if self.xp is np and _mesh_stencil_forward is not None and _mesh_stencil_pullback is not None:
-            self.cpu_offsets = np.r_[0, np.cumsum(np.bincount(center, minlength=len(batch)))].astype(np.int32)
+        cpu_stencils = self.xp is np and _mesh_stencil_forward is not None and _mesh_stencil_pullback is not None
+        if cpu_stencils or prescribed is not None:
+            offsets = np.r_[0, np.cumsum(np.bincount(center, minlength=len(batch)))].astype(np.int32)
+        if cpu_stencils:
+            self.cpu_offsets = offsets
             self.cpu_weights = np.ascontiguousarray(self.weights[..., 0])
+        if prescribed is not None:
+            values = np.ascontiguousarray(prescribed, dtype=backend.dtype_name)
+            host_weights = np.ascontiguousarray(weights, dtype=backend.dtype_name)
+            fixed = _forward_mesh_stencil_on_host(values, host_weights, center, neighbor.astype(np.int32), offsets)
+            self.fixed = backend.array(fixed)
         backend.evaluate(self.center.groups, self.neighbor.groups, self.weights)
 
     def forward(self, values):
@@ -200,10 +238,8 @@ class _MeshDerivatives:
             return launch_mesh_kernel(self.gpu[0], (1 + self.weights.shape[1], *values.shape),
                                  values, self.neighbor.groups, self.center.offsets, self.weights)
         if self.cpu_offsets is not None:
-            result = np.empty((1 + self.weights.shape[1], *values.shape), dtype=values.dtype)
-            _mesh_stencil_forward(np.ascontiguousarray(values), self.cpu_weights, self.cpu_offsets,
-                                  self.neighbor.groups, result)
-            return result
+            return _forward_mesh_stencil_on_host(values, self.cpu_weights, self.center.groups,
+                                                 self.neighbor.groups, self.cpu_offsets)
         delta = values[self.neighbor.groups] - values[self.center.groups]
         differentiated = self.center(self.weights * delta[:, None, :])
         return self.xp.concatenate((values[None, ...], self.xp.swapaxes(differentiated, 0, 1)), axis=0)
@@ -306,11 +342,15 @@ def _hierarchical_message(model, batch, start, stop, degree_offsets, partitions)
     nodes, levels, edges, degree = _hierarchical_graph(batch, start, stop, degree_offsets, partitions,
                                                        model.graph_levels)
     backend = model.backend
-    nodes, levels = backend.array(nodes), backend.array(levels)
+    if backend.kind == "jax":
+        xp = np
+    else:
+        xp = backend.xp
+        nodes, levels = backend.array(nodes), backend.array(levels)
     positions = nodes[:, :model.spatial_dimensions]
     features = nodes if model.positional_encoding else nodes[:, model.spatial_dimensions:]
     readout_size = batch.offsets[stop] - batch.offsets[start]
-    return _MessagePassing(model, backend.xp.concatenate((features, levels), axis=1), positions, edges, degree,
+    return _MessagePassing(model, xp.concatenate((features, levels), axis=1), positions, edges, degree,
                            levels=levels, readout_size=readout_size)
 
 
@@ -323,13 +363,24 @@ class _MessagePassing:
         self.receiver = _RowSum(edges[:, 0], len(nodes), backend)
         self.sender = _RowSum(edges[:, 1], len(nodes), backend)
         self.mean_scale = backend.array(1 / degree[:, None])
-        offsets = positions[self.sender.groups] - positions[self.receiver.groups]
-        length = self.xp.sqrt(self.xp.sum(offsets * offsets, axis=1))[:, None]
-        self.nodes = nodes
+        host = backend.kind == "jax"
+        if host:
+            source, target = edges[:, 1], edges[:, 0]
+            positions = np.asarray(positions, dtype=backend.dtype_name)
+            xp = np
+        else:
+            source, target = self.sender.groups, self.receiver.groups
+            xp = self.xp
+        offsets = positions[source] - positions[target]
+        length = xp.sqrt(xp.sum(offsets * offsets, axis=1))[:, None]
         geometry = (offsets, length)
         if levels is not None:
-            geometry += (levels[self.sender.groups] - levels[self.receiver.groups],)
-        self.edges = self.xp.concatenate(geometry, axis=1)
+            geometry += (levels[source] - levels[target],)
+        features = xp.concatenate(geometry, axis=1)
+        self.nodes = backend.array(nodes) if host else nodes
+        self.edges = backend.array(features) if host else features
+        self.fold_edge_input = (host and backend.device.startswith("cuda-xla") and levels is not None
+                                and 2 * self.edges.shape[1] <= self.width)
         backend.evaluate(self.nodes, self.edges, self.mean_scale)
 
     def _activate(self, update, retain):
@@ -358,13 +409,19 @@ class _MessagePassing:
 
     def forward(self, parameters, retain):
         nodes = self.nodes @ parameters[0] + parameters[1]
-        edges = self.edges @ parameters[2] + parameters[3]
+        encoder, offset = parameters[2:4]
+        edges = self.edges @ encoder + offset
         tape = []
         source, target = self.sender.groups, self.receiver.groups
         for start in range(4, 4 + 6*self.layers, 6):
             link, edge, edge_bias, local, message, node_bias = parameters[start:start+6]
             ends = nodes @ link
-            update = edges @ edge
+            if self.fold_edge_input and start == 4:
+                # Compose the linear maps before projecting every edge.
+                update = self.edges @ (encoder @ edge)
+                edge_bias = offset @ edge + edge_bias
+            else:
+                update = edges @ edge
             if self.xp is np:
                 update += edge_bias
                 if _add_edge_endpoints is not None:
@@ -386,10 +443,10 @@ class _MessagePassing:
         if self.readout_size is not None:
             nodes = nodes[:self.readout_size]
         output = nodes @ weight + bias
-        return output, (tape, nodes, edges, weight)
+        return output, (tape, nodes, edges, weight, encoder, offset)
 
     def pullback(self, output_bar, tape):
-        layers, nodes, edges, read = tape
+        layers, nodes, edges, read, encoder, offset = tape
         xp = self.xp
         gradient = [(nodes.T @ output_bar, xp.sum(output_bar, axis=0))]
         node_bar = output_bar @ read.T
@@ -397,7 +454,9 @@ class _MessagePassing:
             padding = xp.broadcast_to(xp.zeros_like(node_bar[:1]), (len(self.nodes)-self.readout_size, self.width))
             node_bar = xp.concatenate((node_bar, padding), axis=0)
         edge_bar = xp.zeros_like(edges)
-        for nodes, edges, messages, node_cache, edge_cache, link, edge, local, message in reversed(layers):
+        encoded_edge_gradients = None
+        for index in range(len(layers) - 1, -1, -1):
+            nodes, edges, messages, node_cache, edge_cache, link, edge, local, message = layers[index]
             node_step = self._activation_transpose(node_cache, node_bar)
             local_bar, message_bar = nodes.T @ node_step, messages.T @ node_step
             node_bias = xp.sum(node_step, axis=0)
@@ -412,17 +471,28 @@ class _MessagePassing:
                 _sum_edge_endpoints(link_step, edge_step, self.sender.groups, self.receiver.groups)
             else:
                 link_step = xp.concatenate((self.sender(edge_step), self.receiver(edge_step)), axis=1)
-            gradient.append((nodes.T @ link_step, edges.T @ edge_step, xp.sum(edge_step, axis=0),
-                             local_bar, message_bar, node_bias))
+            edge_bias = xp.sum(edge_step, axis=0)
+            if self.fold_edge_input and index == 0:
+                # Reduce against the narrow geometry before applying either transpose.
+                projected = self.edges.T @ edge_step
+                edge_weight = encoder.T @ projected + offset[:, None] * edge_bias
+                encoded_edge_gradients = (self.edges.T @ edge_bar + projected @ edge.T,
+                                          xp.sum(edge_bar, axis=0) + edge_bias @ edge.T)
+            else:
+                edge_weight = edges.T @ edge_step
+                if xp is np:
+                    edge_bar += edge_step @ edge.T
+                else:
+                    edge_bar = edge_bar + edge_step @ edge.T
+            gradient.append((nodes.T @ link_step, edge_weight, edge_bias, local_bar, message_bar, node_bias))
             if xp is np:
-                edge_bar += edge_step @ edge.T
                 node_bar += node_step @ local.T
                 node_bar += link_step @ link.T
             else:
-                edge_bar = edge_bar + edge_step @ edge.T
                 node_bar = node_bar + node_step @ local.T + link_step @ link.T
-        gradient.append((self.nodes.T @ node_bar, xp.sum(node_bar, axis=0),
-                         self.edges.T @ edge_bar, xp.sum(edge_bar, axis=0)))
+        if encoded_edge_gradients is None:
+            encoded_edge_gradients = self.edges.T @ edge_bar, xp.sum(edge_bar, axis=0)
+        gradient.append((self.nodes.T @ node_bar, xp.sum(node_bar, axis=0), *encoded_edge_gradients))
         return tuple(array for layer in reversed(gradient) for array in layer)
 
 
@@ -431,11 +501,17 @@ def _cpu_edge_block(model):
     if backend.kind == "numpy" and sys.platform == "linux":
         # Keep the repeated edge activations and products in a smaller working set.
         return _CPU_EDGE_BLOCK_BYTES // (model.width * np.dtype(backend.dtype_name).itemsize)
+    if backend.device == "cpu-xla" and model.graph_levels > 1:
+        return _XLA_CPU_EDGE_BLOCK_BYTES // (model.width * np.dtype(backend.dtype_name).itemsize)
     return None
 
 
 def _message_blocks(model, batch, nodes, positions):
     limit = _cpu_edge_block(model)
+    cpu_xla = model.backend.device == "cpu-xla"
+    if cpu_xla and limit is not None:
+        # Bound the number of ragged graphs unrolled into the XLA executable.
+        limit = max(limit, math.ceil(len(batch.edges) / _XLA_CPU_MAX_BLOCKS))
     split = limit is not None and len(batch.edges) > limit and len(batch.data) > 1
     multilevel = model.graph_levels > 1
     if not split and not multilevel:
@@ -443,9 +519,11 @@ def _message_blocks(model, batch, nodes, positions):
     edges = np.r_[0, np.cumsum(batch.degree)]
     cuts = [0]
     if split:
-        for i, (start, end) in enumerate(zip(batch.offsets, batch.offsets[1:])):
+        for i, end in enumerate(batch.offsets[1:]):
             if i > cuts[-1] and edges[end] - edges[batch.offsets[cuts[-1]]] > limit:
                 cuts.append(i)
+                if cpu_xla and len(cuts) == _XLA_CPU_MAX_BLOCKS:
+                    break
     cuts.append(len(batch.data))
     partitions = {}
     blocks = []
@@ -465,17 +543,25 @@ class MeshJets:
         backend = model.backend
         self.xp = backend.xp
         self.outputs = model.output_dimensions
-        positions = points[:, :model.spatial_dimensions]
-        functions = points[:, model.spatial_dimensions:]
-        nodes = None
+        dimensions = model.spatial_dimensions
+        host = backend.kind == "jax"
+        nodes = positions = None
         if model.graph_levels == 1:
-            features = ((positions, functions) if model.positional_encoding else (functions,))
-            nodes = self.xp.concatenate((*features, backend.array(batch.boundary[:, None])), axis=1)
+            graph_points = batch.points if host else points
+            positions = graph_points[:, :dimensions]
+            features = graph_points if model.positional_encoding else graph_points[:, dimensions:]
+            boundary = batch.boundary[:, None]
+            nodes = (np.column_stack((features, boundary)) if host else
+                     self.xp.concatenate((features, backend.array(boundary)), axis=1))
         self.messages = _message_blocks(model, batch, nodes, positions)
-        self.derivatives = _MeshDerivatives(batch, plan, backend, model.stencil_degree, model.stencil_rings)
-        self.fixed = self.derivatives.forward(functions) if with_input_jets and functions.shape[1] else None
-        value_plan = JetPlan.from_derivatives((), model.spatial_dimensions)
-        self.boundary = (BoundConstraints(model.hard_constraints, positions, value_plan, backend)
+        with_fields = with_input_jets and batch.points.shape[1] > dimensions
+        prescribed = batch.points[:, dimensions:] if host and with_fields else None
+        self.derivatives = _MeshDerivatives(batch, plan, backend, model.stencil_degree, model.stencil_rings,
+                                            prescribed=prescribed)
+        self.fixed = self.derivatives.fixed if host else (
+            self.derivatives.forward(points[:, dimensions:]) if with_fields else None)
+        value_plan = JetPlan.from_derivatives((), dimensions)
+        self.boundary = (BoundConstraints(model.hard_constraints, points[:, :dimensions], value_plan, backend)
                          if model.hard_constraints else None)
         if self.fixed is not None:
             backend.evaluate(self.fixed)

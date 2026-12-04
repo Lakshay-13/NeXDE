@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev55
+
+- Prepare fixed mesh geometry and prescribed-input derivatives on the host before XLA training. Bound the number of CPU XLA graph batches, and use padded gathers and a composed edge projection where their CUDA XLA layouts are eligible.
+
 ## 0.9.4.dev54
 
 - Add optional multiscale graph message passing on triangle and tetrahedron meshes. `graph_levels` works with the mesh solver, checkpoints, CLI, and MCP. [Mesh operator API](docs/python.md#fit-a-physics-informed-mesh-operator)
