@@ -534,7 +534,8 @@ class _MessagePassing:
                 self.vector_readout = _VectorReadout(equivariance, backend.array(node_basis), backend.array(edge_basis),
                                                      self.mean_scale, self.receiver, _index)
         if times is not None:
-            times = xp.asarray(times, dtype=positions.dtype)
+            if host:
+                times = np.asarray(times, dtype=positions.dtype)
             nodes = xp.concatenate((nodes, times), axis=1)
             features = xp.concatenate((features, times[source] - times[target]), axis=1)
         self.nodes = backend.array(nodes) if host else nodes

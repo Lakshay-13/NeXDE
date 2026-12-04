@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from nexde import MeshCondition, MeshData, MeshOperator, SimplexMesh, Term, Trainer, field, fit_mesh_and_predict
-from nexde import fit_mesh_predict_schema, load_model, mesh_operator_solver
+from nexde import device_info, fit_mesh_predict_schema, load_model, mesh_operator_solver
 from nexde._fourier import grid_plan
 from nexde._meshgraph import _SpaceTimeDerivatives
 
@@ -162,3 +162,17 @@ def test_insufficient_or_invalid_times_have_specific_errors():
         MeshOperator(("x", "y"), ()).predict(MeshData(mesh, times=[0., .1]))
     with pytest.raises(ValueError, match="exterior boundary condition"):
         mesh_operator_solver(("x", "y"), (), time_axis="t", conditions=[MeshCondition.initial("N(u)")])
+
+
+def test_ordinary_temporal_fields_on_metal():
+    if not device_info("metal")["available"]:
+        pytest.skip("Metal is unavailable")
+    mesh = triangles(4, 4, 56)
+    data = MeshData(mesh, {"f": mesh.vertices[:, 0]}, times=[0., .26, .53, 1.])
+    axes = ((), (2,), (0, 2))
+    options = {"time_axis": "t", "width": 4, "seed": 135, "dtype": "float32"}
+    cpu = MeshOperator(("x", "y"), ("f",), device="cpu", **options)
+    metal = MeshOperator(("x", "y"), ("f",), device="metal", **options)
+    expected, actual = cpu.derivatives(data, axes), metal.derivatives(data, axes)
+    for key in axes:
+        np.testing.assert_allclose(actual[key], expected[key], rtol=3e-4, atol=1e-5)
