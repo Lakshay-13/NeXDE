@@ -1,0 +1,7 @@
+# Fixed-update multiscale mesh comparison
+
+The 4,981 training vertices use the analytic screened diffusion data from the earlier graph suite. Train and validation meshes have different resolutions and input coefficients. Use four graph levels, two message layers of width 12, the same initial weights for each seed, and 600 full-batch Adam updates. The development check used 2,846 vertices and seed 882. The scored seeds and learning rates are in the plan. [Original graph workload](../PROTOCOL.md)
+
+The exact JAX and MLX controls use the same mass-weighted mesh hierarchy. They implement the graph forward pass, weighted PDE and boundary objective, and Adam step independently. Their gradients come from compiled autodiff. CPU uses float64. GPU routes use float32 with TF32 disabled. Each pair must match its initial loss and full parameter gradient, reach independent held-out relative L2 of 0.115 or lower, meet the paired error allowance, and finish the full update budget. The final common loss may be lower or within 5% with the recorded precision floor.
+
+Each arm runs in a fresh process with one CPU math thread and a randomized launch order within each seed. Fresh time includes startup, setup, compilation, fitting and validation. Warm time counts fitting blocks after the first. Time to target uses the first observed checkpoint at or below the held-out threshold. The raw records retain losses, missed gates, realized updates, host RSS and available device allocation. The single-scale published graph results remain in their original tables.

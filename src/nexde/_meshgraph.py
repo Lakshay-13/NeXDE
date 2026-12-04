@@ -1,6 +1,7 @@
 """Native message passing and discrete derivative transposes on simplex graphs."""
 
 from collections import Counter
+from dataclasses import dataclass
 from itertools import product
 import math
 import sys
@@ -225,10 +226,99 @@ class _MeshDerivatives:
         return adjoint[0] + self.neighbor(edge_bar) - self.center(edge_bar)
 
 
+@dataclass(frozen=True)
+class _MeshLevel:
+    parents: np.ndarray
+    weights: np.ndarray
+    edges: np.ndarray
+    size: int
+
+
+def _coarse_levels(points, edges, mass, count):
+    """Contract adjacent pairs and prepare each mass-weighted transfer."""
+    order = np.lexsort(points.T[::-1])
+    rank = np.empty_like(order)
+    rank[order] = np.arange(len(points))
+    anchors = np.arange(len(points))
+    levels = []
+    for _ in range(count - 1):
+        if not len(edges):
+            break
+        a, b = edges[edges[:, 0] < edges[:, 1]].T
+        first, second = rank[anchors[a]], rank[anchors[b]]
+        distance = np.hypot.reduce(points[anchors[a]] - points[anchors[b]], axis=1)
+        # Short edges are paired first. Geometric tie-breaking makes the partition independent of vertex IDs.
+        sources, targets = np.where(first < second, a, b), np.where(first < second, b, a)
+        priority = np.lexsort((np.maximum(first, second), np.minimum(first, second), distance))
+        representatives = np.arange(len(anchors))
+        paired = np.zeros(len(anchors), dtype=bool)
+        for left, right in zip(sources[priority], targets[priority]):
+            if not paired[left] and not paired[right]:
+                representatives[right] = left
+                paired[left] = paired[right] = True
+
+        selected, parents = np.unique(rank[anchors[representatives]], return_inverse=True)
+        total = np.bincount(parents, weights=mass)
+        volume = total[parents]
+        equal = 1 / np.bincount(parents)[parents]
+        weights = np.divide(mass, volume, out=equal, where=volume > 0)
+        collapsed = parents[edges]
+        edges = np.unique(collapsed[collapsed[:, 0] != collapsed[:, 1]], axis=0)
+        levels.append(_MeshLevel(parents, weights, edges, len(selected)))
+        anchors, mass = order[selected], total
+    return tuple(levels)
+
+
+def _hierarchical_graph(batch, start, stop, degree_offsets, partitions, graph_levels):
+    """Append per-mesh coarse graphs after the fine vertices used for readout."""
+    first, last = batch.offsets[start], batch.offsets[stop]
+    readout_size = last - first
+    fine = np.column_stack((batch.points[first:last], batch.boundary[first:last]))
+    nodes, levels = [fine], [np.zeros((readout_size, 1))]
+    edges = [batch.edges[degree_offsets[first]:degree_offsets[last]] - first]
+    offset = readout_size
+    for sample in range(start, stop):
+        entry = batch.data[sample]
+        a, b = batch.offsets[sample:sample+2]
+        level_start = a - first
+        vertices = fine[level_start:b-first]
+        if id(entry.mesh) not in partitions:
+            local_edges = batch.edges[degree_offsets[a]:degree_offsets[b]] - a
+            partitions[id(entry.mesh)] = _coarse_levels(entry.mesh.vertices, local_edges, batch.masses[sample],
+                                                         graph_levels)
+        for level, partition in enumerate(partitions[id(entry.mesh)], 1):
+            pooled = np.zeros((partition.size, fine.shape[1]), dtype=fine.dtype)
+            np.add.at(pooled, partition.parents, partition.weights[:, None] * vertices)
+            nodes.append(pooled)
+            levels.append(np.full((partition.size, 1), level))
+            transfers = np.column_stack((np.arange(level_start, level_start+len(vertices)),
+                                         partition.parents + offset))
+            edges.extend((partition.edges + offset, transfers, transfers[:, ::-1]))
+            vertices, level_start = pooled, offset
+            offset += partition.size
+
+    edges = np.concatenate(edges)
+    degree = np.bincount(edges[:, 0], minlength=offset)
+    return np.concatenate(nodes), np.concatenate(levels), edges, degree
+
+
+def _hierarchical_message(model, batch, start, stop, degree_offsets, partitions):
+    nodes, levels, edges, degree = _hierarchical_graph(batch, start, stop, degree_offsets, partitions,
+                                                       model.graph_levels)
+    backend = model.backend
+    nodes, levels = backend.array(nodes), backend.array(levels)
+    positions = nodes[:, :model.spatial_dimensions]
+    features = nodes if model.positional_encoding else nodes[:, model.spatial_dimensions:]
+    readout_size = batch.offsets[stop] - batch.offsets[start]
+    return _MessagePassing(model, backend.xp.concatenate((features, levels), axis=1), positions, edges, degree,
+                           levels=levels, readout_size=readout_size)
+
+
 class _MessagePassing:
-    def __init__(self, model, nodes, positions, edges, degree):
+    def __init__(self, model, nodes, positions, edges, degree, *, levels=None, readout_size=None):
         backend, self.width = model.backend, model.width
         self.xp, self.layers = backend.xp, model.layers
+        self.readout_size = readout_size
         self.activation = bind_activation(model.activation, 1)
         self.receiver = _RowSum(edges[:, 0], len(nodes), backend)
         self.sender = _RowSum(edges[:, 1], len(nodes), backend)
@@ -236,7 +326,10 @@ class _MessagePassing:
         offsets = positions[self.sender.groups] - positions[self.receiver.groups]
         length = self.xp.sqrt(self.xp.sum(offsets * offsets, axis=1))[:, None]
         self.nodes = nodes
-        self.edges = self.xp.concatenate((offsets, length), axis=1)
+        geometry = (offsets, length)
+        if levels is not None:
+            geometry += (levels[self.sender.groups] - levels[self.receiver.groups],)
+        self.edges = self.xp.concatenate(geometry, axis=1)
         backend.evaluate(self.nodes, self.edges, self.mean_scale)
 
     def _activate(self, update, retain):
@@ -290,6 +383,8 @@ class _MessagePassing:
                 tape.append((nodes, edges, messages, node_cache, edge_cache, link, edge, local, message))
             nodes, edges = nodes + node_update, next_edges
         weight, bias = parameters[-2:]
+        if self.readout_size is not None:
+            nodes = nodes[:self.readout_size]
         output = nodes @ weight + bias
         return output, (tape, nodes, edges, weight)
 
@@ -298,6 +393,9 @@ class _MessagePassing:
         xp = self.xp
         gradient = [(nodes.T @ output_bar, xp.sum(output_bar, axis=0))]
         node_bar = output_bar @ read.T
+        if self.readout_size is not None:
+            padding = xp.broadcast_to(xp.zeros_like(node_bar[:1]), (len(self.nodes)-self.readout_size, self.width))
+            node_bar = xp.concatenate((node_bar, padding), axis=0)
         edge_bar = xp.zeros_like(edges)
         for nodes, edges, messages, node_cache, edge_cache, link, edge, local, message in reversed(layers):
             node_step = self._activation_transpose(node_cache, node_bar)
@@ -338,17 +436,26 @@ def _cpu_edge_block(model):
 
 def _message_blocks(model, batch, nodes, positions):
     limit = _cpu_edge_block(model)
-    if limit is None or len(batch.edges) <= limit or len(batch.data) == 1:
+    split = limit is not None and len(batch.edges) > limit and len(batch.data) > 1
+    multilevel = model.graph_levels > 1
+    if not split and not multilevel:
         return ((0, len(batch), _MessagePassing(model, nodes, positions, batch.edges, batch.degree)),)
     edges = np.r_[0, np.cumsum(batch.degree)]
     cuts = [0]
-    for start, end in zip(batch.offsets, batch.offsets[1:]):
-        if start > cuts[-1] and edges[end] - edges[cuts[-1]] > limit:
-            cuts.append(start)
-    cuts.append(len(batch))
-    return tuple((a, b, _MessagePassing(model, nodes[a:b], positions[a:b],
-                                         batch.edges[edges[a]:edges[b]] - a, batch.degree[a:b]))
-                 for a, b in zip(cuts, cuts[1:]))
+    if split:
+        for i, (start, end) in enumerate(zip(batch.offsets, batch.offsets[1:])):
+            if i > cuts[-1] and edges[end] - edges[batch.offsets[cuts[-1]]] > limit:
+                cuts.append(i)
+    cuts.append(len(batch.data))
+    partitions = {}
+    blocks = []
+    for start, stop in zip(cuts, cuts[1:]):
+        a, b = batch.offsets[start], batch.offsets[stop]
+        message = (_hierarchical_message(model, batch, start, stop, edges, partitions) if multilevel
+                   else _MessagePassing(model, nodes[a:b], positions[a:b],
+                                        batch.edges[edges[a]:edges[b]] - a, batch.degree[a:b]))
+        blocks.append((a, b, message))
+    return tuple(blocks)
 
 
 class MeshJets:
@@ -360,8 +467,10 @@ class MeshJets:
         self.outputs = model.output_dimensions
         positions = points[:, :model.spatial_dimensions]
         functions = points[:, model.spatial_dimensions:]
-        features = ((positions, functions) if model.positional_encoding else (functions,))
-        nodes = self.xp.concatenate((*features, backend.array(batch.boundary[:, None])), axis=1)
+        nodes = None
+        if model.graph_levels == 1:
+            features = ((positions, functions) if model.positional_encoding else (functions,))
+            nodes = self.xp.concatenate((*features, backend.array(batch.boundary[:, None])), axis=1)
         self.messages = _message_blocks(model, batch, nodes, positions)
         self.derivatives = _MeshDerivatives(batch, plan, backend, model.stencil_degree, model.stencil_rings)
         self.fixed = self.derivatives.forward(functions) if with_input_jets and functions.shape[1] else None

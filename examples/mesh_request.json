@@ -1,5 +1,5 @@
 {
-  "problem": {"coordinates": ["x", "y"], "input_fields": ["f"], "equations": "u-f", "width": 4, "layers": 1, "activation": "identity", "positional_encoding": false},
+  "problem": {"coordinates": ["x", "y"], "input_fields": ["f"], "equations": "u-f", "width": 4, "layers": 1, "graph_levels": 3, "activation": "identity", "positional_encoding": false},
   "train": [
     {"mesh":{"vertices":[[0,0],[1,0],[0,1]],"cells":[[0,1,2]]},"inputs":{"f":[0.1,0.6,-0.2]},"observations":{"u":[0.1,0.6,-0.2]}},
     {"mesh":{"vertices":[[0,0],[1,0],[0,1]],"cells":[[0,1,2]]},"inputs":{"f":[-0.75,0.2,0.59]},"observations":{"u":[-0.75,0.2,0.59]}},

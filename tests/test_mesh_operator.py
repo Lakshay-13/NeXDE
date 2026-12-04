@@ -39,12 +39,13 @@ def tetrahedra(size):
     return SimplexMesh(points, cells)
 
 
-def identity(axes):
-    shape = MeshOperator(axes, ("f",), width=1, layers=1, activation="identity", positional_encoding=False)
+def identity(axes, graph_levels=1):
+    options = {"width": 1, "layers": 1, "activation": "identity", "positional_encoding": False,
+               "graph_levels": graph_levels}
+    shape = MeshOperator(axes, ("f",), **options)
     parameters = [np.zeros_like(p) for p in shape.host_parameters()]
     parameters[0][0, 0] = parameters[-2][0, 0] = 1.
-    return MeshOperator(axes, ("f",), width=1, layers=1, activation="identity", positional_encoding=False,
-                        parameters=parameters)
+    return MeshOperator(axes, ("f",), parameters=parameters, **options)
 
 
 def test_mesh_derivatives_are_polynomial_exact_on_ragged_batches():
@@ -67,8 +68,9 @@ def test_mesh_derivatives_are_polynomial_exact_on_ragged_batches():
     np.testing.assert_allclose(residual, 0, atol=5e-12)
 
 
-def test_tetrahedral_mesh_mixed_derivatives_and_stencil_errors():
-    model = identity(("x", "y", "z"))
+@pytest.mark.parametrize("graph_levels", [1, 4])
+def test_tetrahedral_mesh_mixed_derivatives_and_stencil_errors(graph_levels):
+    model = identity(("x", "y", "z"), graph_levels)
     mesh = tetrahedra(4)
     x, y, z = mesh.vertices.T
     data = MeshData(mesh, {"f": 1 + x*y - 2*x*z + 4*y*z + 3*z*z})
@@ -97,9 +99,10 @@ def test_mesh_operator_accepts_unsigned_cell_indices():
     np.testing.assert_array_equal(model.predict(signed), model.predict(unsigned))
 
 
-def test_message_blocks_preserve_shared_residual_loss_and_gradient(monkeypatch):
+@pytest.mark.parametrize("graph_levels", [1, 3])
+def test_message_blocks_preserve_shared_residual_loss_and_gradient(monkeypatch, graph_levels):
     model = MeshOperator(("x", "y"), ("f",), ("u", "v"), width=7, layers=2, seed=571,
-                         coefficients={"k": .42})
+                         coefficients={"k": .42}, graph_levels=graph_levels)
     data = [MeshData(mesh, {"f": mesh.vertices @ [.35, -.22]})
             for mesh in (triangles(7, 6, 81), triangles(8, 8, 83), triangles(8, 6, 87))]
     batch = model.training_points(data)
@@ -123,14 +126,15 @@ def test_message_blocks_preserve_shared_residual_loss_and_gradient(monkeypatch):
         np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-12)
 
 
-def test_message_passing_is_permutation_equivariant_and_batch_independent():
+@pytest.mark.parametrize("graph_levels", [1, 4])
+def test_message_passing_is_permutation_equivariant_and_batch_independent(graph_levels):
     mesh = triangles(7, 5, 63)
     expected = mesh.vertices @ [-.5, .4]
     data = MeshData(mesh, {"f": expected})
     rng = np.random.default_rng(92)
     order = rng.permutation(len(expected))
     permuted = SimplexMesh(mesh.vertices[order], np.argsort(order)[mesh.cells[::-1]])
-    model = MeshOperator(("x", "y"), ("f",), ("u", "v"), width=6, layers=2, seed=55)
+    model = MeshOperator(("x", "y"), ("f",), ("u", "v"), width=6, layers=2, seed=55, graph_levels=graph_levels)
     alone = model.predict(data)
     first, second = model.predict([data, MeshData(permuted, {"f": expected[order]})])
     np.testing.assert_allclose(first, alone, atol=1e-14)
@@ -143,13 +147,55 @@ def test_message_passing_is_permutation_equivariant_and_batch_independent():
     assert np.any(influenced[1:] > 1e-6)
 
 
+def test_hierarchy_extends_the_receptive_field_within_each_connected_mesh():
+    left = triangles(20, 4, 886)
+    right = triangles(6, 4, 887)
+    vertices = np.vstack((left.vertices, right.vertices + [2., 0.]))
+    cells = np.vstack((left.cells, right.cells + len(left.vertices)))
+    mesh = SimplexMesh(vertices, cells)
+    unchanged = MeshData(mesh, {"f": np.zeros(len(vertices))})
+    forcing = np.zeros_like(unchanged.inputs["f"])
+    forcing[0] = 1.
+    perturbed = MeshData(mesh, {"f": forcing})
+
+    def influence(levels):
+        options = {"width": 1, "layers": 2, "activation": "identity", "positional_encoding": False,
+                   "graph_levels": levels}
+        prototype = MeshOperator(("x", "y"), ("f",), **options)
+        parameters = [np.zeros_like(part) for part in prototype.host_parameters()]
+        parameters[0][0, 0] = parameters[-2][0, 0] = 1.
+        for layer in range(2):
+            parameters[4+6*layer][0, 0] = parameters[8+6*layer][0, 0] = 1.
+        operator = MeshOperator(("x", "y"), ("f",), **options, parameters=parameters)
+        return (operator.predict(perturbed) - operator.predict(unchanged))[:, 0]
+
+    fine = influence(1)
+    coarse = influence(4)
+    assert np.count_nonzero(coarse) > np.count_nonzero(fine)
+    assert np.all(coarse[len(left.vertices):] == 0)
+
+
+@pytest.mark.parametrize("invalid", [0, True, 1.5])
+def test_graph_levels_requires_a_positive_integer(invalid):
+    import jsonschema
+
+    with pytest.raises(ValueError, match="graph_levels must be a positive integer"):
+        MeshOperator(("x", "y"), ("f",), graph_levels=invalid)
+    request = _mesh_request()
+    request["problem"]["graph_levels"] = invalid
+    with pytest.raises(jsonschema.ValidationError, match="minimum|integer"):
+        jsonschema.validate(request, fit_mesh_predict_schema())
+
+
 @pytest.mark.parametrize("activation", ["tanh", "sigmoid"])
-def test_native_graph_adjoint_matches_a_finite_difference(activation):
+@pytest.mark.parametrize("graph_levels", [1, 3])
+def test_native_graph_adjoint_matches_a_finite_difference(activation, graph_levels):
     rng = np.random.default_rng(845)
     mesh = triangles(5, 6, 94)
     x, y = mesh.vertices.T
     data = MeshData(mesh, {"f": x*y + .3*x})
-    model = MeshOperator(("x", "y"), ("f",), width=5, layers=2, seed=591, coefficients={"k": .42}, activation=activation)
+    model = MeshOperator(("x", "y"), ("f",), width=5, layers=2, seed=591, coefficients={"k": .42},
+                         activation=activation, graph_levels=graph_levels)
     batch = model.training_points(data)
     u, f, k = field(), field(1), coefficient("k")
     trainer = Trainer(model, [Term(batch, (k*u.d(0,1)-f.d(0), u.d(1)+u*u), weight=.6),
@@ -303,11 +349,12 @@ def _linear_sample(mesh, a=.4, b=-.18):
                     boundary_tags={"inlet": left})
 
 
-def test_mesh_solver_roi_normals_held_out_and_checkpoint(tmp_path):
+@pytest.mark.parametrize("graph_levels", [1, 3])
+def test_mesh_solver_roi_normals_held_out_and_checkpoint(tmp_path, graph_levels):
     training = [_linear_sample(triangles(5,6,50)), _linear_sample(triangles(6,5,51), -.18, .43)]
     validation = [_linear_sample(triangles(7,5,56), .25, .37), _linear_sample(triangles(7,6,57), .61, -.38)]
     solver = mesh_operator_solver(("x", "y"), ("f", "g"), "u - .1*(D(u,x,x)+D(u,y,y)) - .5*f",
-                                  width=4, layers=1, activation="identity",
+                                  width=4, layers=1, activation="identity", graph_levels=graph_levels,
                                   conditions=[MeshCondition("N(u)-g", boundary="inlet", weight=1)],
                                   training={"optimizer": "lbfgs", "seed": 5, "accuracy_target": .001})
     schedule = [(201, .5)]
@@ -317,8 +364,9 @@ def test_mesh_solver_roi_normals_held_out_and_checkpoint(tmp_path):
     assert [a.shape for a in prediction] == [(35, 1), (42, 1)]
     path = tmp_path / "operator.npz"
     fit.save(path)
-    assert isinstance(load_model(path), MeshOperator)
-    for a, b in zip(load_model(path).predict(validation), prediction):
+    restored = load_model(path)
+    assert isinstance(restored, MeshOperator) and restored.graph_levels == graph_levels
+    for a, b in zip(restored.predict(validation), prediction):
         np.testing.assert_array_equal(a, b)
     next_fit = solver.fit(training, 7, validation=validation, resume=path)
     direct = solver.fit(training, 207, validation=validation, lr_schedule=schedule)
@@ -355,10 +403,12 @@ def _mesh_request():
                          "stop_on_target": True, "record_every": 5}}
 
 
-def test_mesh_python_cli_schema_and_process_repeats(tmp_path):
+@pytest.mark.parametrize("graph_levels", [1, 3])
+def test_mesh_python_cli_schema_and_process_repeats(tmp_path, graph_levels):
     import jsonschema
 
     request = _mesh_request()
+    request["problem"]["graph_levels"] = graph_levels
     request["training"]["lr_schedule"] = [[0, 1], [100, .5]]
     schema = fit_mesh_predict_schema()
     jsonschema.Draft202012Validator.check_schema(schema)

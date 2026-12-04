@@ -43,7 +43,7 @@ def read_spec(file):
         raise ValueError("checkpoint needs valid JSON metadata") from error
     if not isinstance(value, dict) or value.get("format", "pinnfit-1") not in (
             "pinnfit-1", "nexde-dense-1", "nexde-operator-1", "nexde-multifidelity-1", "nexde-dgm-1", "nexde-fourier-1",
-            "nexde-fourier-2", "nexde-mesh-1"):
+            "nexde-fourier-2", "nexde-mesh-1", "nexde-mesh-2"):
         raise ValueError("unrecognized model checkpoint format")
     return value
 

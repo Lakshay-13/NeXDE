@@ -178,6 +178,7 @@ class MeshSolver:
                  fields: Sequence[str] = ("u",), conditions: Sequence[MeshCondition | Mapping] = (),
                  hard_constraints: Mapping | None = None, coefficients: Mapping[str, float] | None = None,
                  width: int = 32, layers: int = 2, activation: str = "tanh", positional_encoding: bool = True,
+                 graph_levels: int = 1,
                  stencil_degree: int | None = None, stencil_rings: int = 4, equation_weight: float = 1.,
                  observation_weight: float = 1., loss: str | Loss = "mse",
                  observation_loss: str | Loss = "mse", training: Mapping | None = None):
@@ -200,6 +201,7 @@ class MeshSolver:
         self.constraints = (() if hard_constraints is None else
                             _hard_constraints(hard_constraints, self.coordinates, self.fields))
         self.architecture = {"width": width, "layers": layers, "activation": activation,
+                             "graph_levels": graph_levels,
                              "positional_encoding": positional_encoding, "stencil_degree": stencil_degree,
                              "stencil_rings": stencil_rings}
         self.equation_weight = _number(equation_weight, "equation_weight")
@@ -300,6 +302,8 @@ def _fit_one(request, cfg, resume):
                                                         "total": perf_counter()-start}}
     if target is not None:
         report.update(target.summary(cfg["steps"], trainer.iteration - initial_iteration))
+    if model.graph_levels > 1:
+        report["graph_levels"] = model.graph_levels
     return MeshSolution(model, report, tuple(history), trainer)
 
 

@@ -220,6 +220,8 @@ The CLI and MCP tool accept the same named or packed inputs. `nexde fit-grid-pre
 
 `mesh_operator_solver(coordinates, input_fields, equations, ...)` learns nodal fields across triangle and tetrahedron meshes. Its graph uses both directions of every simplex edge. Each layer updates directed edge states from their endpoints and updates the nodes from averaged incoming messages. The model transfers between meshes with different sizes and connectivities.
 
+Set `graph_levels=4` to request up to four graph resolutions. At each coarse level, the solver pairs adjacent vertices using short edges and pools their coordinate and input features with lumped nodal volume weights. Vertices exchange messages within each resolution and in both directions between resolutions. Predictions, boundary conditions, and derivative stencils use the original mesh vertices. The default `graph_levels=1` fits on a single resolution.
+
 ```python
 from nexde import MeshData, SimplexMesh, mesh_operator_solver
 

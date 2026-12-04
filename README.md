@@ -214,6 +214,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev54 preview** adds multiscale mesh operators. Set `graph_levels` to pass messages across coarse and fine resolutions of each mesh. [Mesh API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#fit-a-physics-informed-mesh-operator)
 - **0.9.4.dev53 preview** selects a faster contraction for thin CUDA-XLA operator fits. At 6,144 points, warm time fell 12.8% from dev52, and all six comparisons met the loss and independent accuracy checks. [Installed CUDA comparison](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/adaptive-operator/README.md#installed-dev53-confirmation)
 - **0.9.4.dev52 preview** reuses trunk and sensor derivatives across full Cartesian grids. For 6,144 collocation rows, the same 1,500 updates took 62.6% less warm time on Apple CPU-XLA than dev50. The largest same-seed loss difference was 0.015%. Small float32 fits preserve their established reduction order. [Matched run times and losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/adaptive-operator/README.md)
 - **0.9.4.dev50 preview** learns shared or layer-wise activation scales in the coordinate trunk and each sensor branch of a DeepONet. The Poisson example checks four unseen forcing profiles after 1,500 updates. [Python example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/adaptive_operator.py) · [JSON example](https://github.com/Lakshay-13/NeXDE/blob/main/src/nexde/data/adaptive-operator.json)
@@ -277,7 +278,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 - Improve steady-state throughput on 4,096-plus collocation points and large graphs, especially against compiled Linux CPU and GPU controls.
 - Shorten warm CUDA fits on the beam and condition bundle, and reduce fresh setup time on inverse and coupled systems.
-- Extend mesh operators to multiscale and rotation-equivariant models, support more operator activation modules, and measure single-fit scaling across physical GPUs.
+- Extend mesh operators to rotation-equivariant models, support more operator activation modules, and measure single-fit scaling across physical GPUs.
 
 ## License and artwork
 

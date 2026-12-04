@@ -1,0 +1,12 @@
+{
+  "case": {"name":"triangles-5k","base_shape":[15,15],"width":12,"layers":2,"graph_levels":4,"field_error":0.115},
+  "steps":600, "batch_updates":30, "validation_every":60,
+  "learning_rates":[[0,0.01],[420,0.003]], "seeds":[61739,71863,91621],
+  "paired_relative_error_multiplier":1.10, "paired_relative_error_floor":0.00001,
+  "final_loss_relative_tolerance":0.05, "final_loss_absolute_tolerance":{"float64":1e-12,"float32":1e-8},
+  "routes":{
+    "cpu":{"nexde":"cpu","nexde-xla":"cpu-xla","jax":"cpu-xla"},
+    "metal":{"nexde":"metal","mlx":"metal"},
+    "cuda":{"nexde":"cuda-mlx","nexde-xla":"cuda-xla","mlx":"cuda-mlx","jax":"cuda-xla"}
+  }
+}

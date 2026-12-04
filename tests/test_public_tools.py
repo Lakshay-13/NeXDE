@@ -175,10 +175,12 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             from nexde import fit_mesh_and_predict, fit_mesh_predict_schema
             from test_mesh_operator import _mesh_request
             request = _mesh_request()
+            request["problem"]["graph_levels"] = 3
             assert listing["fit_mesh_and_predict"].inputSchema == fit_mesh_predict_schema()
             Draft202012Validator(listing["fit_mesh_and_predict"].inputSchema).validate(request)
             mesh_result = await session.call_tool("fit_mesh_and_predict", request)
             assert not mesh_result.isError and mesh_result.structuredContent["report"]["validation"]["target_met"]
+            assert mesh_result.structuredContent["report"]["graph_levels"] == 3
             assert mesh_result.structuredContent["values"] == fit_mesh_and_predict(**request)["values"]
             stacked_request = {"problem": example("multifidelity"), "points": [{"x": .25}, {"x": .5}]}
             Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(stacked_request)

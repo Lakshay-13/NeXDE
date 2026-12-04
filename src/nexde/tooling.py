@@ -226,6 +226,7 @@ def fit_mesh_predict_schema() -> dict:
         "coordinates": {**vector(name, 2, 3), "uniqueItems": True},
         "input_fields": {**vector(name, 0), "uniqueItems": True}, "conditions": vector(condition, 0),
         "activation": {"$ref": "#/$defs/activationSpec"},
+        "graph_levels": {**count, "default": 1, "description": "Maximum number of mesh graph resolutions"},
         "stencil_degree": {"oneOf": [count, {"type": "null"}]}, "stencil_rings": count,
     }, ("coordinates", "input_fields"))
     return {"$schema": grid["$schema"],

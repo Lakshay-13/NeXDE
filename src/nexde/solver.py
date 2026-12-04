@@ -794,6 +794,7 @@ class MeshOperator(_FieldModel):
 
     def __init__(self, coordinates: Sequence[str], input_fields: Sequence[str], fields: Sequence[str] = ("u",), *,
                  width: int = 32, layers: int = 2, activation: str = "tanh", positional_encoding: bool = True,
+                 graph_levels: int = 1,
                  stencil_degree: int | None = None, stencil_rings: int = 4, device: str = "cpu",
                  dtype: str | None = None, seed: int = 0, parameters=None, coefficients=None, hard_constraints=()):
         self.coordinate_names = FourierOperator._names(coordinates, "coordinates")
@@ -808,6 +809,8 @@ class MeshOperator(_FieldModel):
             raise ValueError("width and layers must be positive integers")
         if type(positional_encoding) is not bool:
             raise ValueError("positional_encoding must be a boolean")
+        if type(graph_levels) is not int or graph_levels < 1:
+            raise ValueError("graph_levels must be a positive integer")
         if stencil_degree is not None and (type(stencil_degree) is not int or stencil_degree < 1):
             raise ValueError("stencil_degree must be a positive integer")
         if type(stencil_rings) is not int or stencil_rings < 1:
@@ -818,10 +821,13 @@ class MeshOperator(_FieldModel):
         self.width, self.layers = width, layers
         self.activation = activation_name(activation, "mesh activation")
         self.positional_encoding = positional_encoding
+        self.graph_levels = graph_levels
         self.stencil_degree, self.stencil_rings = stencil_degree, stencil_rings
         self.feature_map, self._has_hidden = None, True
         node_inputs = 1 + (self.input_dimensions if positional_encoding else len(self.input_fields))
-        shapes = ((node_inputs, width), (width,), (1 + self.spatial_dimensions, width), (width,),
+        level_feature = int(graph_levels > 1)
+        shapes = ((node_inputs + level_feature, width), (width,),
+                  (1 + self.spatial_dimensions + level_feature, width), (width,),
                   *((width, 2*width), (width, width), (width,), (width, width), (width, width), (width,)) * layers,
                   (width, self.output_dimensions), (self.output_dimensions,))
         if parameters is None:
@@ -865,11 +871,13 @@ class MeshOperator(_FieldModel):
 
     def _architecture(self):
         return (self.coordinate_names, self.input_fields, self.fields, self.width, self.layers, self.activation,
-                self.positional_encoding, self.stencil_degree, self.stencil_rings,
+                self.positional_encoding, self.graph_levels, self.stencil_degree, self.stencil_rings,
                 tuple(c.to_spec(self.spatial_dimensions) for c in self.hard_constraints), self.coefficient_names)
 
     def _checkpoint_spec(self):
-        return {"format": "nexde-mesh-1", **self._checkpoint_data(), "coordinates": self.coordinate_names,
+        version = "nexde-mesh-2" if self.graph_levels > 1 else "nexde-mesh-1"
+        levels = {"graph_levels": self.graph_levels} if self.graph_levels > 1 else {}
+        return {"format": version, **self._checkpoint_data(), **levels, "coordinates": self.coordinate_names,
                 "input_fields": self.input_fields, "fields": self.fields, "width": self.width,
                 "layers": self.layers, "activation": self.activation, "positional_encoding": self.positional_encoding,
                 "stencil_degree": self.stencil_degree, "stencil_rings": self.stencil_rings}
@@ -877,12 +885,14 @@ class MeshOperator(_FieldModel):
     @classmethod
     def _from_checkpoint(cls, file, spec, device, dtype):
         try:
-            if spec.get("format") != "nexde-mesh-1":
+            version = spec.get("format")
+            if version not in ("nexde-mesh-1", "nexde-mesh-2"):
                 raise ValueError("checkpoint does not contain a MeshOperator")
             kwargs = cls._restore_kwargs(file, spec, device, dtype, 6 + 6*spec["layers"], "features")
             kwargs.pop("features")
             return cls(spec["coordinates"], spec["input_fields"], spec["fields"], width=spec["width"],
                        layers=spec["layers"], activation=spec["activation"], positional_encoding=spec["positional_encoding"],
+                       graph_levels=1 if version == "nexde-mesh-1" else spec["graph_levels"],
                        stencil_degree=spec["stencil_degree"], stencil_rings=spec["stencil_rings"], **kwargs)
         except (KeyError, TypeError) as error:
             raise ValueError("checkpoint contains incomplete mesh operator metadata") from error
@@ -890,7 +900,8 @@ class MeshOperator(_FieldModel):
 
 def _model_from_checkpoint(file, spec, device, dtype):
     architectures = {"nexde-operator-1": DeepONet, "nexde-multifidelity-1": MultiFidelity, "nexde-dgm-1": DeepGalerkin,
-                     "nexde-fourier-1": FourierOperator, "nexde-fourier-2": FourierOperator, "nexde-mesh-1": MeshOperator}
+                     "nexde-fourier-1": FourierOperator, "nexde-fourier-2": FourierOperator,
+                     "nexde-mesh-1": MeshOperator, "nexde-mesh-2": MeshOperator}
     model_type = architectures.get(spec.get("format"), MLP)
     return model_type._from_checkpoint(file, spec, device, dtype)
 

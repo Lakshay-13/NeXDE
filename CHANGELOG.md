@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev54
+
+- Add optional multiscale graph message passing on triangle and tetrahedron meshes. `graph_levels` works with the mesh solver, checkpoints, CLI, and MCP. [Mesh operator API](docs/python.md#fit-a-physics-informed-mesh-operator)
+
 ## 0.9.4.dev53
 
 - Use the faster rowwise contraction for thin scalar multi-branch DeepONet fits in float32 on CUDA XLA.
