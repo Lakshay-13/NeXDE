@@ -23,6 +23,23 @@ Each time column is the candidate divided by the fastest qualified JAX control f
 
 The 13-workload confirmation completed 156 trials and qualified all 39 equal-update comparisons against the fastest JAX arm. The median improvement was 13.3% on the full budget and 9.2% on warm fitting. Both clocks missed the 15% suite gate. [Frozen confirmation and per-case results](confirmation.md)
 
+## Endpoint-loss experiment
+
+A follow-up returned the reported objective from the last update of each batch. Earlier updates supplied gradients to Adam. The float32 and float64 CPU-XLA checks gave identical weights, loss, and optimizer state at zero, one, 58, and 62 updates. The NVIDIA screen used seed 108307 and completed 30 trials with 1,500 observed updates per arm. All six cases met the final loss and held-out accuracy checks against both the earlier dynamic loop and compiled JAX. The largest final loss difference from the earlier loop was 1.22%, on inverse diffusion.
+
+The endpoint-loss loop used 1.9% less warm time and 2.4% more fresh time than the earlier command-buffer loop. It used 10.5% less fresh time and 11.3% less warm time than the fastest eligible JAX control at the paired median. Beam and Caputo still took longer warm than compiled JAX. [All 30 trial records](tail-loss-development.jsonl)
+
+Time ratios below use the earlier command-buffer loop as the denominator.
+
+| Workload | Fresh ratio | Warm ratio | Endpoint-loss objective | Earlier-loop objective |
+|---|---:|---:|---:|---:|
+| 2D Poisson, 8,192 points | 1.127 | 0.989 | 0.008622474 | 0.008622474 |
+| Heat, 4,096 points | 1.032 | 0.972 | 0.0038168223 | 0.0038168223 |
+| Inverse diffusion | 1.043 | 1.001 | 0.001443841 | 0.0014264255 |
+| Clamped beam | 1.017 | 1.008 | 0.000011910903 | 0.000011910903 |
+| Caputo fractional ODE | 1.010 | 0.953 | 0.0000097286238 | 0.0000097286238 |
+| Index-one DAE | 0.984 | 0.974 | 0.00021615828 | 0.00021615828 |
+
 ## Reproduce
 
 Install the pinned dev30 wheel and the dependency versions from the data metadata. Choose one idle NVIDIA GPU by UUID. The development source patches reconstruct the exact runner for each historical screen on a disposable checkout. The runner records input hashes and verifies every method's completed update count. The frozen confirmation uses all 13 cases, the three original seeds, and both compiled JAX configurations. [Source](compact_probe.py) · [Checksums](compact.SHA256SUMS)
@@ -37,3 +54,5 @@ python "$probe/score_confirmation.py" confirmation.jsonl --markdown
 ```
 
 For the shared-buffer screen apply `development-source.patch` with `git apply --unidiff-zero` and run without the flags. For the command-buffer screen apply `capture-source.patch` to a separate copy and pass `--capture`. The change remains an experiment.
+
+For the endpoint-loss screen, apply `tail-loss-source.patch` to a disposable copy, rename the patched runner to `tail_probe.py`, and pass `--capture`.

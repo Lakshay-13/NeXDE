@@ -1,0 +1,59 @@
+--- a/benchmarks/experimental/cuda-xla-state/compact_probe.py
++++ b/benchmarks/experimental/cuda-xla-state/compact_probe.py
+@@ -1 +1 @@
+-"""Measure CUDA XLA Adam loops with a shared gradient inspection executable."""
++"""Measure a CUDA XLA Adam loop that computes the reported loss only on its final update."""
+@@ -25 +25 @@
+-BASE, DYNAMIC, COMPACT, JAX = "xla-current", "xla-dynamic", "xla-compact", "jax-jet-ad-cuda"
++BASE, DYNAMIC, COMPACT, JAX = "xla-current", "xla-dynamic", "xla-tail-loss", "jax-jet-ad-cuda"
+@@ -27,2 +27,2 @@
+-CAPTURED = {method + "-capture": method for method in (BASE, DYNAMIC, JAX)}
+-CAPTURE_METHODS = (BASE, BASE + "-capture", DYNAMIC, DYNAMIC + "-capture", JAX, JAX + "-capture")
++CAPTURED = {method + "-capture": method for method in (BASE, DYNAMIC, COMPACT, JAX)}
++CAPTURE_METHODS = (BASE, DYNAMIC + "-capture", COMPACT + "-capture", JAX, JAX + "-capture")
+@@ -32 +32 @@
+-DEVELOPMENT_SEED = 108301
++DEVELOPMENT_SEED = 108307
+@@ -41,5 +41,2 @@
+-        inspect = count == 0
+-
+-        def update(index, carry):
+-            (parameters, old_m, old_v), _ = carry
+-            loss, gradient = trainer._loss_and_gradient(parameters, weights)
++        def update(state, index, gradient):
++            parameters, old_m, old_v = state
+@@ -51,4 +48 @@
+-            # The inspection call discards the optimizer state. Return the raw
+-            # gradient in the moment buffer without carrying a fourth state.
+-            output_m = tuple(lax.select(inspect, g, a) for a, g in zip(m, gradient))
+-            return (parameters, output_m, v), loss
++            return parameters, m, v
+@@ -56,2 +50,3 @@
+-        initial = state, xp.zeros_like(corrections[0, 0])
+-        return lax.fori_loop(0, xp.maximum(count, 1), update, initial)
++        def inner(index, state):
++            _, gradient = trainer._loss_and_gradient(state[0], weights)
++            return update(state, index, gradient)
+@@ -59 +54,4 @@
+-    compiled = trainer.backend.compile(block, True)
++        tail_index = xp.maximum(count - 1, 0)
++        state = lax.fori_loop(0, tail_index, inner, state)
++        loss, gradient = trainer._loss_and_gradient(state[0], weights)
++        return update(state, tail_index, gradient), loss, gradient
+@@ -61,3 +59 @@
+-    def run_block(state, corrections, count, *weights):
+-        updated, loss = compiled(state, corrections, count, *weights)
+-        return updated, loss, updated[1] if count == 0 else None
++    trainer._training_block = trainer.backend.compile(block, True)
+@@ -65,6 +60,0 @@
+-    def inspect():
+-        with trainer.backend.scope():
+-            state = trainer.model._state(), trainer.m, trainer.v
+-            _, loss, gradient = run_block(state, trainer._inspection_corrections, 0, *trainer._weight_inputs)
+-            trainer.backend.evaluate(loss, gradient)
+-            return float(trainer.backend.host(loss)), tuple(trainer.backend.host(g) for g in gradient)
+@@ -72,4 +61,0 @@
+-    trainer._training_block = run_block
+-    trainer.loss_and_gradient = inspect
+-
+-
