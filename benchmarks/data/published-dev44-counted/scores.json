@@ -1,0 +1,92 @@
+{
+  "qualified": 14,
+  "fresh_wins": 14,
+  "warm_wins": 14,
+  "max_final_loss_delta_percent": 0.19770088065154123,
+  "attempts": {
+    "poisson2d/deepxde": {
+      "qualified": true,
+      "fresh_ratio": 0.16635878254774392,
+      "warm_ratio": 0.3596481945561107,
+      "loss_delta_percent": 0.051739781912485405
+    },
+    "heat1d-large/deepxde": {
+      "qualified": true,
+      "fresh_ratio": 0.30469369598086254,
+      "warm_ratio": 0.4318027910810778,
+      "loss_delta_percent": 3.7422024368183315e-06
+    },
+    "poisson2d/neurodiffeq": {
+      "qualified": true,
+      "fresh_ratio": 0.18896419352098373,
+      "warm_ratio": 0.3369244445925263,
+      "loss_delta_percent": 0.19770088065154123
+    },
+    "heat1d-large/neurodiffeq": {
+      "qualified": true,
+      "fresh_ratio": 0.2959443600712969,
+      "warm_ratio": 0.3979554770739563,
+      "loss_delta_percent": 2.59639389432742e-05
+    },
+    "poisson2d/pina": {
+      "qualified": true,
+      "fresh_ratio": 0.21289219022858846,
+      "warm_ratio": 0.31531413462757024,
+      "loss_delta_percent": 0.19770088065154123
+    },
+    "heat1d-large/pina": {
+      "qualified": true,
+      "fresh_ratio": 0.3454688620784458,
+      "warm_ratio": 0.3901491543261143,
+      "loss_delta_percent": 2.59639389432742e-05
+    },
+    "poisson2d/torchphysics": {
+      "qualified": true,
+      "fresh_ratio": 0.14641544151125252,
+      "warm_ratio": 0.38749918534706557,
+      "loss_delta_percent": 0.05196594191716475
+    },
+    "heat1d-large/torchphysics": {
+      "qualified": true,
+      "fresh_ratio": 0.28252213314342434,
+      "warm_ratio": 0.4363691068591802,
+      "loss_delta_percent": 4.463356179096323e-05
+    },
+    "poisson2d/physicsnemo": {
+      "qualified": true,
+      "fresh_ratio": 0.24477186003203458,
+      "warm_ratio": 0.3689017420863866,
+      "loss_delta_percent": 0.05160938134602944
+    },
+    "heat1d-large/physicsnemo": {
+      "qualified": true,
+      "fresh_ratio": 0.32713710485967357,
+      "warm_ratio": 0.36218034212659883,
+      "loss_delta_percent": 2.9300707393709047e-05
+    },
+    "poisson2d/pinnx": {
+      "qualified": true,
+      "fresh_ratio": 0.2157074916464888,
+      "warm_ratio": 0.5621111531160212,
+      "loss_delta_percent": 0.13782785358115168
+    },
+    "heat1d-large/pinnx": {
+      "qualified": true,
+      "fresh_ratio": 0.463047564378615,
+      "warm_ratio": 0.8448482765004998,
+      "loss_delta_percent": 8.471934642706458e-06
+    },
+    "poisson2d/neuralpde": {
+      "qualified": true,
+      "fresh_ratio": 0.012277444778936504,
+      "warm_ratio": 0.09505327633937723,
+      "loss_delta_percent": 0.016688063620229343
+    },
+    "heat1d-large/neuralpde": {
+      "qualified": true,
+      "fresh_ratio": 0.03016673547528158,
+      "warm_ratio": 0.09314488533554556,
+      "loss_delta_percent": 1.2823872808098713e-05
+    }
+  }
+}

@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The installed dev44 wheel beat all seven released libraries on both Apple CPU examples at seed 80317 and 1,500 observed Adam updates. All 14 final-loss and independent accuracy pairs qualified. Warm-time reductions ranged from 15.5% to 90.7%. [Both times and final losses against every library](published-cpu-dev44-counted.md)
+
 The dev44 Apple CPU replay qualified all 39 pairs at exactly 1,500 observed Adam updates. It used 40.4% less fresh time and 17.5% less warm time against the fastest eligible controls. Both clocks cleared the 15% confidence gate. The largest absolute final-loss difference against the selected controls was 0.31%. [Full timings, losses, memory and remaining workload misses](representative-dev44-cpu.md)
 
 On Apple CPU with NumPy 1.26.4, the installed dev42 wheel used 44.2% less warm fit time than dev41 across eight counted cases. It also used 55.0% less warm time than released TorchPhysics on the 4,096-point heat fit at 1,500 observed Adam updates. The final common losses were 0.00451860830 and 0.00451861032. The Apple CPU and CUDA screens retain the remaining warm-time trade-offs. [Installed wheel comparison](experimental/apple-cpu-blas/README.md) · [Apple CPU warm-path screen](experimental/apple-cpu-warm/README.md) · [CUDA inverse and coupled screen](experimental/cuda-xla-coupled/README.md)

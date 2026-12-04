@@ -115,45 +115,45 @@ The primary speed comparison holds the seed, starting weights, data, precision, 
 
 ### Published-library benchmarks
 
-The installed NeXDE 0.9.4.dev40 preview was paired with seven released libraries on Apple M3 Max CPU. Every pair completed 1,500 Adam updates at seed 80317 with the same float64 model, starting weights, and points. All 14 pairs passed the common-loss and held-out accuracy checks. Each time, loss, and error cell gives NeXDE / the named library. Negative changes indicate less time for NeXDE. [Counted updates, raw timings, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev40-counted.md)
+The installed NeXDE 0.9.4.dev44 preview was paired with seven released libraries on Apple M3 Max CPU. Both solvers completed 1,500 observed Adam updates at seed 80317 using the same float64 model, starting weights, and points. Each time, loss, and error cell lists NeXDE first. Negative changes indicate less time for NeXDE. [Per-library runs, accuracy, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev44-counted.md)
 
 #### 2D Poisson with 1,024 interior points
 
 | Published library | Fresh s | Warm s | Fresh / warm change | Final common loss | Held-out L2 |
 |---|---:|---:|---:|---:|---:|
-| DeepXDE 1.15.1 | 1.547 / 9.794 | 1.404 / 2.948 | −84.2% / −52.4% | 0.0230307236 / 0.0230426459 | 1.552% / 1.553% |
-| NeuroDiffEq 0.7.0 | 1.571 / 7.392 | 1.431 / 3.151 | −78.7% / −54.6% | 0.0230307236 / 0.0230763458 | 1.552% / 1.555% |
-| PINA 0.3.2.post2611 | 1.576 / 5.787 | 1.413 / 3.397 | −72.8% / −58.4% | 0.0230307236 / 0.0230763458 | 1.552% / 1.555% |
-| TorchPhysics 1.1.2 | 2.851 / 8.985 | 2.636 / 2.952 | −68.3% / −10.7% | 0.0230148763 / 0.0230195358 | 1.551% / 1.551% |
-| PhysicsNeMo 2.3.0 | 1.569 / 4.967 | 1.406 / 2.878 | −68.4% / −51.1% | 0.0230307236 / 0.0230188438 | 1.552% / 1.551% |
-| PINNx 0.0.4 | 1.544 / 7.278 | 1.404 / 1.900 | −78.8% / −26.1% | 0.0230307236 / 0.0230625102 | 1.552% / 1.554% |
-| NeuralPDE.jl 7.5.0 | 1.562 / 96.640 | 1.422 / 11.079 | −98.4% / −87.2% | 0.0230307236 / 0.0230345677 | 1.552% / 1.552% |
+| DeepXDE 1.15.1 | 1.189 / 7.146 | 1.060 / 2.947 | −83.4% / −64.0% | 0.0230307236 / 0.0230426459 | 1.552% / 1.553% |
+| NeuroDiffEq 0.7.0 | 1.187 / 6.281 | 1.060 / 3.146 | −81.1% / −66.3% | 0.0230307236 / 0.0230763458 | 1.552% / 1.555% |
+| PINA 0.3.2.post2611 | 1.218 / 5.722 | 1.068 / 3.387 | −78.7% / −68.5% | 0.0230307236 / 0.0230763458 | 1.552% / 1.555% |
+| TorchPhysics 1.1.2 | 1.301 / 8.885 | 1.146 / 2.959 | −85.4% / −61.3% | 0.0230075735 / 0.0230195358 | 1.551% / 1.551% |
+| PhysicsNeMo 2.3.0 | 1.211 / 4.949 | 1.062 / 2.879 | −75.5% / −63.1% | 0.0230307236 / 0.0230188438 | 1.552% / 1.551% |
+| PINNx 0.0.4 | 1.190 / 5.516 | 1.063 / 1.891 | −78.4% / −43.8% | 0.0230307236 / 0.0230625102 | 1.552% / 1.554% |
+| NeuralPDE.jl 7.5.0 | 1.186 / 96.622 | 1.060 / 11.147 | −98.8% / −90.5% | 0.0230307236 / 0.0230345677 | 1.552% / 1.552% |
 
 #### 1D heat with 4,096 interior points
 
 | Published library | Fresh s | Warm s | Fresh / warm change | Final common loss | Held-out L2 |
 |---|---:|---:|---:|---:|---:|
-| DeepXDE 1.15.1 | 3.129 / 11.546 | 2.933 / 6.773 | −72.9% / −56.7% | 0.00451860935 / 0.00451860918 | 1.200% / 1.200% |
-| NeuroDiffEq 0.7.0 | 3.132 / 11.707 | 2.933 / 7.382 | −73.2% / −60.3% | 0.00451860935 / 0.00451861052 | 1.200% / 1.200% |
-| PINA 0.3.2.post2611 | 3.168 / 9.144 | 2.949 / 7.561 | −65.4% / −61.0% | 0.00451860935 / 0.00451861052 | 1.200% / 1.200% |
-| TorchPhysics 1.1.2 | 7.336 / 11.467 | 6.973 / 6.794 | −36.0% / **+2.6%** | 0.00451860734 / 0.00451861032 | 1.200% / 1.200% |
-| PhysicsNeMo 2.3.0 | 3.154 / 9.614 | 2.935 / 8.084 | −67.2% / −63.7% | 0.00451860935 / 0.00451860803 | 1.200% / 1.200% |
-| PINNx 0.0.4 | 3.133 / 8.152 | 2.936 / 3.484 | −61.6% / −15.7% | 0.00451860935 / 0.00451860897 | 1.200% / 1.200% |
-| NeuralPDE.jl 7.5.0 | 3.128 / 105.382 | 2.929 / 32.403 | −97.0% / −91.0% | 0.00451860935 / 0.00451860877 | 1.200% / 1.200% |
+| DeepXDE 1.15.1 | 3.133 / 10.282 | 2.937 / 6.802 | −69.5% / −56.8% | 0.00451860935 / 0.00451860918 | 1.200% / 1.200% |
+| NeuroDiffEq 0.7.0 | 3.134 / 10.591 | 2.938 / 7.383 | −70.4% / −60.2% | 0.00451860935 / 0.00451861052 | 1.200% / 1.200% |
+| PINA 0.3.2.post2611 | 3.169 / 9.173 | 2.952 / 7.567 | −65.5% / −61.0% | 0.00451860935 / 0.00451861052 | 1.200% / 1.200% |
+| TorchPhysics 1.1.2 | 3.251 / 11.508 | 3.022 / 6.926 | −71.7% / −56.4% | 0.0045186083 / 0.00451861032 | 1.200% / 1.200% |
+| PhysicsNeMo 2.3.0 | 3.154 / 9.642 | 2.935 / 8.103 | −67.3% / −63.8% | 0.00451860935 / 0.00451860803 | 1.200% / 1.200% |
+| PINNx 0.0.4 | 3.137 / 6.774 | 2.939 / 3.479 | −53.7% / −15.5% | 0.00451860935 / 0.00451860897 | 1.200% / 1.200% |
+| NeuralPDE.jl 7.5.0 | 3.145 / 104.261 | 2.944 / 31.606 | −97.0% / −90.7% | 0.00451860935 / 0.00451860877 | 1.200% / 1.200% |
 
-Fresh time was lower against each library on both cases. The 4,096-point heat fit took 2.6% more warm time than TorchPhysics. The largest same-seed final loss difference was 0.198%. The NeuralPDE.jl fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen timing and accuracy rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison) · [Earlier three-seed replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev8.md)
+All 14 pairs qualified and NeXDE used less fresh and warm time in every pair. Warm-time reductions ranged from 15.5% to 90.7%. The largest absolute same-seed final loss difference was 0.198%. The NeuralPDE.jl fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen timing and accuracy rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison) · [Earlier dev40 results, including the TorchPhysics warm-time miss](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev40-counted.md)
 
 ### Representative equal-update benchmarks
 
-The installed 0.9.4.dev33 preview ran 13 ODE, PDE, and DAE workloads per device with three paired seeds. All 483 trials reported 1,500 completed Adam updates. Bold values cleared the 15% suite gate against the fastest eligible external control for each clock.
+Each panel uses the same 13 ODE, PDE and DAE workloads, three seeds and 1,500 observed Adam updates. Apple CPU uses dev44 and Apple Metal uses dev42. The earlier CUDA MLX dev33 panel is included for comparison. Bold values cleared the 15% confidence gate against the fastest eligible independent control for each clock.
 
-| Device | Fresh pairs qualified | Fresh time change | Warm fit change | Time to common target change |
+| Device and preview | Fresh pairs qualified | Fresh time change | Warm fit change | Time to common target change |
 |---|---:|---:|---:|---:|
-| Apple CPU | 39/39 | **−38.3%** | −15.1% | **−69.1%** |
-| Apple Metal | 39/39 | **−24.2%** | **−36.9%** | −14.3% |
-| NVIDIA CUDA | 38/39 | −34.3% | +112.7% | −16.1% |
+| Apple CPU dev44 | 39/39 | **−40.4%** | **−17.5%** | **−70.6%** |
+| Apple Metal dev42 | 39/39 | −19.4% | **−36.5%** | −13.3% |
+| NVIDIA CUDA MLX dev33 | 38/39 | −34.3% | +112.7% | −16.1% |
 
-In one CUDA inverse-diffusion pair, the final common losses matched and NeXDE missed the independent paired coefficient check. The CUDA fresh median uses the 38 qualified pairs. PINNx led all 39 warm CUDA pairs. The CPU-XLA route used 17.7–24.6% less warm time than compiled JAX across the four 4,096- and 8,192-point Poisson and heat cases. The native CPU route trailed compiled JAX on those warm cases. [Full counted replay with per-case losses and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev33-counted.md) · [Historical dev12 replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev12.md)
+The largest absolute final loss difference against the selected controls was 0.31% on Apple CPU and 2.58% on Metal. The Apple CPU-XLA route used 17.5–25.7% less warm time than compiled JAX across the four 4,096- and 8,192-point Poisson and heat workloads. The native CPU route still trails on some warm workloads. In the earlier CUDA MLX replay, PINNx led all warm pairs and one NeXDE inverse-diffusion fit missed the paired coefficient check. [Dev44 CPU results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev44-cpu.md) · [Dev42 Metal results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev42-counted.md#apple-metal) · [Earlier CUDA results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev33-counted.md#nvidia-cuda)
 
 The dev17 CUDA follow-up tested both MLX launch policies and staged readout on the two inverse problems. It reached common held-out targets 11.3% sooner with direct launches, below the 15% target-time gate. PINNx led each warm comparison. [318-run CUDA replay with losses and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev17-cuda.md)
 
