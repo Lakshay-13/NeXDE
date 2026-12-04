@@ -1,18 +1,20 @@
 """Test Hamiltonian sampling from an independent linear Gaussian posterior."""
 
 import json
+import math
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 
 import numpy as np
 import pytest
 
-from nexde import (FeatureMap, HardConstraint, MLP, Posterior, Term, Trainer, coefficient, coordinate, device_info, field,
-                   sample_and_predict, sample_posterior, sample_predict_schema, tensor)
+from nexde import (FeatureMap, HardConstraint, InverseGammaNoise, MLP, Posterior, Term, Trainer, coefficient, coordinate,
+                   device_info, field, sample_and_predict, sample_posterior, sample_predict_schema, tensor)
 from nexde._nuts import make_nuts_transition
 from nexde.backend import Backend
-from nexde.posterior import _likelihood
+from nexde.posterior import _conditional_noise_statistics, _likelihood
 
 
 @pytest.mark.parametrize("device", ["cpu", "cpu-xla", "metal", "mps", "cuda", "cuda-mlx", "cuda-xla"])
@@ -136,7 +138,8 @@ def test_correlated_residual_loss_and_gradient_match_dense_precision():
     trainer = Trainer(model, [Term(points, expr, name="data", weight=9., sample_weights=sample_weights)])
     original_terms, original_groups = trainer.terms, trainer.groups
     covariance = .1 * np.exp(-np.abs(points - points.T))
-    whitened, likelihood_weights = _likelihood(trainer, {"data": covariance})
+    whitened, likelihood_weights, inferred = _likelihood(trainer, {"data": covariance})
+    assert not inferred
     loss, (dw, db) = whitened._loss_and_gradient(model._state(), *likelihood_weights)
     raw = points @ weight + bias - target
     scale = np.sqrt(len(points) * sample_weights / sample_weights.sum())[:, None]
@@ -146,8 +149,8 @@ def test_correlated_residual_loss_and_gradient_match_dense_precision():
     np.testing.assert_allclose(dw, 2 * points.T @ (scale * adjoint), rtol=1e-13)
     np.testing.assert_allclose(db, 2 * np.sum(scale * adjoint, axis=0), rtol=1e-13)
 
-    diagonal, matrix_weights = _likelihood(trainer, {"data": np.eye(len(points)) * .25})
-    _, scalar_weights = _likelihood(trainer, {"data": .5})
+    diagonal, matrix_weights, _ = _likelihood(trainer, {"data": np.eye(len(points)) * .25})
+    _, scalar_weights, _ = _likelihood(trainer, {"data": .5})
     value, gradient = diagonal._loss_and_gradient(model._state(), *matrix_weights)
     scalar_value, scalar_gradient = trainer._loss_and_gradient(model._state(), *scalar_weights)
     np.testing.assert_allclose(value, scalar_value, rtol=1e-13)
@@ -169,6 +172,105 @@ def test_invalid_correlated_noise_has_term_specific_error(noise, message):
     trainer = Trainer(MLP((1, 1), seed=321), [Term([[0.], [1.]], field(), name="measurements")])
     with pytest.raises(ValueError, match=f"measurements.*{message}"):
         sample_posterior(trainer, noise={"measurements": noise}, warmup=0, draws=1, chains=1)
+
+
+def test_inferred_noise_shares_one_variance_across_weighted_tensor_and_scalar_residuals():
+    points = np.array([[.05], [.3], [.55], [.85]])
+    weight, bias = np.array([[.4, -.2]]), np.array([.5, -.1])
+    model = MLP((1, 2), parameters=(weight, bias))
+    u, v = field(0), field(1)
+    precision = np.asarray([2., 0., 1., 3.])
+    trainer = Trainer(model, [Term(points, [u - .1, tensor([v + .3, u + v - .2])],
+                                  name="observations", sample_weights=precision)])
+    prior = InverseGammaNoise(2., .6)
+    likelihood, weights, inferred = _likelihood(trainer, {"observations": prior})
+    spec, shape, scale = inferred["observations"]
+    assert shape == prior.shape + 9/2 and scale == prior.scale
+    expected_fields = points @ weight + bias
+    one, two = expected_fields.T
+    residual = np.column_stack((one - .1, two + .3, one + two - .2))
+    weighted = (len(points) * precision / precision.sum())[:, None] * residual
+    squared = float(np.sum(residual * weighted))
+    denominator = prior.scale + .5 * squared
+    direction = 2 * shape * weighted / denominator
+    field_direction = direction[:, :2] + direction[:, 2:]
+    actual, (dw, db) = likelihood._loss_and_gradient(model._state(), *weights)
+    np.testing.assert_allclose(actual, 2 * shape * np.log1p(.5 * squared / prior.scale), rtol=1e-14)
+    np.testing.assert_allclose(dw, points.T @ field_direction, rtol=1e-14)
+    np.testing.assert_allclose(db, field_direction.sum(axis=0), rtol=1e-14)
+    np.testing.assert_allclose(_conditional_noise_statistics(likelihood, (spec,))(model._state()), [squared],
+                               rtol=1e-14)
+
+
+def test_inferred_noise_draws_exact_conditional_scales_from_multiple_terms():
+    points = np.zeros((4, 1))
+    u = field()
+    model = MLP((1, 1), hard_constraints=(HardConstraint(0, 0, coordinate(0)),), seed=3)
+    a, b = np.array([-.5, .8, -.2, .6]), np.array([.05, -.1, -.2, .15])
+    trainer = Trainer(model, [Term(points, u-a, name="a"), Term(points, u-b, name="b"),
+                              Term(points, u, name="known")])
+    priors = {"a": InverseGammaNoise(3., .4), "b": InverseGammaNoise(1.7, .09)}
+    options = dict(draws=480, chains=2, warmup=0, leapfrog_steps=3, seed=91883,
+                   noise={**priors, "known": np.eye(len(points)) * .04})
+    result = sample_posterior(trainer, **options)
+    again = sample_posterior(trainer, **options)
+    assert set(result.noise_samples) == {"a", "b"}
+    for name, residual in (("a", a), ("b", b)):
+        prior = priors[name]
+        shape = prior.shape + .5 * len(points)
+        scale = prior.scale + .5 * (residual @ residual)
+        exact_mean = math.sqrt(scale) * math.exp(math.lgamma(shape - .5) - math.lgamma(shape))
+        exact_std = math.sqrt(scale / (shape - 1) - exact_mean**2)
+        draws = result.noise_samples[name]
+        assert draws.shape == (2, 480) and not draws.flags.writeable
+        np.testing.assert_array_equal(draws, again.noise_samples[name])
+        assert draws.mean() == pytest.approx(exact_mean, rel=.04)
+        assert draws.std() == pytest.approx(exact_std, rel=.11)
+
+
+def test_inferred_noise_validation():
+    for shape, scale in ((0, 1), (True, 1), (1, np.nan), (float("inf"), 2), (1, "value")):
+        with pytest.raises(ValueError, match="finite positive"):
+            InverseGammaNoise(shape, scale)
+    term = Term([[0.], [1.]], field(), name="data")
+    trainer = Trainer(MLP((1, 1), dtype="float32"), [term])
+    with pytest.raises(ValueError, match="data noise prior is outside"):
+        sample_posterior(trainer, noise={"data": InverseGammaNoise(1, 1e-300)}, draws=1, warmup=0)
+    with pytest.raises(ValueError, match="data noise prior must give inverse_gamma shape and scale"):
+        sample_posterior(trainer, noise={"data": {"inverse_gamma": {"shape": 2}}}, draws=1, warmup=0)
+    repeated = Trainer(trainer.model, [term, term])
+    with pytest.raises(ValueError, match="unique name"):
+        sample_posterior(repeated, noise={"data": InverseGammaNoise(1, 1)}, draws=1, warmup=0)
+    zero_model = MLP((1, 1), dtype="float32", parameters=(np.zeros((1, 1)), np.zeros(1)))
+    zero = Trainer(zero_model, [term])
+    prior = InverseGammaNoise(1, np.finfo(np.float32).tiny)
+    likelihood, weights, _ = _likelihood(zero, {"data": prior})
+    with np.errstate(over="raise", invalid="raise"):
+        value, gradient = likelihood._loss_and_gradient(zero_model._state(), *weights)
+    assert value == 0
+    for block in gradient:
+        np.testing.assert_array_equal(block, 0)
+
+
+def test_inferred_noise_cli_and_schema():
+    from jsonschema import Draft202012Validator
+
+    path = Path(__file__).resolve().parents[1] / "examples" / "bayesian_noise.json"
+    request = json.loads(path.read_text(encoding="utf-8"))
+    validator = Draft202012Validator(sample_predict_schema())
+    validator.validate(request)
+    bad = {**request["sampling"]["noise"], "measurements": {"inverse_gamma": {"shape": 0, "scale": .08}}}
+    assert not validator.is_valid({**request, "sampling": {**request["sampling"], "noise": bad}})
+    result = subprocess.run([sys.executable, "-m", "nexde", "sample-predict", str(path)], check=True,
+                            capture_output=True, text=True, timeout=50)
+    estimate = json.loads(result.stdout)["posterior"]
+    assert estimate == sample_and_predict(**request)["posterior"]
+    reference = runpy.run_path(str(path.with_suffix(".py")))["reference"]
+    mean, std = reference(request)
+    assert estimate["noise"]["measurements"]["mean"] == pytest.approx(mean[0], abs=.26*std[0])
+    assert estimate["noise"]["measurements"]["std"] == pytest.approx(std[0], rel=.21)
+    assert estimate["coefficients"]["k"]["mean"] == pytest.approx(mean[1], abs=.26*std[1])
+    np.testing.assert_allclose(np.ravel(estimate["field"]["mean"]), mean[2:], atol=.26*max(std[2:]), rtol=0)
 
 
 def test_nuts_depth_diagnostics_divergence_and_repeatability():

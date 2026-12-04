@@ -10,8 +10,10 @@ from typing import Literal
 import numpy as np
 from numpy.typing import ArrayLike
 
+from ._activation import scaled_affines
 from ._hamiltonian import MIN_MASS_WARMUP, DenseMass, DiagonalMass, apply_metric, kinetic_change
 from ._nuts import make_nuts_transition
+from .expression import TensorExpr, tensor
 from .jets import JetPlan
 from .losses import Loss, normalized_weights
 from .problem import Solution
@@ -20,6 +22,27 @@ from .solver import (DeepGalerkin, DeepONet, MLP, MultiFidelity, Trainer, _Tiled
 
 
 POSTERIOR_METHODS = ("hmc", "nuts")
+
+
+@dataclass(frozen=True)
+class InverseGammaNoise:
+    """Infer a Gaussian noise scale using an inverse-gamma prior on its variance."""
+
+    shape: float
+    scale: float
+
+    def __post_init__(self):
+        for name in ("shape", "scale"):
+            value = getattr(self, name)
+            if not isinstance(value, Real) or isinstance(value, (bool, np.bool_)):
+                raise ValueError(f"inverse-gamma {name} must be a finite positive number")
+            try:
+                value = float(value)
+            except OverflowError:
+                value = math.inf
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"inverse-gamma {name} must be a finite positive number")
+            object.__setattr__(self, name, value)
 
 
 @dataclass(frozen=True)
@@ -39,11 +62,17 @@ class Posterior:
     inverse_mass_diagonal: tuple[np.ndarray, ...] | None = field(default=None, repr=False, compare=False)
     inverse_mass_dense: np.ndarray | None = field(default=None, repr=False, compare=False)
     inverse_mass_block_indices: tuple[int, ...] | None = None
+    _noise_samples: tuple[tuple[str, np.ndarray], ...] = field(default=(), repr=False, compare=False)
 
     @property
     def coefficient_samples(self) -> dict[str, np.ndarray]:
         """Return named coefficient arrays of shape (chains, draws)."""
         return {name: self.samples[-1][..., i] for i, name in enumerate(self._model.coefficient_names)}
+
+    @property
+    def noise_samples(self) -> dict[str, np.ndarray]:
+        """Return inferred noise standard deviations by term in chain and draw order."""
+        return dict(self._noise_samples)
 
     def predict(self, points: ArrayLike) -> np.ndarray:
         """Return latent field draws of shape (chains, draws, points, fields)."""
@@ -116,25 +145,27 @@ def _normal_prior(value, name, dtype):
     return float(mean), float(scale)
 
 
-def _residual_row_counts(trainer):
-    counts = [None] * len(trainer.terms)
+def _residual_layout(trainer):
+    layout = [None] * len(trainer.terms)
     for group in trainer.groups:
         if isinstance(group, _TiledObservation):
             index = group.weight_index
-            counts[index] = len(trainer.terms[index].points)
+            layout[index] = len(trainer.terms[index].points), len(group.groups[0].terms[0].graphs)
             continue
         terms = (group.term,) if hasattr(group, "term") else group.terms
         for term in terms:
             index = term.weight_index
-            sizes = set()
+            sizes, width = set(), 0
             for graph in term.graphs:
                 size = graph.row_counts[graph.root]
-                sizes.add(size // graph.result_width if size is not None and graph.result_shape else size)
+                components = graph.result_width if graph.result_shape else 1
+                sizes.add(size // components if size is not None else None)
+                width += components
             if len(sizes) != 1 or None in sizes:
                 name = trainer.terms[index].name
                 raise ValueError(f"split {name!r} into terms with a common number of residuals before specifying noise")
-            counts[index] = sizes.pop()
-    return counts
+            layout[index] = sizes.pop(), width
+    return layout
 
 
 def _correlated_loss(noise, term, rows, backend):
@@ -175,18 +206,81 @@ def _correlated_loss(noise, term, rows, backend):
     return Loss("gaussian_row_covariance", square_and_gradient)
 
 
+def _inverse_gamma_loss(prior, term, rows, width, backend):
+    if isinstance(prior, Mapping):
+        config = prior.get("inverse_gamma")
+        if (set(prior) != {"inverse_gamma"} or not isinstance(config, Mapping)
+                or set(config) != {"shape", "scale"}):
+            raise ValueError(f"{term.name} noise prior must give inverse_gamma shape and scale")
+        try:
+            prior = InverseGammaNoise(**config)
+        except ValueError as error:
+            raise ValueError(f"{term.name} noise prior: {error}") from None
+    samples = None
+    observed_rows = rows
+    if term.sample_weights is not None:
+        weights = normalized_weights(term.sample_weights, rows).astype(backend.dtype_name)
+        observed_rows = np.count_nonzero(weights)
+        samples = backend.array(weights[:, None] * rows)
+        backend.evaluate(samples)
+    with np.errstate(over="ignore", under="ignore"):
+        shape, scale = np.asarray((prior.shape + .5 * observed_rows * width, prior.scale),
+                                  dtype=backend.dtype_name)
+    limits = np.finfo(shape.dtype)
+    if not (0 < shape <= limits.max / 2 and limits.tiny <= scale <= limits.max):
+        raise ValueError(f"{term.name} noise prior is outside the training dtype's range")
+    shape, scale = float(shape), float(scale)
+    log_scale = math.log(scale)
+
+    def marginal(residual, xp):
+        matrix = residual.reshape(rows, width)
+        weighted = matrix if samples is None else samples * matrix
+        half_square = .5 * xp.sum(weighted * matrix)
+        updated_scale = scale + half_square
+        small = half_square < scale
+        ratio = xp.where(small, half_square, scale) / scale
+        log_ratio = xp.where(small, xp.log1p(ratio), xp.log(updated_scale) - log_scale)
+        value = (2 * shape) * log_ratio
+        direction = (2 * shape) * (weighted / updated_scale)
+        return value, direction.reshape(residual.shape)
+
+    # A single marginal likelihood couples all the residual columns in a term.
+    equations = term.residual if isinstance(term.residual, (list, tuple)) else (term.residual,)
+    if len(equations) == 1:
+        residual = equations[0]
+    else:
+        entries = []
+        for equation in equations:
+            if isinstance(equation, TensorExpr):
+                entries.extend(equation[index] for index in np.ndindex(equation.shape))
+            else:
+                entries.append(equation)
+        residual = tensor(entries)
+    return residual, Loss("inverse_gamma_noise", marginal), shape, scale
+
+
 def _likelihood(trainer, noise):
     if noise is None:
-        return trainer, trainer._weight_inputs
+        return trainer, trainer._weight_inputs, {}
     names = {term.name for term in trainer.terms}
     if not isinstance(noise, Mapping) or noise.keys() != names:
         raise ValueError(f"noise must describe each term name: {', '.join(sorted(names))}")
     backend = trainer.backend
     weights = np.empty(len(trainer.terms), dtype=backend.dtype_name)
     terms = list(trainer.terms)
-    correlated = False
-    for index, (term, rows) in enumerate(zip(trainer.terms, _residual_row_counts(trainer), strict=True)):
+    rebind = False
+    inferred = {}
+    for index, (term, (rows, width)) in enumerate(zip(trainer.terms, _residual_layout(trainer), strict=True)):
         value = noise[term.name]
+        if isinstance(value, (InverseGammaNoise, Mapping)):
+            if term.name in inferred:
+                raise ValueError(f"inferred noise requires a unique name for term {term.name!r}")
+            residual, loss, shape, scale = _inverse_gamma_loss(value, term, rows, width, backend)
+            terms[index] = replace(term, residual=residual, loss=loss, sample_weights=None)
+            inferred[term.name] = (replace(term, weight=float(rows)), shape, scale)
+            weights[index] = 1
+            rebind = True
+            continue
         try:
             value = np.asarray(value)
         except (TypeError, ValueError, OverflowError):
@@ -201,31 +295,48 @@ def _likelihood(trainer, noise):
             loss = _correlated_loss(value, term, rows, backend)
             terms[index] = replace(term, loss=loss, sample_weights=None)
             weights[index] = 1
-            correlated = True
+            rebind = True
     if not np.isfinite(weights).all() or np.any(weights <= 0):
         raise ValueError("likelihood weights are outside the training dtype's range")
-    if correlated:
+    if rebind:
         # Bind the sampling objective to the same model without modifying the fit.
         terms = [replace(term, weight=float(weight)) for term, weight in zip(terms, weights, strict=True)]
         trainer = Trainer(trainer.model, terms, compile=trainer.compiled, _dynamic_weights=True)
-        return trainer, trainer._weight_inputs
-    return trainer, (backend.array(weights),)
+        return trainer, trainer._weight_inputs, inferred
+    return trainer, (backend.array(weights),), inferred
+
+
+def _conditional_noise_statistics(trainer, terms):
+    groups = tuple(trainer._prepare_terms((term,))[1][0] for term in terms)
+    backend = trainer.backend
+    coefficient_names = trainer.model.coefficient_names
+
+    def sum_squares(parameters):
+        if coefficient_names:
+            parameters, coefficients = parameters[:-1], parameters[-1]
+        else:
+            coefficients = None
+        weights = scaled_affines(parameters, trainer._adaptive_activation)
+        return backend.xp.stack([group.loss(weights, coefficients) for group in groups])
+
+    return backend.compile(sum_squares, trainer.compiled)
 
 
 def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int = 128,
                      chains: int = 2, step_size: float = .02, leapfrog_steps: int | None = None,
                      seed: int = 0, network_prior: Sequence[float] = (0., 1.),
                      coefficient_priors: Mapping[str, Sequence[float]] | None = None,
-                     noise: Mapping[str, float | ArrayLike] | None = None,
+                     noise: Mapping[str, float | ArrayLike | InverseGammaNoise | Mapping] | None = None,
                      target_acceptance: float | None = None, method: Literal["hmc", "nuts"] = "hmc",
                      max_tree_depth: int | None = None, adapt_mass: bool | Literal["dense"] = False) -> Posterior:
     """Draw from exp(-0.5 * training_loss) times independent normal priors.
 
     Give each named MSE term a Gaussian standard deviation or a covariance
-    matrix in its residual row order. Each equation or tensor component uses
-    the same noise model independently. Sample weights specify relative
-    residual precision. Without noise, the fit's MSE weights define the
-    likelihood. Sampling leaves the fit untouched.
+    matrix in its residual row order, or use InverseGammaNoise to infer a term's
+    standard deviation. Each equation or tensor component contributes to the
+    same term likelihood. Sample weights specify relative residual precision.
+    Without noise, the fit's MSE weights define the likelihood. Sampling leaves
+    the fit untouched.
     Provide a target acceptance probability to tune the step size during warmup.
     The no-U-turn method adapts trajectory length and defaults to a warmup
     target acceptance of 0.8. Its diagnostic arrays are in chain, draw order.
@@ -285,7 +396,13 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
     rng = np.random.default_rng(seed)
     xp = backend.xp
     with backend.scope():
-        trainer, weights = _likelihood(trainer, noise)
+        trainer, weights, inferred = _likelihood(trainer, noise)
+        noise_samples = np.empty((chains, draws, len(inferred)), dtype=np.float64) if inferred else None
+        if inferred:
+            terms, shape, scale = zip(*inferred.values())
+            noise_shape, noise_scale = np.array(shape), np.array(scale)
+            noise_statistic = _conditional_noise_statistics(trainer, terms)
+            noise_rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(0,)))
         full_start = model._state()
         active = tuple(range(len(full_start)))
         if isinstance(model, MultiFidelity) and not all(model.trainable):
@@ -378,6 +495,7 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
         rates, warmup_rates, step_sizes = [], [], []
         for chain in range(chains):
             state, value, grad = start, energy, gradient
+            conditional_scale = None
             accepted, accepted_warmup = 0, 0
             epsilon = step
             mean_error = 0.
@@ -428,8 +546,15 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
                         adaptation_start, mean_error = i + 1, 0.
                 if i >= warmup:
                     position = unpack(state[0]) if dense else state
-                    for dest, block in zip(samples, full_state(position)):
+                    position = full_state(position)
+                    for dest, block in zip(samples, position):
                         dest[chain, i - warmup] = backend.host(block)
+                    if noise_samples is not None:
+                        if conditional_scale is None or moved:
+                            squared = backend.host(noise_statistic(position)).astype(np.float64)
+                            conditional_scale = noise_scale + .5 * squared
+                        noise_samples[chain, i - warmup] = (np.sqrt(conditional_scale) /
+                                                           np.sqrt(noise_rng.standard_gamma(noise_shape)))
             rates.append(accepted / draws)
             warmup_rates.append(accepted_warmup / warmup if warmup else 0.)
             step_sizes.append(epsilon)
@@ -443,7 +568,14 @@ def sample_posterior(fit: Trainer | Solution, *, draws: int = 256, warmup: int =
         block.setflags(write=False)
     if mass_dense is not None:
         mass_dense.setflags(write=False)
+    named_noise = ()
+    if noise_samples is not None:
+        if not np.all(np.isfinite(noise_samples) & (noise_samples > 0)):
+            raise FloatingPointError("the posterior contains a nonfinite or nonpositive noise scale")
+        noise_samples.setflags(write=False)
+        named_noise = tuple(zip(inferred, noise_samples.transpose(2, 0, 1), strict=True))
     return Posterior(samples, tuple(rates), tuple(warmup_rates), model, trainer.compiled, tuple(step_sizes),
                      method=method, trajectory_steps=trajectory_steps, divergences=divergences,
                      depth_limit_hits=depth_limit_hits, inverse_mass_diagonal=mass_diagonal,
-                     inverse_mass_dense=mass_dense, inverse_mass_block_indices=active if dense else None)
+                     inverse_mass_dense=mass_dense, inverse_mass_block_indices=active if dense else None,
+                     _noise_samples=named_noise)

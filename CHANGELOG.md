@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev34
+
+- Infer a Gaussian standard deviation by residual term with an inverse-gamma variance prior in HMC and NUTS. Retrieve the scale draws through Python or posterior summaries through JSON, CLI and MCP. [Inverse ODE example](examples/bayesian_noise.py)
+
 ## 0.9.4.dev33
 
 - Learn a dense inverse mass during HMC and NUTS warmup over active model and coefficient parameters. Python exposes the learned matrices and the shared JSON schema accepts `adapt_mass="dense"`. [Analytic inverse example](examples/bayesian_dense.json)

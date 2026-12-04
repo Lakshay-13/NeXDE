@@ -47,7 +47,7 @@ def capabilities() -> dict:
             "posterior": {"python": "sample_posterior", "cli": "sample-predict", "mcp": "sample_and_predict",
                           "methods": list(POSTERIOR_METHODS), "diagonal_mass_adaptation": "adapt_mass",
                           "dense_mass_adaptation": {"adapt_mass": "dense"},
-                          "noise": ["standard_deviation", "row_covariance"]}}
+                          "noise": ["standard_deviation", "row_covariance", "inverse_gamma"]}}
 
 
 def fit_predict_schema() -> dict:
@@ -268,6 +268,13 @@ def sample_predict_schema() -> dict:
     covariance = {"type": "array", "minItems": 1,
                   "items": {"type": "array", "minItems": 1, "items": {"type": "number"}},
                   "description": "Symmetric positive-definite covariance matrix in residual row order."}
+    inverse_gamma = {
+        "type": "object", "required": ["inverse_gamma"], "additionalProperties": False,
+        "properties": {"inverse_gamma": {"type": "object", "required": ["shape", "scale"],
+                                         "additionalProperties": False,
+                                         "properties": {"shape": positive, "scale": positive}}},
+        "description": "Infer this term's Gaussian standard deviation with an inverse-gamma variance prior.",
+    }
     prior = {"type": "array", "prefixItems": [{"type": "number"}, positive], "items": False,
              "minItems": 2, "maxItems": 2}
     count = {"type": "integer", "minimum": 1}
@@ -282,7 +289,7 @@ def sample_predict_schema() -> dict:
             "target_acceptance": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
             "coefficient_priors": {"type": "object", "additionalProperties": prior},
             "noise": {"type": "object", "minProperties": 1,
-                      "additionalProperties": {"oneOf": [positive, covariance]}}},
+                      "additionalProperties": {"oneOf": [positive, covariance, inverse_gamma]}}},
         "if": {"properties": {"method": {"const": "nuts"}}, "required": ["method"]},
         "then": {"not": {"required": ["leapfrog_steps"]}},
         "else": {"not": {"required": ["max_tree_depth"]}},
@@ -324,6 +331,8 @@ def sample_and_predict(problem: Problem | Mapping, points: ArrayLike | Sequence[
                "warmup_acceptance_rate": list(posterior.warmup_acceptance_rate),
                "step_sizes": list(posterior.step_sizes), "field": summarize(values),
                "coefficients": {name: summarize(draws) for name, draws in posterior.coefficient_samples.items()}}
+    if inferred_noise := posterior.noise_samples:
+        summary["noise"] = {name: summarize(draws) for name, draws in inferred_noise.items()}
     if posterior.inverse_mass_diagonal is not None:
         chains = len(posterior.step_sizes)
         blocks = tuple(block.reshape(chains, -1) for block in posterior.inverse_mass_diagonal)

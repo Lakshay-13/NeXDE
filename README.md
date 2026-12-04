@@ -201,6 +201,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev34 preview** infers measurement noise jointly with model parameters and physical coefficients. [Runnable inverse ODE](https://github.com/Lakshay-13/NeXDE/blob/main/examples/bayesian_noise.py) · [Independent reference and device checks](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/bayesian-inferred-noise/README.md)
 - **0.9.4.dev33 preview** learns a dense mass matrix during HMC or NUTS warmup for correlated model parameters and physical coefficients. [Python API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#sample-a-bayesian-posterior) · [Closed-form inverse example and device checks](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/bayesian-dense-mass/README.md)
 - **0.9.4.dev32 preview** accepts correlated observation errors in HMC and NUTS Bayesian inverse fits. Specify a covariance matrix by residual term in Python or JSON. [Closed-form inverse example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/bayesian_correlated.json)
 - **0.9.4.dev31 preview** supports analytic activations such as `expr:sin(z) + 0.05*z**3` in Python, JSON, CLI, and MCP. NeXDE differentiates the expression in the network and retains it in checkpoints. [Activation API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#choose-network-activations) · [Same-update PDE replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/activations/expression.md)

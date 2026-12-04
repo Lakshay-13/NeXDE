@@ -277,6 +277,14 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
                 assert min(posterior["acceptance_rate"]) > .5
                 if name == "bayesian_dense.json":
                     assert posterior["mass_matrix"]["kind"] == "dense"
+            path = Path(__file__).resolve().parents[1] / "examples" / "bayesian_noise.json"
+            inferred = json.loads(path.read_text(encoding="utf-8"))
+            inferred["sampling"].update(draws=60, warmup=45)
+            Draft202012Validator(listing["sample_and_predict"].inputSchema).validate(inferred)
+            result = await session.call_tool("sample_and_predict", inferred)
+            assert not result.isError
+            uncertainty = result.structuredContent["posterior"]["noise"]["measurements"]
+            assert .08 < uncertainty["mean"] < .3 and uncertainty["std"] > 0
             bad_sampling = await session.call_tool("sample_and_predict", {**sample_request, "sampling": {"noise": {}}})
             assert bad_sampling.isError
             bad = await session.call_tool("fit_and_predict", {**_request(), "points": []})

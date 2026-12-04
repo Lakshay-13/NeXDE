@@ -17,7 +17,7 @@ from .mesh import MeshData, SimplexMesh
 from .mesh_operator import MeshCondition, MeshSolution, MeshSolver, mesh_operator_solver
 from .nonlocal_ops import QuadratureGrid, caputo, fractional_laplacian, volterra
 from .losses import Loss
-from .posterior import Posterior, sample_posterior
+from .posterior import InverseGammaNoise, Posterior, sample_posterior
 from .problem import Problem, Solution, SolutionSlice, Solver, example, problem_schema, solve, validate_problem
 from .repeats import RepeatResult, RepeatRun
 from .sampling import (Chebyshev, GaussLegendre, GeneratorInput, GeneratorSpec, Grid, Halton, Hammersley,
@@ -33,7 +33,8 @@ __all__ = ["Activation", "ActivationSpec", "AdaptiveActivation", "AdaptiveQuadra
            "Condition", "DeepGalerkin", "DeepONet", "Ellipsoid", "Expr", "Extrusion",
            "FeatureMap", "FourierData", "FourierOperator", "FourierSolution", "FourierSolver", "GaussLegendre", "GeneratorInput",
            "GeneratorSpec", "Geometry", "Grid", "Halton", "Hammersley",
-           "HardConstraint", "Loss", "MLP", "MeshCondition", "MeshData", "MeshOperator", "MeshSolution", "MeshSolver",
+           "HardConstraint", "InverseGammaNoise", "Loss", "MLP", "MeshCondition", "MeshData", "MeshOperator",
+           "MeshSolution", "MeshSolver",
            "MovingGeometry", "MultiFidelity", "Observation", "PointCloud", "PointGenerator",
            "Polygon", "Posterior", "Problem", "QuadratureGrid", "RandomSampler", "Region", "RepeatResult", "RepeatRun",
            "SampleBatch", "SampleRequest", "SDESolver", "SimplexMesh", "Sobol", "Solution", "SolutionSlice", "Solver",
