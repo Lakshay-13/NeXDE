@@ -1,7 +1,7 @@
 """Time whole-grid Fourier training with the installed wheel and independent controls."""
 
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from copy import copy
 from hashlib import sha256
 import json
@@ -139,6 +139,30 @@ class CompiledJAX(base.Independent):
         return self.backend.host(value)
 
 
+class CompiledCUDAMLX(base.Independent):
+    def __init__(self, side, train, expected, forcing, initial, scope):
+        super().__init__(side, train, expected, forcing, initial, "cuda-mlx", "mlx", scope)
+        xp = self.xp
+
+        @xp.custom_function
+        def combine(real, imag):
+            return real + 1j*imag
+
+        @combine.vjp
+        def components(_primals, cotangent, _outputs):
+            return xp.real(cotangent), xp.imag(cotangent)
+
+        self._combine = combine
+
+    def encode(self, parameters, bound):
+        # Use an explicit transpose for the complex parameter packing. CUDA
+        # MLX 0.32.5 cannot compile the implicit complex-to-real cast in AD.
+        zero_mode = self._combine(parameters[4], self.xp.zeros_like(parameters[4]))
+        modes = self._combine(parameters[5], parameters[6])
+        packed = (*parameters[:4], zero_mode, modes, self.xp.zeros_like(modes), *parameters[7:])
+        return super().encode(packed, bound)
+
+
 def worker(args):
     steps = 4 if args.smoke else base.STEPS
     rng = np.random.default_rng(args.seed)
@@ -152,9 +176,10 @@ def worker(args):
             fit = Native(args.side, train, expected, forcing, initial, device, args.dtype, shared, scope)
         elif args.arm.startswith("jax"):
             fit = CompiledJAX(train, expected, forcing, initial, device, args.dtype, shared, scope)
+        elif device == "cuda-xla":
+            fit = CompiledCUDAMLX(args.side, train, expected, forcing, initial, scope)
         else:
-            mlx_device = "cuda-mlx" if device == "cuda-xla" else device
-            fit = base.Independent(args.side, train, expected, forcing, initial, mlx_device, "mlx", scope)
+            fit = base.Independent(args.side, train, expected, forcing, initial, device, "mlx", scope)
 
         backend = fit.backend
         before, gradients = fit.inspect()
@@ -210,7 +235,11 @@ def measure(args, arm, case, seed, gradient):
     if args.smoke:
         command.append("--smoke")
     try:
-        run = subprocess.run(command, capture_output=True, text=True, timeout=args.timeout)
+        isolated = arm == "mlx-single" and args.device == "cuda-xla"
+        cache = TemporaryDirectory(prefix="nexde-fourier-ptx-", dir=gradient.parent) if isolated else nullcontext()
+        with cache as directory:
+            env = dict(os.environ, MLX_PTX_CACHE_DIR=directory) if directory is not None else None
+            run = subprocess.run(command, capture_output=True, text=True, timeout=args.timeout, env=env)
         if run.returncode:
             raise RuntimeError(run.stderr[-4500:])
         row = json.loads(run.stdout)
@@ -250,7 +279,8 @@ def suite(args):
               HERE.parent/"compare_nexde.py", HERE.parent/"summarize_matched.py", HERE.parent/"matched_targets.py")
     emit({"kind": "metadata", "device": args.device, "system": platform.platform(), "load_average": os.getloadavg(),
           "gpu": gpu, "cases": cases, "seeds": seeds, "arms": arms, "gates": {**ACCURACY, **MATCH},
-          "frozen_run": not args.smoke, "wheel": args.wheel.name, "wheel_sha256": verify_wheel(args.wheel),
+          "frozen_run": not args.smoke, "isolated_cuda_mlx_ptx_cache": args.device == "cuda-xla",
+          "wheel": args.wheel.name, "wheel_sha256": verify_wheel(args.wheel),
           "versions": _versions(("nexde", "numpy", "jax", "jaxlib", "jax-cuda12-plugin", "jax-cuda13-plugin",
                                  "mlx", "mlx-cuda-12", "mlx-cuda-13")),
           "inputs_sha256": {path.name: sha256(path.read_bytes()).hexdigest() for path in inputs}})

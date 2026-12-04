@@ -15,4 +15,6 @@ Report every case and seed, including missed gates. Initial loss and full gradie
 
 Total time includes startup, setup, compilation, fitting, and validation. Warm time sums synchronized 50-update blocks after the first one. Validate every 100 updates and report time to the first qualifying held-out check separately. Compare native sharing with native single-device training and report the fastest eligible independent control for each seed and clock. Retain host RSS, active devices, available accelerator allocation peaks, dependency versions, source hashes, and the installed wheel hash.
 
+CUDA MLX trials use a fresh PTX cache per process. The independent CUDA MLX control supplies the transpose of complex parameter packing explicitly to avoid an implicit-cast error during CUDA kernel compilation. Its initial loss, full gradient, final loss, and held-out accuracy use the same gates as the other controls.
+
 Logical CPU devices share one physical host. Set `CUDA_VISIBLE_DEVICES` to the authorized NVIDIA GPU UUIDs for a CUDA run. Physical scaling needs two visible NVIDIA devices and the `--device cuda-shared` panel.
