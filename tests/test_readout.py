@@ -2,6 +2,7 @@
 
 import json
 import math
+from copy import deepcopy
 from pathlib import Path
 import runpy
 
@@ -249,8 +250,19 @@ def test_readout_resumes_after_a_quadrature_refresh(tmp_path):
     np.testing.assert_array_equal(full(points), resumed(points))
     np.testing.assert_array_equal(full.trainer.terms[0].points, resumed.trainer.terms[0].points)
     np.testing.assert_array_equal(full.trainer.terms[0].sample_weights, resumed.trainer.terms[0].sample_weights)
-    for name in ("readout", "adaptation"):
-        assert full.report[name] == resumed.report[name]
+    assert full.report["readout"] == resumed.report["readout"]
+    expected, actual = (deepcopy(fit.report["adaptation"]) for fit in (full, resumed))
+    expected_region, actual_region = (
+        report["quadrature"]["last_refresh"]["regions"]["residual"] for report in (expected, actual)
+    )
+    expected_error = expected_region.pop("estimated_absolute_error")
+    actual_error = actual_region.pop("estimated_absolute_error")
+    assert expected == actual
+    assert actual_region["target_met"] and actual["quadrature"]["last_refresh"]["iteration"] == 4
+    # The error estimate subtracts two quadrature sums. Compare it at the
+    # roundoff scale of the underlying mean, where those sums are evaluated.
+    roundoff = 8 * math.ulp(expected_region["mean_squared_residual"][0])
+    np.testing.assert_allclose(actual_error, expected_error, atol=roundoff, rtol=0.)
 
 
 def test_readout_fits_periodic_pde_from_json(tmp_path, capsys):
