@@ -1,0 +1,231 @@
+{
+  "version": "0.9.4",
+  "source_commit": "7d30091767b31136ecddcc4d8ae8e9edeb4e09c5",
+  "status": "passed",
+  "build_only_workflow": "https://github.com/Lakshay-13/NeXDE/actions/runs/47478698668",
+  "published_workflow": "https://github.com/Lakshay-13/NeXDE/actions/runs/47479343299",
+  "wheel_count": 30,
+  "source_count": 1,
+  "clean_installs": {
+    "mac-cpu": {
+      "wheel": "nexde-0.9.4-cp313-cp313-macosx_11_0_arm64.whl",
+      "sha256": "a4a36a50a0d06f8549d7305e553afe5c9095c7631bdd1aec86cfeb6c42776b67",
+      "device": "cpu",
+      "python": "3.13.8",
+      "numpy": "2.5.5",
+      "coupled_field_errors": {
+        "u": 0.000926333846109836,
+        "v": 0.004603817557060879
+      },
+      "mcp_and_cli_schema": "passed"
+    },
+    "mac-metal": {
+      "wheel": "nexde-0.9.4-cp313-cp313-macosx_11_0_arm64.whl",
+      "sha256": "a4a36a50a0d06f8549d7305e553afe5c9095c7631bdd1aec86cfeb6c42776b67",
+      "device": "metal",
+      "python": "3.13.8",
+      "numpy": "2.5.5",
+      "coupled_field_errors": {
+        "u": 0.0009904531468795214,
+        "v": 0.005198018131783329
+      },
+      "mcp_and_cli_schema": "passed"
+    },
+    "linux-cpu": {
+      "wheel": "nexde-0.9.4-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "550a9be26083d65f6a243f2a67be88528491559f239082ca85790541868a1aec",
+      "device": "cpu",
+      "python": "3.12.3",
+      "numpy": "2.5.5",
+      "coupled_field_errors": {
+        "u": 0.0009597722333786759,
+        "v": 0.004638549601110826
+      },
+      "mcp_and_cli_schema": "passed"
+    }
+  },
+  "source_install": {
+    "status": "passed",
+    "install_kind": "source-distribution",
+    "name": "nexde",
+    "version": "0.9.4",
+    "python": "3.11.15",
+    "numpy": "1.26.4",
+    "legacy_imports": true,
+    "console_scripts": {
+      "nexde": "nexde.cli:main",
+      "nexde-mcp": "nexde.mcp_server:main"
+    },
+    "schema_matches": true,
+    "checkpoint_sha256": "d61aaf77c9763a35eea57507e76d75fa012a1c6506b1deb10aa9b65102e57ee9",
+    "validation": {
+      "samples": 1,
+      "grid_shape": [
+        8
+      ],
+      "relative_l2_error": 0.027552080767606315,
+      "absolute_field_rms": 0.015585810517259109,
+      "target": 0.12,
+      "target_met": true,
+      "fields": {
+        "u": {
+          "absolute_field_rms": 0.015585810517259109,
+          "relative_l2_error": 0.027552080767606315
+        }
+      }
+    },
+    "sha256": "3d6a7a412d87868c397d621a824713f343d52fe7ec2cda02c66a24e7511bd890"
+  },
+  "device_routes": {
+    "apple-cpu-xla": {
+      "device": "cpu-xla",
+      "runtime": "jax",
+      "native_derivatives": null,
+      "dtype": "float64",
+      "coupled_heldout_relative_l2": {
+        "u": 0.0009778848880379657,
+        "v": 0.00505991334752406
+      },
+      "periodic_fourier_heldout_relative_l2": 0.004820193606311453,
+      "periodic_fourier_heldout_mixed_partial_l2": 0.019665126188842825
+    },
+    "apple-mps": {
+      "device": "mps",
+      "runtime": "torch",
+      "native_derivatives": null,
+      "dtype": "float32",
+      "coupled_heldout_relative_l2": {
+        "u": 0.0009825604375439604,
+        "v": 0.005086428850905439
+      }
+    },
+    "linux-cpu-xla": {
+      "device": "cpu-xla",
+      "runtime": "jax",
+      "native_derivatives": null,
+      "dtype": "float64",
+      "coupled_heldout_relative_l2": {
+        "u": 0.0009918621758891971,
+        "v": 0.004800197921960068
+      },
+      "periodic_fourier_heldout_relative_l2": 0.004820724748219379,
+      "periodic_fourier_heldout_mixed_partial_l2": 0.019668734513953325
+    },
+    "linux-cuda-xla": {
+      "device": "cuda-xla",
+      "runtime": "jax",
+      "native_derivatives": null,
+      "dtype": "float32",
+      "coupled_heldout_relative_l2": {
+        "u": 0.0012110192267629973,
+        "v": 0.006413344305207508
+      },
+      "periodic_fourier_heldout_relative_l2": 0.0048003013904127055,
+      "periodic_fourier_heldout_mixed_partial_l2": 0.019577049441454927
+    },
+    "linux-cuda-torch": {
+      "device": "cuda",
+      "runtime": "torch",
+      "native_derivatives": null,
+      "dtype": "float32",
+      "coupled_heldout_relative_l2": {
+        "u": 0.0010300999516050708,
+        "v": 0.005249867159312401
+      }
+    },
+    "linux-cuda12-mlx": {
+      "device": "cuda-mlx",
+      "runtime": "mlx",
+      "native_derivatives": "cuda",
+      "dtype": "float32",
+      "coupled_heldout_relative_l2": {
+        "u": 0.0009706160131769925,
+        "v": 0.005331773630826865
+      },
+      "periodic_fourier_heldout_relative_l2": 0.004800689650303211,
+      "periodic_fourier_heldout_mixed_partial_l2": 0.01957852987330378
+    },
+    "linux-cuda13-mlx": {
+      "device": "cuda-mlx",
+      "runtime": "mlx",
+      "native_derivatives": "cuda",
+      "dtype": "float32",
+      "coupled_heldout_relative_l2": {
+        "u": 0.0009706160131769925,
+        "v": 0.005331773630826865
+      },
+      "periodic_fourier_heldout_relative_l2": 0.004800689650303211,
+      "periodic_fourier_heldout_mixed_partial_l2": 0.01957852987330378
+    }
+  },
+  "one_and_two_worker_comparisons": {
+    "metal": {
+      "status": "passed",
+      "device": "metal",
+      "dtype": "float32",
+      "seeds": [
+        312,
+        313
+      ],
+      "updates_per_seed": 1500,
+      "workers": 2,
+      "max_prediction_difference": 0.0,
+      "max_final_loss_difference": 0.0
+    },
+    "linux-cpu-xla": {
+      "status": "passed",
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "seeds": [
+        312,
+        313
+      ],
+      "updates_per_seed": 1500,
+      "workers": 2,
+      "max_prediction_difference": 0.0,
+      "max_final_loss_difference": 0.0
+    },
+    "linux-cuda-xla": {
+      "status": "passed",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "seeds": [
+        312,
+        313
+      ],
+      "updates_per_seed": 1500,
+      "workers": 2,
+      "max_prediction_difference": 0.0,
+      "max_final_loss_difference": 0.0
+    }
+  },
+  "legacy_migration": {
+    "wheel_sha256": "a4a36a50a0d06f8549d7305e553afe5c9095c7631bdd1aec86cfeb6c42776b67",
+    "nexde": "0.9.4",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  },
+  "windows_ray_check": {
+    "status": "passed",
+    "commit": "7d30091767b31136ecddcc4d8ae8e9edeb4e09c5",
+    "version": "0.9.4",
+    "workflow": "https://github.com/Lakshay-13/NeXDE/actions/runs/47479405927",
+    "automatic_and_explicit_ray": true,
+    "worker_count": 2,
+    "callback_imports": true
+  },
+  "nvidia_hardware": {
+    "name": "NVIDIA RTX PRO 5000 Blackwell",
+    "driver": "580.95.05",
+    "memory_mib": 48935,
+    "compute_capability": "12.0",
+    "physical_devices_tested": 1
+  },
+  "xla_internal_timer_warnings_during_correctness_checks": 3
+}
