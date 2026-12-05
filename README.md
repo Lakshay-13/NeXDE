@@ -157,11 +157,11 @@ All three panels use the same 13 ODE, PDE and DAE workloads, three seeds and 1,5
 
 | Device and preview | Fresh pairs qualified | Fresh time change | Warm fit change | Time to common target change |
 |---|---:|---:|---:|---:|
-| Apple CPU dev62 | 39/39 | **−39.3%** | **−18.7%** | **−69.5%** |
-| Apple Metal dev62 | 39/39 | −24.8% | **−38.0%** | −5.8% |
+| Apple CPU dev63 | 39/39 | **−39.3%** | **−17.6%** | **−69.6%** |
+| Apple Metal dev63 | 39/39 | **−30.9%** | **−38.1%** | −19.5% |
 | NVIDIA CUDA XLA dev47 | 39/39 | **−18.7%** | **−17.8%** | **−17.7%** |
 
-The largest absolute final-loss difference against the selected controls was 0.31% on Apple CPU, 3.16% on Metal, and 2.73% on CUDA XLA. Across four large PDEs, warm time was 17.3–23.8% lower on Apple CPU-XLA and 23.2–33.6% lower on CUDA XLA against compiled JAX. Apple Metal's total-time and target-time scores missed the confidence gate in dev62. Compiled JAX leads warm fitting on some native CPU workloads and on the tested CUDA beam and condition bundle. [Apple CPU and Metal results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev62-apple.md) · [CUDA results and slower cases](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev47-cuda-xla.md) · [Dev47 Apple replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev47-apple.md)
+The largest absolute final-loss difference against the selected controls was 0.31% on Apple CPU, 3.16% on Metal, and 2.73% on CUDA XLA. Across four large PDEs, dev62 used 17.3–23.8% less warm time on Apple CPU-XLA and dev47 used 23.2–33.6% less on CUDA XLA against compiled JAX. Metal's time-to-target upper ratio was 0.859 against the 0.85 gate. Compiled JAX leads warm fitting on some native CPU workloads and on the tested CUDA beam and condition bundle. [Dev63 Apple CPU results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev63-cpu.md) · [Dev63 Metal results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev63-metal.md) · [CUDA results and slower cases](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev47-cuda-xla.md) · [Dev62 Apple replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev62-apple.md)
 
 ### Adaptive DeepONet at 1,500 updates
 
@@ -170,6 +170,8 @@ With 6,144 collocation rows, dev52 used 91.6% less total time than DeepXDE on Ap
 On NVIDIA, dev53's thin CUDA-XLA path used 12.8% less warm time than dev52 at the same 1,500 updates. It used 3.6% less total time and 2.1% more warm time than compiled JAX. All six pairs met the loss and held-out checks. [Installed CUDA times and losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/adaptive-operator/README.md#installed-dev53-confirmation)
 
 ### Fourier fits across local devices
+
+Dev63 reuses fixed input derivatives and Fourier modes during training. At 1,500 updates, all 180 comparisons passed the final-loss and held-out accuracy checks. The maximum final-loss difference was 0.0578%. At 9,216 rows, warm fitting used 28.6% less time on Apple CPU and 34.0% less on Linux CPU than compiled JAX. On CUDA XLA, warm time fell 56.4–57.7% and total time fell 4.3–9.5% against compiled JAX across the three sizes. Metal used 23.9% less total time than compiled MLX at 4,096 rows and 25.6% more warm time at 9,216 rows. [Per-seed comparisons, final losses, held-out errors, and memory](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/fourier-decoder/LINEAR_TRUNK_RESULTS.md)
 
 At 9,216 rows and 1,500 updates, dev62 cut NeXDE's warm fit time by 19.5% on Apple CPU and 45.5% on Linux CPU when sharing across two logical XLA devices. Compiled JAX led the large CPU cases, and compiled MLX led Metal warm fitting. CUDA XLA was within 1.1% of the fastest compiled control on both fixed-update clocks at 9,216 rows. All 147 same-seed comparisons qualified. The largest absolute final-loss difference was 0.0684%. [Every device, timing, final loss, and held-out error](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/fourier-decoder/DEVICE_SHARING_RESULTS.md)
 
@@ -305,6 +307,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+- **0.9.4.dev63 preview** caches fixed Fourier modes and input derivatives for eligible periodic fits. The installed CUDA XLA wheel used up to 57.7% less warm fit time than compiled JAX with matched loss and accuracy. [Fixed-update replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/fourier-decoder/LINEAR_TRUNK_RESULTS.md)
 - **0.9.4.dev62 preview** shares a Fourier fit across complete input grids with `devices` in Python, JSON CLI, and MCP. [Darcy example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/fourier_operator.py) · [Equal-update timings and final losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/fourier-decoder/DEVICE_SHARING_RESULTS.md)
 - **0.9.4.dev61 preview** shares one mesh fit across local XLA devices with `devices`. [Coupled diffusion example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/distributed_mesh.py) · [Fixed-update timings and final loss](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/DEVICE_SHARING_RESULTS.md)
 - **0.9.4.dev60 preview** learns temporal Fourier modes on regular and irregular mesh trajectories through `temporal_modes`. [Oscillatory diffusion example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/spectral_mesh.py) · [Fixed-update timings and final loss](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/graph/temporal/SPECTRAL_RESULTS.md)
@@ -375,7 +378,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's next
 
-- Improve steady-state throughput on 4,096-plus collocation workloads, speed up Fourier warm fitting on CPU and Metal, and close the CUDA XLA warm-fit gap to the 15% mesh target.
+- Improve end-to-end throughput on 4,096-plus collocation workloads, speed up large Fourier fits on Metal, and close the CUDA XLA warm-fit gap to the 15% mesh target.
 - Shorten warm CUDA fits on the beam and condition bundle, and reduce fresh setup time on inverse and coupled systems.
 - Partition individual Fourier grids, learn mesh motion, and extend trainable activation modules. Measure single-fit scaling across physical GPUs.
 

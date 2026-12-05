@@ -2,7 +2,7 @@
 
 ## 0.9.4.dev63
 
-- Cache fixed Fourier input modes and reuse input derivatives across eligible periodic linear trunks. This reduces the transforms repeated on each update and keeps the native parameter adjoint. CPU XLA can apply small retained-mode banks directly. [Matched replay plan](benchmarks/fourier-decoder/LINEAR_TRUNK_PLAN.md)
+- Cache fixed Fourier input modes and reuse input derivatives across eligible periodic linear trunks. This reduces the transforms repeated on each update and keeps the native parameter adjoint. CPU XLA can apply small retained-mode banks directly. [Matched timings, final losses, and errors](benchmarks/fourier-decoder/LINEAR_TRUNK_RESULTS.md)
 
 ## 0.9.4.dev62
 

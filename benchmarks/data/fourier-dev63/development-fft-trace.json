@@ -1,0 +1,29 @@
+{
+  "stock": {
+    "device": "cpu-xla",
+    "dtype": "float64",
+    "shape": 48,
+    "shared": true,
+    "initial_loss": 0.19293590566020719,
+    "rfft": 7,
+    "irfft": 7
+  },
+  "cached": {
+    "device": "cpu-xla",
+    "dtype": "float64",
+    "shape": 48,
+    "shared": true,
+    "initial_loss": 0.19293590566020719,
+    "rfft": 6,
+    "irfft": 6
+  },
+  "fused": {
+    "device": "cpu-xla",
+    "dtype": "float64",
+    "shape": 48,
+    "shared": true,
+    "initial_loss": 0.19293590566020719,
+    "rfft": 1,
+    "irfft": 1
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "source_commit": "78db68928df5a8dbb5b117e705ffc9a288c7edf9",
+  "source_tree": "22a1744dc9a572b27be7efe920d460cab9aed31a",
+  "source_archive_sha256": "a3dc04e32c1669662194f689a518492666757d54dd92a9f897fa51701a5697d2",
+  "source_distribution": {
+    "nexde-0.9.4.dev63.tar.gz": "0cef5d357353f6a7cfeb54e73388747d6c94e109e4deec8b4ce4106d6443c59f"
+  },
+  "replays": {
+    "apple-cpu": {
+      "results_sha256": "b0ede01134f5c7ca7838535dee4c273c9c70530437da8114ad0246cbd35519bc",
+      "wheels": {
+        "dev62": {
+          "wheel": "nexde-0.9.4.dev62-cp313-cp313-macosx_11_0_arm64.whl",
+          "sha256": "ec3e10c03cbff95a5375de17c3c2ede00a75ea1af20b4c0ae281545728463b93",
+          "versions": {
+            "nexde": "0.9.4.dev62",
+            "numpy": "2.5.5",
+            "jax": "0.10.2",
+            "jaxlib": "0.10.2",
+            "jax-cuda12-plugin": null,
+            "jax-cuda13-plugin": null,
+            "mlx": "0.32.5",
+            "mlx-cuda-12": null,
+            "mlx-cuda-13": null
+          }
+        },
+        "dev63": {
+          "wheel": "nexde-0.9.4.dev63-cp313-cp313-macosx_11_0_arm64.whl",
+          "sha256": "70af9d187120b789250a9373313b4eda1d41801069d0fc955de7ed9949c36b85",
+          "versions": {
+            "nexde": "0.9.4.dev63",
+            "numpy": "2.5.5",
+            "jax": "0.10.2",
+            "jaxlib": "0.10.2",
+            "jax-cuda12-plugin": null,
+            "jax-cuda13-plugin": null,
+            "mlx": "0.32.5",
+            "mlx-cuda-12": null,
+            "mlx-cuda-13": null
+          }
+        }
+      }
+    },
+    "linux-cpu": {
+      "results_sha256": "b62c34fbe531ecd324dc39a510415fb5cad0ac219fd81867aae6f5e864629a7c",
+      "wheels": {
+        "dev62": {
+          "wheel": "nexde-0.9.4.dev62-cp312-cp312-linux_x86_64.whl",
+          "sha256": "7de250096b137424f1a8804e9dbf05cafb02a4b0a41f8bcadfd4ab9787413afb",
+          "versions": {
+            "nexde": "0.9.4.dev62",
+            "numpy": "2.4.6",
+            "jax": "0.10.2",
+            "jaxlib": "0.10.2",
+            "jax-cuda12-plugin": "0.10.2",
+            "jax-cuda13-plugin": null,
+            "mlx": "0.32.5",
+            "mlx-cuda-12": "0.32.5",
+            "mlx-cuda-13": null
+          }
+        },
+        "dev63": {
+          "wheel": "nexde-0.9.4.dev63-cp312-cp312-linux_x86_64.whl",
+          "sha256": "eee5914a5d54357067d0aa84f969c77425dbb9028ada84f5e83ba03137566fa5",
+          "versions": {
+            "nexde": "0.9.4.dev63",
+            "numpy": "2.4.6",
+            "jax": "0.10.2",
+            "jaxlib": "0.10.2",
+            "jax-cuda12-plugin": "0.10.2",
+            "jax-cuda13-plugin": null,
+            "mlx": "0.32.5",
+            "mlx-cuda-12": "0.32.5",
+            "mlx-cuda-13": null
+          }
+        }
+      }
+    },
+    "metal": {
+      "results_sha256": "ed00f52753c981b038e3a6fc6f7a23790eee92ac0ddc38f8ab78858de9962df0",
+      "wheels": {
+        "dev62": {
+          "wheel": "nexde-0.9.4.dev62-cp313-cp313-macosx_11_0_arm64.whl",
+          "sha256": "ec3e10c03cbff95a5375de17c3c2ede00a75ea1af20b4c0ae281545728463b93",
+          "versions": {
+            "nexde": "0.9.4.dev62",
+            "numpy": "2.5.5",
+            "jax": "0.10.2",
+            "jaxlib": "0.10.2",
+            "jax-cuda12-plugin": null,
+            "jax-cuda13-plugin": null,
+            "mlx": "0.32.5",
+            "mlx-cuda-12": null,
+            "mlx-cuda-13": null
+          }
+        },
+        "dev63": {
+          "wheel": "nexde-0.9.4.dev63-cp313-cp313-macosx_11_0_arm64.whl",
+          "sha256": "70af9d187120b789250a9373313b4eda1d41801069d0fc955de7ed9949c36b85",
+          "versions": {
+            "nexde": "0.9.4.dev63",
+            "numpy": "2.5.5",
+            "jax": "0.10.2",
+            "jaxlib": "0.10.2",
+            "jax-cuda12-plugin": null,
+            "jax-cuda13-plugin": null,
+            "mlx": "0.32.5",
+            "mlx-cuda-12": null,
+            "mlx-cuda-13": null
+          }
+        }
+      }
+    },
+    "cuda-xla": {
+      "results_sha256": "8a6887fc67deac0c1f05b1e2d5bfb8c1ed899c0aa49a3136d42aa067d58abd10",
+      "wheels": {
+        "dev62": {
+          "wheel": "nexde-0.9.4.dev62-cp312-cp312-linux_x86_64.whl",
+          "sha256": "7de250096b137424f1a8804e9dbf05cafb02a4b0a41f8bcadfd4ab9787413afb",
+          "versions": {
+            "nexde": "0.9.4.dev62",
+            "numpy": "2.4.6",
+            "jax": "0.10.2",
+            "jaxlib": "0.10.2",
+            "jax-cuda12-plugin": "0.10.2",
+            "jax-cuda13-plugin": null,
+            "mlx": "0.32.5",
+            "mlx-cuda-12": "0.32.5",
+            "mlx-cuda-13": null
+          }
+        },
+        "dev63": {
+          "wheel": "nexde-0.9.4.dev63-cp312-cp312-linux_x86_64.whl",
+          "sha256": "eee5914a5d54357067d0aa84f969c77425dbb9028ada84f5e83ba03137566fa5",
+          "versions": {
+            "nexde": "0.9.4.dev63",
+            "numpy": "2.4.6",
+            "jax": "0.10.2",
+            "jaxlib": "0.10.2",
+            "jax-cuda12-plugin": "0.10.2",
+            "jax-cuda13-plugin": null,
+            "mlx": "0.32.5",
+            "mlx-cuda-12": "0.32.5",
+            "mlx-cuda-13": null
+          }
+        }
+      }
+    }
+  }
+}

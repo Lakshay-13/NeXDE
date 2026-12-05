@@ -1,5 +1,9 @@
 # NeXDE benchmarks
 
+The installed dev63 Fourier replay qualified 180 same-seed pairs at 1,500 observed updates. At 9,216 rows, shared CPU warm fitting used 28.6% less time on Apple and 34.0% less on Linux than compiled JAX. CUDA XLA used 56.4–57.7% less warm time. The large Metal warm fit took 25.6% longer than compiled MLX. [Timings, final losses, and verification](fourier-decoder/LINEAR_TRUNK_RESULTS.md)
+
+The dev63 representative Apple CPU replay cleared all three 15% confidence gates across 39 qualified pairs. It used 39.3% less total time, 17.6% less warm time, and 69.6% less time to the independent target. The Metal replay cleared both fixed-budget gates with 30.9% less total time and 38.1% less warm time. Metal's time-to-target upper ratio was 0.859 against the 0.85 gate. [Apple CPU timings and losses](representative-dev63-cpu.md) · [Apple Metal timings and losses](representative-dev63-metal.md)
+
 The dev62 direct replay measured DeepXDE, NeuroDiffEq, PINA, TorchPhysics, PhysicsNeMo, PINNx, and NeuralPDE.jl on two CPU PDEs. NeXDE used less total and warm time in all 42 same-seed pairs at 1,500 observed Adam updates. The largest absolute final-loss difference was 0.198%. [Every library's times, losses, and held-out errors](published-cpu-dev62-three-seed.md)
 
 The dev62 representative Apple replay qualified all 39 selected pairs on each device. Apple CPU cleared all three 15% gates. Apple Metal used 38.0% less warm time and missed the total-time and time-to-target gates. [Thirteen workloads, all timing clocks, final loss, and memory](representative-dev62-apple.md)

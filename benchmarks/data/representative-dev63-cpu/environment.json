@@ -1,0 +1,10 @@
+{
+  "nexde": "0.9.4.dev63",
+  "numpy": "2.4.6",
+  "jax": "0.10.2",
+  "jaxlib": "0.10.2",
+  "pinnx": "0.0.4",
+  "braintools": "0.5.0",
+  "brainstate": "0.6.1",
+  "brainunit": "0.6.0"
+}
