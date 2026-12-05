@@ -1,0 +1,612 @@
+{
+  "version": "0.9.4.dev64",
+  "source_commit": "2e4180aa71433344eac1b12607df4bf897fdbc0d",
+  "wheel": "nexde-0.9.4.dev64-cp312-cp312-linux_x86_64.whl",
+  "wheel_sha256": "d9338ce8b2a397cc923be6a790a6906811c6d782473456cdbf7abeaabaa79a25",
+  "nvidia_device": "NVIDIA RTX PRO 5000 Blackwell",
+  "runtime_versions": {
+    "nexde": "0.9.4.dev64",
+    "numpy": "2.4.6",
+    "jax": "0.10.2",
+    "jaxlib": "0.10.2",
+    "torch": "2.10.0+cu130",
+    "mlx": "0.32.5",
+    "mlx-cuda-12": "0.32.5",
+    "mlx-cuda-13": null,
+    "mcp": "1.30.0"
+  },
+  "full_pytest": {
+    "passed": 696,
+    "skipped": 99,
+    "warnings": 14,
+    "seconds": 1168.71
+  },
+  "focused_pytest": {
+    "passed": 30,
+    "skipped": 1,
+    "warnings": 0,
+    "seconds": 146.08
+  },
+  "clean_install": {
+    "status": "passed",
+    "install_kind": "wheel",
+    "name": "nexde",
+    "version": "0.9.4.dev64",
+    "python": "3.12.3",
+    "numpy": "2.5.5",
+    "legacy_imports": true,
+    "console_scripts": {
+      "nexde": "nexde.cli:main",
+      "nexde-mcp": "nexde.mcp_server:main"
+    },
+    "schema_matches": true,
+    "checkpoint_sha256": "717d7323d4987ccb0f903668b66564a14cc7b1a616d71c27e75b60bd33bc65b3",
+    "validation": {
+      "samples": 1,
+      "grid_shape": [
+        8
+      ],
+      "relative_l2_error": 0.02755758395838581,
+      "absolute_field_rms": 0.015588923592073782,
+      "target": 0.12,
+      "target_met": true,
+      "fields": {
+        "u": {
+          "absolute_field_rms": 0.015588923592073782,
+          "relative_l2_error": 0.02755758395838581
+        }
+      }
+    }
+  },
+  "fourier_routes": {
+    "single-cpu": {
+      "version": 1,
+      "status": "completed",
+      "device": "cpu",
+      "dtype": "float64",
+      "compile": false,
+      "optimizer": "adam",
+      "seed": 321,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "k",
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "differentiation": "decoder",
+      "decoder_width": 12,
+      "grid_shape": [
+        12,
+        12
+      ],
+      "samples": 8,
+      "coefficients": {},
+      "steps": 300,
+      "initial_training_loss": 0.07310928621209964,
+      "final_training_loss": 0.00012127418192622993,
+      "validation": {
+        "samples": 2,
+        "grid_shape": [
+          15,
+          16
+        ],
+        "relative_l2_error": 0.025037248220087283,
+        "absolute_field_rms": 0.0007328603571596536,
+        "target": 0.06,
+        "target_met": true,
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.0007328603571596536,
+            "relative_l2_error": 0.025037248220087283
+          }
+        }
+      },
+      "time_seconds": {
+        "prepare": 0.008569888770580292,
+        "fit": 0.9395087137818336,
+        "total": 0.9501214204356074
+      },
+      "independent_partial_relative_errors": {
+        "x": 0.0399323317531777,
+        "y": 0.03806246938681073,
+        "x,x": 0.128744632911207,
+        "y,y": 0.1202254317342288,
+        "x,y": 0.057790743636621504
+      }
+    },
+    "shared-cpu-f64": {
+      "version": 1,
+      "status": "completed",
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "compile": true,
+      "optimizer": "adam",
+      "seed": 321,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "k",
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "differentiation": "decoder",
+      "decoder_width": 12,
+      "grid_shape": [
+        12,
+        12
+      ],
+      "samples": 8,
+      "coefficients": {},
+      "steps": 300,
+      "initial_training_loss": 0.07310928621209963,
+      "final_training_loss": 0.00012127418192622933,
+      "validation": {
+        "samples": 2,
+        "grid_shape": [
+          15,
+          16
+        ],
+        "relative_l2_error": 0.025037248220087207,
+        "absolute_field_rms": 0.0007328603571596515,
+        "target": 0.06,
+        "target_met": true,
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.0007328603571596515,
+            "relative_l2_error": 0.025037248220087207
+          }
+        }
+      },
+      "time_seconds": {
+        "prepare": 2.872259607538581,
+        "fit": 0.34911223221570253,
+        "total": 5.157785038463771
+      },
+      "devices": [
+        0,
+        1,
+        2
+      ],
+      "independent_partial_relative_errors": {
+        "x": 0.03993233175317757,
+        "y": 0.0380624693868109,
+        "x,x": 0.12874463291120672,
+        "y,y": 0.12022543173422845,
+        "x,y": 0.05779074363662157
+      }
+    },
+    "shared-cpu-f32": {
+      "version": 1,
+      "status": "completed",
+      "device": "cpu-xla",
+      "dtype": "float32",
+      "compile": true,
+      "optimizer": "adam",
+      "seed": 321,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "k",
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "differentiation": "decoder",
+      "decoder_width": 12,
+      "grid_shape": [
+        12,
+        12
+      ],
+      "samples": 8,
+      "coefficients": {},
+      "steps": 300,
+      "initial_training_loss": 0.07310928404331207,
+      "final_training_loss": 0.00012127432273700833,
+      "validation": {
+        "samples": 2,
+        "grid_shape": [
+          15,
+          16
+        ],
+        "relative_l2_error": 0.02503733474523178,
+        "absolute_field_rms": 0.000732862889820102,
+        "target": 0.06,
+        "target_met": true,
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.000732862889820102,
+            "relative_l2_error": 0.02503733474523178
+          }
+        }
+      },
+      "time_seconds": {
+        "prepare": 3.1534605054184794,
+        "fit": 0.8356183581054211,
+        "total": 5.941006498411298
+      },
+      "devices": [
+        0,
+        1,
+        2
+      ],
+      "independent_partial_relative_errors": {
+        "x": 0.03993239203836889,
+        "y": 0.03806254725658159,
+        "x,x": 0.1287447774455154,
+        "y,y": 0.12022501728760712,
+        "x,y": 0.057790791324646394
+      }
+    },
+    "single-cuda-xla": {
+      "version": 1,
+      "status": "completed",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "compile": true,
+      "optimizer": "adam",
+      "seed": 321,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "k",
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "differentiation": "decoder",
+      "decoder_width": 12,
+      "grid_shape": [
+        12,
+        12
+      ],
+      "samples": 8,
+      "coefficients": {},
+      "steps": 300,
+      "initial_training_loss": 0.07310928404331207,
+      "final_training_loss": 0.00012127429363317788,
+      "validation": {
+        "samples": 2,
+        "grid_shape": [
+          15,
+          16
+        ],
+        "relative_l2_error": 0.025037447273827035,
+        "absolute_field_rms": 0.0007328661836224314,
+        "target": 0.06,
+        "target_met": true,
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.0007328661836224314,
+            "relative_l2_error": 0.025037447273827035
+          }
+        }
+      },
+      "time_seconds": {
+        "prepare": 7.653286501765251,
+        "fit": 1.67227544169873,
+        "total": 11.673436221666634
+      },
+      "independent_partial_relative_errors": {
+        "x": 0.03993247955005504,
+        "y": 0.03806263044886028,
+        "x,x": 0.12874457815603596,
+        "y,y": 0.12022572009639088,
+        "x,y": 0.05779087770683483
+      }
+    },
+    "single-cuda-xla-f64": {
+      "version": 1,
+      "status": "completed",
+      "device": "cuda-xla",
+      "dtype": "float64",
+      "compile": true,
+      "optimizer": "adam",
+      "seed": 321,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "k",
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "differentiation": "decoder",
+      "decoder_width": 12,
+      "grid_shape": [
+        12,
+        12
+      ],
+      "samples": 8,
+      "coefficients": {},
+      "steps": 300,
+      "initial_training_loss": 0.07310928621209964,
+      "final_training_loss": 0.00012127418192622986,
+      "validation": {
+        "samples": 2,
+        "grid_shape": [
+          15,
+          16
+        ],
+        "relative_l2_error": 0.02503724822008726,
+        "absolute_field_rms": 0.000732860357159653,
+        "target": 0.06,
+        "target_met": true,
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.000732860357159653,
+            "relative_l2_error": 0.02503724822008726
+          }
+        }
+      },
+      "time_seconds": {
+        "prepare": 7.932182568125427,
+        "fit": 1.6050300877541304,
+        "total": 12.123550930991769
+      },
+      "independent_partial_relative_errors": {
+        "x": 0.03993233175317763,
+        "y": 0.038062469386810856,
+        "x,x": 0.12874463291120655,
+        "y,y": 0.12022543173422841,
+        "x,y": 0.057790743636621573
+      }
+    },
+    "single-cuda-mlx": {
+      "version": 1,
+      "status": "completed",
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "compile": true,
+      "optimizer": "adam",
+      "seed": 321,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "k",
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "differentiation": "decoder",
+      "decoder_width": 12,
+      "grid_shape": [
+        12,
+        12
+      ],
+      "samples": 8,
+      "coefficients": {},
+      "steps": 300,
+      "initial_training_loss": 0.07310928404331207,
+      "final_training_loss": 0.00012127438822062686,
+      "validation": {
+        "samples": 2,
+        "grid_shape": [
+          15,
+          16
+        ],
+        "relative_l2_error": 0.02503737857004961,
+        "absolute_field_rms": 0.0007328641726077056,
+        "target": 0.06,
+        "target_met": true,
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.0007328641726077056,
+            "relative_l2_error": 0.02503737857004961
+          }
+        }
+      },
+      "time_seconds": {
+        "prepare": 7.192181513644755,
+        "fit": 71.24214066099375,
+        "total": 78.43941875733435
+      },
+      "independent_partial_relative_errors": {
+        "x": 0.0399323841925643,
+        "y": 0.03806256347615648,
+        "x,x": 0.12874436759828808,
+        "y,y": 0.1202251682089273,
+        "x,y": 0.057790776773979986
+      }
+    },
+    "single-cuda-torch": {
+      "version": 1,
+      "status": "completed",
+      "device": "cuda",
+      "dtype": "float32",
+      "compile": false,
+      "optimizer": "adam",
+      "seed": 321,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "k",
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "differentiation": "decoder",
+      "decoder_width": 12,
+      "grid_shape": [
+        12,
+        12
+      ],
+      "samples": 8,
+      "coefficients": {},
+      "steps": 300,
+      "initial_training_loss": 0.07310928404331207,
+      "final_training_loss": 0.00012127433001296595,
+      "validation": {
+        "samples": 2,
+        "grid_shape": [
+          15,
+          16
+        ],
+        "relative_l2_error": 0.025037451107560192,
+        "absolute_field_rms": 0.0007328662958388788,
+        "target": 0.06,
+        "target_met": true,
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.0007328662958388788,
+            "relative_l2_error": 0.025037451107560192
+          }
+        }
+      },
+      "time_seconds": {
+        "prepare": 1.1992831770330667,
+        "fit": 0.9498722804710269,
+        "total": 2.1876893527805805
+      },
+      "independent_partial_relative_errors": {
+        "x": 0.039932415393715476,
+        "y": 0.03806256818291112,
+        "x,x": 0.12874450372247212,
+        "y,y": 0.12022546284444469,
+        "x,y": 0.05779076727347738
+      }
+    }
+  },
+  "two_worker_checks": {
+    "cpu": {
+      "status": "passed",
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "seeds": [
+        312,
+        313
+      ],
+      "updates_per_seed": 1500,
+      "workers": 2,
+      "max_prediction_difference": 0.0,
+      "max_final_loss_difference": 0.0
+    },
+    "cuda": {
+      "status": "passed",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "seeds": [
+        312,
+        313
+      ],
+      "updates_per_seed": 1500,
+      "workers": 2,
+      "max_prediction_difference": 0.0,
+      "max_final_loss_difference": 0.0
+    }
+  },
+  "cuda_device_count_check": {
+    "status": "passed",
+    "visible_cuda_devices": 1,
+    "requested_ordinals": [
+      0,
+      1
+    ],
+    "error": "requested devices (0, 1), but only 1 local CUDA XLA device(s) are visible. Check CUDA_VISIBLE_DEVICES."
+  },
+  "cuda_mlx_periodic_fit": {
+    "status": "ok",
+    "case": 16,
+    "seed": 108427,
+    "method": "nexde",
+    "observed_updates": 1500,
+    "initial_loss": 0.1744377315044403,
+    "final_loss": 7.943143032207445e-07,
+    "total_s": 66.67095254268497,
+    "warm_s": 1.4722186643630266,
+    "setup_s": 7.385894197970629,
+    "validation": [
+      {
+        "updates": 100,
+        "field_relative_l2": 0.008433146849104567
+      },
+      {
+        "updates": 200,
+        "field_relative_l2": 0.0022609754813725275
+      },
+      {
+        "updates": 300,
+        "field_relative_l2": 0.0019884015195639213
+      },
+      {
+        "updates": 400,
+        "field_relative_l2": 0.0017394824850653088
+      },
+      {
+        "updates": 500,
+        "field_relative_l2": 0.002229936170684618
+      },
+      {
+        "updates": 600,
+        "field_relative_l2": 0.0013348899422114737
+      },
+      {
+        "updates": 700,
+        "field_relative_l2": 0.001180751087060387
+      },
+      {
+        "updates": 800,
+        "field_relative_l2": 0.0010883506764657537
+      },
+      {
+        "updates": 900,
+        "field_relative_l2": 0.0009430585495026924
+      },
+      {
+        "updates": 1000,
+        "field_relative_l2": 0.0008502278230027471
+      },
+      {
+        "updates": 1100,
+        "field_relative_l2": 0.0008287266529123946
+      },
+      {
+        "updates": 1200,
+        "field_relative_l2": 0.0008068764973341396
+      },
+      {
+        "updates": 1300,
+        "field_relative_l2": 0.0007847749260308958
+      },
+      {
+        "updates": 1400,
+        "field_relative_l2": 0.0007625318512774376
+      },
+      {
+        "updates": 1500,
+        "field_relative_l2": 0.0007402257129643644
+      }
+    ],
+    "time_to_target": {
+      "updates": 100,
+      "field_relative_l2": 0.008433146849104567,
+      "elapsed_s": 65.23524831887335
+    },
+    "float_dtype": "float32",
+    "host_peak_rss_bytes": 1699479552,
+    "device_peak_allocated_bytes": 5000512
+  }
+}
