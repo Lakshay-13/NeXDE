@@ -1,0 +1,7 @@
+{
+  "model": "Intel(R) Xeon(R) w7-2475X",
+  "platform": "Linux-6.17.0-14-generic-x86_64-with-glibc2.39",
+  "logical_cpus_visible": 40,
+  "timed_cpu_threads": 1,
+  "wheel_sha256": "d9338ce8b2a397cc923be6a790a6906811c6d782473456cdbf7abeaabaa79a25"
+}

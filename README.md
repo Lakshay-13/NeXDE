@@ -160,10 +160,13 @@ Each panel uses the same 13 ODE, PDE and DAE workloads, three seeds and 1,500 ob
 | Device and preview | Fresh pairs qualified | Fresh time change | Warm fit change | Time to common target change |
 |---|---:|---:|---:|---:|
 | Apple CPU dev64 | 39/39 | **−39.0%** | **−18.0%** | **−69.7%** |
+| Linux CPU dev64 | 39/39 | +2.4% | +121.3% | **−41.0%** |
 | Apple Metal dev64 | 39/39 | **−34.6%** | **−37.9%** | **−22.5%** |
 | NVIDIA CUDA XLA dev64 | 39/39 | **−17.9%** | **−19.3%** | **−17.4%** |
 
 The largest absolute final-loss difference against the selected controls was 0.31% on Apple CPU, 3.16% on Metal, and 2.73% on CUDA XLA. Across four 4,096- to 8,192-point PDEs, dev64 used 17.5–24.4% less warm time on Apple CPU-XLA and 21.3–36.1% less on CUDA XLA against compiled JAX. Compiled JAX led warm fitting on the native Apple CPU route for those four PDEs. CUDA XLA used 5.1% more warm time on the beam and 4.3% more on the condition bundle. The Metal oscillator used 4.1% more fresh time, and an earlier Metal replay missed the time-to-target confidence gate. [Apple timings and losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev64-apple.md) · [Latest CUDA timings and losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev64-cuda-xla.md) · [Earlier full CUDA roster](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev63-cuda-xla.md) · [Earlier Metal replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev63-metal.md)
+
+On the Linux Xeon workstation, the frozen roster used native CPU for nine workloads and CPU-XLA for four. The latter four used 23.3–29.4% less warm time than compiled JAX. The largest same-seed final-loss difference across the Linux roster was 0.29%. [Linux CPU results, routes, and slower cases](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev64-linux-cpu.md)
 
 ### Adaptive DeepONet at 1,500 updates
 

@@ -608,5 +608,58 @@
     "float_dtype": "float32",
     "host_peak_rss_bytes": 1699479552,
     "device_peak_allocated_bytes": 5000512
+  },
+  "periodic_public_example": {
+    "cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "steps": 1500,
+      "held_out_mixed_partial_l2": 0.019667047104209485,
+      "field_relative_l2_error": 0.004820486432934488
+    },
+    "cpu-xla": {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "steps": 1500,
+      "held_out_mixed_partial_l2": 0.019668734513953325,
+      "field_relative_l2_error": 0.004820724748219379
+    },
+    "cuda-xla": {
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "steps": 1500,
+      "held_out_mixed_partial_l2": 0.019577049441454927,
+      "field_relative_l2_error": 0.0048003013904127055
+    },
+    "cuda-mlx": {
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "steps": 1500,
+      "held_out_mixed_partial_l2": 0.01957852987330378,
+      "field_relative_l2_error": 0.004800689650303211
+    }
+  },
+  "mlx_cuda_13": {
+    "mlx_cuda_13_version": "0.32.5",
+    "device": {
+      "version": 1,
+      "status": "completed",
+      "device": "cuda-mlx",
+      "dtype": "float32",
+      "supported_dtypes": [
+        "float32"
+      ],
+      "available": true,
+      "runtime": "mlx",
+      "native_derivatives": "cuda",
+      "message": null
+    },
+    "coupled_heat_held_out_errors": {
+      "u": 0.0009706160131769925,
+      "v": 0.005331773630826865
+    },
+    "periodic_steps": 1500,
+    "periodic_field_relative_l2": 0.004800689650303211,
+    "periodic_mixed_partial_relative_l2": 0.01957852987330378
   }
 }
