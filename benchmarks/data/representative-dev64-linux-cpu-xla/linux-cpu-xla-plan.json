@@ -1,0 +1,38 @@
+{
+  "candidate": "nexde-xla",
+  "route": "cpu-xla",
+  "dtype": "float64",
+  "timed_cpu_threads": 1,
+  "steps": 1500,
+  "seeds": [
+    80311,
+    80317,
+    80329
+  ],
+  "cases": [
+    "poisson1d",
+    "poisson2d-4096",
+    "poisson2d-8192",
+    "heat1d-4096",
+    "heat1d-8192",
+    "inverse-diffusion",
+    "damped-oscillator",
+    "clamped-beam",
+    "caputo",
+    "condition-bundle",
+    "spherical-shell",
+    "inverse-field",
+    "index1-dae"
+  ],
+  "controls": [
+    "jax-jvp",
+    "jax-jet-ad",
+    "pinnx"
+  ],
+  "planned_processes": 156,
+  "wheel": "nexde-0.9.4.dev64-cp312-cp312-linux_x86_64.whl",
+  "wheel_sha256": "d9338ce8b2a397cc923be6a790a6906811c6d782473456cdbf7abeaabaa79a25",
+  "target_suite_sha256": "11df7f95ed93842ce858caa945dec0c8905b9708358e6ec6de3c88a83d75809b",
+  "comparison_sha256": "b9e49293d3305e39553cb525041871fa58aea3907ad88ad66dbed02086879d2d",
+  "original_linux_mixed_profile_sha256": "8f98aa8ab00b20a03bf34a45c53bf1b73c5fe76ba287e60ea11ae6137c377f82"
+}

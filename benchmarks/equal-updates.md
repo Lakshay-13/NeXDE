@@ -6,6 +6,8 @@ The dev64 direct CPU replay qualified all 42 pairs against seven released librar
 
 The dev64 representative Apple panels each qualified all 39 same-seed pairs at 1,500 updates. Apple CPU saved 39.0% fresh time and 18.0% warm time. Metal saved 34.6% fresh time and 37.9% warm time. Both panels cleared the 15% confidence gate on time to an independent target. [Per-workload results and slower cases](representative-dev64-apple.md)
 
+The dev64 Linux CPU-XLA replay qualified all 39 same-seed pairs at 1,500 observed updates. It saved 24.2% fresh time, 24.0% warm fit time, and 23.8% time to target. All three 15% confidence gates passed. The original mixed Linux roster missed both fixed-update gates. [CPU-XLA timings and raw records](representative-dev64-linux-cpu-xla.md) · [Original Linux timings and misses](representative-dev64-linux-cpu.md)
+
 The dev64 CUDA XLA replay completed 1,500 observed updates in all 273 processes. All 234 pair checks qualified, and the strongest-control panel saved 17.9% fresh time, 19.3% warm time, and 17.4% time to target. [Latest CUDA results and raw records](representative-dev64-cuda-xla.md)
 
 The dev63 CUDA XLA replay passed all 312 fixed-budget loss and accuracy comparisons at 1,500 counted updates. The fastest-control panel saved 18.1% fresh time, 20.3% warm time, and 16.5% time to target, across 39 qualified pairs per clock. [Full CUDA roster and slower cases](representative-dev63-cuda-xla.md)

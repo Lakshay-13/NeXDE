@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4
+
+- Fit physics-informed Fourier operators on Cartesian grids and multiscale, rotation-equivariant mesh operators on fixed or prescribed moving meshes. The Fourier and mesh builders use the same Python, JSON CLI, and MCP interfaces. [Fourier example](examples/periodic_fourier.py) · [Moving mesh example](examples/moving_mesh.py) · [Python API](docs/python.md)
+- Fit tensor-valued fields with differentiable residual callbacks, solve semi-explicit differential-algebraic systems, and refine quadrature on curved or moving domains. Bayesian inverse fits can infer measurement noise and learn a dense sampling metric. [Verified workflow matrix](docs/feature-matrix.md)
+- Share one fit across local XLA devices, resume a stored learning-rate schedule, and run seeded repeats with `repeats` and `workers`. Existing `pinnrun` and `pinnfit` checkpoints remain usable. [Data parallelism](docs/python.md#share-one-fit-across-xla-devices) · [Migration](docs/migration.md)
+- Reuse fixed Fourier input derivatives, fuse common native derivatives, and load the public Python API on demand. Benchmarks report loss, held-out error, and fresh and warm time at the same optimizer budget. [Seven-library comparison](benchmarks/published-cpu-dev64-three-seed.md) · [Apple CPU and Metal](benchmarks/representative-dev64-apple.md) · [Linux CPU-XLA](benchmarks/representative-dev64-linux-cpu-xla.md) · [Original Linux CPU profile](benchmarks/representative-dev64-linux-cpu.md) · [NVIDIA CUDA](benchmarks/representative-dev64-cuda-xla.md) · [Fourier and import benchmarks](benchmarks/fourier-decoder/AFFINE_BASIS_RESULTS.md)
+
 ## 0.9.4.dev64
 
 - Bind a real input basis for small-mode periodic linear Fourier trunks on Metal. The training route uses a matrix product and its transpose for the trunk and retains the analytic decoder.
