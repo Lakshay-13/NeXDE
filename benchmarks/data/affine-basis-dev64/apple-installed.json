@@ -1,0 +1,165 @@
+{
+  "wheel_install": {
+    "status": "passed",
+    "install_kind": "wheel",
+    "name": "nexde",
+    "version": "0.9.4.dev64",
+    "python": "3.13.8",
+    "numpy": "2.5.5",
+    "legacy_imports": true,
+    "console_scripts": {
+      "nexde": "nexde.cli:main",
+      "nexde-mcp": "nexde.mcp_server:main"
+    },
+    "schema_matches": true,
+    "checkpoint_sha256": "79f920008362b6a67420798826638e378a9311651ad6053c9f96a102499d00ed",
+    "validation": {
+      "samples": 1,
+      "grid_shape": [
+        8
+      ],
+      "relative_l2_error": 0.027554095513782295,
+      "absolute_field_rms": 0.015586950229805831,
+      "target": 0.12,
+      "target_met": true,
+      "fields": {
+        "u": {
+          "absolute_field_rms": 0.015586950229805831,
+          "relative_l2_error": 0.027554095513782295
+        }
+      }
+    }
+  },
+  "schema_matches": true,
+  "runtime_versions": {
+    "nexde": "0.9.4.dev64",
+    "numpy": "2.5.5",
+    "jax": "0.10.2",
+    "jaxlib": "0.10.2",
+    "torch": "2.15.0",
+    "mlx": "0.32.5",
+    "mlx-cuda-12": null,
+    "mlx-cuda-13": null,
+    "mcp": "1.30.0"
+  },
+  "focused_tests": {
+    "passed": 31,
+    "skipped": 0
+  },
+  "full_tests": {
+    "passed": 658,
+    "skipped": 137
+  },
+  "darcy": {
+    "single-cpu": {
+      "device": "cpu",
+      "dtype": "float64",
+      "updates": 300,
+      "logical_devices": null,
+      "field_relative_l2": 0.025037248220086652,
+      "max_partial_relative_l2": 0.12874463291120658
+    },
+    "shared-cpu-f64": {
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "updates": 300,
+      "logical_devices": [
+        0,
+        1,
+        2
+      ],
+      "field_relative_l2": 0.02503724822008724,
+      "max_partial_relative_l2": 0.12874463291120603
+    },
+    "shared-cpu-f32": {
+      "device": "cpu-xla",
+      "dtype": "float32",
+      "updates": 300,
+      "logical_devices": [
+        0,
+        1,
+        2
+      ],
+      "field_relative_l2": 0.025037409410985662,
+      "max_partial_relative_l2": 0.12874456562745298
+    },
+    "single-metal": {
+      "device": "metal",
+      "dtype": "float32",
+      "updates": 300,
+      "logical_devices": null,
+      "field_relative_l2": 0.025037327975891824,
+      "max_partial_relative_l2": 0.12874412514051237
+    },
+    "single-mps": {
+      "device": "mps",
+      "dtype": "float32",
+      "updates": 300,
+      "logical_devices": null,
+      "field_relative_l2": 0.02503743082808041,
+      "max_partial_relative_l2": 0.1287437625076337
+    }
+  },
+  "repeats": [
+    {
+      "status": "passed",
+      "device": "metal",
+      "dtype": "float32",
+      "seeds": [
+        312,
+        313
+      ],
+      "updates_per_seed": 1500,
+      "workers": 2,
+      "max_prediction_difference": 0.0,
+      "max_final_loss_difference": 0.0
+    }
+  ],
+  "source_install": {
+    "status": "passed",
+    "install_kind": "source-distribution",
+    "name": "nexde",
+    "version": "0.9.4.dev64",
+    "python": "3.11.15",
+    "numpy": "1.26.4",
+    "legacy_imports": true,
+    "console_scripts": {
+      "nexde": "nexde.cli:main",
+      "nexde-mcp": "nexde.mcp_server:main"
+    },
+    "schema_matches": true,
+    "checkpoint_sha256": "d61aaf77c9763a35eea57507e76d75fa012a1c6506b1deb10aa9b65102e57ee9",
+    "validation": {
+      "samples": 1,
+      "grid_shape": [
+        8
+      ],
+      "relative_l2_error": 0.027552080767606315,
+      "absolute_field_rms": 0.015585810517259109,
+      "target": 0.12,
+      "target_met": true,
+      "fields": {
+        "u": {
+          "absolute_field_rms": 0.015585810517259109,
+          "relative_l2_error": 0.027552080767606315
+        }
+      }
+    }
+  },
+  "minimum_jax": {
+    "passed": 19,
+    "skipped": 1
+  },
+  "compatibility": {
+    "wheel_sha256": "a8339850a8d8bb3b9c44e2057146ac785a7eae955e90a27f27d993ea2e447b79",
+    "nexde": "0.9.4.dev64",
+    "status": "passed",
+    "weights_from": "pinnrun 0.1.6",
+    "weight_rows": 33,
+    "weight_max_delta": 0.0,
+    "optimizer_from": "pinnfit 0.6.0",
+    "optimizer_iterations": 24,
+    "resumed_rows": 29,
+    "resumed_max_delta": 0.0
+  }
+}
