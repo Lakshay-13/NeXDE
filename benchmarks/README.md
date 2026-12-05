@@ -1,5 +1,7 @@
 # NeXDE benchmarks
 
+The installed dev64 Apple CPU and Metal panels cleared all three 15% timing gates, with 39 qualified same-seed pairs per device at 1,500 observed updates. The report includes the native CPU losses against compiled JAX and the slower Metal oscillator and target-time cases. [Both devices, fixed-update clocks, losses, and memory](representative-dev64-apple.md)
+
 The installed dev64 Metal Fourier replay qualified all 24 pairs at 1,500 observed updates. Compared with compiled MLX, warm time fell 22.9% at 4,096 rows and 14.3% at 9,216 rows. At 16,384 rows dev64 used 10.1% more warm time and 7.1% less total time. The same wheel cut median process time for a bare import from 84.3 ms to 18.5 ms. [Fourier losses, hardware, and import timings](fourier-decoder/AFFINE_BASIS_RESULTS.md)
 
 The installed dev63 Fourier replay qualified 180 same-seed pairs at 1,500 observed updates. At 9,216 rows, shared CPU warm fitting used 28.6% less time on Apple and 34.0% less on Linux than compiled JAX. CUDA XLA used 56.4–57.7% less warm time. The large Metal warm fit took 25.6% longer than compiled MLX. [Timings, final losses, and verification](fourier-decoder/LINEAR_TRUNK_RESULTS.md)

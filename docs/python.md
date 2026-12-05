@@ -210,6 +210,8 @@ The default `differentiation="grid"` applies the grid derivative operators to th
 python examples/fourier_operator.py --differentiation decoder --decoder-width 8
 ```
 
+The periodic screened Poisson example learns two Fourier modes with different eigenvalues. It checks the field and its mixed partial on unseen forcing profiles at a new resolution. [Runnable periodic example](../examples/periodic_fourier.py) · [Installed CPU and Metal checks](../benchmarks/data/affine-basis-dev64/periodic-example.json)
+
 Pass known grid outputs as `observations={"u": values}` and optional masks or importance weights as `observation_weights={"u": weights}`. Supply finite values throughout the array and use zero weights at unobserved positions. `interior_weights` weights pointwise PDE residuals on the full grid. Use `FourierData` to carry input fields, observed outputs and weights together. The optimizer accepts `adam` or `lbfgs`. `fit` also accepts `device`, `dtype`, `compile`, `repeats`, `workers`, `seeds` and `executor`. Pass `devices` to [share a fit over complete Fourier grids](#share-a-fit-over-fourier-grids).
 
 `fit.predict(inputs)` returns `(samples, *grid_shape, fields)`. Repeats add a leading seed axis. Prediction can change grid resolution and sample count on the same physical intervals. `fit.model.derivatives(inputs, [(0,), (0, 1)])` gives shaped grid partials keyed by axis tuples. Use `fit.save(path)` and `solver.fit(original_data, resume=path)` to continue training. Use `load_model(path, device=...)` or `nexde predict` for prediction from a saved model. For lower-level objectives, use `FourierOperator.training_points(inputs)` and build the usual `Term` objects on those complete grids.
@@ -582,7 +584,7 @@ Alternatively, `seed=19` keeps 19 for the first fit and derives the other seeds 
 | `auto` | One worker for GPU routes and up to four workers for CPU routes. Windows selects Ray when it is installed and multiple workers are requested. |
 | `serial` | Fit each seed in the calling process. |
 | `process` | Use local multiprocessing with spawn on Linux, macOS and Windows. This works from scripts, CLI tools and notebooks. |
-| `ray` | Install the Ray extra with `python -m pip install '.[ray]'` from the source directory, then select a local Ray scheduler. |
+| `ray` | Run `python -m pip install "nexde[ray]"` and set `executor="ray"` for a local Ray scheduler. |
 
 Specify the desired maximum with `workers`. Explicit GPU workers use the selected accelerator concurrently. Each worker has its own model, runtime and optimizer state. [Python multiprocessing](https://docs.python.org/3.11/library/multiprocessing.html) · [Ray accelerator scheduling](https://docs.ray.io/en/latest/ray-core/scheduling/accelerators.html)
 

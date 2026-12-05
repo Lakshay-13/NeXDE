@@ -1,0 +1,190 @@
+{
+  "version": "0.9.4.dev64",
+  "wheel": "nexde-0.9.4.dev64-cp313-cp313-macosx_11_0_arm64.whl",
+  "wheel_sha256": "a8339850a8d8bb3b9c44e2057146ac785a7eae955e90a27f27d993ea2e447b79",
+  "source_commit": "2e4180aa71433344eac1b12607df4bf897fdbc0d",
+  "example": "examples/periodic_fourier.py",
+  "example_sha256": "ca36aabcd363f9b7ae670cb8f2f2d3b3501eecf74e98914733d23324658558b7",
+  "routes": {
+    "cpu": {
+      "version": 1,
+      "status": "completed",
+      "device": "cpu",
+      "dtype": "float64",
+      "compile": false,
+      "optimizer": "adam",
+      "seed": 55,
+      "lr_schedule": [
+        [
+          1000,
+          0.003
+        ]
+      ],
+      "next_lr": 0.003,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "differentiation": "decoder",
+      "decoder_width": 6,
+      "grid_shape": [
+        32,
+        32
+      ],
+      "samples": 6,
+      "coefficients": {},
+      "steps": 1500,
+      "initial_training_loss": 0.6462790255818354,
+      "final_training_loss": 6.819103805853915e-06,
+      "validation": {
+        "samples": 2,
+        "grid_shape": [
+          37,
+          39
+        ],
+        "relative_l2_error": 0.0048195990770901285,
+        "absolute_field_rms": 0.0015863547645944358,
+        "target": 0.04,
+        "target_met": true,
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.0015863547645944358,
+            "relative_l2_error": 0.0048195990770901285
+          }
+        }
+      },
+      "time_seconds": {
+        "prepare": 0.007526375353336334,
+        "fit": 7.316052749752998,
+        "total": 7.326510624960065
+      },
+      "held_out_mixed_partial_l2": 0.019663557656378543
+    },
+    "cpu-xla": {
+      "version": 1,
+      "status": "completed",
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "compile": true,
+      "optimizer": "adam",
+      "seed": 55,
+      "lr_schedule": [
+        [
+          1000,
+          0.003
+        ]
+      ],
+      "next_lr": 0.003,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "differentiation": "decoder",
+      "decoder_width": 6,
+      "grid_shape": [
+        32,
+        32
+      ],
+      "samples": 6,
+      "coefficients": {},
+      "steps": 1500,
+      "initial_training_loss": 0.6462790255818356,
+      "final_training_loss": 6.8194919102495175e-06,
+      "validation": {
+        "samples": 2,
+        "grid_shape": [
+          37,
+          39
+        ],
+        "relative_l2_error": 0.004820193606311453,
+        "absolute_field_rms": 0.0015865504518804223,
+        "target": 0.04,
+        "target_met": true,
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.0015865504518804223,
+            "relative_l2_error": 0.004820193606311453
+          }
+        }
+      },
+      "time_seconds": {
+        "prepare": 1.8784273322671652,
+        "fit": 1.4725987073034048,
+        "total": 3.9633780401200056
+      },
+      "held_out_mixed_partial_l2": 0.019665126188842825
+    },
+    "metal": {
+      "version": 1,
+      "status": "completed",
+      "device": "metal",
+      "dtype": "float32",
+      "compile": true,
+      "optimizer": "adam",
+      "seed": 55,
+      "lr_schedule": [
+        [
+          1000,
+          0.003
+        ]
+      ],
+      "next_lr": 0.003,
+      "coordinate_order": [
+        "x",
+        "y"
+      ],
+      "input_fields": [
+        "f"
+      ],
+      "fields": [
+        "u"
+      ],
+      "differentiation": "decoder",
+      "decoder_width": 6,
+      "grid_shape": [
+        32,
+        32
+      ],
+      "samples": 6,
+      "coefficients": {},
+      "steps": 1500,
+      "initial_training_loss": 0.6462789177894592,
+      "final_training_loss": 6.769771516701439e-06,
+      "validation": {
+        "samples": 2,
+        "grid_shape": [
+          37,
+          39
+        ],
+        "relative_l2_error": 0.0048025745544275425,
+        "absolute_field_rms": 0.0015807512004371773,
+        "target": 0.04,
+        "target_met": true,
+        "fields": {
+          "u": {
+            "absolute_field_rms": 0.0015807512004371773,
+            "relative_l2_error": 0.0048025745544275425
+          }
+        }
+      },
+      "time_seconds": {
+        "prepare": 0.05283179320394993,
+        "fit": 2.071514831855893,
+        "total": 2.216315833851695
+      },
+      "held_out_mixed_partial_l2": 0.019586798713208436
+    }
+  }
+}

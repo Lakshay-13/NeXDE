@@ -4,6 +4,8 @@ The primary score pairs the same seed, data, model, precision, and optimizer bud
 
 The dev64 direct CPU replay qualified all 42 pairs against seven released libraries at exactly 1,500 observed Adam updates. NeXDE used less fresh and warm time in every pair. The largest absolute final-loss difference was 0.198%. [Per-library times, losses, and held-out errors](published-cpu-dev64-three-seed.md)
 
+The dev64 representative Apple panels each qualified all 39 same-seed pairs at 1,500 updates. Apple CPU saved 39.0% fresh time and 18.0% warm time. Metal saved 34.6% fresh time and 37.9% warm time. Both panels cleared the 15% confidence gate on time to an independent target. [Per-workload results and slower cases](representative-dev64-apple.md)
+
 The dev61 shared-mesh replay qualified all 54 pairs at 1,500 observed Adam updates. The largest absolute relative final-loss difference was 0.321%. The moving 3D fit used 23.0–23.5% less total time than NeXDE on one logical CPU-XLA device. The 7,290-row 2D case trimmed total time on Linux by 18.3% against the fastest compiled JAX controls. Its target clock remained slower. [All timing clocks, losses, and memory](graph/temporal/DEVICE_SHARING_RESULTS.md)
 
 The dev60 spectral mesh replay qualified all 60 same-seed pairs at 1,500 observed Adam updates. The largest absolute relative final-loss difference was 0.768%. The 3D fit cleared 15% on both CPU panels. Its accelerator gains stayed below 15%, and the 2D total-time comparison favored compiled controls on Metal and CUDA. [Every timing control, loss, and held-out error](graph/temporal/SPECTRAL_RESULTS.md)

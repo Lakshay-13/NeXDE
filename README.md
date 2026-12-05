@@ -15,7 +15,7 @@ python -m pip install nexde
 python -c "import nexde; print(nexde.__version__)"
 ```
 
-The distribution, import, and CLI are named `nexde`. PyPI hosts stable version 0.9.3. Install the development version from a source checkout with `python -m pip install .` and add the device extras below as needed. [PyPI package](https://pypi.org/project/nexde/) · [Release workflow](https://github.com/Lakshay-13/NeXDE/blob/main/docs/releasing.md)
+The distribution, import, and CLI are named `nexde`. Install the development version from a source checkout with `python -m pip install .`. [PyPI package](https://pypi.org/project/nexde/) · [Release workflow](https://github.com/Lakshay-13/NeXDE/blob/main/docs/releasing.md)
 
 ## Define and fit a problem
 
@@ -92,12 +92,14 @@ The feature matrix compares public workflows and known gaps against DeepXDE, Neu
 | `device=` | Runtime | Precision |
 |---|---|---|
 | `"cpu"` | NumPy and an optional C++ derivative extension | float64 default, float32 |
-| `"cpu-xla"` | JAX/XLA via `'.[xla]'` | float64 default, float32 |
-| `"metal"` | MLX and native Metal kernels via `'.[metal]'` on Apple silicon | float32 |
-| `"mps"` | MPS-enabled PyTorch via `'.[torch]'` | float32 |
+| `"cpu-xla"` | JAX/XLA via `nexde[xla]` | float64 default, float32 |
+| `"metal"` | MLX and native Metal kernels via `nexde[metal]` on Apple silicon | float32 |
+| `"mps"` | MPS-enabled PyTorch via `nexde[torch]` | float32 |
 | `"cuda"` | CUDA-enabled PyTorch; `compile=True` enables compilation | float32 default, float64 |
-| `"cuda-mlx"` | MLX and native CUDA kernels via `'.[cuda12]'` or `'.[cuda13]'` on Linux | float32 |
-| `"cuda-xla"` | JAX/XLA via `'.[xla-cuda12]'` or a compatible CUDA build | float32 default, float64 |
+| `"cuda-mlx"` | MLX and native CUDA kernels via `nexde[cuda12]` or `nexde[cuda13]` on Linux | float32 |
+| `"cuda-xla"` | JAX/XLA via `nexde[xla-cuda12]` or a compatible CUDA build | float32 default, float64 |
+
+For example, install the Metal extra with `python -m pip install "nexde[metal]"`. From a source checkout, use `python -m pip install ".[metal]"`.
 
 Run `nexde device-info --device metal` to check a route. An explicit GPU request produces a device error if its runtime is unavailable. [Device verification and precision](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/README.md#installed-device-checks)
 
@@ -113,7 +115,7 @@ The solver builds a derivative plan from the equations and propagates the requir
 
 Fourier fits on XLA and MLX cache the retained modes of eligible fixed grids. For a periodic linear trunk, NeXDE differentiates the inputs once. CPU XLA can apply a small bank of retained modes by matrix multiplication. On Apple Metal, a bounded fixed basis represents the affine trunk and its derivatives as one matrix product, with a matching transpose for training. Python loads solver and tool modules as their public names are requested. [Fourier and startup results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/fourier-decoder/AFFINE_BASIS_RESULTS.md)
 
-A matched DeepXDE ablation replaced its derivative interface with direct PyTorch. That saved 0.7% of warm fit time on CPU and 1.8% on Metal. Under the same model, points, initialization, and optimizer, NeXDE’s earlier native solver took 42.2% and 76.9% less warm fit time than the direct PyTorch control, respectively. The result supports derivative and training execution as the main source of the measured gap in that experiment. [Ablation](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/deepxde-ablation.md)
+A matched DeepXDE ablation replaced its derivative interface with direct PyTorch. That saved 0.7% of warm fit time on CPU and 1.8% on Metal. Under the same model, points, initialization, and optimizer, NeXDE’s earlier native solver took 42.2% and 76.9% less warm fit time than the direct PyTorch control, respectively. The Metal comparison used MLX for NeXDE and PyTorch MPS for both controls. The measured gap reflects derivative and training execution on these runtimes. [Ablation](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/deepxde-ablation.md#why-the-deepxde-result-is-larger)
 
 ## Compare libraries
 
@@ -157,11 +159,11 @@ All three panels use the same 13 ODE, PDE and DAE workloads, three seeds and 1,5
 
 | Device and preview | Fresh pairs qualified | Fresh time change | Warm fit change | Time to common target change |
 |---|---:|---:|---:|---:|
-| Apple CPU dev63 | 39/39 | **−39.3%** | **−17.6%** | **−69.6%** |
-| Apple Metal dev63 | 39/39 | **−30.9%** | **−38.1%** | −19.5% |
+| Apple CPU dev64 | 39/39 | **−39.0%** | **−18.0%** | **−69.7%** |
+| Apple Metal dev64 | 39/39 | **−34.6%** | **−37.9%** | **−22.5%** |
 | NVIDIA CUDA XLA dev47 | 39/39 | **−18.7%** | **−17.8%** | **−17.7%** |
 
-The largest absolute final-loss difference against the selected controls was 0.31% on Apple CPU, 3.16% on Metal, and 2.73% on CUDA XLA. Across four large PDEs, dev62 used 17.3–23.8% less warm time on Apple CPU-XLA and dev47 used 23.2–33.6% less on CUDA XLA against compiled JAX. Metal's time-to-target upper ratio was 0.859 against the 0.85 gate. Compiled JAX leads warm fitting on some native CPU workloads and on the tested CUDA beam and condition bundle. [Dev63 Apple CPU results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev63-cpu.md) · [Dev63 Metal results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev63-metal.md) · [CUDA results and slower cases](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev47-cuda-xla.md) · [Dev62 Apple replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev62-apple.md)
+The largest absolute final-loss difference against the selected controls was 0.31% on Apple CPU, 3.16% on Metal, and 2.73% on CUDA XLA. Across four 4,096- to 8,192-point PDEs, dev64 used 17.5–24.4% less warm time on Apple CPU-XLA and dev47 used 23.2–33.6% less on CUDA XLA against compiled JAX. Compiled JAX led warm fitting on the native CPU route for those four PDEs and on the tested CUDA beam and condition bundle. The Metal oscillator used 4.1% more fresh time, and an earlier Metal replay missed the time-to-target confidence gate. [Dev64 Apple timings and losses](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev64-apple.md) · [CUDA results and slower cases](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev47-cuda-xla.md) · [Earlier Metal replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev63-metal.md)
 
 ### Adaptive DeepONet at 1,500 updates
 
@@ -381,7 +383,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's next
 
-- Improve end-to-end throughput on 4,096-plus collocation workloads, speed up large Fourier fits on Metal, and close the CUDA XLA warm-fit gap to the 15% mesh target.
+- Speed up large collocation fits on the native CPU route and large Fourier fits on Metal. Close the CUDA XLA warm-fit gap to the 15% mesh target.
 - Shorten warm CUDA fits on the beam and condition bundle, and reduce fresh setup time on inverse and coupled systems.
 - Partition individual Fourier grids, learn mesh motion, and extend trainable activation modules. Measure single-fit scaling across physical GPUs.
 

@@ -11,6 +11,7 @@ Install the stable package with `python -m pip install nexde`. Use `nexde[mcp]` 
 - [Parameter bundles, spherical equations, and inverse fields](examples/advanced_workflows.py)
 - [Use function samples as bundle inputs](examples/sensor_bundle.py)
 - [Train and evaluate a neural operator](examples/neural_operator.py)
+- [Fit a periodic PDE on full grids and verify a mixed derivative](examples/periodic_fourier.py)
 - [Installation and device settings](README.md)
 - [Runnable Python tool](examples/tool.py)
 - [Local MCP connector](README.md#use-from-an-llm-or-another-program)
