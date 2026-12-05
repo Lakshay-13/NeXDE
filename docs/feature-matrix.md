@@ -49,7 +49,7 @@ The composable Python API exposes equations, condition objects, observations, re
 
 ## Workflows verified against independent solutions
 
-The installed representative panels report per-seed time, loss, error and memory in float64 on Apple CPU and CPU-XLA and in float32 on Apple Metal and NVIDIA CUDA XLA. All 39 pairs on each device passed the final-loss and independent accuracy checks at 1,500 observed updates. The earlier CUDA MLX and compiled PyTorch panel also records a paired inverse coefficient miss. [Dev64 Apple CPU and Metal](../benchmarks/representative-dev64-apple.md) · [Dev63 CUDA XLA](../benchmarks/representative-dev63-cuda-xla.md) · [Counted dev33 CUDA routes](../benchmarks/representative-dev33-counted.md)
+The installed representative panels report per-seed time, loss, error and memory in float64 on Apple CPU and CPU-XLA and in float32 on Apple Metal and NVIDIA CUDA XLA. All 39 pairs on each device passed the final-loss and independent accuracy checks at 1,500 observed updates. The earlier CUDA MLX and compiled PyTorch panel also records a paired inverse coefficient miss. [Dev64 Apple CPU and Metal](../benchmarks/representative-dev64-apple.md) · [Dev64 CUDA XLA](../benchmarks/representative-dev64-cuda-xla.md) · [Counted dev33 CUDA routes](../benchmarks/representative-dev33-counted.md)
 
 | Workflow | Relevant comparator | Runnable verification and expected result | Matched timing or test coverage |
 |---|---|---|---|

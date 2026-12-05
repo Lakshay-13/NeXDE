@@ -1,0 +1,51 @@
+{
+  "version": "0.9.4.dev64",
+  "device": "cuda-xla",
+  "steps": 1500,
+  "seeds": [
+    80311,
+    80317,
+    80329
+  ],
+  "cases": [
+    "poisson1d",
+    "poisson2d-4096",
+    "poisson2d-8192",
+    "heat1d-4096",
+    "heat1d-8192",
+    "inverse-diffusion",
+    "damped-oscillator",
+    "clamped-beam",
+    "caputo",
+    "condition-bundle",
+    "spherical-shell",
+    "inverse-field",
+    "index1-dae"
+  ],
+  "controls": [
+    "jax-fused-default",
+    "jax-fused-vendor",
+    "jax-shared-fused-vendor",
+    "jax-shared-fused-vendor-untuned",
+    "pinnx"
+  ],
+  "previous_method": "nexde-dev63",
+  "previous_wheel": "nexde-0.9.4.dev63-cp312-cp312-linux_x86_64.whl",
+  "previous_wheel_sha256": "eee5914a5d54357067d0aa84f969c77425dbb9028ada84f5e83ba03137566fa5",
+  "full_replay_results_sha256": "330b143193682d42ea3763095bd793cb7730efb63a2c2ac053fedd6e59ede7f9",
+  "full_replay_scores_sha256": "1cb62ccfda0f9ec7ee2fce309ef596b963d021ae2cf503306aba71a4eaf76599",
+  "full_replay_selected_controls": {
+    "fixed_total": {
+      "jax-shared-fused-vendor": 38,
+      "jax-shared-fused-vendor-untuned": 1
+    },
+    "warm": {
+      "jax-fused-default": 39
+    },
+    "target": {
+      "jax-shared-fused-vendor-untuned": 22,
+      "jax-shared-fused-vendor": 17
+    }
+  },
+  "planned_processes": 273
+}
