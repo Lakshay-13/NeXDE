@@ -16,6 +16,7 @@ from .jets import JetPlan, forward as jet_forward, pullback as jet_pullback
 
 
 FourierDifferentiation = Literal["grid", "decoder"]
+_METAL_AFFINE_BASIS_BYTES = 16 * 1024**2
 
 
 @dataclass(frozen=True)
@@ -184,6 +185,61 @@ class _ProjectedModes(_SpectralLayer):
         return values.reshape(values.shape[0], *self.shape, values.shape[-1])
 
 
+class _AffineFourierBasis:
+    """Apply the periodic linear trunk and its transpose on fixed input grids."""
+
+    def __init__(self, grid, modes, backend, spectrum, factors, derivatives):
+        self.xp = backend.xp
+        self.count, samples = derivatives.shape[:2]
+        channels = derivatives.shape[-1]
+        bound = _mode_basis(grid.shape, modes).astype(backend.dtype_name)
+        kept = spectrum.shape[1]
+        phase = (bound[1:kept] - 1j * bound[kept:]).T
+        spatial = backend.host(derivatives).reshape(self.count, samples, grid.rows, channels)
+        differentiated = backend.host(factors) * backend.host(spectrum)[None, ...]
+        waves = phase[None, None, :, :, None] * differentiated[:, :, None, 1:, :]
+
+        # Real synthesis doubles each retained mode to include its conjugate.
+        modal_columns = (kept - 1) * channels
+        columns = 2 * channels + 2 * modal_columns + 1
+        design = np.empty((*spatial.shape[:-1], columns), dtype=spatial.dtype)
+        design[..., :channels] = spatial
+        design[..., channels:2*channels] = differentiated[:, :, :1].real * bound[0, 0]
+        shape = (*spatial.shape[:-1], modal_columns)
+        np.multiply(waves.real.reshape(shape), 2, out=design[..., 2*channels:2*channels+modal_columns])
+        np.multiply(waves.imag.reshape(shape), -2, out=design[..., 2*channels+modal_columns:-1])
+        design[..., -1] = 0
+        design[0, ..., -1] = 1
+        self.design = backend.array(design.reshape(-1, columns))
+        backend.evaluate(self.design)
+
+    def forward(self, parameters):
+        lift, lift_bias, local, bias, dc, real, imag = parameters[:7]
+        width = lift.shape[1]
+        constant = bias + lift_bias @ (local + dc)
+        modal = tuple((lift @ part).reshape(-1, width) for part in (real, imag))
+        weights = self.xp.concatenate((lift @ local, lift @ dc, *modal, constant[None, :]), axis=0)
+        latent = (self.design @ weights).reshape(self.count, -1, width)
+        return latent, (lift, lift_bias, local, dc, real, imag)
+
+    def pullback(self, direction, tape):
+        xp = self.xp
+        lift, lift_bias, local, dc, real, imag = tape
+        channels, width = lift.shape
+        total = self.design.T @ direction.reshape(-1, width)
+        local_bar, dc_bar = total[:channels], total[channels:2*channels]
+        end = 2 * channels + real.shape[0] * channels
+        real_bar = total[2*channels:end].reshape(-1, channels, width)
+        imag_bar = total[end:-1].reshape(-1, channels, width)
+        constant = total[-1]
+        lift_bar = local_bar @ local.T + dc_bar @ dc.T
+        for values, bars in ((real, real_bar), (imag, imag_bar)):
+            lift_bar = lift_bar + xp.sum(bars @ xp.swapaxes(values, -1, -2), axis=0)
+        constant_bar = lift_bias[:, None] * constant
+        return (lift_bar, constant @ (local + dc).T, lift.T @ local_bar + constant_bar, constant,
+                lift.T @ dc_bar + constant_bar, lift.T @ real_bar, lift.T @ imag_bar)
+
+
 @lru_cache(maxsize=96)
 def _difference_stencil(size, spacing, order):
     if order >= size:
@@ -335,6 +391,7 @@ class FourierJets:
         cache_lift = with_input_jets and model.backend.kind in ("jax", "mlx") and model.lift_width < model.width
         self.input_modes = self.spectral._read(self.inputs) if cache_lift else None
         self.linear_inputs = self.linear_factors = None
+        self.affine_basis = None
         if cache_lift and self.analytic_decoder and self.activations == ("identity",) and len(keys) > 1 and all(grid.periodic):
             self._prepare_linear_trunk(model, grid, keys)
         self.fixed = self._fixed_input_partials(fields, input_partials) if with_input_jets else ()
@@ -358,6 +415,13 @@ class FourierJets:
         # Limit the CPU projection to a small basis of at most 512 KiB in float64.
         if model.backend.device == "cpu-xla" and real_modes <= 25 and grid.rows * real_modes <= 65536:
             self.spectral = _ProjectedModes(grid, model.modes, model.backend)
+        if model.backend.device == "metal":
+            # A dense real transpose replaces both transforms when the input basis fits in a small buffer.
+            columns = (real_modes + 1) * model.lift_width + 1
+            size = len(keys) * self.shape[0] * grid.rows * columns * np.dtype(model.backend.dtype_name).itemsize
+            if size <= _METAL_AFFINE_BASIS_BYTES:
+                self.affine_basis = _AffineFourierBasis(grid, model.modes, model.backend, self.input_modes,
+                                                       self.linear_factors, self.linear_inputs)
 
     def _fixed_input_partials(self, fields, input_partials):
         active = tuple(slot for key, slot in zip(self.plan.keys, self.requested, strict=True)
@@ -410,6 +474,8 @@ class FourierJets:
         return value, tape
 
     def _encode_linear(self, parameters):
+        if self.affine_basis is not None:
+            return self.affine_basis.forward(parameters)
         xp = self.xp
         lift, lift_bias, local, bias, dc, real, imag = parameters[:7]
         modes, cache = self.spectral.mix_bins(self._lifted_bins(lift, lift_bias), dc, real, imag)
@@ -503,6 +569,8 @@ class FourierJets:
         return tuple(gradient for layer in reversed(gradients) for gradient in layer)
 
     def _linear_pullback(self, direction, tape):
+        if self.affine_basis is not None:
+            return self.affine_basis.pullback(direction, tape)
         xp = self.xp
         lift, lift_bias, local, dc, cache = tape
         count = len(self.decoder_plan.keys)

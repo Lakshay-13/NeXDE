@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.4.dev64
+
+- Bind a real input basis for small-mode periodic linear Fourier trunks on Metal. The training route uses a matrix product and its transpose for the trunk and retains the analytic decoder.
+- Load the public Python API on demand. The earlier `pinnfit` and `pinnrun` namespaces resolve the same public objects and checkpoint modules. [Verification plan](benchmarks/fourier-decoder/AFFINE_BASIS_PLAN.md)
+
 ## 0.9.4.dev63
 
 - Cache fixed Fourier input modes and reuse input derivatives across eligible periodic linear trunks. This reduces the transforms repeated on each update and keeps the native parameter adjoint. CPU XLA can apply small retained-mode banks directly. [Matched timings, final losses, and errors](benchmarks/fourier-decoder/LINEAR_TRUNK_RESULTS.md)

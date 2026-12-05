@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import numpy as np
 import pytest
 
@@ -14,6 +17,28 @@ def test_legacy_imports_share_the_same_runtime():
 
     assert pinnrun.solve is pinnfit.solve is nexde.solve
     assert LegacyTrainer is PinnfitTrainer is Trainer
+
+
+def test_fresh_public_import_loads_solver_on_demand():
+    script = """
+import sys
+import nexde
+
+assert "nexde.solver" not in sys.modules
+assert "nexde.posterior" not in sys.modules
+assert "Trainer" in dir(nexde)
+from nexde import Trainer
+from nexde.solver import Trainer as NativeTrainer
+assert Trainer is NativeTrainer
+assert "nexde.posterior" not in sys.modules
+import pinnfit
+import pinnrun
+from nexde import *
+for name in nexde.__all__:
+    assert getattr(nexde, name) is getattr(pinnfit, name) is getattr(pinnrun, name) is globals()[name]
+"""
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=20)
+    assert result.returncode == 0, result.stderr
 
 
 def test_fourth_mixed_partial_matches_closed_form():

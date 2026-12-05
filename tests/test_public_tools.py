@@ -9,6 +9,7 @@ from jsonschema import Draft202012Validator
 import numpy as np
 import pytest
 
+import nexde
 from nexde import (Condition, Ellipsoid, Halton, Region, capabilities, example, fit_and_predict, fit_predict_schema,
                    make_generator, problem_schema, sample_points, solver_1d, solver_2d, validate_problem)
 
@@ -99,7 +100,10 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
     from mcp.client.stdio import stdio_client
 
     async def exercise():
-        params = mcp.StdioServerParameters(command=sys.executable, args=["-m", "nexde.mcp_server"])
+        # The stdio client uses a minimal child environment. Use the same package as the Python calls below.
+        package_root = Path(nexde.__file__).resolve().parents[1]
+        params = mcp.StdioServerParameters(command=sys.executable, args=["-m", "nexde.mcp_server"],
+                                           env={"PYTHONPATH": str(package_root)})
         async with stdio_client(params) as (read, write), mcp.ClientSession(read, write) as session:
             ready = await session.initialize()
             assert ready.serverInfo.name == "nexde"
@@ -117,6 +121,7 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert all(run["stopped_on_target"] for run in result.structuredContent["report"]["runs"])
             np.testing.assert_allclose(result.structuredContent["values"], [[[1.25], [2.]], [[1.25], [2.]]], atol=1e-5)
             advertised = await session.call_tool("capabilities", {})
+            assert advertised.structuredContent["version"] == nexde.__version__
             assert {"hammersley", "sobol", "chebyshev"} <= set(advertised.structuredContent["generators"])
             assert advertised.structuredContent["tensor_residuals"] == {"python": ["tensor", "tensor_operation"]}
             coupled_problem = example("coupled-heat")

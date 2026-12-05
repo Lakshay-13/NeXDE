@@ -1,51 +1,209 @@
 """A differentiable collocation solver for strong-form physics-informed networks."""
 
-from .backend import device_info
-from ._activation import Activation, ActivationSpec, AdaptiveActivation
-from ._mesh_equivariance import MeshEquivariance
-from ._version import __version__
-from .adaptive_quadrature import AdaptiveQuadrature
-from .builders import bundle_solver, dae_solver, dgm_solver, multifidelity_solver, operator_solver, solver_1d, solver_2d, solver_nd
-from .constraints import FeatureMap, HardConstraint
-from .density import fokker_planck_solver
-from .expression import (Expr, TensorExpr, coefficient, coordinate, cos, exp, field, left, linear, log, normal, normal_derivative,
-                         operation, quadrature, right, select, sin, spherical_laplacian, spherical_to_cartesian, tanh,
-                         tensor, tensor_operation)
-from .formulation import Condition, Observation, Region
-from .fourier import FourierData, FourierSolution, FourierSolver, fourier_operator_solver
-from .geometry import Box, CSG, Ellipsoid, Extrusion, Geometry, MovingGeometry, Polygon
-from .mesh import MeshData, SimplexMesh
-from .mesh_operator import MeshCondition, MeshSolution, MeshSolver, mesh_operator_solver
-from .nonlocal_ops import QuadratureGrid, caputo, fractional_laplacian, volterra
-from .losses import Loss
-from .posterior import InverseGammaNoise, Posterior, sample_posterior
-from .problem import Problem, Solution, SolutionSlice, Solver, example, problem_schema, solve, validate_problem
-from .repeats import RepeatResult, RepeatRun
-from .sampling import (Chebyshev, GaussLegendre, GeneratorInput, GeneratorSpec, Grid, Halton, Hammersley,
-                       PointCloud, PointGenerator, RandomSampler, SampleBatch, SampleRequest, Sobol,
-                       make_generator, sample_points)
-from .solver import DeepGalerkin, DeepONet, FourierOperator, MLP, MeshOperator, MultiFidelity, Term, Trainer, load_model, residual_values
-from .stochastic import SDESolver, sde_solver
-from .tooling import (capabilities, fit_and_predict, fit_grid_and_predict, fit_grid_predict_schema,
-                      fit_mesh_and_predict, fit_mesh_predict_schema, fit_predict_schema, sample_and_predict,
-                      sample_predict_schema)
+from importlib import import_module as _import_module
+from typing import TYPE_CHECKING
 
-__all__ = ["Activation", "ActivationSpec", "AdaptiveActivation", "AdaptiveQuadrature", "Box", "CSG", "Chebyshev",
-           "Condition", "DeepGalerkin", "DeepONet", "Ellipsoid", "Expr", "Extrusion",
-           "FeatureMap", "FourierData", "FourierOperator", "FourierSolution", "FourierSolver", "GaussLegendre", "GeneratorInput",
-           "GeneratorSpec", "Geometry", "Grid", "Halton", "Hammersley",
-           "HardConstraint", "InverseGammaNoise", "Loss", "MLP", "MeshCondition", "MeshData", "MeshEquivariance", "MeshOperator",
-           "MeshSolution", "MeshSolver",
-           "MovingGeometry", "MultiFidelity", "Observation", "PointCloud", "PointGenerator",
-           "Polygon", "Posterior", "Problem", "QuadratureGrid", "RandomSampler", "Region", "RepeatResult", "RepeatRun",
-           "SampleBatch", "SampleRequest", "SDESolver", "SimplexMesh", "Sobol", "Solution", "SolutionSlice", "Solver",
-           "TensorExpr", "Term", "Trainer",
-           "bundle_solver", "capabilities", "caputo", "coefficient", "coordinate",
-           "cos", "dae_solver", "device_info", "dgm_solver", "example", "exp", "field", "fit_and_predict", "fit_grid_and_predict",
-           "fit_grid_predict_schema", "fit_mesh_and_predict", "fit_mesh_predict_schema", "fit_predict_schema",
-           "fokker_planck_solver", "fourier_operator_solver", "fractional_laplacian", "left", "linear", "load_model", "log", "make_generator",
-           "mesh_operator_solver", "multifidelity_solver",
-           "normal", "normal_derivative", "operation", "operator_solver", "problem_schema", "quadrature", "residual_values", "right",
-           "sample_and_predict", "sample_points", "sample_posterior", "sample_predict_schema", "sde_solver", "select",
-           "sin", "solve", "solver_1d", "solver_2d", "solver_nd", "spherical_laplacian",
-           "spherical_to_cartesian", "tanh", "tensor", "tensor_operation", "validate_problem", "volterra"]
+from ._version import __version__
+
+if TYPE_CHECKING:
+    from .backend import device_info as device_info
+    from ._activation import (
+        Activation as Activation, ActivationSpec as ActivationSpec, AdaptiveActivation as AdaptiveActivation,
+    )
+    from ._mesh_equivariance import MeshEquivariance as MeshEquivariance
+    from .adaptive_quadrature import AdaptiveQuadrature as AdaptiveQuadrature
+    from .builders import (
+        bundle_solver as bundle_solver, dae_solver as dae_solver, dgm_solver as dgm_solver,
+        multifidelity_solver as multifidelity_solver, operator_solver as operator_solver,
+        solver_1d as solver_1d, solver_2d as solver_2d, solver_nd as solver_nd,
+    )
+    from .constraints import FeatureMap as FeatureMap, HardConstraint as HardConstraint
+    from .density import fokker_planck_solver as fokker_planck_solver
+    from .expression import (
+        Expr as Expr, TensorExpr as TensorExpr, coefficient as coefficient, coordinate as coordinate,
+        cos as cos, exp as exp, field as field, left as left, linear as linear, log as log, normal as normal,
+        normal_derivative as normal_derivative, operation as operation, quadrature as quadrature,
+        right as right, select as select, sin as sin, spherical_laplacian as spherical_laplacian,
+        spherical_to_cartesian as spherical_to_cartesian, tanh as tanh, tensor as tensor,
+        tensor_operation as tensor_operation,
+    )
+    from .formulation import Condition as Condition, Observation as Observation, Region as Region
+    from .fourier import (
+        FourierData as FourierData, FourierSolution as FourierSolution, FourierSolver as FourierSolver,
+        fourier_operator_solver as fourier_operator_solver,
+    )
+    from .geometry import (
+        Box as Box, CSG as CSG, Ellipsoid as Ellipsoid, Extrusion as Extrusion, Geometry as Geometry,
+        MovingGeometry as MovingGeometry, Polygon as Polygon,
+    )
+    from .mesh import MeshData as MeshData, SimplexMesh as SimplexMesh
+    from .mesh_operator import (
+        MeshCondition as MeshCondition, MeshSolution as MeshSolution, MeshSolver as MeshSolver,
+        mesh_operator_solver as mesh_operator_solver,
+    )
+    from .nonlocal_ops import (
+        QuadratureGrid as QuadratureGrid, caputo as caputo, fractional_laplacian as fractional_laplacian,
+        volterra as volterra,
+    )
+    from .losses import Loss as Loss
+    from .posterior import (
+        InverseGammaNoise as InverseGammaNoise, Posterior as Posterior, sample_posterior as sample_posterior,
+    )
+    from .problem import (
+        Problem as Problem, Solution as Solution, SolutionSlice as SolutionSlice, Solver as Solver,
+        example as example, problem_schema as problem_schema, solve as solve,
+        validate_problem as validate_problem,
+    )
+    from .repeats import RepeatResult as RepeatResult, RepeatRun as RepeatRun
+    from .sampling import (
+        Chebyshev as Chebyshev, GaussLegendre as GaussLegendre, GeneratorInput as GeneratorInput,
+        GeneratorSpec as GeneratorSpec, Grid as Grid, Halton as Halton, Hammersley as Hammersley,
+        PointCloud as PointCloud, PointGenerator as PointGenerator, RandomSampler as RandomSampler,
+        SampleBatch as SampleBatch, SampleRequest as SampleRequest, Sobol as Sobol,
+        make_generator as make_generator, sample_points as sample_points,
+    )
+    from .solver import (
+        DeepGalerkin as DeepGalerkin, DeepONet as DeepONet, FourierOperator as FourierOperator, MLP as MLP,
+        MeshOperator as MeshOperator, MultiFidelity as MultiFidelity, Term as Term, Trainer as Trainer,
+        load_model as load_model, residual_values as residual_values,
+    )
+    from .stochastic import SDESolver as SDESolver, sde_solver as sde_solver
+    from .tooling import (
+        capabilities as capabilities, fit_and_predict as fit_and_predict,
+        fit_grid_and_predict as fit_grid_and_predict, fit_grid_predict_schema as fit_grid_predict_schema,
+        fit_mesh_and_predict as fit_mesh_and_predict, fit_mesh_predict_schema as fit_mesh_predict_schema,
+        fit_predict_schema as fit_predict_schema, sample_and_predict as sample_and_predict,
+        sample_predict_schema as sample_predict_schema,
+    )
+
+
+_EXPORTS = {
+    "Activation": "_activation",
+    "ActivationSpec": "_activation",
+    "AdaptiveActivation": "_activation",
+    "AdaptiveQuadrature": "adaptive_quadrature",
+    "Box": "geometry",
+    "CSG": "geometry",
+    "Chebyshev": "sampling",
+    "Condition": "formulation",
+    "DeepGalerkin": "solver",
+    "DeepONet": "solver",
+    "Ellipsoid": "geometry",
+    "Expr": "expression",
+    "Extrusion": "geometry",
+    "FeatureMap": "constraints",
+    "FourierData": "fourier",
+    "FourierOperator": "solver",
+    "FourierSolution": "fourier",
+    "FourierSolver": "fourier",
+    "GaussLegendre": "sampling",
+    "GeneratorInput": "sampling",
+    "GeneratorSpec": "sampling",
+    "Geometry": "geometry",
+    "Grid": "sampling",
+    "Halton": "sampling",
+    "Hammersley": "sampling",
+    "HardConstraint": "constraints",
+    "InverseGammaNoise": "posterior",
+    "Loss": "losses",
+    "MLP": "solver",
+    "MeshCondition": "mesh_operator",
+    "MeshData": "mesh",
+    "MeshEquivariance": "_mesh_equivariance",
+    "MeshOperator": "solver",
+    "MeshSolution": "mesh_operator",
+    "MeshSolver": "mesh_operator",
+    "MovingGeometry": "geometry",
+    "MultiFidelity": "solver",
+    "Observation": "formulation",
+    "PointCloud": "sampling",
+    "PointGenerator": "sampling",
+    "Polygon": "geometry",
+    "Posterior": "posterior",
+    "Problem": "problem",
+    "QuadratureGrid": "nonlocal_ops",
+    "RandomSampler": "sampling",
+    "Region": "formulation",
+    "RepeatResult": "repeats",
+    "RepeatRun": "repeats",
+    "SampleBatch": "sampling",
+    "SampleRequest": "sampling",
+    "SDESolver": "stochastic",
+    "SimplexMesh": "mesh",
+    "Sobol": "sampling",
+    "Solution": "problem",
+    "SolutionSlice": "problem",
+    "Solver": "problem",
+    "TensorExpr": "expression",
+    "Term": "solver",
+    "Trainer": "solver",
+    "bundle_solver": "builders",
+    "capabilities": "tooling",
+    "caputo": "nonlocal_ops",
+    "coefficient": "expression",
+    "coordinate": "expression",
+    "cos": "expression",
+    "dae_solver": "builders",
+    "device_info": "backend",
+    "dgm_solver": "builders",
+    "example": "problem",
+    "exp": "expression",
+    "field": "expression",
+    "fit_and_predict": "tooling",
+    "fit_grid_and_predict": "tooling",
+    "fit_grid_predict_schema": "tooling",
+    "fit_mesh_and_predict": "tooling",
+    "fit_mesh_predict_schema": "tooling",
+    "fit_predict_schema": "tooling",
+    "fokker_planck_solver": "density",
+    "fourier_operator_solver": "fourier",
+    "fractional_laplacian": "nonlocal_ops",
+    "left": "expression",
+    "linear": "expression",
+    "load_model": "solver",
+    "log": "expression",
+    "make_generator": "sampling",
+    "mesh_operator_solver": "mesh_operator",
+    "multifidelity_solver": "builders",
+    "normal": "expression",
+    "normal_derivative": "expression",
+    "operation": "expression",
+    "operator_solver": "builders",
+    "problem_schema": "problem",
+    "quadrature": "expression",
+    "residual_values": "solver",
+    "right": "expression",
+    "sample_and_predict": "tooling",
+    "sample_points": "sampling",
+    "sample_posterior": "posterior",
+    "sample_predict_schema": "tooling",
+    "sde_solver": "stochastic",
+    "select": "expression",
+    "sin": "expression",
+    "solve": "problem",
+    "solver_1d": "builders",
+    "solver_2d": "builders",
+    "solver_nd": "builders",
+    "spherical_laplacian": "expression",
+    "spherical_to_cartesian": "expression",
+    "tanh": "expression",
+    "tensor": "expression",
+    "tensor_operation": "expression",
+    "validate_problem": "problem",
+    "volterra": "nonlocal_ops",
+}
+__all__ = list(_EXPORTS)
+
+
+def __getattr__(name: str) -> object:
+    try:
+        source = _EXPORTS[name]
+    except KeyError:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
+    value = getattr(_import_module(f".{source}", __name__), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(globals().keys() | _EXPORTS.keys())

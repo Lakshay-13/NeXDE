@@ -6,10 +6,10 @@ import sys
 import numpy as np
 import pytest
 
-from nexde import (Condition, FourierData, FourierOperator, HardConstraint, Term, Trainer, coordinate, field,
+from nexde import (Condition, FourierData, FourierOperator, HardConstraint, Term, Trainer, coefficient, coordinate, field,
                    fit_grid_and_predict, fit_grid_predict_schema, fourier_operator_solver, load_model, select)
-from nexde._fourier import GridDerivatives, GridLayout
-from nexde.backend import Backend
+from nexde._fourier import GridDerivatives, GridLayout, _AffineFourierBasis
+from nexde.backend import Backend, device_info
 
 
 def test_fft_and_one_sided_mixed_partials_and_exact_discrete_transpose():
@@ -86,7 +86,6 @@ def test_fourier_native_all_weight_and_physical_parameter_gradient(activation, d
                             hard_constraints=(HardConstraint(0, 1-x, x*(1-x)),), coefficients={"alpha": .3},
                             differentiation=differentiation, decoder_width=decoder_width)
     points = model.training_points(rng.normal(size=(2, 8, 9, 2)))
-    from nexde import coefficient
     u, v, f, k = (field(i) for i in range(4))
     equation = k.d(0) * u.d(1) + coefficient("alpha") * u.d(0, 1) - f + v
     term = Term(points, (equation, v.d(1, 1) + f.d(1)), weight=.4)
@@ -106,6 +105,43 @@ def test_fourier_native_all_weight_and_physical_parameter_gradient(activation, d
     model._set_state(saved)
     calculated = sum(np.sum(g*d) for g, d in zip(gradient, variations))
     assert calculated == pytest.approx((positive-negative)/(2*step), rel=2e-7, abs=1e-8)
+
+
+@pytest.mark.parametrize("device", ["cpu", "metal"])
+def test_fixed_affine_fourier_basis_matches_the_periodic_fft_adjoint(device):
+    if not device_info(device)["available"]:
+        pytest.skip(f"{device} unavailable")
+    rng = np.random.default_rng(4219)
+    dtype = "float32" if device == "metal" else "float64"
+    shape = (10, 9)
+    x = coordinate(0)
+    model = FourierOperator({"x": (0., 2*math.pi), "y": (-1., 3.)}, shape, ("f", "k"), ("u", "v"),
+                            modes=(1, 2), periodic=True, width=4, layers=1, activation="identity",
+                            positional_encoding=False, decoder_width=4, differentiation="decoder",
+                            coefficients={"alpha": .3}, hard_constraints=(HardConstraint(0, x, 1 + x*x),),
+                            seed=71, device=device)
+    with model.backend.scope():
+        model.parameters = tuple(model.backend.array(rng.normal(0, .15, size=p.shape)) for p in model.parameters)
+    points = model.training_points(rng.normal(size=(2, *shape, 2)))
+    u, v, f, k = (field(i) for i in range(4))
+    terms = (Term(points, (coefficient("alpha") * u.d(0, 1) - k + v, v.d(1, 1) + f.d(1)), weight=.3),
+             Term(points, u + .2*v - f))
+    trainer = Trainer(model, terms)
+    fft = trainer.groups[0].operator
+    if device == "cpu":
+        with model.backend.scope():
+            fft.input_modes = fft.spectral._read(fft.inputs)
+            fft._prepare_linear_trunk(model, model.grid, fft.decoder_plan.keys)
+            fft.affine_basis = _AffineFourierBasis(model.grid, model.modes, model.backend, fft.input_modes,
+                                                   fft.linear_factors, fft.linear_inputs)
+    assert fft.affine_basis is not None
+    value, gradients = trainer.loss_and_gradient()
+    fft.affine_basis = None
+    reference, exact = trainer.loss_and_gradient()
+    rtol, atol = (7e-5, 4e-6) if dtype == "float32" else (5e-12, 2e-12)
+    np.testing.assert_allclose(value, reference, rtol=rtol, atol=atol)
+    for actual, expected in zip(gradients, exact, strict=True):
+        np.testing.assert_allclose(actual, expected, rtol=rtol, atol=atol)
 
 
 def test_decoder_mixed_partials_and_hard_constraints_at_a_new_resolution(tmp_path):
