@@ -4,7 +4,7 @@ from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 from itertools import product
-from math import factorial, prod
+from math import factorial, prod, sqrt
 from numbers import Integral
 from typing import Literal
 
@@ -87,6 +87,7 @@ class _SpectralLayer:
         self.xp = backend.xp
         self.kind = backend.kind
         self.fft = _RealFFT(backend, tuple(range(1, 1 + len(grid.shape))), grid.shape)
+        self.zero_mode_scale = sqrt(grid.rows)
         self.spectrum_shape, indices, kept, reflected = mode_indices(grid.shape, modes)
         self.bins = prod(self.spectrum_shape)
         self.indices = _index(indices, backend)
@@ -117,24 +118,70 @@ class _SpectralLayer:
         return self.fft.inverse(spectrum.reshape((blocks.shape[0], *self.spectrum_shape, blocks.shape[-1])))
 
     def forward(self, value, dc, real, imag):
-        bins = self._read(value)
+        return self.forward_bins(self._read(value), dc, real, imag)
+
+    def forward_bins(self, bins, dc, real, imag):
+        rendered, cache = self.mix_bins(bins, dc, real, imag)
+        return self._write(*rendered), cache
+
+    def mix_bins(self, bins, dc, real, imag):
         weight = real + 1j * imag
         dc = bins[:, :1] @ dc.astype(bins.dtype) if self.kind != "torch" else bins[:, :1] @ dc.to(bins.dtype)
         xp = self.xp
         positive = xp.swapaxes(xp.swapaxes(bins[:, 1:], 0, 1) @ weight, 0, 1)
-        return self._write(dc, positive), (bins, weight)
+        return (dc, positive), (bins, weight)
 
     def pullback(self, direction, dc, cache):
+        incoming, gradients = self.pullback_bins(direction, dc, cache)
+        return self._write(*incoming), gradients
+
+    def pullback_bins(self, direction, dc, cache):
+        return self.bins_adjoint(self._read(direction), dc, cache)
+
+    def bins_adjoint(self, bar, dc, cache):
         xp = self.xp
         bins, weight = cache
-        bar = self._read(direction)
         dc_grad = xp.real(xp.einsum("bki,bko->io", xp.conj(bins[:, :1]), bar[:, :1]))
         source_modes, bar_modes = xp.swapaxes(bins[:, 1:], 0, 1), xp.swapaxes(bar[:, 1:], 0, 1)
         complex_grad = 2 * (xp.conj(xp.swapaxes(source_modes, 1, 2)) @ bar_modes)
         dc = dc.astype(bins.dtype) if self.kind != "torch" else dc.to(bins.dtype)
         positive = xp.swapaxes(bar_modes @ xp.conj(xp.swapaxes(weight, 1, 2)), 0, 1)
-        source = self._write(bar[:, :1] @ dc.T, positive)
-        return source, (dc_grad, xp.real(complex_grad), xp.imag(complex_grad))
+        return (bar[:, :1] @ dc.T, positive), (dc_grad, xp.real(complex_grad), xp.imag(complex_grad))
+
+
+@lru_cache(maxsize=12)
+def _mode_basis(shape, modes):
+    """Real and imaginary parts of the retained orthonormal Fourier modes."""
+    sizes, indices, kept, _ = mode_indices(shape, modes)
+    raw = np.stack(np.unravel_index(indices[1:kept], sizes), axis=1)
+    extents = np.asarray(shape)
+    frequencies = np.where(raw > extents // 2, raw - extents, raw)
+    locations = np.stack(np.meshgrid(*(np.arange(n)/n for n in shape), indexing="ij"), axis=-1)
+    rows = prod(shape)
+    phase = 2 * np.pi * (frequencies @ locations.reshape(rows, -1).T)
+    return np.concatenate((np.ones((1, rows)), np.cos(phase), -np.sin(phase))) / sqrt(rows)
+
+
+class _ProjectedModes(_SpectralLayer):
+    """Apply a small bank of retained modes with real matrix products."""
+
+    def __init__(self, grid, modes, backend):
+        super().__init__(grid, modes, backend)
+        self.shape = grid.shape
+        self.basis = backend.array(_mode_basis(grid.shape, modes))
+        self.kept = len(self.read_indices)
+
+    def _read(self, value):
+        parts = self.basis @ value.reshape(value.shape[0], -1, value.shape[-1])
+        positive = parts[:, 1:self.kept] + 1j * parts[:, self.kept:]
+        return self.xp.concatenate((parts[:, :1], positive), axis=1)
+
+    def _write(self, dc, positive):
+        xp = self.xp
+        # Each independent nonzero bin contributes its conjugate partner.
+        coefficients = xp.concatenate((xp.real(dc), 2*xp.real(positive), 2*xp.imag(positive)), axis=1)
+        values = self.basis.T @ coefficients
+        return values.reshape(values.shape[0], *self.shape, values.shape[-1])
 
 
 @lru_cache(maxsize=96)
@@ -233,10 +280,11 @@ class GridDerivatives:
                 self.transforms[periodic] = axes, transforms[axes], factor
             self.actions.append((periodic, tuple(diff)))
 
-    def forward(self, value):
+    def forward(self, value, *, slots=None):
         spectra, spectral_values = {}, {}
         outputs = []
-        for periodic, differences in self.actions:
+        actions = self.actions if slots is None else (self.actions[index] for index in slots)
+        for periodic, differences in actions:
             result = value
             if periodic:
                 if periodic not in spectral_values:
@@ -266,7 +314,7 @@ class GridDerivatives:
 
 
 class FourierJets:
-    def __init__(self, model, grid, points, plan, *, with_input_jets=True):
+    def __init__(self, model, grid, points, plan, *, with_input_jets=True, input_partials=None):
         self.xp = model.backend.xp
         self._gridwise_gradient = model.backend.device == "cpu-xla" and model.backend.dtype_name == "float32"
         self.plan = plan
@@ -284,11 +332,40 @@ class FourierJets:
         coordinates, fields = points[:, :model.spatial_dimensions], points[:, model.spatial_dimensions:]
         self.shape = (len(points) // grid.rows, *grid.shape)
         self.inputs = self._lift_inputs(coordinates, fields, model, grid)
-        fixed = self.derivatives.forward(fields.reshape((*self.shape, fields.shape[-1]))) if with_input_jets else ()
-        self.fixed = tuple(fixed[i].reshape(len(points), -1) for i in self.requested) if with_input_jets else ()
+        cache_lift = with_input_jets and model.backend.kind in ("jax", "mlx") and model.lift_width < model.width
+        self.input_modes = self.spectral._read(self.inputs) if cache_lift else None
+        self.linear_inputs = self.linear_factors = None
+        if cache_lift and self.analytic_decoder and self.activations == ("identity",) and len(keys) > 1 and all(grid.periodic):
+            self._prepare_linear_trunk(model, grid, keys)
+        self.fixed = self._fixed_input_partials(fields, input_partials) if with_input_jets else ()
         self.boundary = (BoundConstraints(model.hard_constraints, coordinates, self.decoder_plan, model.backend)
                          if model.hard_constraints else None)
-        model.backend.evaluate(self.inputs, self.fixed)
+        model.backend.evaluate(self.inputs, self.fixed, self.input_modes, self.linear_inputs, self.linear_factors)
+
+    def _prepare_linear_trunk(self, model, grid, keys):
+        # Fixed grid derivatives commute with both affine maps and the periodic convolution.
+        self.linear_inputs = self.xp.stack(self.derivatives.forward(self.inputs))
+        shape = (1, *self.spectral.spectrum_shape, 1)
+        entries = [self.xp.ones_like(self.input_modes[0, :, 0])]
+        for key in keys[1:]:
+            orders = tuple(sorted(Counter(key).items()))
+            factor = _multiplier(grid, orders, len(grid.shape) - 1, model.backend)
+            full = self.xp.broadcast_to(factor, shape).reshape(-1)
+            entries.append(full[self.spectral.read_indices])
+        self.linear_factors = self.xp.stack(entries)[:, None, :, None]
+
+        real_modes = 2 * len(self.spectral.read_indices) - 1
+        # Limit the CPU projection to a small basis of at most 512 KiB in float64.
+        if model.backend.device == "cpu-xla" and real_modes <= 25 and grid.rows * real_modes <= 65536:
+            self.spectral = _ProjectedModes(grid, model.modes, model.backend)
+
+    def _fixed_input_partials(self, fields, input_partials):
+        active = tuple(slot for key, slot in zip(self.plan.keys, self.requested, strict=True)
+                       if input_partials is None or key in input_partials)
+        values = self.derivatives.forward(fields.reshape((*self.shape, fields.shape[-1])), slots=active)
+        bound = {slot: value.reshape(fields.shape) for slot, value in zip(active, values, strict=True)}
+        zero = self.xp.zeros_like(fields) if len(active) != len(self.requested) else None
+        return tuple(bound.get(slot, zero) for slot in self.requested)
 
     def _lift_inputs(self, coordinates, fields, model, grid):
         xp = self.xp
@@ -302,13 +379,23 @@ class FourierJets:
                     features.append(2 * position - 1)
         return xp.concatenate(features, axis=1).reshape((*self.shape, model.lift_width))
 
+    def _lifted_bins(self, weight, bias):
+        # An affine lift maps cached input modes through its weights and adds bias only at DC.
+        modes = self.input_modes @ weight.astype(self.input_modes.dtype)
+        constant = modes[:, :1] + self.spectral.zero_mode_scale * bias
+        return self.xp.concatenate((constant, modes[:, 1:]), axis=1)
+
     def _encode(self, parameters, retain):
         value = self.inputs @ parameters[0] + parameters[1]
         tape = []
         for index, activation in enumerate(self.activations):
             index = 2 + 5 * index
             local, bias, dc, real, imag = parameters[index:index + 5]
-            nonlocal_value, spectral_cache = self.spectral.forward(value, dc, real, imag)
+            if index == 2 and self.input_modes is not None:
+                bins = self._lifted_bins(*parameters[:2])
+                nonlocal_value, spectral_cache = self.spectral.forward_bins(bins, dc, real, imag)
+            else:
+                nonlocal_value, spectral_cache = self.spectral.forward(value, dc, real, imag)
             output = value @ local + bias + nonlocal_value
             slope = None
             if activation == "tanh":
@@ -322,15 +409,28 @@ class FourierJets:
             value = output
         return value, tape
 
-    def _decode(self, value, parameters, retain):
+    def _encode_linear(self, parameters):
+        xp = self.xp
+        lift, lift_bias, local, bias, dc, real, imag = parameters[:7]
+        modes, cache = self.spectral.mix_bins(self._lifted_bins(lift, lift_bias), dc, real, imag)
+        output = xp.concatenate(modes, axis=1)
+        weighted = (output[None, ...] * self.linear_factors).reshape(-1, *output.shape[1:])
+        count = len(self.decoder_plan.keys)
+        spectral = self.spectral._write(weighted[:, :1], weighted[:, 1:]).reshape(count, -1, local.shape[1])
+        spatial = self.linear_inputs.reshape(count, -1, lift.shape[0]) @ (lift @ local)
+        spatial = xp.concatenate((spatial[:1] + lift_bias @ local + bias, spatial[1:]), axis=0)
+        return spatial + spectral, (lift, lift_bias, local, dc, cache)
+
+    def _decode(self, value, parameters, retain, *, stack=None):
         if self.linear_grid:
             weight, bias = parameters
             result = (value @ weight + bias).reshape(1, -1, self.outputs)
             tape = (value, weight)
         else:
-            latent = self.derivatives.forward(value) if self.analytic_decoder else (value,)
-            stack = (value.reshape(1, -1, value.shape[-1]) if len(latent) == 1 else
-                     self.xp.stack([part.reshape(-1, value.shape[-1]) for part in latent]))
+            if stack is None:
+                latent = self.derivatives.forward(value) if self.analytic_decoder else (value,)
+                stack = (value.reshape(1, -1, value.shape[-1]) if len(latent) == 1 else
+                         self.xp.stack([part.reshape(-1, value.shape[-1]) for part in latent]))
             result, tape = jet_forward(parameters, stack, self.decoder_plan, self.xp, retain=retain)
         if self.boundary is not None:
             result = self.boundary.forward(result)
@@ -341,6 +441,10 @@ class FourierJets:
         return values, tape
 
     def _predict(self, parameters, retain):
+        if self.linear_inputs is not None:
+            latent, blocks = self._encode_linear(parameters)
+            values, decoder = self._decode(None, parameters[-self.decoder_size:], retain, stack=latent)
+            return values, (blocks, None, decoder)
         value, blocks = self._encode(parameters, retain)
         values, decoder = self._decode(value, parameters[-self.decoder_size:], retain)
         return values, (blocks, value.shape, decoder)
@@ -368,6 +472,8 @@ class FourierJets:
             value, weight = tape
             return self._linear_gradient(value, direction[0]), (direction[0] @ weight.T).reshape(shape)
         gradients, latent = jet_pullback(direction, tape, self.decoder_plan, self.xp, input_adjoint=True)
+        if self.linear_inputs is not None:
+            return gradients, latent
         if self.analytic_decoder:
             return gradients, self.derivatives.pullback(tuple(part.reshape(shape) for part in latent))
         return gradients, latent[0].reshape(shape)
@@ -375,17 +481,50 @@ class FourierJets:
     def pullback(self, adjoint, tape):
         blocks, shape, decoder = tape
         gradients, direction = self._decoder_pullback(adjoint, shape, decoder)
+        if self.linear_inputs is not None:
+            return (*self._linear_pullback(direction, blocks), *gradients)
         gradients = [gradients]
-        for source, output, local, dc, spectral_cache, activation, slope in reversed(blocks):
+        for index, (source, output, local, dc, spectral_cache, activation, slope) in enumerate(reversed(blocks)):
             if activation == "tanh":
                 direction = direction * (1 - output * output)
             elif slope is not None:
                 direction = direction * slope
+            if index == len(blocks) - 1 and self.input_modes is not None:
+                incoming, spectral_gradients = self.spectral.pullback_bins(direction, dc, spectral_cache)
+                gradients.append((*self._linear_gradient(source, direction), *spectral_gradients))
+                weight, bias = self._linear_gradient(self.inputs, direction @ local.T)
+                spectral_weight, spectral_bias = self._lift_pullback(*incoming)
+                gradients.append((weight + spectral_weight, bias + spectral_bias))
+                return tuple(gradient for layer in reversed(gradients) for gradient in layer)
             propagated, spectral_gradients = self.spectral.pullback(direction, dc, spectral_cache)
             gradients.append((*self._linear_gradient(source, direction), *spectral_gradients))
             direction = direction @ local.T + propagated
         gradients.append(self._linear_gradient(self.inputs, direction))
         return tuple(gradient for layer in reversed(gradients) for gradient in layer)
+
+    def _linear_pullback(self, direction, tape):
+        xp = self.xp
+        lift, lift_bias, local, dc, cache = tape
+        count = len(self.decoder_plan.keys)
+        size = direction.shape[-1]
+        grids = direction.reshape(-1, *self.shape[1:], size)
+        coefficients = self.spectral._read(grids).reshape(count, self.shape[0], -1, size)
+        bar = xp.sum(coefficients * xp.conj(self.linear_factors), axis=0)
+        incoming, spectral_grads = self.spectral.bins_adjoint(bar, dc, cache)
+        spectral_lift, spectral_bias = self._lift_pullback(*incoming)
+        linear_grad = self.linear_inputs.reshape(-1, lift.shape[0]).T @ direction.reshape(-1, size)
+        local_bias = xp.sum(direction[0], axis=0)
+        return (linear_grad @ local.T + spectral_lift, local_bias @ local.T + spectral_bias,
+                lift.T @ linear_grad + lift_bias[:, None] * local_bias, local_bias, *spectral_grads)
+
+    def _lift_pullback(self, zero_mode, positive):
+        # The independent positive bins carry both members of their conjugate pair.
+        xp = self.xp
+        modes = self.input_modes.reshape(-1, self.inputs.shape[-1])
+        direction = xp.concatenate((zero_mode, 2 * positive), axis=1).reshape(-1, zero_mode.shape[-1])
+        weight = xp.real(xp.conj(modes).T @ direction)
+        bias = self.spectral.zero_mode_scale * xp.sum(xp.real(zero_mode), axis=(0, 1))
+        return weight, bias
 
     def _linear_gradient(self, source, direction):
         if self._gridwise_gradient:

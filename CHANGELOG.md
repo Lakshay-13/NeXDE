@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4.dev63
+
+- Cache fixed Fourier input modes and reuse input derivatives across eligible periodic linear trunks. This reduces the transforms repeated on each update and keeps the native parameter adjoint. CPU XLA can apply small retained-mode banks directly. [Matched replay plan](benchmarks/fourier-decoder/LINEAR_TRUNK_PLAN.md)
+
 ## 0.9.4.dev62
 
 - Share a Fourier fit across local XLA devices. Each device processes complete grids, and the fit reduces the globally normalized objective and its parameter gradients. The Python, JSON CLI, and MCP interfaces accept device lists. [Darcy example](examples/fourier_operator.py) · [Python API](docs/python.md#share-a-fit-over-fourier-grids)

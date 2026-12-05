@@ -1236,16 +1236,19 @@ def _prepare_coupled_terms(terms, model, *, mesh_shards=None):
         cloud = model._validated_cloud(first)
     expressions = [eq for term in terms for eq in
                    (term.residual if isinstance(term.residual, (list, tuple)) else (term.residual,))]
-    plan = grid_plan((axes for eq in expressions for _, axes in EquationGraph(eq).fields), len(model.coordinate_names))
+    fields = tuple(key for equation in expressions for key in EquationGraph(equation).fields)
+    plan = grid_plan((axes for _, axes in fields), len(model.coordinate_names))
     with model.backend.scope():
         points = model.backend.array(cloud)
         prepared = [_PreparedTerm(term, model, grid_data=(points, plan)) for term in terms]
         for index, term in enumerate(prepared):
             term.weight_index = index
-        bound = None
         if is_mesh:
             bound = (MeshJets(model, first, points, plan) if mesh_shards is None else
                      MeshShardJets(model, first, plan, mesh_shards))
+        else:
+            needed = {tuple(sorted(axes)) for component, axes in fields if component >= model.output_dimensions}
+            bound = FourierJets(model, model.grid, points, plan, input_partials=needed)
         group = _TermGroup(plan, prepared, model.backend, operator=model, shared_points=True, bound_operator=bound)
     return terms, (group,)
 

@@ -242,6 +242,8 @@ class DataParallel:
             return len(batches) - 1
 
         inputs = add(operator.inputs, 0, grids=True)
+        input_modes = None if operator.input_modes is None else add(operator.input_modes, 0, grids=True)
+        linear_inputs = None if operator.linear_inputs is None else add(operator.linear_inputs, 1, grids=True)
         fixed = tuple(add(values, 0) for values in operator.fixed)
         boundary = _shard_transform(operator.boundary, add)
         pointwise = (tuple(_pointwise_loss(term, rows, local_rows, add, self.backend.dtype_name)
@@ -252,6 +254,8 @@ class DataParallel:
             local = copy(operator)
             local.shape = (local_count, *operator.shape[1:])
             local.inputs = arrays[inputs]
+            local.input_modes = None if input_modes is None else arrays[input_modes]
+            local.linear_inputs = None if linear_inputs is None else arrays[linear_inputs]
             local.fixed = tuple(arrays[index] for index in fixed)
             local.boundary = boundary(arrays)
             jets, tape = local.forward(parameters)

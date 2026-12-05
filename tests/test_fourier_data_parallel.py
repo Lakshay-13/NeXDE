@@ -14,6 +14,7 @@ import pytest
 
 from nexde import (FourierOperator, HardConstraint, Term, Trainer, coefficient, coordinate, field,
                    fit_grid_and_predict, fit_grid_predict_schema, fourier_operator_solver, linear)
+from nexde._fourier import FourierJets, _ProjectedModes, _SpectralLayer
 
 from test_fourier_operator import grid_request
 
@@ -80,6 +81,54 @@ def _check_gradient():
                 state = jax.device_put(model._state(), mesh.replicated)
                 hlo = jax.jit(shared._loss_and_gradient, out_shardings=mesh.replicated).lower(state).as_text()
             assert "all_reduce" in hlo and ("all_gather" in hlo) == coupled
+
+
+def _check_linear_periodic_gradient():
+    u, v, f, g = (field(index) for index in range(4))
+    y = coordinate(1)
+    rng = np.random.default_rng(729)
+    for dtype in ("float64", "float32"):
+        model = FourierOperator({"x": (-1, 2), "y": (-2, 3)}, (12, 11), ("f", "g"), ("u", "v"),
+                                width=6, layers=1, modes=(2, 1), periodic=True, activation="identity",
+                                positional_encoding=False, decoder_width=4, differentiation="decoder",
+                                hard_constraints=(HardConstraint(0, .3*y, 1-.1*y*y),),
+                                coefficients={"k": .2}, device="cpu-xla", dtype=dtype, seed=93)
+        parameters = model.host_parameters()
+        parameters[1][:] = rng.uniform(-.2, .2, model.width)
+        parameters[3][:] = rng.uniform(-.2, .2, model.width)
+        backend = model.backend
+        with backend.scope():
+            model._set_state((*map(backend.array, parameters), model._state()[-1]))
+        cloud = model.training_points(rng.normal(size=(4, 12, 11, 2)))
+        weights = rng.uniform(.1, 2, len(cloud))
+        terms = (Term(cloud, (.07*u.d(0, 1, 1) - .1*g.d(0, 1), .1*v.d(0, 0) + coefficient("k")*u - f),
+                      sample_weights=weights),
+                 Term(cloud, v-.2*g, weight=.3))
+        single = Trainer(model, terms)
+        shared = Trainer(model, terms, devices=DEVICES)
+        group = single.groups[0]
+        assert isinstance(group.operator.spectral, _ProjectedModes)
+        assert group.operator.linear_inputs is not None
+        loss, gradient = single.loss_and_gradient()
+        shared_loss, shared_gradient = shared.loss_and_gradient()
+
+        # Autodiff through the original grid-space graph, including every input partial.
+        with backend.scope():
+            fft = FourierJets(model, model.grid, group.stack, group.plan)
+            fft.spectral = _SpectralLayer(model.grid, model.modes, backend)
+            fft.input_modes = fft.linear_inputs = fft.linear_factors = None
+            group.operator = fft
+            objective = lambda state: group.loss(state[:-1], state[-1])
+            expected_loss, expected_gradient = backend.jax.jit(backend.jax.value_and_grad(objective))(model._state())
+        rtol, atol = (3e-11, 3e-11) if dtype == "float64" else (5e-5, 2e-5)
+        np.testing.assert_allclose((loss, shared_loss), float(expected_loss), rtol=rtol, atol=atol)
+        for reference, unsharded, sharded in zip(expected_gradient, gradient, shared_gradient, strict=True):
+            np.testing.assert_allclose(unsharded, reference, rtol=rtol, atol=atol)
+            np.testing.assert_allclose(sharded, reference, rtol=rtol, atol=atol)
+        exact = np.concatenate([np.asarray(block).ravel() for block in expected_gradient])
+        for result in (gradient, shared_gradient):
+            flat = np.concatenate([block.ravel() for block in result])
+            assert np.linalg.norm(flat - exact) / np.linalg.norm(exact) < (2e-6 if dtype == "float32" else 3e-11)
 
 
 def _screened_problem():
@@ -198,6 +247,7 @@ def test_training_across_local_xla_devices(tmp_path):
 
 if __name__ == "__main__":
     _check_gradient()
+    _check_linear_periodic_gradient()
     _check_symmetric_adam()
     _check_resume(Path(sys.argv[1]))
     _check_tools()
