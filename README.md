@@ -4,7 +4,7 @@
 
 **Physics-informed neural solvers with native differentiation for CPU, Apple Metal, and NVIDIA CUDA.**
 
-Fit differential equations directly from their residuals, initial and boundary conditions, and available observations. NeXDE can approximate a field without labeled solution data, estimate unknown parameters from measurements, or learn one model for a family of problems. Define the problem in Python or JSON, then evaluate the callable field and check its error on independent points. [Seven-library speed and accuracy comparison](#published-library-benchmarks)
+Fit differential equations directly from their residuals, initial and boundary conditions, and available observations. NeXDE can approximate a field without labeled solution data, estimate unknown parameters from measurements, or learn one model for a family of problems. Define the problem in Python or JSON, then evaluate the callable field and check its error on independent points. [How NeXDE saves time and memory](#what-makes-it-fast) · [Adam comparison](#published-library-benchmarks) · [L-BFGS comparison](#l-bfgs-on-apple-cpu-and-nvidia-cuda)
 
 ## Install
 
@@ -113,13 +113,15 @@ Pass `devices=[0, 1]` with `device="cuda-xla"` to share one compiled Adam or L-B
 
 ## What makes it fast
 
-For built-in equations, the solver identifies the coordinate derivatives each residual needs. It propagates those partials and their prerequisites through the network, then backpropagates through the same plan to compute gradients with respect to the weights. This avoids building a general-purpose autodiff graph for repeated coordinate differentiation. Common derivative operations can use fused C++, Metal, and CUDA kernels. CPU Adam binds eligible fixed affine residual weights once. Compiled JAX/XLA routes can run multiple Adam updates per dispatch, and L-BFGS can reuse the accepted value and gradient between steps. MLX powers the Apple Metal route.
+NeXDE specializes differentiation to the equation. A heat residual needs the first time derivative and the second spatial derivative. The solver propagates those partials and their prerequisites through the network together, then uses the same intermediate values to compute the weight gradient. This avoids repeated differentiation through a general-purpose autodiff graph for supported equations. Eligible C++, Metal, and CUDA kernels fuse derivative operations that would otherwise run separately. [Coordinate derivative plan and weight-gradient code](https://github.com/Lakshay-13/NeXDE/blob/main/src/nexde/jets.py)
 
-Fourier fits on XLA and MLX cache the retained modes of eligible fixed grids. For a periodic linear trunk, NeXDE differentiates the inputs once. CPU XLA can apply a small bank of retained modes by matrix multiplication. On Apple Metal, a bounded fixed basis represents the affine trunk and its derivatives as one matrix product, with a matching transpose for training. DeepONet reuses coordinate and sensor derivatives across eligible Cartesian grids. Mesh operators batch local stencil solves during preparation and process blocks of complete meshes on Linux CPU to limit intermediate allocations. [Fourier and startup results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/fourier-decoder/AFFINE_BASIS_RESULTS.md)
+- **Warm fit.** CPU-XLA and CUDA-XLA can compile the objective and gradient together and run eligible Adam updates in blocks. This reduces Python calls and, on CUDA, can reduce synchronization and kernel-launch overhead. The native CPU Adam route can prepare fixed affine residual weights once per fit. [Training code](https://github.com/Lakshay-13/NeXDE/blob/main/src/nexde/solver.py) · [CUDA compiler and loop measurements](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/cuda-xla-loop-schedule/README.md)
+- **Cold start and RAM.** Native CPU uses NumPy and an optional C++ extension. It loads solver modules when the API needs them. On eligible scalar-output problems, a fused C++ kernel combines the readout with the hidden-layer backward pass and avoids allocating a separate hidden-width array. The [Linux CPU comparison](#linux-cpu-route-comparison) shows the trade-off directly. Native CPU uses the least RAM, and CPU-XLA has the shortest warm fit on the larger Poisson case. [Scalar-output kernel measurements](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/scalar-readout/README.md)
+- **L-BFGS.** NeXDE can carry an accepted line-search trial's loss and gradient into the next update. On compatible XLA fits, strong Wolfe also compiles the two-loop recursion over stored curvature pairs, replacing a sequence of separately dispatched operations. The native Armijo and strong-Wolfe measurements include the work of their respective line searches. [L-BFGS code](https://github.com/Lakshay-13/NeXDE/blob/main/src/nexde/_lbfgs.py) · [Native and shared-optimizer measurements](#l-bfgs-on-apple-cpu-and-nvidia-cuda)
 
-The native CPU route loads NumPy and the optional C++ extension. Python loads solver and tool modules as their public names are requested. On eligible scalar-output problems, a C++ kernel computes the propagated derivative where the hidden-layer backward pass consumes it, avoiding a separate hidden-width array. The lighter process helps cold time and peak RAM. XLA carries compilation and runtime costs that can pay off in warm fitting on larger batches. [CPU derivative implementation](https://github.com/Lakshay-13/NeXDE/blob/main/src/nexde/jets.py) · [Scalar-output kernel replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/scalar-readout/README.md)
+Fixed grids and geometry offer more reuse. Fourier fits on XLA and MLX can cache retained modes and input derivatives. On Apple Metal, an eligible affine trunk and its derivatives use one matrix product and its transpose. DeepONet reuses coordinate and sensor derivatives on eligible Cartesian grids. Mesh operators batch local stencil solves during preparation and process blocks of complete meshes on Linux CPU to limit intermediate allocations. [Fourier and startup measurements](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/fourier-decoder/AFFINE_BASIS_RESULTS.md)
 
-A matched DeepXDE ablation replaced its derivative interface with direct PyTorch. That saved 0.7% of warm fit time on CPU and 1.8% on Metal. Under the same model, points, initialization, and optimizer, NeXDE’s earlier native solver took 42.2% and 76.9% less warm fit time than the direct PyTorch control, respectively. The Metal comparison used MLX for NeXDE and PyTorch MPS for both controls. The ablation changes the solver and runtime together when it compares NeXDE with direct PyTorch. Its wrapper-only arm measures the cost of DeepXDE's derivative interface. [Ablation](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/deepxde-ablation.md#why-the-deepxde-result-is-larger)
+In a matched ablation, replacing DeepXDE's derivative interface with direct PyTorch reduced warm time by 0.7% on CPU and 1.8% on Metal. An earlier NeXDE build used 42.2% and 76.9% less warm time than that direct PyTorch control on CPU and Metal, respectively. Both PyTorch arms used the same model and optimizer. The larger comparison measures the derivative engine and runtime together. On Metal that includes MLX for NeXDE and PyTorch MPS for the controls. [DeepXDE ablation and raw data](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/deepxde-ablation.md#why-the-deepxde-result-is-larger)
 
 ## Compare libraries
 
@@ -157,96 +159,238 @@ The installed NeXDE 0.9.4.dev64 preview ran two PDEs against seven released libr
 
 A fresh replay of the middle seed against all seven libraries reproduced the cold, warm, and peak-RAM wins in all 14 pairs at 1,500 observed updates and comparable held-out accuracy. [Fresh replay and checksums](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev64-three-seed.md#fresh-middle-seed-replay)
 
+<details>
+<summary>Apple CPU Adam replay by library at seed 80317</summary>
+
+Each ratio divides NeXDE by the comparator. Values below 1 show lower time or RAM for NeXDE.
+
+| Library | Poisson cold / warm / RAM | Heat cold / warm / RAM |
+|---|---:|---:|
+| DeepXDE | 0.026 / 0.372 / 0.128 | 0.261 / 0.435 / 0.122 |
+| NeuroDiffEq | 0.153 / 0.340 / 0.120 | 0.258 / 0.398 / 0.117 |
+| PINA | 0.088 / 0.316 / 0.134 | 0.282 / 0.391 / 0.129 |
+| TorchPhysics | 0.057 / 0.389 / 0.135 | 0.290 / 0.435 / 0.159 |
+| PhysicsNeMo | 0.096 / 0.369 / 0.163 | 0.275 / 0.365 / 0.174 |
+| PINNx | 0.071 / 0.547 / 0.085 | 0.307 / 0.828 / 0.111 |
+| NeuralPDE.jl | 0.015 / 0.097 / 0.022 | 0.032 / 0.092 / 0.028 |
+
+</details>
+
 ### Linux CPU route comparison
 
 This panel uses 8,192-point 2D Poisson on the Xeon w7-2475X. Values are medians across the same three seeds at 1,500 observed Adam updates. The native route has the smallest process footprint. CPU-XLA compiles blocks of updates and has the shortest warm time in this case. The seven-library Apple CPU panel uses different workloads and a different host. [Linux timings, losses, and per-case results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev64-linux-cpu.md)
 
-| Method | Cold total s | Warm fit s | Peak RAM MiB |
-|---|---:|---:|---:|
-| NeXDE native CPU | 40.933 | 39.415 | 99.8 |
-| NeXDE CPU-XLA | 5.942 | 4.298 | 730.0 |
-| PINNx 0.0.4 | 18.834 | 13.068 | 1397.4 |
-| Compiled JAX, JVP | 8.445 | 6.154 | 752.2 |
-| Compiled JAX, jet derivatives | 24.715 | 21.740 | 874.0 |
+| Method | Cold total (s) | Warm fit (s) | Peak RAM (MiB) | Final loss | Held-out L2 | Target time (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| NeXDE native CPU | 40.933 | 39.415 | 99.8 | 0.01497318 | 1.160% | 13.742 |
+| NeXDE CPU-XLA | 5.942 | 4.298 | 730.0 | 0.01499091 | 1.161% | 3.116 |
+| PINNx 0.0.4 | 18.834 | 13.068 | 1397.4 | 0.01500928 | 1.162% | 9.890 |
+| Compiled JAX, JVP | 8.445 | 6.154 | 752.2 | 0.01500054 | 1.162% | 4.247 |
+| Compiled JAX, jet derivatives | 24.715 | 21.740 | 874.0 | 0.01497336 | 1.160% | 9.676 |
 
 ### L-BFGS on Apple CPU and NVIDIA CUDA
 
-The development build reran seeds `80311`, `80317`, and `80329` with identical float64 inputs, networks, and training objectives on both devices. The main Python comparison uses shared SciPy L-BFGS-B. Each row reports median cold wall time through process exit, warm optimizer time after the first block, peak process RAM, final common loss, and held-out relative L2 error. NeuralPDE.jl completed the native Optim.jl comparison on Apple CPU. Its matched CUDA fixture failed during symbolic setup or derivative compilation across three attempts. [Full L-BFGS report, paired speed changes, and raw data](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/lbfgs-cuda-recheck.md)
+An installed development build reporting `0.9.4` used seeds `80311`, `80317`, and `80329`, identical float64 networks and starting weights, the same collocation rows, and the same weighted training objective. The main Python rows use shared SciPy L-BFGS-B. Rows labeled with a line search, along with NeuralPDE.jl, use native optimizers.
 
-**Heat with 4,096 interior points and 150 accepted updates**
+Each timing, memory, loss, and error cell is a median over three runs. Held-out relative L2 measures field error on an independent 48 × 48 grid against the analytic solution. **Cold time** covers process launch through exit. **Warm time** covers optimizer blocks after the first block and excludes validation. Peak RAM is peak process resident memory. GPU peaks come from each backend's allocator and cover different allocation pools. The frozen PyTorch adapters' cold time includes initialization of an unused Adam optimizer.
 
-Apple M3 Max CPU
+**Time to target** includes startup and ends at the first scheduled check that meets both limits. Heat requires loss ≤ 0.006 and held-out relative L2 error ≤ 4%. Poisson requires loss ≤ 0.03 and error ≤ 5%. A fixed-budget speed match also requires equal accepted updates and the paired final-loss and field-error tolerances. [Frozen gates, raw results, and audit commands](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/lbfgs-cuda-recheck.md)
 
-| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 |
-|---|---:|---:|---:|---:|---:|
-| NeXDE native CPU | 1.047 | 0.352 | 110.8 | 0.00171947 | 0.511% |
-| NeXDE CPU-XLA | 1.720 | 0.245 | 319.8 | 0.00169867 | 0.622% |
-| DeepXDE 1.15.1 | 6.706 | 0.746 | 574.8 | 0.0016683 | 0.544% |
-| NeuroDiffEq 0.7.0 | 6.271 | 0.816 | 551.3 | 0.00165202 | 0.571% |
-| PINA 0.3.2.post2611 | 6.755 | 0.834 | 569.6 | 0.00165202 | 0.571% |
-| TorchPhysics 1.1.2 | 6.104 | 0.749 | 467.5 | 0.00176725 | 0.562% |
-| PhysicsNeMo 2.3.0 | 6.228 | 0.929 | 473.8 | 0.00169627 | 0.555% |
-| PINNx 0.0.4 | 7.301 | 0.419 | 675.4 | 0.00167899 | 0.560% |
-| Compiled JAX JVP | 1.848 | 0.294 | 314.4 | 0.00145141 | 0.609% |
-| Compiled JAX jet AD | 2.039 | 0.468 | 363.6 | 0.00166341 | 0.468% |
-| NeuralPDE.jl 7.5.0 / Optim.jl 2.3.2 | 75.441 | 3.415 | 2501.9 | 0.00178077 | 0.725% |
+#### Transient heat with 4,096 interior points and 150 accepted updates
 
-NVIDIA RTX PRO 5000 Blackwell
+Against DeepXDE on CUDA, NeXDE used 33.2% less cold time, 40.4% less warm time, and 33.9% less peak RAM at matched accuracy. Against all six released Python libraries, 17 of 18 heat pairs on each device met the fixed-budget quality gate. NeXDE used less cold time, warm time, and RAM in all 17. In the qualifying pairs against compiled JAX, NeXDE native CPU spent 23.1% more warm time than JAX JVP, and NeXDE CUDA-XLA spent 5.3% more than JAX jet AD.
 
-| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 |
-|---|---:|---:|---:|---:|---:|
-| NeXDE CUDA-XLA | 3.441 | 0.342 | 955.4 | 0.0012864 | 0.557% |
-| DeepXDE 1.15.1 | 5.161 | 0.571 | 1447.5 | 0.00173354 | 0.634% |
-| NeuroDiffEq 0.7.0 | 5.035 | 0.646 | 1425.7 | 0.00166307 | 0.517% |
-| PINA 0.3.2.post2611 | 7.499 | 0.741 | 1773.4 | 0.00164035 | 0.572% |
-| TorchPhysics 1.1.2 | 7.824 | 0.589 | 1501.8 | 0.00173354 | 0.634% |
-| PhysicsNeMo 2.3.0 | 4.792 | 0.436 | 1411.4 | 0.00166633 | 0.663% |
-| PINNx 0.0.4 | 11.035 | 0.753 | 1593.6 | 0.00166255 | 0.544% |
-| Compiled JAX JVP | 4.265 | 0.694 | 961.8 | 0.00170973 | 0.586% |
-| Compiled JAX jet AD | 3.924 | 0.319 | 975.7 | 0.00171547 | 0.608% |
-| NeuralPDE.jl 7.5.0 / Optim.jl 2.3.2 | — | — | — | — | — |
+**Apple M3 Max CPU**
 
-On CUDA heat, NeXDE used 33.2% less cold time, 40.4% less warm time, and 33.9% less peak RAM than DeepXDE across the three matched seeds. Its median held-out error was 0.557% versus 0.634%, and median loss was 0.001286 versus 0.001734. On each device, 17 of 18 heat pairs against the six released Python libraries passed the quality gate. NeXDE used less time and RAM in all 17. Compiled JAX jet AD used less warm time than NeXDE in the two qualifying CUDA heat pairs. [Quality gates and elapsed time to target](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/lbfgs-cuda-recheck.md#paired-timing-and-ram-changes)
+| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 | Accepted | Target hits | Target time (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| NeXDE native CPU | 1.047 | 0.352 | 110.8 | 0.00171947 | 0.511% | 150 | 3/3 | 0.827 |
+| NeXDE CPU-XLA | 1.720 | 0.245 | 319.8 | 0.00169867 | 0.622% | 150 | 3/3 | 1.502 |
+| DeepXDE 1.15.1 | 6.706 | 0.746 | 574.8 | 0.0016683 | 0.544% | 150 | 3/3 | 6.011 |
+| NeuroDiffEq 0.7.0 | 6.271 | 0.816 | 551.3 | 0.00165202 | 0.571% | 150 | 3/3 | 5.618 |
+| PINA 0.3.2.post2611 | 6.755 | 0.834 | 569.6 | 0.00165202 | 0.571% | 150 | 3/3 | 6.061 |
+| TorchPhysics 1.1.2 | 6.104 | 0.749 | 467.5 | 0.00176725 | 0.562% | 150 | 3/3 | 5.434 |
+| PhysicsNeMo 2.3.0 | 6.228 | 0.929 | 473.8 | 0.00169627 | 0.555% | 150 | 3/3 | 5.232 |
+| PINNx 0.0.4 | 7.301 | 0.419 | 675.4 | 0.00167899 | 0.560% | 150 | 3/3 | 6.595 |
+| Compiled JAX JVP | 1.848 | 0.294 | 314.4 | 0.00145141 | 0.609% | 150 | 3/3 | 1.599 |
+| Compiled JAX jet AD | 2.039 | 0.468 | 363.6 | 0.00166341 | 0.468% | 150 | 3/3 | 1.780 |
+| NeXDE native CPU, Armijo | 0.596 | 0.346 | 75.6 | 0.00245727 | 0.867% | 150 | 3/3 | 0.451 |
+| NeXDE CPU-XLA, native Armijo | 1.649 | 0.386 | 302.8 | 0.00196836 | 0.633% | 150 | 3/3 | 1.452 |
+| DeepXDE / PyTorch, native strong Wolfe | 7.338 | 0.859 | 603.9 | 0.0016738 | 0.684% | 150 | 3/3 | 6.417 |
+| NeuralPDE.jl 7.5.0 / Optim.jl 2.3.2 | 75.441 | 3.415 | 2501.9 | 0.00178077 | 0.725% | 150 | 3/3 | 72.861 |
 
-**2D Poisson with 1,024 interior points and 600 accepted updates**
+**NVIDIA RTX PRO 5000 Blackwell**
 
-Every completed run missed the Poisson loss target at 150 updates. All Python runs passed the joint loss and held-out error target in the 600-update follow-up. NeXDE used less cold time, warm time, and peak RAM in all 13 qualifying Apple pairs and all 11 qualifying CUDA pairs against the six released Python libraries.
+| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 | Accepted | Target hits | Target time (s) | Peak backend GPU allocation (MiB) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| NeXDE CUDA-XLA | 3.441 | 0.342 | 955.4 | 0.0012864 | 0.557% | 150 | 3/3 | 2.947 | 32.2 |
+| DeepXDE 1.15.1 | 5.161 | 0.571 | 1447.5 | 0.00173354 | 0.634% | 150 | 3/3 | 3.920 | 122.3 |
+| NeuroDiffEq 0.7.0 | 5.035 | 0.646 | 1425.7 | 0.00166307 | 0.517% | 150 | 3/3 | 3.781 | 124.3 |
+| PINA 0.3.2.post2611 | 7.499 | 0.741 | 1773.4 | 0.00164035 | 0.572% | 150 | 3/3 | 5.861 | 189.5 |
+| TorchPhysics 1.1.2 | 7.824 | 0.589 | 1501.8 | 0.00173354 | 0.634% | 150 | 3/3 | 6.416 | 121.1 |
+| PhysicsNeMo 2.3.0 | 4.792 | 0.436 | 1411.4 | 0.00166633 | 0.663% | 150 | 3/3 | 3.626 | 97.6 |
+| PINNx 0.0.4 | 11.035 | 0.753 | 1593.6 | 0.00166255 | 0.544% | 150 | 3/3 | 9.481 | 32.1 |
+| Compiled JAX JVP | 4.265 | 0.694 | 961.8 | 0.00170973 | 0.586% | 150 | 3/3 | 3.551 | 32.1 |
+| Compiled JAX jet AD | 3.924 | 0.319 | 975.7 | 0.00171547 | 0.608% | 150 | 3/3 | 3.387 | 32.4 |
+| NeXDE CUDA-XLA, native Armijo | 5.066 | 1.223 | 955.5 | 0.00211473 | 0.751% | 150 | 3/3 | 4.285 | 32.7 |
+| NeXDE CUDA-XLA, native strong Wolfe | 4.097 | 0.468 | 950.1 | 0.00181416 | 0.719% | 150 | 3/3 | 3.589 | 32.7 |
+| DeepXDE / PyTorch, native strong Wolfe | 5.778 | 1.096 | 1539.2 | 0.00127493 | 0.517% | 150 | 3/3 | 4.271 | 129.7 |
+| NeuralPDE.jl 7.5.0 / Optim.jl 2.3.2 | — | — | — | — | — | — | — | — | — |
+
+NeuralPDE.jl completed the Apple CPU comparison. Its matched CUDA fixture hit host scalar indexing during symbolic setup and then failed in Enzyme derivative compilation. The CUDA fixture remains unscored. [NeuralPDE CUDA probe](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/lbfgs-cuda-recheck.md#neuralpdejl-cuda-coverage)
+
+#### 2D Poisson with 1,024 interior points
+
+Every completed 150-update run missed the loss target. All Python runs passed both targets at 600 updates. Against the six released Python libraries, 13 of 18 Apple CPU pairs and 11 of 18 CUDA pairs also met the stricter fixed-budget accuracy checks. NeXDE used less cold time, warm time, and peak RAM in every qualifying pair.
 
 <details>
-<summary>Poisson timings, RAM, and accuracy on both devices</summary>
+<summary>Poisson timings, RAM, loss, and accuracy at 150 accepted updates</summary>
 
-Apple M3 Max CPU
+**Apple M3 Max CPU**
 
-| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 |
-|---|---:|---:|---:|---:|---:|
-| NeXDE native CPU | 1.293 | 0.581 | 101.7 | 0.000845157 | 0.192% |
-| NeXDE CPU-XLA | 2.308 | 0.594 | 310.4 | 0.000855538 | 0.242% |
-| DeepXDE 1.15.1 | 8.094 | 1.396 | 518.5 | 0.000953645 | 0.230% |
-| NeuroDiffEq 0.7.0 | 7.380 | 1.510 | 491.8 | 0.00112073 | 0.229% |
-| PINA 0.3.2.post2611 | 8.196 | 1.600 | 495.8 | 0.00112073 | 0.229% |
-| TorchPhysics 1.1.2 | 7.190 | 1.390 | 474.4 | 0.000845122 | 0.222% |
-| PhysicsNeMo 2.3.0 | 6.555 | 1.337 | 422.2 | 0.000809823 | 0.230% |
-| PINNx 0.0.4 | 8.071 | 1.104 | 663.1 | 0.000890487 | 0.238% |
-| Compiled JAX JVP | 2.325 | 0.742 | 304.1 | 0.000927088 | 0.194% |
-| Compiled JAX jet AD | 2.921 | 1.175 | 344.5 | 0.00117181 | 0.251% |
+| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 | Accepted | Target hits | Target time (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| NeXDE native CPU | 0.777 | 0.137 | 94.2 | 0.11186 | 3.634% | 150 | 0/3 | — |
+| NeXDE CPU-XLA | 1.572 | 0.135 | 310.1 | 0.102123 | 3.273% | 150 | 0/3 | — |
+| DeepXDE 1.15.1 | 6.505 | 0.318 | 485.5 | 0.105989 | 3.303% | 150 | 0/3 | — |
+| NeuroDiffEq 0.7.0 | 5.929 | 0.341 | 459.3 | 0.107342 | 3.347% | 150 | 0/3 | — |
+| PINA 0.3.2.post2611 | 6.737 | 0.376 | 477.2 | 0.107342 | 3.347% | 150 | 0/3 | — |
+| TorchPhysics 1.1.2 | 6.155 | 0.325 | 446.8 | 0.103795 | 3.391% | 150 | 0/3 | — |
+| PhysicsNeMo 2.3.0 | 5.650 | 0.315 | 422.4 | 0.109551 | 3.607% | 150 | 0/3 | — |
+| PINNx 0.0.4 | 7.007 | 0.262 | 662.2 | 0.102554 | 3.062% | 150 | 0/3 | — |
+| Compiled JAX JVP | 1.704 | 0.175 | 310.2 | 0.108349 | 3.642% | 150 | 0/3 | — |
+| Compiled JAX jet AD | 1.909 | 0.275 | 346.5 | 0.104049 | 3.497% | 150 | 0/3 | — |
+| NeXDE native CPU, Armijo | 0.355 | 0.138 | 58.8 | 0.1157 | 3.695% | 150 | 0/3 | — |
+| NeXDE CPU-XLA, native Armijo | 1.600 | 0.289 | 292.0 | 0.110951 | 3.657% | 150 | 0/3 | — |
+| DeepXDE / PyTorch, native strong Wolfe | 6.910 | 0.361 | 490.3 | 0.0913456 | 3.219% | 150 | 0/3 | — |
+| NeuralPDE.jl 7.5.0 / Optim.jl 2.3.2 | 82.425 | 1.118 | 2305.6 | 0.106194 | 3.418% | 150 | 0/3 | — |
 
-NVIDIA RTX PRO 5000 Blackwell
+**NVIDIA RTX PRO 5000 Blackwell**
 
-| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 |
-|---|---:|---:|---:|---:|---:|
-| NeXDE CUDA-XLA | 4.236 | 1.099 | 949.4 | 0.00102807 | 0.214% |
-| DeepXDE 1.15.1 | 7.606 | 3.000 | 1424.8 | 0.00109587 | 0.242% |
-| NeuroDiffEq 0.7.0 | 7.455 | 3.055 | 1400.7 | 0.00097595 | 0.181% |
-| PINA 0.3.2.post2611 | 10.365 | 3.844 | 1749.5 | 0.00097595 | 0.181% |
-| TorchPhysics 1.1.2 | 10.050 | 2.881 | 1475.5 | 0.00109587 | 0.242% |
-| PhysicsNeMo 2.3.0 | 6.148 | 1.944 | 1403.9 | 0.00109587 | 0.242% |
-| PINNx 0.0.4 | 12.821 | 1.983 | 1597.6 | 0.000851739 | 0.220% |
-| Compiled JAX JVP | 5.209 | 1.676 | 960.2 | 0.00100224 | 0.233% |
-| Compiled JAX jet AD | 5.316 | 1.408 | 964.1 | 0.000986767 | 0.243% |
+| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 | Accepted | Target hits | Target time (s) | Peak backend GPU allocation (MiB) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| NeXDE CUDA-XLA | 3.402 | 0.263 | 946.7 | 0.108467 | 3.837% | 150 | 0/3 | — | 8.1 |
+| DeepXDE 1.15.1 | 5.244 | 0.688 | 1422.3 | 0.105786 | 3.324% | 150 | 0/3 | — | 81.9 |
+| NeuroDiffEq 0.7.0 | 5.171 | 0.745 | 1399.2 | 0.111905 | 3.292% | 150 | 0/3 | — | 81.2 |
+| PINA 0.3.2.post2611 | 8.270 | 0.973 | 1748.3 | 0.111905 | 3.292% | 150 | 0/3 | — | 111.2 |
+| TorchPhysics 1.1.2 | 8.120 | 0.795 | 1473.7 | 0.105786 | 3.324% | 150 | 0/3 | — | 101.7 |
+| PhysicsNeMo 2.3.0 | 5.162 | 0.425 | 1405.0 | 0.105786 | 3.324% | 150 | 0/3 | — | 71.9 |
+| PINNx 0.0.4 | 11.637 | 0.487 | 1595.2 | 0.108297 | 3.552% | 150 | 0/3 | — | 8.1 |
+| Compiled JAX JVP | 4.171 | 0.405 | 963.6 | 0.106688 | 3.448% | 150 | 0/3 | — | 8.1 |
+| Compiled JAX jet AD | 4.021 | 0.329 | 963.4 | 0.104228 | 3.164% | 150 | 0/3 | — | 8.2 |
+| NeXDE CUDA-XLA, native Armijo | 4.760 | 1.167 | 951.5 | 0.113584 | 3.459% | 150 | 0/3 | — | 8.6 |
+| NeXDE CUDA-XLA, native strong Wolfe | 4.095 | 0.397 | 948.3 | 0.116811 | 4.034% | 150 | 0/3 | — | 8.6 |
+| DeepXDE / PyTorch, native strong Wolfe | 5.858 | 1.157 | 1533.6 | 0.0913621 | 3.338% | 150 | 0/3 | — | 83.4 |
+| NeuralPDE.jl 7.5.0 / Optim.jl 2.3.2 | — | — | — | — | — | — | — | — | — |
 
 </details>
 
-Native CUDA strong Wolfe reduced NeXDE's median warm heat fit from 1.223 s to 0.468 s compared with its Armijo line search. One of three heat pairs against DeepXDE's native strong-Wolfe route met the stricter final-loss and held-out error tolerances. The updated Apple replay also corrects a historical float32 parameter reload in three JAX-based shared-SciPy controls. [Native optimizer and precision evidence](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/lbfgs-cuda-recheck.md)
+<details>
+<summary>Poisson timings, RAM, loss, and accuracy at 600 accepted updates</summary>
+
+**Apple M3 Max CPU**
+
+| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 | Accepted | Target hits | Target time (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| NeXDE native CPU | 1.293 | 0.581 | 101.7 | 0.000845157 | 0.192% | 600 | 3/3 | 0.830 |
+| NeXDE CPU-XLA | 2.308 | 0.594 | 310.4 | 0.000855538 | 0.242% | 600 | 3/3 | 1.746 |
+| DeepXDE 1.15.1 | 8.094 | 1.396 | 518.5 | 0.000953645 | 0.230% | 600 | 3/3 | 6.605 |
+| NeuroDiffEq 0.7.0 | 7.380 | 1.510 | 491.8 | 0.00112073 | 0.229% | 600 | 3/3 | 5.827 |
+| PINA 0.3.2.post2611 | 8.196 | 1.600 | 495.8 | 0.00112073 | 0.229% | 600 | 3/3 | 6.591 |
+| TorchPhysics 1.1.2 | 7.190 | 1.390 | 474.4 | 0.000845122 | 0.222% | 600 | 3/3 | 5.753 |
+| PhysicsNeMo 2.3.0 | 6.555 | 1.337 | 422.2 | 0.000809823 | 0.230% | 600 | 3/3 | 5.173 |
+| PINNx 0.0.4 | 8.071 | 1.104 | 663.1 | 0.000890487 | 0.238% | 600 | 3/3 | 6.844 |
+| Compiled JAX JVP | 2.325 | 0.742 | 304.1 | 0.000927088 | 0.194% | 600 | 3/3 | 1.710 |
+| Compiled JAX jet AD | 2.921 | 1.175 | 344.5 | 0.00117181 | 0.251% | 600 | 3/3 | 1.981 |
+| NeXDE native CPU, Armijo | 0.868 | 0.604 | 66.8 | 0.00100143 | 0.212% | 600 | 3/3 | 0.419 |
+| NeXDE CPU-XLA, native Armijo | 2.608 | 1.254 | 294.2 | 0.00103177 | 0.278% | 600 | 3/3 | 1.609 |
+| DeepXDE / PyTorch, native strong Wolfe | 8.170 | 1.579 | 512.7 | 0.00107267 | 0.237% | 600 | 3/3 | 6.610 |
+
+**NVIDIA RTX PRO 5000 Blackwell**
+
+| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 | Accepted | Target hits | Target time (s) | Peak backend GPU allocation (MiB) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| NeXDE CUDA-XLA | 4.236 | 1.099 | 949.4 | 0.00102807 | 0.214% | 600 | 3/3 | 3.126 | 8.1 |
+| DeepXDE 1.15.1 | 7.606 | 3.000 | 1424.8 | 0.00109587 | 0.242% | 600 | 3/3 | 4.738 | 85.3 |
+| NeuroDiffEq 0.7.0 | 7.455 | 3.055 | 1400.7 | 0.00097595 | 0.181% | 600 | 3/3 | 4.443 | 87.6 |
+| PINA 0.3.2.post2611 | 10.365 | 3.844 | 1749.5 | 0.00097595 | 0.181% | 600 | 3/3 | 6.502 | 120.4 |
+| TorchPhysics 1.1.2 | 10.050 | 2.881 | 1475.5 | 0.00109587 | 0.242% | 600 | 3/3 | 6.891 | 114.6 |
+| PhysicsNeMo 2.3.0 | 6.148 | 1.944 | 1403.9 | 0.00109587 | 0.242% | 600 | 3/3 | 3.845 | 71.9 |
+| PINNx 0.0.4 | 12.821 | 1.983 | 1597.6 | 0.000851739 | 0.220% | 600 | 3/3 | 10.407 | 8.1 |
+| Compiled JAX JVP | 5.209 | 1.676 | 960.2 | 0.00100224 | 0.233% | 600 | 3/3 | 3.663 | 8.1 |
+| Compiled JAX jet AD | 5.316 | 1.408 | 964.1 | 0.000986767 | 0.243% | 600 | 3/3 | 3.931 | 8.2 |
+| NeXDE CUDA-XLA, native Armijo | 8.903 | 4.991 | 953.3 | 0.0012723 | 0.252% | 600 | 3/3 | 5.090 | 8.7 |
+| NeXDE CUDA-XLA, native strong Wolfe | 5.268 | 1.653 | 953.9 | 0.00204068 | 0.260% | 600 | 3/3 | 3.835 | 8.7 |
+| DeepXDE / PyTorch, native strong Wolfe | 9.510 | 4.805 | 1535.3 | 0.00102989 | 0.238% | 600 | 3/3 | 5.224 | 88.1 |
+
+</details>
+
+#### Same-seed L-BFGS timing and RAM changes
+
+Negative percentages show lower time or RAM for NeXDE. Fixed-budget changes use the median of same-seed ratios for pairs that met the quality gate. Target-time changes use pairs that reached the common target.
+
+<details>
+<summary>Shared SciPy comparisons by library at heat 150 and Poisson 600</summary>
+
+**NeXDE native CPU on Apple M3 Max**
+
+| Shared SciPy control | Heat matched | Heat cold | Heat warm | Heat RAM | Poisson matched | Poisson cold | Poisson warm | Poisson RAM |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| DeepXDE 1.15.1 | 3/3 | -84.3% | -52.7% | -80.7% | 2/3 | -84.1% | -57.9% | -80.2% |
+| NeuroDiffEq 0.7.0 | 3/3 | -83.9% | -56.8% | -79.9% | 3/3 | -82.3% | -61.2% | -79.7% |
+| PINA 0.3.2.post2611 | 3/3 | -85.0% | -57.8% | -80.6% | 3/3 | -84.2% | -63.7% | -80.0% |
+| TorchPhysics 1.1.2 | 2/3 | -82.8% | -51.9% | -75.9% | 1/3 | -82.0% | -57.9% | -78.6% |
+| PhysicsNeMo 2.3.0 | 3/3 | -83.1% | -61.5% | -75.9% | 2/3 | -81.2% | -57.4% | -76.8% |
+| PINNx 0.0.4 | 3/3 | -84.8% | -15.8% | -83.6% | 2/3 | -84.4% | -47.6% | -85.3% |
+| Compiled JAX JVP | 2/3 | -41.4% | +23.1% | -64.1% | 1/3 | -44.4% | -21.1% | -66.6% |
+| Compiled JAX jet AD | 1/3 | -48.6% | -24.0% | -69.6% | 2/3 | -55.7% | -50.8% | -71.7% |
+
+**NeXDE CPU-XLA on Apple M3 Max**
+
+| Shared SciPy control | Heat matched | Heat cold | Heat warm | Heat RAM | Poisson matched | Poisson cold | Poisson warm | Poisson RAM |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| DeepXDE 1.15.1 | 2/3 | -75.8% | -67.9% | -44.9% | 3/3 | -71.0% | -58.5% | -40.1% |
+| NeuroDiffEq 0.7.0 | 2/3 | -75.5% | -70.5% | -41.4% | 3/3 | -71.1% | -60.6% | -36.9% |
+| PINA 0.3.2.post2611 | 2/3 | -76.6% | -71.6% | -45.7% | 3/3 | -71.8% | -62.7% | -37.4% |
+| TorchPhysics 1.1.2 | 1/3 | -75.0% | -68.0% | -30.4% | 1/3 | -67.9% | -55.5% | -34.6% |
+| PhysicsNeMo 2.3.0 | 2/3 | -72.8% | -74.1% | -29.4% | 2/3 | -67.5% | -56.9% | -26.5% |
+| PINNx 0.0.4 | 2/3 | -75.9% | -42.1% | -52.5% | 3/3 | -72.7% | -46.9% | -53.2% |
+| Compiled JAX JVP | 1/3 | -6.9% | -17.8% | +2.7% | 2/3 | -4.5% | -21.1% | +2.1% |
+| Compiled JAX jet AD | 0/3 | — | — | — | 3/3 | -21.0% | -49.8% | -9.8% |
+
+**NeXDE CUDA-XLA on NVIDIA RTX PRO 5000 Blackwell**
+
+| Shared SciPy control | Heat matched | Heat cold | Heat warm | Heat RAM | Poisson matched | Poisson cold | Poisson warm | Poisson RAM |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| DeepXDE 1.15.1 | 3/3 | -33.2% | -40.4% | -33.9% | 2/3 | -46.5% | -64.5% | -33.5% |
+| NeuroDiffEq 0.7.0 | 2/3 | -31.9% | -47.7% | -32.9% | 2/3 | -44.6% | -64.3% | -32.4% |
+| PINA 0.3.2.post2611 | 3/3 | -53.5% | -53.9% | -46.1% | 2/3 | -59.1% | -69.5% | -45.9% |
+| TorchPhysics 1.1.2 | 3/3 | -56.0% | -42.2% | -36.4% | 2/3 | -58.5% | -62.6% | -35.8% |
+| PhysicsNeMo 2.3.0 | 3/3 | -29.0% | -20.7% | -32.3% | 2/3 | -32.8% | -41.6% | -32.3% |
+| PINNx 0.0.4 | 3/3 | -68.8% | -56.3% | -40.0% | 1/3 | -66.0% | -42.7% | -40.6% |
+| Compiled JAX JVP | 3/3 | -18.3% | -52.3% | -0.8% | 1/3 | -18.7% | -30.2% | -2.2% |
+| Compiled JAX jet AD | 2/3 | -12.5% | +5.3% | -2.2% | 2/3 | -28.5% | -28.7% | -2.0% |
+
+</details>
+
+<details>
+<summary>Native L-BFGS comparisons with DeepXDE and NeuralPDE.jl</summary>
+
+| Device and workload | NeXDE route | Control | Matched at budget | Cold change | Warm change | RAM change | Both hit target | Target-time change |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Apple CPU, heat 150 | Native CPU, Armijo | DeepXDE / PyTorch, strong Wolfe | 1/3 | -92.2% | -63.8% | -87.7% | 3/3 | -92.5% |
+| Apple CPU, heat 150 | CPU-XLA, Armijo | DeepXDE / PyTorch, strong Wolfe | 1/3 | -78.4% | -59.8% | -50.4% | 3/3 | -76.9% |
+| Apple CPU, heat 150 | Native CPU, Armijo | NeuralPDE.jl / Optim.jl | 2/3 | -99.2% | -90.1% | -97.0% | 3/3 | -99.3% |
+| Apple CPU, Poisson 600 | Native CPU, Armijo | DeepXDE / PyTorch, strong Wolfe | 1/3 | -89.4% | -63.1% | -87.0% | 3/3 | -93.6% |
+| Apple CPU, Poisson 600 | CPU-XLA, Armijo | DeepXDE / PyTorch, strong Wolfe | 1/3 | -68.9% | -25.1% | -42.6% | 3/3 | -74.2% |
+| NVIDIA CUDA, heat 150 | CUDA-XLA, Armijo | DeepXDE / PyTorch, strong Wolfe | 0/3 | — | — | — | 3/3 | +3.2% |
+| NVIDIA CUDA, heat 150 | CUDA-XLA, strong Wolfe | DeepXDE / PyTorch, strong Wolfe | 1/3 | -29.3% | -56.5% | -38.2% | 3/3 | -16.0% |
+| NVIDIA CUDA, Poisson 600 | CUDA-XLA, Armijo | DeepXDE / PyTorch, strong Wolfe | 1/3 | -3.0% | +7.2% | -38.0% | 3/3 | -5.7% |
+| NVIDIA CUDA, Poisson 600 | CUDA-XLA, strong Wolfe | DeepXDE / PyTorch, strong Wolfe | 1/3 | -46.2% | -66.4% | -37.8% | 3/3 | -29.7% |
+
+</details>
+
+On CUDA heat, NeXDE strong Wolfe used 0.468 s of median warm time, compared with 1.223 s for its Armijo route. One of three heat pairs against DeepXDE's native strong-Wolfe route met the fixed-budget endpoint tolerances. The Apple rerun corrects a historical float32 parameter reload in three shared-SciPy JAX arms. [Precision check and native optimizer results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/lbfgs-cuda-recheck.md)
 
 ### Representative equal-update benchmarks
 
@@ -265,6 +409,123 @@ The largest absolute final-loss difference against the selected controls was 0.3
 On the Linux Xeon workstation, the frozen roster used native CPU for nine workloads and CPU-XLA for four. The latter four used 23.3–29.4% less warm time than compiled JAX. The largest same-seed final-loss difference across the Linux roster was 0.29%. [Linux CPU results, routes, and slower cases](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev64-linux-cpu.md)
 
 The separate Linux CPU-XLA run used the compiled route for all 13 workloads. The largest absolute final-loss difference against the selected fresh-time controls was 0.29%. [CPU-XLA timings, losses, memory, and per-case results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev64-linux-cpu-xla.md)
+
+For each workload, a time ratio divides NeXDE by the fastest eligible control for that clock on the same seed. Values above 1 show more time for NeXDE. The final loss, held-out error, and memory cells show NeXDE first and its selected cold-time control second.
+
+<details>
+<summary>Apple CPU per-workload Adam results</summary>
+
+| Workload | Method | Total ratio | Warm ratio | Target ratio | Final losses | Held-out L2 | Peak host MiB | Peak device MiB |
+|---|---|---|---|---|---:|---:|---:|---:|
+| poisson1d | nexde | 0.443 (3/3 · jax-jvp ×3) | 0.820 (3/3 · jax-jvp ×3) | 0.168 (3/3 · jax-jvp ×3) | 0.000657 / 0.000657 | 0.015% / 0.015% | 46.9 / 288.4 | — / — |
+| poisson2d-4096 | nexde-xla | 0.796 (3/3 · jax-jvp ×3) | 0.787 (3/3 · jax-jvp ×3) | 0.801 (3/3 · jax-jvp ×3) | 0.0188 / 0.0188 | 1.259% / 1.262% | 305.6 / 307.3 | — / — |
+| poisson2d-4096 | nexde | 1.121 (3/3 · jax-jvp ×3) | 1.544 (3/3 · jax-jvp ×3) | 0.742 (3/3 · jax-jvp ×3) | 0.0188 / 0.0188 | 1.261% / 1.262% | 71.6 / 307.3 | — / — |
+| poisson2d-8192 | nexde-xla | 0.768 (3/3 · jax-jvp ×3) | 0.756 (3/3 · jax-jvp ×3) | 0.779 (3/3 · jax-jvp ×3) | 0.015 / 0.015 | 1.161% / 1.160% | 327.7 / 329.8 | — / — |
+| poisson2d-8192 | nexde | 1.367 (3/3 · jax-jvp ×3) | 1.643 (3/3 · jax-jvp ×3) | 1.042 (3/3 · jax-jvp ×3) | 0.015 / 0.015 | 1.160% / 1.160% | 109.1 / 329.8 | — / — |
+| heat1d-4096 | nexde-xla | 0.799 (3/3 · jax-jvp ×3) | 0.782 (3/3 · jax-jvp ×3) | 0.818 (3/3 · jax-jvp ×3) | 0.00423 / 0.00423 | 1.011% / 1.011% | 301.7 / 315.8 | — / — |
+| heat1d-4096 | nexde | 0.999 (3/3 · jax-jvp ×3) | 1.413 (3/3 · jax-jvp ×3) | 0.488 (3/3 · jax-jvp ×3) | 0.00423 / 0.00423 | 1.011% / 1.011% | 69.3 / 315.8 | — / — |
+| heat1d-8192 | nexde-xla | 0.827 (3/3 · jax-jvp ×3) | 0.825 (3/3 · jax-jvp ×3) | 0.825 (3/3 · jax-jvp ×3) | 0.00479 / 0.00479 | 1.164% / 1.164% | 319.5 / 346.8 | — / — |
+| heat1d-8192 | nexde | 1.264 (3/3 · jax-jvp ×3) | 1.571 (3/3 · jax-jvp ×3) | 0.734 (3/3 · jax-jvp ×3) | 0.00479 / 0.00479 | 1.164% / 1.164% | 97.0 / 346.8 | — / — |
+| inverse-diffusion | nexde | 0.493 (3/3 · jax-jvp ×3) | 0.987 (3/3 · jax-jvp ×3) | 0.280 (3/3 · jax-jvp ×3) | 0.00186 / 0.00186 | 0.095% / 0.095% | 46.8 / 291.4 | — / — |
+| damped-oscillator | nexde | 0.417 (3/3 · jax-jet-ad ×3) | 0.755 (3/3 · jax-jet-ad ×3) | 0.197 (3/3 · jax-jet-ad ×3) | 0.000251 / 0.000251 | 0.273% / 0.273% | 45.8 / 290.1 | — / — |
+| clamped-beam | nexde | 0.488 (3/3 · jax-jvp ×3) | 0.737 (3/3 · jax-jvp ×3) | 0.134 (3/3 · jax-jet-ad ×3) | 1.21e-05 / 1.21e-05 | 0.034% / 0.034% | 52.6 / 318.2 | — / — |
+| clamped-beam | nexde-xla | 0.541 (3/3 · jax-jvp ×3) | 0.496 (3/3 · jax-jvp ×3) | 0.611 (3/3 · jax-jet-ad ×3) | 1.21e-05 / 1.21e-05 | 0.034% / 0.034% | 291.6 / 318.2 | — / — |
+| caputo | nexde | 0.698 (3/3 · jax-jvp ×3) | 1.301 (3/3 · jax-jvp ×3) | 0.346 (3/3 · jax-jvp ×3) | 1.54e-05 / 1.54e-05 | 0.386% / 0.386% | 49.7 / 275.6 | — / — |
+| condition-bundle | nexde | 0.610 (3/3 · jax-jet-ad ×3) | 1.153 (3/3 · jax-jet-ad ×3) | 0.303 (3/3 · jax-jet-ad ×3) | 0.000611 / 0.000611 | 1.205% / 1.205% | 49.5 / 299.4 | — / — |
+| spherical-shell | nexde | 0.627 (3/3 · jax-jvp ×3) | 1.010 (3/3 · jax-jvp ×3) | 0.280 (3/3 · jax-jvp ×3) | 0.00144 / 0.00144 | 0.732% / 0.732% | 56.2 / 334.1 | — / — |
+| inverse-field | nexde | 0.497 (3/3 · jax-jet-ad ×3) | 1.044 (3/3 · jax-jet-ad ×3) | 0.304 (3/3 · jax-jet-ad ×3) | 0.0176 / 0.0176 | 1.604% / 1.604% | 46.2 / 301.5 | — / — |
+| index1-dae | nexde | 0.393 (3/3 · jax-jet-ad ×3) | 0.741 (3/3 · jax-jet-ad ×3) | 0.183 (3/3 · jax-jet-ad ×3) | 1.89e-05 / 1.89e-05 | 0.409% / 0.409% | 45.9 / 283.3 | — / — |
+
+</details>
+
+<details>
+<summary>Apple Metal per-workload Adam results</summary>
+
+| Workload | Method | Total ratio | Warm ratio | Target ratio | Final losses | Held-out L2 | Peak host MiB | Peak device MiB |
+|---|---|---|---|---|---:|---:|---:|---:|
+| poisson1d | nexde | 0.759 (3/3 · mlx-ad ×1, mlx-jet-ad ×2) | 0.630 (3/3 · mlx-ad ×3) | 0.903 (3/3 · mlx-jet-ad ×3) | 0.000244 / 0.000243 | 0.005% / 0.005% | 71.1 / 73.3 | 47.2 / 66.5 |
+| poisson2d-4096 | nexde | 0.535 (3/3 · mlx-ad ×3) | 0.535 (3/3 · mlx-ad ×3) | 0.669 (3/3 · mlx-ad ×2, mlx-jet-ad ×1) | 0.0246 / 0.0244 | 1.126% / 1.123% | 72.7 / 79.3 | 211.6 / 195.1 |
+| poisson2d-8192 | nexde | 0.623 (3/3 · mlx-ad ×3) | 0.561 (3/3 · mlx-ad ×3) | 0.619 (3/3 · mlx-ad ×3) | 0.022 / 0.022 | 1.285% / 1.279% | 73.7 / 79.4 | 419.2 / 392.2 |
+| heat1d-4096 | nexde | 0.712 (3/3 · mlx-ad ×2, mlx-jet-ad ×1) | 0.627 (3/3 · mlx-ad ×3) | 0.969 (3/3 · mlx-ad ×1, mlx-jet-ad ×2) | 0.00523 / 0.00528 | 1.145% / 1.146% | 73.0 / 79.0 | 186.5 / 163.5 |
+| heat1d-8192 | nexde | 0.654 (3/3 · mlx-ad ×3) | 0.645 (3/3 · mlx-ad ×3) | 0.667 (3/3 · mlx-ad ×3) | 0.00494 / 0.00495 | 1.156% / 1.158% | 73.8 / 79.7 | 370.1 / 319.2 |
+| inverse-diffusion | nexde | 0.787 (3/3 · mlx-ad ×3) | 0.633 (3/3 · mlx-ad ×3) | 0.856 (3/3 · mlx-ad ×3) | 0.00268 / 0.00266 | 0.123% / 0.122% | 71.3 / 74.9 | 39.6 / 30.7 |
+| damped-oscillator | nexde | 1.041 (3/3 · mlx-jet-ad ×3) | 0.694 (3/3 · mlx-jet-ad ×3) | 1.350 (3/3 · mlx-jet-ad ×3) | 5.41e-05 / 5.41e-05 | 0.102% / 0.102% | 73.1 / 74.2 | 31.7 / 42.0 |
+| clamped-beam | nexde | 0.297 (3/3 · mlx-jet-ad ×3) | 0.218 (3/3 · mlx-jet-ad ×3) | 0.538 (3/3 · mlx-ad-eager ×1, mlx-jet-ad ×2) | 4.27e-05 / 4.27e-05 | 0.081% / 0.081% | 71.0 / 83.0 | 126.0 / 118.7 |
+| caputo | nexde | 0.418 (3/3 · mlx-ad ×2, mlx-jet-ad ×1) | 0.548 (3/3 · mlx-ad ×3) | 0.320 (3/3 · mlx-ad ×2, mlx-jet-ad ×1) | 4.25e-06 / 4.25e-06 | 0.198% / 0.198% | 70.4 / 72.0 | 92.8 / 61.2 |
+| condition-bundle | nexde | 0.399 (3/3 · mlx-ad ×1, mlx-jet-ad ×2) | 0.520 (3/3 · mlx-ad ×3) | 0.328 (3/3 · mlx-ad ×1, mlx-jet-ad ×2) | 0.000714 / 0.000714 | 1.487% / 1.487% | 70.6 / 72.2 | 98.0 / 85.0 |
+| spherical-shell | nexde | 0.702 (3/3 · mlx-jet-ad ×3) | 0.529 (3/3 · mlx-jet-ad ×3) | 0.829 (3/3 · mlx-jet-ad ×3) | 0.0012 / 0.0012 | 0.638% / 0.638% | 76.8 / 80.4 | 46.9 / 133.8 |
+| inverse-field | nexde | 0.937 (3/3 · mlx-jet-ad ×3) | 0.717 (3/3 · mlx-jet-ad ×3) | 1.052 (3/3 · mlx-jet-ad ×3) | 0.00674 / 0.00674 | 0.862% / 0.862% | 73.7 / 74.4 | 22.7 / 29.4 |
+| index1-dae | nexde | 0.880 (3/3 · mlx-jet-ad ×3) | 0.623 (3/3 · mlx-jet-ad ×3) | 1.226 (3/3 · mlx-jet-ad ×3) | 2.68e-05 / 2.68e-05 | 0.546% / 0.546% | 72.6 / 72.4 | 33.6 / 36.3 |
+
+</details>
+
+<details>
+<summary>Linux CPU with native and XLA routes per-workload Adam results</summary>
+
+| Workload | Method | Total ratio | Warm ratio | Target ratio | Final losses | Held-out L2 | Peak host MiB | Peak device MiB |
+|---|---|---|---|---|---:|---:|---:|---:|
+| poisson1d | nexde | 1.486 (3/3 · jax-jvp ×3) | 3.304 (3/3 · jax-jvp ×3) | 0.384 (3/3 · jax-jvp ×3) | 0.000657 / 0.000657 | 0.015% / 0.015% | 49.5 / 698.9 | — / — |
+| poisson2d-4096 | nexde-xla | 0.717 (3/3 · jax-jvp ×3) | 0.712 (3/3 · jax-jvp ×3) | 0.715 (3/3 · jax-jvp ×3) | 0.0188 / 0.0188 | 1.262% / 1.260% | 721.4 / 760.3 | — / — |
+| poisson2d-4096 | nexde | 3.333 (3/3 · jax-jvp ×3) | 4.941 (3/3 · jax-jvp ×3) | 2.036 (3/3 · jax-jvp ×3) | 0.0188 / 0.0188 | 1.260% / 1.260% | 71.0 / 760.3 | — / — |
+| poisson2d-8192 | nexde-xla | 0.722 (3/3 · jax-jvp ×3) | 0.706 (3/3 · jax-jvp ×3) | 0.735 (3/3 · jax-jvp ×3) | 0.015 / 0.015 | 1.161% / 1.162% | 730.0 / 752.2 | — / — |
+| poisson2d-8192 | nexde | 4.847 (3/3 · jax-jvp ×3) | 6.405 (3/3 · jax-jvp ×3) | 3.240 (3/3 · jax-jvp ×3) | 0.015 / 0.015 | 1.160% / 1.162% | 99.8 / 752.2 | — / — |
+| heat1d-4096 | nexde-xla | 0.747 (3/3 · jax-jvp ×3) | 0.722 (3/3 · jax-jvp ×3) | 0.771 (3/3 · jax-jvp ×3) | 0.00423 / 0.00423 | 1.011% / 1.011% | 709.8 / 746.5 | — / — |
+| heat1d-4096 | nexde | 2.459 (3/3 · jax-jvp ×3) | 3.706 (3/3 · jax-jvp ×3) | 1.064 (3/3 · jax-jvp ×3) | 0.00423 / 0.00423 | 1.011% / 1.011% | 66.2 / 746.5 | — / — |
+| heat1d-8192 | nexde-xla | 0.764 (3/3 · jax-jvp ×3) | 0.767 (3/3 · jax-jvp ×3) | 0.749 (3/3 · jax-jvp ×3) | 0.00479 / 0.00479 | 1.164% / 1.164% | 753.2 / 808.1 | — / — |
+| heat1d-8192 | nexde | 4.303 (3/3 · jax-jvp ×3) | 5.863 (3/3 · jax-jvp ×3) | 2.142 (3/3 · jax-jvp ×3) | 0.00479 / 0.00479 | 1.164% / 1.164% | 89.7 / 808.1 | — / — |
+| inverse-diffusion | nexde | 1.554 (3/3 · jax-jvp ×3) | 3.541 (3/3 · jax-jvp ×3) | 0.754 (3/3 · jax-jvp ×3) | 0.00186 / 0.00186 | 0.095% / 0.095% | 49.4 / 697.7 | — / — |
+| damped-oscillator | nexde | 1.012 (3/3 · jax-jet-ad ×3) | 2.213 (3/3 · jax-jet-ad ×3) | 0.357 (3/3 · jax-jet-ad ×2, jax-jvp ×1) | 0.000251 / 0.000251 | 0.273% / 0.273% | 47.4 / 683.2 | — / — |
+| clamped-beam | nexde | 1.216 (3/3 · jax-jvp ×3) | 2.109 (3/3 · jax-jvp ×3) | 0.238 (3/3 · jax-jet-ad ×3) | 1.21e-05 / 1.21e-05 | 0.034% / 0.034% | 53.0 / 723.7 | — / — |
+| clamped-beam | nexde-xla | 0.673 (3/3 · jax-jvp ×3) | 0.713 (3/3 · jax-jvp ×3) | 0.684 (3/3 · jax-jet-ad ×3) | 1.21e-05 / 1.21e-05 | 0.034% / 0.034% | 669.9 / 723.7 | — / — |
+| caputo | nexde | 1.571 (3/3 · jax-jvp ×3) | 3.234 (3/3 · jax-jvp ×3) | 0.679 (3/3 · jax-jvp ×3) | 1.54e-05 / 1.54e-05 | 0.386% / 0.386% | 49.3 / 680.1 | — / — |
+| condition-bundle | nexde | 1.268 (3/3 · jax-jet-ad ×3) | 2.528 (3/3 · jax-jet-ad ×3) | 0.590 (3/3 · jax-jet-ad ×2, jax-jvp ×1) | 0.000611 / 0.000611 | 1.205% / 1.205% | 49.0 / 704.2 | — / — |
+| spherical-shell | nexde | 1.747 (3/3 · jax-jvp ×3) | 3.118 (3/3 · jax-jvp ×3) | 0.670 (3/3 · jax-jvp ×3) | 0.00144 / 0.00144 | 0.732% / 0.732% | 57.7 / 760.8 | — / — |
+| inverse-field | nexde | 1.024 (3/3 · jax-jet-ad ×3) | 2.506 (3/3 · jax-jet-ad ×3) | 0.556 (3/3 · jax-jet-ad ×2, jax-jvp ×1) | 0.0176 / 0.0176 | 1.604% / 1.604% | 47.1 / 708.4 | — / — |
+| index1-dae | nexde | 0.920 (3/3 · jax-jvp ×3) | 2.009 (3/3 · jax-jet-ad ×3) | 0.351 (3/3 · jax-jvp ×3) | 1.89e-05 / 1.89e-05 | 0.409% / 0.409% | 47.4 / 676.8 | — / — |
+
+</details>
+
+<details>
+<summary>Linux CPU-XLA per-workload Adam results</summary>
+
+| Workload | Method | Total ratio | Warm ratio | Target ratio | Final losses | Held-out L2 | Peak host MiB | Peak device MiB |
+|---|---|---|---|---|---:|---:|---:|---:|
+| poisson1d | nexde-xla | 0.830 (3/3 · jax-jvp ×3) | 0.835 (3/3 · jax-jvp ×3) | 0.819 (3/3 · jax-jvp ×3) | 0.000657 / 0.000657 | 0.015% / 0.015% | 661.9 / 700.2 | — / — |
+| poisson2d-4096 | nexde-xla | 0.737 (3/3 · jax-jvp ×3) | 0.718 (3/3 · jax-jvp ×3) | 0.753 (3/3 · jax-jvp ×3) | 0.0188 / 0.0188 | 1.262% / 1.260% | 720.8 / 760.3 | — / — |
+| poisson2d-8192 | nexde-xla | 0.718 (3/3 · jax-jvp ×3) | 0.709 (3/3 · jax-jvp ×3) | 0.721 (3/3 · jax-jvp ×3) | 0.015 / 0.015 | 1.161% / 1.162% | 726.6 / 753.1 | — / — |
+| heat1d-4096 | nexde-xla | 0.735 (3/3 · jax-jvp ×3) | 0.710 (3/3 · jax-jvp ×3) | 0.765 (3/3 · jax-jvp ×3) | 0.00423 / 0.00423 | 1.011% / 1.011% | 702.1 / 741.0 | — / — |
+| heat1d-8192 | nexde-xla | 0.748 (3/3 · jax-jvp ×3) | 0.733 (3/3 · jax-jvp ×3) | 0.768 (3/3 · jax-jvp ×3) | 0.00479 / 0.00479 | 1.164% / 1.164% | 751.5 / 841.1 | — / — |
+| inverse-diffusion | nexde-xla | 0.843 (3/3 · jax-jvp ×3) | 0.861 (3/3 · jax-jvp ×3) | 0.835 (3/3 · jax-jvp ×3) | 0.00186 / 0.00186 | 0.095% / 0.095% | 671.2 / 701.6 | — / — |
+| damped-oscillator | nexde-xla | 0.758 (3/3 · jax-jet-ad ×3) | 0.793 (3/3 · jax-jet-ad ×3) | 0.769 (3/3 · jax-jet-ad ×1, jax-jvp ×2) | 0.000251 / 0.000251 | 0.273% / 0.273% | 648.5 / 689.1 | — / — |
+| clamped-beam | nexde-xla | 0.676 (3/3 · jax-jvp ×3) | 0.717 (3/3 · jax-jvp ×3) | 0.669 (3/3 · jax-jet-ad ×3) | 1.21e-05 / 1.21e-05 | 0.034% / 0.034% | 669.3 / 724.0 | — / — |
+| caputo | nexde-xla | 0.942 (3/3 · jax-jvp ×3) | 0.976 (3/3 · jax-jvp ×3) | 0.935 (3/3 · jax-jvp ×3) | 1.54e-05 / 1.54e-05 | 0.386% / 0.386% | 660.1 / 680.9 | — / — |
+| condition-bundle | nexde-xla | 0.806 (3/3 · jax-jet-ad ×3) | 0.914 (3/3 · jax-jet-ad ×3) | 0.761 (3/3 · jax-jet-ad ×1, jax-jvp ×2) | 0.000611 / 0.000611 | 1.205% / 1.205% | 655.7 / 707.1 | — / — |
+| spherical-shell | nexde-xla | 0.702 (3/3 · jax-jvp ×3) | 0.712 (3/3 · jax-jvp ×3) | 0.690 (3/3 · jax-jvp ×3) | 0.00144 / 0.00144 | 0.732% / 0.732% | 721.9 / 748.5 | — / — |
+| inverse-field | nexde-xla | 0.798 (3/3 · jax-jet-ad ×3) | 0.887 (3/3 · jax-jet-ad ×3) | 0.756 (3/3 · jax-jet-ad ×3) | 0.0176 / 0.0176 | 1.604% / 1.604% | 671.1 / 708.2 | — / — |
+| index1-dae | nexde-xla | 0.770 (3/3 · jax-jet-ad ×1, jax-jvp ×2) | 0.760 (3/3 · jax-jet-ad ×2, jax-jvp ×1) | 0.769 (3/3 · jax-jet-ad ×1, jax-jvp ×2) | 1.89e-05 / 1.89e-05 | 0.409% / 0.409% | 635.2 / 680.6 | — / — |
+
+</details>
+
+<details>
+<summary>NVIDIA CUDA XLA against compiled controls per-workload Adam results</summary>
+
+| Workload | Method | Total ratio | Warm ratio | Target ratio | Final losses | Held-out L2 | Peak host MiB | Peak device MiB |
+|---|---|---|---|---|---:|---:|---:|---:|
+| poisson1d | xla-default | 0.873 (3/3 · jax-shared-fused-vendor ×2, jax-shared-fused-vendor-untuned ×1) | 0.897 (3/3 · jax-fused-default ×3) | 0.933 (3/3 · jax-shared-fused-vendor-untuned ×3) | 0.000246 / 0.000244 | 0.005% / 0.005% | 982.4 / 979.1 | 129.2 / 129.2 |
+| poisson2d-4096 | xla-default | 0.681 (3/3 · jax-shared-fused-vendor ×3) | 0.777 (3/3 · jax-fused-default ×3) | 0.702 (3/3 · jax-shared-fused-vendor ×3) | 0.0245 / 0.025 | 1.124% / 1.131% | 976.0 / 1001.1 | 128.1 / 129.1 |
+| poisson2d-8192 | xla-default | 0.682 (3/3 · jax-shared-fused-vendor ×3) | 0.639 (3/3 · jax-fused-default ×3) | 0.721 (3/3 · jax-shared-fused-vendor ×3) | 0.0219 / 0.0218 | 1.287% / 1.281% | 967.2 / 1010.1 | 128.2 / 129.7 |
+| heat1d-4096 | xla-default | 0.755 (3/3 · jax-shared-fused-vendor ×3) | 0.787 (3/3 · jax-fused-default ×3) | 0.784 (3/3 · jax-shared-fused-vendor ×3) | 0.0053 / 0.00528 | 1.144% / 1.147% | 978.9 / 997.7 | 128.1 / 129.1 |
+| heat1d-8192 | xla-default | 0.696 (3/3 · jax-shared-fused-vendor ×3) | 0.710 (3/3 · jax-fused-default ×3) | 0.737 (3/3 · jax-shared-fused-vendor ×3) | 0.00503 / 0.00494 | 1.158% / 1.157% | 974.2 / 1007.8 | 128.1 / 129.3 |
+| inverse-diffusion | xla-default | 2.647 (3/3 · jax-shared-fused-vendor ×1, jax-shared-fused-vendor-untuned ×2) | 0.715 (3/3 · jax-fused-default ×3) | 2.785 (3/3 · jax-shared-fused-vendor ×1, jax-shared-fused-vendor-untuned ×2) | 0.00268 / 0.00266 | 0.123% / 0.121% | 1457.4 / 933.4 | 129.2 / 64.1 |
+| damped-oscillator | xla-default | 2.155 (3/3 · jax-shared-fused-vendor ×3) | 0.862 (3/3 · jax-fused-default ×3) | 2.247 (3/3 · jax-shared-fused-vendor ×1, jax-shared-fused-vendor-untuned ×2) | 5.42e-05 / 5.43e-05 | 0.102% / 0.102% | 1428.6 / 967.1 | 128.8 / 128.8 |
+| clamped-beam | xla-default | 0.810 (3/3 · jax-shared-fused-vendor ×3) | 1.051 (3/3 · jax-fused-default ×3) | 0.809 (3/3 · jax-shared-fused-vendor ×1, jax-shared-fused-vendor-untuned ×2) | 4.27e-05 / 4.27e-05 | 0.081% / 0.081% | 956.0 / 970.1 | 129.8 / 129.9 |
+| caputo | xla-default | 0.955 (3/3 · jax-shared-fused-vendor ×3) | 0.881 (3/3 · jax-fused-default ×2, jax-fused-vendor ×1) | 1.005 (3/3 · jax-shared-fused-vendor-untuned ×3) | 4.25e-06 / 4.25e-06 | 0.198% / 0.198% | 964.5 / 971.3 | 130.0 / 130.0 |
+| condition-bundle | xla-default | 0.791 (3/3 · jax-shared-fused-vendor ×3) | 1.043 (3/3 · jax-fused-default ×3) | 0.793 (3/3 · jax-shared-fused-vendor ×3) | 0.000714 / 0.000714 | 1.487% / 1.487% | 941.9 / 961.2 | 130.0 / 129.9 |
+| spherical-shell | xla-default | 0.761 (3/3 · jax-shared-fused-vendor ×3) | 0.850 (3/3 · jax-fused-default ×3) | 0.778 (3/3 · jax-shared-fused-vendor ×1, jax-shared-fused-vendor-untuned ×2) | 0.0012 / 0.0012 | 0.638% / 0.638% | 991.9 / 1001.4 | 130.0 / 129.9 |
+| inverse-field | xla-default | 2.480 (3/3 · jax-shared-fused-vendor ×2, jax-shared-fused-vendor-untuned ×1) | 0.807 (3/3 · jax-fused-default ×3) | 2.657 (3/3 · jax-shared-fused-vendor ×1, jax-shared-fused-vendor-untuned ×2) | 0.00674 / 0.00674 | 0.862% / 0.862% | 1488.2 / 977.8 | 128.8 / 128.8 |
+| index1-dae | xla-default | 2.114 (3/3 · jax-shared-fused-vendor ×3) | 0.748 (3/3 · jax-fused-default ×3) | 2.242 (3/3 · jax-shared-fused-vendor ×1, jax-shared-fused-vendor-untuned ×2) | 2.68e-05 / 2.68e-05 | 0.546% / 0.546% | 1408.0 / 951.1 | 128.8 / 128.8 |
+
+</details>
 
 ### Adaptive DeepONet at 1,500 updates
 
