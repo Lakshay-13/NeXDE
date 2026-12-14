@@ -22,7 +22,7 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def verified_rows(archive, filename, wheels):
+def verified_rows(archive, filename, wheels, *, frozen=True):
     directory = DATA / archive
     for line in (directory / "SHA256SUMS").read_text().splitlines():
         expected, name = line.split(maxsplit=1)
@@ -31,8 +31,8 @@ def verified_rows(archive, filename, wheels):
     with (directory / filename).open() as source:
         header, *rows, end = map(json.loads, source)
     require(header["kind"] == "metadata" and header["device"] == "cpu"
-            and header["cpu_threads"] == 1 and header["frozen_run"] and header["require_observed_updates"],
-            f"Expected frozen single-thread CPU metadata in {filename}")
+            and header["cpu_threads"] == 1 and header["frozen_run"] is frozen and header["require_observed_updates"],
+            f"Unexpected CPU run metadata in {filename}")
     require(end["kind"] == "complete" and end["errors"] == 0
             and end["trials"] == sum(row["kind"] == "result" for row in rows), f"Incomplete archive: {filename}")
     for name, expected in header["inputs_sha256"].items():
@@ -146,8 +146,36 @@ def audit(wheels=None):
             "direct": direct, "linux_poisson2d_8192": linux}
 
 
+def audit_replay(wheels=None):
+    config = json.loads((BENCHMARKS / "nexde_compare.json").read_text())
+    cases = {row["name"]: row for row in json.loads((BENCHMARKS / "matched_suite.json").read_text())["cases"]}
+    versions = {**config["published_controls"], "neuralpde": ("NeuralPDE.jl", "7.5.0")}
+    seed = config["seeds"][1]
+    pairs = []
+    for library, (package, release) in versions.items():
+        metadata, rows = verified_rows("workshop-adam-recheck", f"{library}.jsonl", wheels, frozen=False)
+        require(metadata["seeds"] == [seed] and metadata["cases"] == config["published_cases"]
+                and metadata["library"] == library and metadata["versions"][package] == release,
+                f"Unexpected replay conditions for {library}")
+        index = indexed(rows)
+        selected = [row for row in rows if row["kind"] == "pair"]
+        require(len(selected) == len(config["published_cases"])
+                and {row["case"] for row in selected} == set(config["published_cases"])
+                and all((row["seed"], row["candidate"], row["comparator"]) == (seed, "nexde", library) for row in selected),
+                f"Incomplete replay for {library}")
+        for row in selected:
+            a, b = check_pair(row, index, config, cases[row["case"]])
+            pairs.append({"library": library, "case": row["case"], "seed": seed,
+                          "ratios": {name: a[name] / b[name] for name in MEASURES},
+                          "nexde": metrics([a]), "control": metrics([b])})
+    return {"qualified_pairs": len(pairs), "wins": {name: sum(row["ratios"][name] < 1 for row in pairs) for name in MEASURES[:-1]},
+            "max_relative_final_loss_difference": max(abs(row["ratios"]["final_loss"] - 1) for row in pairs), "direct": pairs}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wheels", type=Path, help="Also verify the exact measured wheel files in this directory")
+    parser.add_argument("--replay", action="store_true", help="Check the new middle-seed run of the two PDEs")
     options = parser.parse_args()
-    print(json.dumps(audit(options.wheels), indent=2, allow_nan=False))
+    report = audit_replay if options.replay else audit
+    print(json.dumps(report(options.wheels), indent=2, allow_nan=False))

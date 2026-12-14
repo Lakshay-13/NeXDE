@@ -39,6 +39,37 @@ python benchmarks/audit_cpu_adam.py --wheels dist/dev64
 
 The second command also verifies the bytes of the exact measured wheels when available locally.
 
+## Fresh middle-seed replay
+
+A separate replay used seed 80317, the exact archived wheels and the same released controls on both PDEs. All 14 pairs passed the observed-update, initial-gradient, final-loss and held-out checks. NeXDE used less cold time, warm time and peak process RAM in every pair. All cold wins also held on the common process-to-exit clock. The largest relative final-loss difference was 0.198%. The rebuilt Python environments can include different transitive dependency patches, and machine load and process caches varied. The replay checks the direction of the archived comparisons. [Raw replay](data/workshop-adam-recheck/) · [Recorded plan](data/workshop-adam-recheck/PLAN.md)
+
+Ratios divide NeXDE's time or peak RAM by the paired control's.
+
+| Library | Poisson cold / warm / RAM | Heat cold / warm / RAM |
+|---|---:|---:|
+| DeepXDE | 0.026 / 0.372 / 0.128 | 0.261 / 0.435 / 0.122 |
+| NeuroDiffEq | 0.153 / 0.340 / 0.120 | 0.258 / 0.398 / 0.117 |
+| PINA | 0.088 / 0.316 / 0.134 | 0.282 / 0.391 / 0.129 |
+| TorchPhysics | 0.057 / 0.389 / 0.135 | 0.290 / 0.435 / 0.159 |
+| PhysicsNeMo | 0.096 / 0.369 / 0.163 | 0.275 / 0.365 / 0.174 |
+| PINNx | 0.071 / 0.547 / 0.085 | 0.307 / 0.828 / 0.111 |
+| NeuralPDE.jl | 0.015 / 0.097 / 0.022 | 0.032 / 0.092 / 0.028 |
+
+```sh
+python benchmarks/audit_cpu_adam.py --replay
+python benchmarks/audit_cpu_adam.py --replay --wheels dist/dev64
+```
+
 ## Reproduce
 
-Use the recorded dependency versions and wheel checksums. The Julia project pins NeuralPDE.jl and its dependencies. [Direct comparison commands](nexde-protocol.md#frozen-direct-comparison)
+The original wheel source is commit `2e4180aa71433344eac1b12607df4bf897fdbc0d`. Within `src`, the public 0.9.4 tag differs from that commit only in the package version string. The archived metadata pins the measured wheel bytes and the dependency versions. The Julia project pins NeuralPDE.jl and its dependencies. [Dev64 wheel source](https://github.com/Lakshay-13/NeXDE/tree/2e4180aa71433344eac1b12607df4bf897fdbc0d) · [Julia lock](neuralpde-env/Manifest.toml)
+
+To replay the middle seed, use the matching installed wheel and select a library key from `nexde_compare.json`. Run the NeuralPDE.jl adapter with Julia 1.13.4. Omit the seed flag to reproduce the full three-seed scope.
+
+```sh
+python benchmarks/compare_nexde.py --device cpu --library deepxde \
+  --wheel "$NEXDE_ADAM_WHEEL" --seed 80317 > deepxde-replay.jsonl
+julia --project=benchmarks/neuralpde-env -e 'using Pkg; Pkg.instantiate()'
+python benchmarks/compare_neuralpde.py --julia julia --project benchmarks/neuralpde-env \
+  --wheel "$NEXDE_ADAM_WHEEL" --seed 80317 > neuralpde-replay.jsonl
+```

@@ -20,6 +20,8 @@ The dev63 representative Apple CPU replay cleared all three 15% confidence gates
 
 The dev64 direct replay measured DeepXDE, NeuroDiffEq, PINA, TorchPhysics, PhysicsNeMo, PINNx, and NeuralPDE.jl on two CPU PDEs. NeXDE used less total and warm time in all 42 same-seed pairs at 1,500 observed Adam updates. The largest absolute final-loss difference was 0.198%. [Every library's times, losses, and held-out errors](published-cpu-dev64-three-seed.md) · [Earlier dev62 replay](published-cpu-dev62-three-seed.md)
 
+The installed 0.9.4 CPU L-BFGS comparison includes all seven released libraries and compiled JAX references. At 150 accepted steps, the heat runs reached the common loss and held-out targets, and the Poisson runs missed the loss cap. At 600 accepted steps, all 39 Python Poisson runs reached the original targets. The report includes optimizer evaluation counts, per-seed quality gates and the native warm-time miss against compiled JAX on heat. [L-BFGS benchmark and reproduction](cpu-lbfgs-workshop.md)
+
 The dev62 representative Apple replay qualified all 39 selected pairs on each device. Apple CPU cleared all three 15% gates. Apple Metal used 38.0% less warm time and missed the total-time and time-to-target gates. [Thirteen workloads, all timing clocks, final loss, and memory](representative-dev62-apple.md)
 
 The dev62 Fourier replay completed 141 fits and qualified 147 paired comparisons at 1,500 observed Adam updates. On the 9,216-row case, warm fitting across two logical CPU devices used 19.5% less time on Apple and 45.5% less on Linux than one native device. The report includes the larger CPU and Metal warm-fit misses and every CUDA comparison. [Device timings, final losses, and memory](fourier-decoder/DEVICE_SHARING_RESULTS.md)

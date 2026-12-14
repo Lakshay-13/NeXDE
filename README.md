@@ -113,19 +113,17 @@ Pass `devices=[0, 1]` with `device="cuda-xla"` to share one compiled Adam or L-B
 
 ## What makes it fast
 
-The solver builds a derivative plan from the equations and propagates the required partials through the network. One native reverse pass accumulates the parameter gradients for the weighted residuals. The plan can fuse common derivatives into C++, Metal, and CUDA kernels and batch optimizer updates on compiled routes. CPU Adam binds eligible fixed affine residual weights once and reuses them across updates. DeepONet reuses coordinate and sensor derivatives across eligible Cartesian grids. Mesh operators batch the local stencil solves during preparation. On Linux CPU, message passing works on blocks of complete meshes to keep the intermediate arrays smaller. L-BFGS reuses the accepted value and gradient in a deterministic fit. JAX/XLA is available for CPU and CUDA, and MLX powers the Apple Metal route.
+For built-in equations, the solver identifies the coordinate derivatives each residual needs. It propagates those partials and their prerequisites through the network, then backpropagates through the same plan to compute gradients with respect to the weights. This avoids building a general-purpose autodiff graph for repeated coordinate differentiation. Common derivative operations can use fused C++, Metal, and CUDA kernels. CPU Adam binds eligible fixed affine residual weights once. Compiled JAX/XLA routes can run multiple Adam updates per dispatch, and L-BFGS can reuse the accepted value and gradient between steps. MLX powers the Apple Metal route.
 
-Fourier fits on XLA and MLX cache the retained modes of eligible fixed grids. For a periodic linear trunk, NeXDE differentiates the inputs once. CPU XLA can apply a small bank of retained modes by matrix multiplication. On Apple Metal, a bounded fixed basis represents the affine trunk and its derivatives as one matrix product, with a matching transpose for training. Python loads solver and tool modules as their public names are requested. [Fourier and startup results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/fourier-decoder/AFFINE_BASIS_RESULTS.md)
+Fourier fits on XLA and MLX cache the retained modes of eligible fixed grids. For a periodic linear trunk, NeXDE differentiates the inputs once. CPU XLA can apply a small bank of retained modes by matrix multiplication. On Apple Metal, a bounded fixed basis represents the affine trunk and its derivatives as one matrix product, with a matching transpose for training. DeepONet reuses coordinate and sensor derivatives across eligible Cartesian grids. Mesh operators batch local stencil solves during preparation and process blocks of complete meshes on Linux CPU to limit intermediate allocations. [Fourier and startup results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/fourier-decoder/AFFINE_BASIS_RESULTS.md)
 
-The native CPU route loads NumPy and the optional C++ extension. On eligible scalar-output problems, the C++ kernel computes the propagated derivative where the hidden-layer backward pass consumes it. That avoids allocating a separate hidden-width array. The RAM measurements include runtime imports and solver allocations. [CPU derivative implementation](https://github.com/Lakshay-13/NeXDE/blob/main/src/nexde/jets.py) · [Scalar-output kernel replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/scalar-readout/README.md)
+The native CPU route loads NumPy and the optional C++ extension. Python loads solver and tool modules as their public names are requested. On eligible scalar-output problems, a C++ kernel computes the propagated derivative where the hidden-layer backward pass consumes it, avoiding a separate hidden-width array. The lighter process helps cold time and peak RAM. XLA carries compilation and runtime costs that can pay off in warm fitting on larger batches. [CPU derivative implementation](https://github.com/Lakshay-13/NeXDE/blob/main/src/nexde/jets.py) · [Scalar-output kernel replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/scalar-readout/README.md)
 
 A matched DeepXDE ablation replaced its derivative interface with direct PyTorch. That saved 0.7% of warm fit time on CPU and 1.8% on Metal. Under the same model, points, initialization, and optimizer, NeXDE’s earlier native solver took 42.2% and 76.9% less warm fit time than the direct PyTorch control, respectively. The Metal comparison used MLX for NeXDE and PyTorch MPS for both controls. The ablation changes the solver and runtime together when it compares NeXDE with direct PyTorch. Its wrapper-only arm measures the cost of DeepXDE's derivative interface. [Ablation](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/deepxde-ablation.md#why-the-deepxde-result-is-larger)
 
 ## Compare libraries
 
 The primary comparison runs every solver to the same optimizer budget with the same seed, starting weights, data, and precision. On the full-batch Adam suite, each update is one epoch, and both solvers must report all 1,500 updates even if they reach the held-out target sooner. The loss comparison evaluates the same weighted objective at each solver's final parameters. NeXDE qualifies with a lower loss or one within 5% of the comparator, with a numerical floor for very small losses. Both solvers must also pass independent held-out accuracy checks. Fresh time includes startup, setup, compilation, fitting, and validation. Warm fit time and time to the independent error target have separate clocks. The tables retain slower runs and missed gates. [Benchmark index](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/README.md) · [Equal-update scoring](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/equal-updates.md)
-
-The L-BFGS replay counts optimizer iterations and records accepted line-search steps separately. [Counted L-BFGS results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/moving-quadrature/README.md)
 
 ### Published-library benchmarks
 
@@ -157,6 +155,8 @@ The installed NeXDE 0.9.4.dev64 preview ran two PDEs against seven released libr
 
 42 of 42 same-seed pairs passed the final-loss and held-out accuracy checks. NeXDE used less cold time, warm time, and peak process RAM in all 42 pairs. The median paired RAM reduction was 89.1%. All 42 cold-time wins also hold on the common process-to-exit clock. The largest absolute same-seed final-loss difference was 0.198%. Paired median warm time saved ranged from 17.6% to 90.5%. NeuralPDE.jl's fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen comparison rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison) · [Independent audit](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev64-three-seed.md#verify-the-reported-values) · [Earlier dev62 replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev62-three-seed.md)
 
+A fresh replay of the middle seed against all seven libraries reproduced the cold, warm, and peak-RAM wins in all 14 pairs at 1,500 observed updates and comparable held-out accuracy. [Fresh replay and checksums](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev64-three-seed.md#fresh-middle-seed-replay)
+
 ### Linux CPU route comparison
 
 This panel uses 8,192-point 2D Poisson on the Xeon w7-2475X. Values are medians across the same three seeds at 1,500 observed Adam updates. The native route has the smallest process footprint. CPU-XLA compiles blocks of updates and has the shortest warm time in this case. The seven-library Apple CPU panel uses different workloads and a different host. [Linux timings, losses, and per-case results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev64-linux-cpu.md)
@@ -168,6 +168,21 @@ This panel uses 8,192-point 2D Poisson on the Xeon w7-2475X. Values are medians 
 | PINNx 0.0.4 | 18.834 | 13.068 | 1397.4 |
 | Compiled JAX, JVP | 8.445 | 6.154 | 752.2 |
 | Compiled JAX, jet derivatives | 24.715 | 21.740 | 874.0 |
+
+### Apple CPU L-BFGS
+
+NeXDE 0.9.4 ran the same two PDEs at 150 accepted L-BFGS updates across three seeds. The replay counts accepted steps and objective/gradient evaluations, including line-search trials. At this budget every implementation missed the Poisson loss target. On heat, native NeXDE under the shared SciPy optimizer passed 17 of 18 fixed-budget comparisons with the six released Python libraries. It used less cold time, warm time and peak RAM in all 17. [Protocol, all controls and seed-level results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/cpu-lbfgs-workshop.md)
+
+| Heat with shared SciPy L-BFGS-B | Cold s | Warm s | Peak RAM MiB | Final common loss | Held-out L2 |
+|---|---:|---:|---:|---:|---:|
+| NeXDE native CPU | 1.101 | 0.348 | 111.1 | 0.001719 | 0.511% |
+| DeepXDE 1.15.1 | 6.728 | 0.725 | 571.0 | 0.001668 | 0.544% |
+| Compiled JAX JVP | 2.613 | 0.287 | 377.4 | 0.001778 | 0.613% |
+| NeXDE CPU-XLA | 2.482 | 0.257 | 357.2 | 0.001503 | 0.472% |
+
+Native NeXDE used 20.7% more warm time than compiled JAX JVP on the two qualified heat pairs. CPU-XLA saved 9.9% warm time against JAX JVP on its two qualified pairs. Under their own line searches, NeXDE reached the shared heat target sooner than DeepXDE/PyTorch and NeuralPDE.jl/Optim.jl in all three seeds. The stricter final-loss and field-error gate qualified one DeepXDE pair and two NeuralPDE.jl pairs. [Full tables, misses and line-search accounting](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/cpu-lbfgs-workshop.md) · [Earlier moving-quadrature results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/moving-quadrature/README.md)
+
+In a separately frozen 600-update Poisson follow-up, all 39 Python runs reached the same loss and error target. Native NeXDE under shared SciPy reached the target sooner in all 18 same-seed comparisons with the released Python libraries, and used less cold time, warm time and RAM in all 13 pairs that also passed the final-loss and field-error checks. Against DeepXDE, the two qualified equal-update pairs used 56.9% less warm time. [600-update timings, losses and raw trials](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/cpu-lbfgs-workshop.md#separately-frozen-poisson-follow-up-at-600-updates)
 
 ### Representative equal-update benchmarks
 
