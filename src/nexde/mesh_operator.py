@@ -20,7 +20,8 @@ from .repeats import RepeatResult, repeat_seeds, run_repeats
 from .solver import FourierOperator, MeshOperator, Term, Trainer, _FitTarget
 
 
-_FIT_OPTIONS = ("steps", "device", "devices", "dtype", "compile", "seed", "lr", "lr_schedule", "optimizer", "history_size", "record_every",
+_FIT_OPTIONS = ("steps", "device", "devices", "dtype", "compile", "seed", "lr", "lr_schedule", "optimizer",
+                "history_size", "line_search", "record_every",
                 "repeats", "workers", "seeds", "executor", "accuracy_target", "stop_on_target")
 
 
@@ -333,12 +334,15 @@ def _fit_one(request, cfg, resume):
     terms = _mesh_terms(solver, model, batch)
     if resume is None:
         trainer = Trainer(model, terms, compile=cfg["compile"], optimizer=cfg["optimizer"], lr=cfg["lr"],
-                          history_size=cfg["history_size"], lr_schedule=cfg["lr_schedule"], devices=cfg["devices"])
+                          history_size=cfg["history_size"], line_search=cfg["line_search"],
+                          lr_schedule=cfg["lr_schedule"], devices=cfg["devices"])
     else:
         trainer = Trainer.load(resume, terms, device=cfg["device"], dtype=cfg["dtype"], compile=cfg["compile"],
                                devices=cfg["devices"])
         if not isinstance(trainer.model, MeshOperator) or trainer.model._architecture() != model._architecture():
             raise ValueError("checkpoint mesh architecture differs from the requested architecture")
+        if cfg["line_search"] is not None and trainer.line_search != cfg["line_search"]:
+            raise ValueError("checkpoint line_search differs from the requested line search")
         model = trainer.model
         if cfg["lr_schedule"] is not None:
             trainer.lr_schedule = cfg["lr_schedule"]
@@ -354,7 +358,7 @@ def _fit_one(request, cfg, resume):
     final = trainer.loss()
     validated = target.result if target is not None else _held_out(model, validation, cfg["accuracy_target"])
     report = {"version": 1, "status": "completed", "device": model.backend.device, "dtype": model.backend.dtype_name,
-              "compile": trainer.compiled, "optimizer": trainer.optimizer, "seed": cfg["seed"], **trainer._schedule_report(),
+              "compile": trainer.compiled, "seed": cfg["seed"], **trainer._optimizer_report(),
               "coordinate_order": model.coordinate_names, "input_fields": model.input_fields, "fields": model.fields,
               "mesh_vertex_counts": batch.vertex_counts, "coefficients": model.coefficients,
               "steps": trainer.iteration, "initial_training_loss": initial, "final_training_loss": final,

@@ -69,6 +69,7 @@ def test_generators_validate_scoped_counts_and_supply_reproducible_weighted_rows
 
 def test_python_json_tool_and_cli_named_seeded_bundle():
     request = _request()
+    request["problem"]["training"]["line_search"] = "strong-wolfe"
     schema = fit_predict_schema()
     Draft202012Validator.check_schema(schema)
     Draft202012Validator(schema).validate(request)
@@ -83,6 +84,7 @@ def test_python_json_tool_and_cli_named_seeded_bundle():
     result = fit_and_predict(**request)
     assert result["report"]["validation"]["target_met"]
     assert all(run["stopped_on_target"] for run in result["report"]["runs"])
+    assert all(run["line_search"] == "strong-wolfe" for run in result["report"]["runs"])
     assert result["coordinate_order"] == ["t"]
     exact = [[[1.25], [2.]], [[1.25], [2.]]]
     np.testing.assert_allclose(result["values"], exact, atol=1e-5)

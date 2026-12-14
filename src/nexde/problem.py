@@ -21,6 +21,7 @@ from .adaptive_quadrature import AdaptiveQuadrature, _refine_box
 from .backend import Backend, COMPILE_CHOICES, check_precision, normalize_device
 from ._checkpoint import objective_signature
 from ._data_parallel import data_parallel_devices
+from ._lbfgs import normalize_line_search
 from ._quadrature_geometry import _quadrature_mapping
 from .constraints import FeatureMap, HardConstraint, fixed_graph
 from .expression import (_ROW_OPERATORS, EquationGraph, Expr, TensorExpr, coefficient, coordinate, cos, exp, expression, field,
@@ -47,6 +48,7 @@ _DEFAULTS = {"interior": 256, "validation": 256, "steps": 1500, "hidden": [32, 3
              "adaptive_activation": None,
              "lr": None, "lr_schedule": None, "seed": 0, "device": "cpu", "dtype": None, "record_every": 100,
              "compile": None, "accuracy_target": None, "stop_on_target": False, "optimizer": "adam", "history_size": 10,
+             "line_search": None,
              "sampling": "random", "loss": "mse", "adaptive_every": None, "adaptive_weights": False,
              "adaptive_sampling": True, "adaptive_rate": None, "adaptive_quadrature": None,
              "repeats": None, "workers": None, "seeds": None, "executor": "auto", "devices": None}
@@ -757,6 +759,7 @@ def _settings(settings):
         new["adaptive_activation"], len(new["hidden"]), "training.adaptive_activation")
     if new["optimizer"] not in OPTIMIZERS:
         raise ValueError(f"optimizer must be one of {', '.join(OPTIMIZERS)}")
+    normalize_line_search(new["line_search"], new["optimizer"])
     if new["sampling"] not in ("random", "latin"):
         raise ValueError("sampling must be random or latin")
     _loss_name(new["loss"])
@@ -1255,7 +1258,8 @@ def _solve_one(problem, cfg, resume):
         model = model_type(**definition, **settings)
         lr = cfg["lr"] if cfg["lr"] is not None else (.003 if cfg["optimizer"] == "adam" else 1.)
         trainer = Trainer(model, terms, lr=lr, compile=cfg["compile"], optimizer=cfg["optimizer"],
-                          history_size=cfg["history_size"], lr_schedule=cfg["lr_schedule"], devices=cfg["devices"],
+                          history_size=cfg["history_size"], line_search=cfg["line_search"],
+                          lr_schedule=cfg["lr_schedule"], devices=cfg["devices"],
                           _dynamic_weights=dynamic_weights)
     else:
         trainer = Trainer.load(resume, terms, device=cfg["device"], dtype=cfg["dtype"], compile=cfg["compile"],
@@ -1273,6 +1277,8 @@ def _solve_one(problem, cfg, resume):
             raise ValueError("checkpoint features differ from the problem")
         if trainer.optimizer != cfg["optimizer"] or trainer.history_size != cfg["history_size"]:
             raise ValueError("checkpoint optimizer settings differ from the problem")
+        if cfg["line_search"] is not None and trainer.line_search != cfg["line_search"]:
+            raise ValueError("checkpoint line_search differs from the problem")
         if trainer._checkpoint_context is not None and trainer._checkpoint_context != context:
             raise ValueError("checkpoint coordinate order, fields, seed or adaptation settings differ from the problem")
         if cfg["lr"] is not None:
@@ -1313,7 +1319,7 @@ def _solve_one(problem, cfg, resume):
     report = {"version": 1, "status": "completed", "device": model.backend.device, "dtype": model.backend.dtype_name,
               "coordinate_order": problem.coordinates, "fields": problem.fields,
               "compile": trainer.compiled, "steps": updates, "seed": cfg["seed"], "training_seconds": seconds,
-              "optimizer": trainer.optimizer, "iterations": trainer.iteration, **trainer._schedule_report(),
+              "iterations": trainer.iteration, **trainer._optimizer_report(),
               "final_training_loss": trainer.loss(),
               "validation": {"points_per_term": cfg["validation"], "sample_counts": sampling,
                              "interior_rms": rms, "condition_rms": boundary, **fields}}

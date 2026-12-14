@@ -604,7 +604,9 @@ The Windows CPU check uses two Ray workers for the inverse ODE example and a rep
 
 `coefficients` maps names to initial scalar values. Refer to a name in any training residual. Use `observations` with one point array and a named value column for each observed field. A problem can use relative loss weights to balance experimental and physical residuals. Access the fitted values through `solution.model.coefficients`. In Python expressions, use `coefficient("name")`.
 
-`solve` uses full-batch Adam with learning rate 0.003 by default. Set `optimizer="lbfgs"` to use limited-memory BFGS with a backtracking line search. Its default initial line-search step is 1 and its memory length is 10. `lr`, `history_size`, `steps` and `record_every` are configurable. At the lower level, create a new `Trainer` on the fitted `MLP` to switch optimizers.
+`solve` uses full-batch Adam with learning rate 0.003 by default. Set `optimizer="lbfgs"` to use limited-memory BFGS, a quasi-Newton method that estimates curvature from gradient changes. Its default Armijo line search shrinks the initial step until the loss decreases sufficiently. Choose `line_search="strong-wolfe"` to check directional curvature as well. This search can expand past the initial `lr` and uses a decreasing trial if its evaluation budget runs out before finding suitable curvature. Each step uses the same training points and loss throughout the search.
+
+L-BFGS defaults to an initial line-search step of 1 and a history length of 10. Set `line_search`, `lr`, or `history_size` in `Trainer`, `solve`, or Fourier and mesh training settings. The CLI accepts `--optimizer lbfgs --line-search strong-wolfe`, and JSON training objects accept the same settings. Training reports and checkpoints record the selected line search. Resume with the saved mode, or create a new `Trainer` on the fitted model to start a fresh optimizer. [Line-search and L-BFGS algorithms](https://users.iems.northwestern.edu/~nocedal/book/toc.html)
 
 ### Schedule step sizes
 

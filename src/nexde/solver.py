@@ -17,7 +17,7 @@ from ._dgm import DGMJets
 from ._fourier import FourierDifferentiation, FourierJets, GridLayout, grid_plan
 from ._fractional_affine import compact as compact_fractional
 from ._gpu_jets import eager_cuda_activation, eager_metal_activation, gpu_activation
-from ._lbfgs import LBFGS
+from ._lbfgs import LBFGS, normalize_line_search
 from ._mesh_equivariance import MeshEquivariance, _MeshEquivariance, _mesh_positional_encoding
 from ._mesh_spectral import _temporal_modes
 from ._meshgraph import MeshJets, MeshShardJets
@@ -1464,7 +1464,8 @@ class Trainer:
 
     def __init__(self, model: FieldModel, terms, *, lr: float | None = None, betas=(.9, .999),
                  epsilon: float = 1e-8, compile: bool | None = None, optimizer: str = "adam",
-                 history_size: int = 10, lr_schedule: Sequence[Sequence[int | float]] | None = None,
+                 history_size: int = 10, line_search: str | None = None,
+                 lr_schedule: Sequence[Sequence[int | float]] | None = None,
                  devices: Sequence[int] | None = None, _dynamic_weights: bool = False):
         if optimizer not in OPTIMIZERS:
             raise ValueError(f"optimizer must be one of {', '.join(OPTIMIZERS)}")
@@ -1486,6 +1487,7 @@ class Trainer:
         self.epsilon = epsilon
         self.optimizer = optimizer
         self.history_size = history_size
+        self.line_search = normalize_line_search(line_search, optimizer)
         self._checkpoint_context = None
         self._checkpoint_base_objective = None
         self._checkpoint_adaptation = None
@@ -1536,9 +1538,13 @@ class Trainer:
         """Rate that will be used for the next update."""
         return self._rate_at(self.iteration) if self._lr_schedule else self.lr
 
-    def _schedule_report(self):
-        return ({"lr_schedule": [list(stage) for stage in self._lr_schedule], "next_lr": self.current_lr}
-                if self._lr_schedule else {})
+    def _optimizer_report(self):
+        result = {"optimizer": self.optimizer}
+        if self._lr_schedule:
+            result.update(lr_schedule=[list(stage) for stage in self._lr_schedule], next_lr=self.current_lr)
+        if self.line_search is not None:
+            result["line_search"] = self.line_search
+        return result
 
     def _prepare_terms(self, terms):
         terms = tuple(terms)
@@ -1658,7 +1664,16 @@ class Trainer:
                        and sum(len(group.plan.keys) * group.stack.shape[-2]
                                for group in self.groups) <= _CUDA_XLA_STATIC_JET_ROWS)
         compile_gradient = self.compiled and (self.optimizer == "lbfgs" or static_cuda)
-        self._evaluate_loss_gradient = compile(self._loss_and_gradient, compile_gradient)
+        objective = self._loss_and_gradient
+        if compile_gradient:
+            # A fresh callable keeps a rebuilt objective from sharing a trace
+            # with an earlier bound method that closed over different points.
+            def evaluate(*args):
+                return objective(*args)
+
+            self._evaluate_loss_gradient = compile(evaluate, True)
+        else:
+            self._evaluate_loss_gradient = objective
         if self.optimizer == "readout":
             ordinary = tuple(group for group in self.groups if type(group) is _TermGroup)
             fractional = tuple(group for group in self.groups if type(group) is _AffineFractionalTerm)
@@ -1670,7 +1685,8 @@ class Trainer:
             evaluator = self._evaluate_loss_gradient
             if self._dynamic_weights:
                 evaluator = lambda parameters: self._evaluate_loss_gradient(parameters, *self._weight_inputs)
-            self._lbfgs = LBFGS(self.backend, evaluator, self.model._state(), self.history_size)
+            self._lbfgs = LBFGS(self.backend, evaluator, self.model._state(), self.history_size,
+                                compiled=self.compiled, line_search=self.line_search)
             self._reuse_lbfgs = (
                 type(self.model) in (MLP, DeepONet, MultiFidelity, DeepGalerkin, FourierOperator, MeshOperator)
                 and native_gradient
@@ -1951,6 +1967,7 @@ class Trainer:
         else:
             head = self._lbfgs.history
             spec["trainer"]["curvature"] = [c for _, _, c in head]
+            spec["trainer"]["line_search"] = self.line_search
             arrays = {f"{name}_{i}": host(pair[slot]) for i, pair in enumerate(head)
                       for slot, name in enumerate(("delta", "gradient_change"))}
         if self._checkpoint_base_objective is not None:
@@ -1991,7 +2008,8 @@ class Trainer:
             try:
                 trainer = cls(model, terms, lr=state["lr"], betas=state["betas"], epsilon=state["epsilon"],
                               optimizer=state["optimizer"], history_size=state["history_size"], compile=compile,
-                              lr_schedule=state.get("lr_schedule"), devices=devices, _dynamic_weights=_dynamic_weights)
+                              line_search=state.get("line_search"), lr_schedule=state.get("lr_schedule"),
+                              devices=devices, _dynamic_weights=_dynamic_weights)
                 iteration = state["iteration"]
                 if type(iteration) is not int or iteration < 0:
                     raise ValueError("checkpoint iteration must be a nonnegative integer")

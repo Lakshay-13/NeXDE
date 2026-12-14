@@ -33,11 +33,116 @@ def test_lbfgs_retries_failed_quasi_newton_direction(monkeypatch):
     np.testing.assert_array_equal(optimizer.history[0][0], [-1., 0.])
 
 
-def _linear_lbfgs(*, residual=None, loss="mse"):
+@pytest.mark.parametrize(("initial", "curvature", "rate"), [(1., 1., .01), (.1, 100., 1.)])
+def test_lbfgs_strong_wolfe_brackets_a_curvature_step(initial, curvature, rate):
+    from nexde._lbfgs import LBFGS
+    from nexde.backend import Backend
+
+    def objective(state):
+        x, = state
+        return .5 * curvature * x[0]**2, (curvature * x,)
+
+    state = (np.array([initial]),)
+    solver = LBFGS(Backend("cpu"), objective, state, 4, line_search="strong-wolfe")
+    fitted, initial_loss = solver.step(state, rate)
+    x = fitted[0][0]
+    direction = -curvature * initial
+    step = (x - initial) / direction
+    slope = direction * curvature * initial
+    assert step > 0
+    assert objective(fitted)[0] <= initial_loss + 1e-4 * step * slope
+    assert abs(direction * curvature * x) <= -.9 * slope
+    if rate == .01:
+        assert step > rate
+
+
+def test_lbfgs_rejects_a_trial_that_rounds_to_the_current_weights():
+    from nexde._lbfgs import LBFGS
+    from nexde.backend import Backend
+
+    calls = []
+
+    def objective(state):
+        calls.append(state)
+        return state[0][0], (np.ones_like(state[0]),)
+
+    initial = (np.array([1e20]),)
+    solver = LBFGS(Backend("cpu"), objective, initial, 4)
+    fitted, loss, evaluation = solver.advance(initial, 1.)
+    assert fitted is initial
+    assert loss == 1e20 and evaluation.stationary_rate == 1.
+    assert len(calls) == 1 and calls[0] is initial and not solver.history
+
+
+def test_lbfgs_xla_direction_matches_eager_with_partial_history():
+    pytest.importorskip("jax")
+    from nexde._lbfgs import LBFGS
+    from nexde.backend import Backend
+
+    rng = np.random.default_rng(82)
+    backend = Backend("cpu-xla", "float64")
+    with backend.scope():
+        gradient = backend.array(rng.normal(size=87))
+        states = (gradient,)
+        eager, compiled = (LBFGS(backend, None, states, 4, compiled=flag, line_search="strong-wolfe")
+                           for flag in (False, True))
+        for _ in range(4):
+            delta = rng.normal(size=87)
+            change = delta * np.linspace(.3, 2., delta.size)
+            pair = backend.array(delta), backend.array(change), 1 / float(delta @ change)
+            eager.history.append(pair)
+            compiled.history.append(pair)
+            direction, slope = compiled._search_direction(gradient)
+            expected, expected_slope = eager._search_direction(gradient)
+            np.testing.assert_allclose(backend.host(direction), backend.host(expected), rtol=2e-14, atol=2e-14)
+            assert slope == pytest.approx(expected_slope, rel=2e-14)
+
+
+def test_lbfgs_xla_rebinds_same_shape_objective_while_old_trace_is_live():
+    pytest.importorskip("jax")
+    points = np.array([[0.], [.5], [1.]])
+    model = MLP((1, 1), device="cpu-xla", dtype="float64", parameters=([[0.]], [0.]))
+    trainer = Trainer(model, [Term(points, field() - .5)], optimizer="lbfgs")
+    prior_objective = trainer._evaluate_loss_gradient
+    assert trainer.loss_and_gradient()[0] == pytest.approx(.25)
+    trainer.replace_terms([Term(points, field() - 2.)])
+    loss, gradients = trainer.loss_and_gradient()
+    assert loss == pytest.approx(4.)
+    assert gradients[-1][0] == pytest.approx(-4.)
+    assert trainer._evaluate_loss_gradient is not prior_objective
+
+
+def _linear_lbfgs(*, residual=None, loss="mse", line_search=None):
     points = np.linspace(-1., 1., 9)[:, None]
     model = MLP((1, 1), parameters=(np.array([[.8]]), np.array([.25])))
     residual = field() - .3*coordinate(0) + .2 if residual is None else residual
-    return Trainer(model, [Term(points, residual, loss=loss)], optimizer="lbfgs", lr=.3)
+    return Trainer(model, [Term(points, residual, loss=loss)], optimizer="lbfgs", lr=.3, line_search=line_search)
+
+
+def test_lbfgs_checkpoint_preserves_line_search_and_reads_older_checkpoints(tmp_path):
+    from nexde._checkpoint import save_npz
+
+    uninterrupted = _linear_lbfgs(line_search="strong-wolfe")
+    split = _linear_lbfgs(line_search="strong-wolfe")
+    uninterrupted.fit(8)
+    split.fit(3)
+    path = tmp_path / "strong.npz"
+    split.save(path)
+    resumed = Trainer.load(path, split.terms)
+    assert resumed.line_search == "strong-wolfe"
+    resumed.fit(5)
+    for actual, expected in zip(resumed.model.host_parameters(), uninterrupted.model.host_parameters()):
+        np.testing.assert_array_equal(actual, expected)
+
+    original = _linear_lbfgs()
+    original.fit(3)
+    spec, weights, arrays = original._checkpoint_contents()
+    del spec["trainer"]["line_search"]
+    legacy = tmp_path / "legacy.npz"
+    save_npz(legacy, spec, *weights, **arrays)
+    restored = Trainer.load(legacy, original.terms)
+    assert restored.line_search == "armijo"
+    assert restored.step() == original.step()
 
 
 def test_lbfgs_fit_reuses_accepted_evaluations(monkeypatch):
@@ -750,3 +855,8 @@ def test_cli_json_and_exit_codes(tmp_path):
     assert report["coordinate_order"] == ["x"] and report["fields"] == ["u"]
     status, report = run(["predict", str(path), "-"], "[[0.1],[0.2]]")
     assert status == 0 and len(report["values"]) == 2
+    line = {"coordinates": {"x": [0, 1]}, "equations": "u-x", "reference": "x",
+            "training": {"hidden": [], "accuracy_target": 1e-5}}
+    status, report = run(["solve", "-", "--optimizer", "lbfgs", "--line-search", "strong-wolfe", "--steps", "30"],
+                         json.dumps(line))
+    assert status == 0 and report["line_search"] == "strong-wolfe" and report["validation"]["target_met"]

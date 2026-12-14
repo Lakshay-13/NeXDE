@@ -11,6 +11,7 @@ from ._version import __version__
 from .backend import DEVICE_CHOICES, device_info
 from .problem import EXAMPLES, Problem, example, problem_schema, solve, validate_problem
 from .repeats import EXECUTORS
+from ._lbfgs import LINE_SEARCHES
 from .solver import OPTIMIZERS, MeshOperator, load_model
 from .tooling import (_mesh_json_values, _mesh_request, capabilities, fit_and_predict, fit_grid_and_predict,
                       fit_grid_predict_schema, fit_mesh_and_predict, fit_mesh_predict_schema,
@@ -49,6 +50,7 @@ def _training_arguments(parser):
     parser.add_argument("--workers", type=int, help="maximum parallel repeat workers")
     parser.add_argument("--executor", choices=EXECUTORS, help="repeat executor")
     parser.add_argument("--optimizer", choices=OPTIMIZERS)
+    parser.add_argument("--line-search", choices=LINE_SEARCHES, help="L-BFGS line search")
     parser.add_argument("--lr", type=float)
     parser.add_argument("--lr-schedule", type=json.loads, help="JSON array of [completed updates, rate] pairs")
     parser.add_argument("--compile", action=argparse.BooleanOptionalAction, default=None)
@@ -160,7 +162,7 @@ def main(argv=None):
                 raise FileExistsError(f"checkpoint already exists: {args.checkpoint}")
             if not args.checkpoint.parent.is_dir():
                 raise FileNotFoundError(f"no checkpoint directory: {args.checkpoint.parent}")
-        names = ("device", "devices", "dtype", "steps", "seed", "compile", "optimizer", "lr", "lr_schedule", "seeds",
+        names = ("device", "devices", "dtype", "steps", "seed", "compile", "optimizer", "line_search", "lr", "lr_schedule", "seeds",
                  "repeats", "workers",
                  "executor", "activation", "adaptive_activation", "adaptive_every", "adaptive_weights", "adaptive_sampling",
                  "adaptive_rate", "accuracy_target", "record_every", "stop_on_target")

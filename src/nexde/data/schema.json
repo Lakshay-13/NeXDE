@@ -384,6 +384,10 @@
           "then": {"required": ["accuracy_target"], "properties": {"accuracy_target": {"type": "number"}}}
         },
         {
+          "if": {"required": ["line_search"], "properties": {"line_search": {"type": "string"}}},
+          "then": {"required": ["optimizer"], "properties": {"optimizer": {"const": "lbfgs"}}}
+        },
+        {
           "if": {"required": ["devices"], "properties": {"devices": {"type": "array"}}},
           "then": {"required": ["device"], "properties": {
             "device": {"pattern": "^(cpu-xla|cuda-xla(:[0-9]+)?)$"},
@@ -483,6 +487,10 @@
         },
         "optimizer": {"enum": ["adam", "lbfgs", "readout"], "default": "adam"},
         "history_size": {"type": "integer", "minimum": 1, "default": 10},
+        "line_search": {
+          "enum": ["armijo", "strong-wolfe", null],
+          "description": "L-BFGS line search. Armijo is the default and strong-wolfe also checks directional curvature."
+        },
         "sampling": {"enum": ["random", "latin"], "default": "random"},
         "loss": {"$ref": "#/$defs/loss"},
         "adaptive_every": {"type": ["integer", "null"], "minimum": 1, "default": null},

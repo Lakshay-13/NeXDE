@@ -8,6 +8,7 @@ from numpy.typing import ArrayLike
 
 from ._activation import ACTIVATION_NAMES, ADAPTIVE_ACTIVATIONS
 from ._hamiltonian import MIN_MASS_WARMUP
+from ._lbfgs import LINE_SEARCHES
 from ._version import __version__
 from .backend import DEVICE_CHOICES
 from .fourier import FourierData, FourierSolver
@@ -25,7 +26,7 @@ def capabilities() -> dict:
     """List available entry points without loading an optional device runtime."""
     return {"name": "nexde", "version": __version__, "problem_version": 1,
             "examples": list(EXAMPLES), "generators": list(GENERATOR_KINDS), "devices": DEVICE_CHOICES,
-            "executors": list(EXECUTORS), "optimizers": list(OPTIMIZERS),
+            "executors": list(EXECUTORS), "optimizers": list(OPTIMIZERS), "lbfgs_line_searches": list(LINE_SEARCHES),
             "data_parallel": {"python": "devices", "training": "devices", "cli": "--devices",
                               "backends": ["cpu-xla", "cuda-xla"], "optimizers": ["adam", "lbfgs"]},
             "activations": list(ACTIVATION_NAMES),
@@ -140,10 +141,15 @@ def fit_grid_predict_schema() -> dict:
                        "devices": {"$ref": "#/$defs/localDevices"},
                        "lr_schedule": problem_schema()["properties"]["training"]["properties"]["lr_schedule"],
                        "optimizer": {"enum": ["adam", "lbfgs"]}, "history_size": count, "accuracy_target": positive,
+                       "line_search": {"enum": [*LINE_SEARCHES, None]},
                        "stop_on_target": {**boolean, "default": False,
                                           "description": "Stop when the held-out fields reach accuracy_target"},
                        "repeats": count, "workers": count, "seeds": {**vector, "items": index, "uniqueItems": True},
                        "executor": {"enum": list(EXECUTORS)}})
+    training["allOf"] = [{
+        "if": {"required": ["line_search"], "properties": {"line_search": {"type": "string"}}},
+        "then": {"required": ["optimizer"], "properties": {"optimizer": {"const": "lbfgs"}}},
+    }]
     problem_training = {**training,
                         "if": {"required": ["stop_on_target"], "properties": {"stop_on_target": {"const": True}}},
                         "then": {"required": ["accuracy_target"]}}
