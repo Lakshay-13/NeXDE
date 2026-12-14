@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "base_plan": "plan.json",
+  "cases_and_seeds": "Run both cases and all three base-plan seeds. Pair freshly launched NeXDE native CPU and NeuralPDE.jl, alternating order by case and seed.",
+  "julia": "1.13.4",
+  "neuralpde": "7.5.0",
+  "optim": "2.3.2",
+  "line_search": "Optim.LBFGS default Hager-Zhang, with history size 20",
+  "optimizer_options": {
+    "iterations": 150,
+    "g_abstol": 1e-8,
+    "f_reltol": 1e-15,
+    "f_calls_limit": 600,
+    "g_calls_limit": 600,
+    "allow_f_increases": false
+  },
+  "counts": "Count changed accepted iterates in the Optim callback. Record Optim attempts and separately count joint, value-only and gradient-only callbacks. A pair is eligible under the base plan only when the initial objective and full gradient match.",
+  "memory_and_time": "Use each child's peak RSS, the parent process-exit clock, optimizer-only warm blocks and the first scheduled paired quality target.",
+  "panel": "Native optimizer comparison. The language runtimes, derivative implementation and line searches differ. The shared SciPy panel is separate."
+}
