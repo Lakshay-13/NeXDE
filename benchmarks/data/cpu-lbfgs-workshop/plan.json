@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "precision": "float64",
+  "device": "cpu",
+  "numerical_threads": 1,
+  "candidate_version": "0.9.4",
+  "wheel_sha256": {
+    "cp311": "3f51ad0bb454362ec1bccbddf8c51d46827649723cf168e5e28068626f0a8746",
+    "cp313": "a4a36a50a0d06f8549d7305e553afe5c9095c7631bdd1aec86cfeb6c42776b67"
+  },
+  "source_inputs": "The published CPU Adam suite supplies the network, points, reference fields, initial weights, and common objective.",
+  "cases": {
+    "poisson2d": {"field_l2": 0.05, "loss": 0.03},
+    "heat1d-large": {"field_l2": 0.04, "loss": 0.006}
+  },
+  "seeds": [80311, 80317, 80329],
+  "iteration_cap": 150,
+  "validation_every": 10,
+  "history_size": 20,
+  "starting_objective_check": {"loss_relative_difference": 1e-10, "gradient_relative_l2": 2e-9},
+  "paired_final_quality": {"field_multiplier": 1.1, "field_floor": 1e-5, "loss_relative": 0.05, "loss_floor": 1e-12},
+  "scipy_version": "1.17.1",
+  "scipy": {"maxfun": 600, "maxls": 26, "ftol": 1e-15, "gtol": 1e-8},
+  "pytorch": {"max_eval_per_block": 600, "tolerance_grad": 1e-8, "tolerance_change": 1e-12, "line_search_fn": "strong_wolfe"},
+  "nexde_initial_step": 1.0,
+  "methods": [
+    "nexde", "nexde-xla", "deepxde", "neurodiffeq", "pina", "torchphysics",
+    "physicsnemo", "pinnx", "jax-jvp", "jax-jet-ad",
+    "nexde-native", "nexde-xla-native", "deepxde-native"
+  ],
+  "fixed_iteration_gate": "Both finish 150 accepted updates, reach the common quality target, and satisfy the archived paired field and final-loss tolerance.",
+  "time_to_target_gate": "Both start from the matching objective and gradient and pass the independent field and common training loss limits at a scheduled check.",
+  "scopes": {
+    "shared_optimizer": "SciPy L-BFGS-B with no bounds isolates the objective and gradient engines under the same optimizer.",
+    "native_optimizers": "The native NeXDE Armijo L-BFGS and DeepXDE PyTorch strong-Wolfe L-BFGS exercise their different line searches. Comparisons use quality gates and keep evaluation counts.",
+    "cold": "Full fresh process wall time, including setup, compilation, line-search calls, and validation.",
+    "warm": "Optimizer time after the first recorded block, excluding validation.",
+    "quality_thresholds": "The held-out limits come from the frozen Adam workloads. Round common-loss caps above the published Adam medians so timing only qualifies when both field and residual accuracy are useful."
+  }
+}
