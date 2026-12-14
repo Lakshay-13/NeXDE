@@ -117,7 +117,9 @@ The solver builds a derivative plan from the equations and propagates the requir
 
 Fourier fits on XLA and MLX cache the retained modes of eligible fixed grids. For a periodic linear trunk, NeXDE differentiates the inputs once. CPU XLA can apply a small bank of retained modes by matrix multiplication. On Apple Metal, a bounded fixed basis represents the affine trunk and its derivatives as one matrix product, with a matching transpose for training. Python loads solver and tool modules as their public names are requested. [Fourier and startup results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/fourier-decoder/AFFINE_BASIS_RESULTS.md)
 
-A matched DeepXDE ablation replaced its derivative interface with direct PyTorch. That saved 0.7% of warm fit time on CPU and 1.8% on Metal. Under the same model, points, initialization, and optimizer, NeXDE’s earlier native solver took 42.2% and 76.9% less warm fit time than the direct PyTorch control, respectively. The Metal comparison used MLX for NeXDE and PyTorch MPS for both controls. The measured gap reflects derivative and training execution on these runtimes. [Ablation](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/deepxde-ablation.md#why-the-deepxde-result-is-larger)
+The native CPU route loads NumPy and the optional C++ extension. On eligible scalar-output problems, the C++ kernel computes the propagated derivative where the hidden-layer backward pass consumes it. That avoids allocating a separate hidden-width array. The RAM measurements include runtime imports and solver allocations. [CPU derivative implementation](https://github.com/Lakshay-13/NeXDE/blob/main/src/nexde/jets.py) · [Scalar-output kernel replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/experimental/scalar-readout/README.md)
+
+A matched DeepXDE ablation replaced its derivative interface with direct PyTorch. That saved 0.7% of warm fit time on CPU and 1.8% on Metal. Under the same model, points, initialization, and optimizer, NeXDE’s earlier native solver took 42.2% and 76.9% less warm fit time than the direct PyTorch control, respectively. The Metal comparison used MLX for NeXDE and PyTorch MPS for both controls. The ablation changes the solver and runtime together when it compares NeXDE with direct PyTorch. Its wrapper-only arm measures the cost of DeepXDE's derivative interface. [Ablation](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/deepxde-ablation.md#why-the-deepxde-result-is-larger)
 
 ## Compare libraries
 
@@ -127,33 +129,45 @@ The L-BFGS replay counts optimizer iterations and records accepted line-search s
 
 ### Published-library benchmarks
 
-The installed NeXDE 0.9.4.dev64 preview ran two PDEs against seven released libraries on an Apple M3 Max CPU. Each pair shares float64 starting weights, model, seed, samples, and learning rates. Every measured arm reports the observed count for 1,500 full-batch Adam updates. The timing, loss, and error cells show the NeXDE median followed by the comparator median. Time changes are medians of same-seed ratios. [Every seed and method](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev64-three-seed.md)
+The installed NeXDE 0.9.4.dev64 preview ran two PDEs against seven released libraries on an Apple M3 Max CPU. Each pair shares float64 starting weights, model, seed, samples, and learning rates. Every measured arm reports the observed count for 1,500 full-batch Adam updates. Timing, peak process RAM, loss, and error show the NeXDE median followed by the comparator median. Cold total includes process launch through final validation. Warm fit sums synchronized training blocks after the first block. Time changes are medians of same-seed ratios. [Every seed and method](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev64-three-seed.md)
 
 #### 2D Poisson with 1,024 interior points
 
-| Library | Qualified pairs | Fresh s | Warm s | Fresh / warm time change | Final common loss | Held-out L2 |
-|---|---:|---:|---:|---:|---:|---:|
-| DeepXDE 1.15.1 | 3/3 | 1.185 / 6.201 | 1.059 / 2.923 | −80.9% / −63.7% | 0.0217545941 / 0.0217604933 | 1.540% / 1.541% |
-| NeuroDiffEq 0.7.0 | 3/3 | 1.182 / 6.103 | 1.056 / 3.096 | −80.6% / −65.9% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
-| PINA 0.3.2.post2611 | 3/3 | 1.207 / 4.780 | 1.061 / 3.336 | −74.7% / −68.2% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
-| TorchPhysics 1.1.2 | 3/3 | 1.286 / 7.253 | 1.135 / 2.922 | −82.3% / −61.1% | 0.0217538204 / 0.0217478199 | 1.540% / 1.540% |
-| PhysicsNeMo 2.3.0 | 3/3 | 1.203 / 4.192 | 1.058 / 2.861 | −71.3% / −63.0% | 0.0217545941 / 0.0217536494 | 1.540% / 1.540% |
-| PINNx 0.0.4 | 3/3 | 1.184 / 5.241 | 1.057 / 1.931 | −77.5% / −45.3% | 0.0217545941 / 0.0217546611 | 1.540% / 1.540% |
-| NeuralPDE.jl 7.5.0 | 3/3 | 1.186 / 90.269 | 1.057 / 10.878 | −98.7% / −90.3% | 0.0217545941 / 0.0217578913 | 1.540% / 1.541% |
+| Library | Qualified pairs | Cold total s | Warm fit s | Peak RAM MiB | Cold / warm time change | Final common loss | Held-out L2 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| DeepXDE 1.15.1 | 3/3 | 1.185 / 6.201 | 1.059 / 2.923 | 50.2 / 487.6 | −80.9% / −63.7% | 0.0217545941 / 0.0217604933 | 1.540% / 1.541% |
+| NeuroDiffEq 0.7.0 | 3/3 | 1.182 / 6.103 | 1.056 / 3.096 | 50.1 / 471.8 | −80.6% / −65.9% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
+| PINA 0.3.2.post2611 | 3/3 | 1.207 / 4.780 | 1.061 / 3.336 | 49.3 / 413.0 | −74.7% / −68.2% | 0.0217545941 / 0.0217495161 | 1.540% / 1.540% |
+| TorchPhysics 1.1.2 | 3/3 | 1.286 / 7.253 | 1.135 / 2.922 | 51.6 / 457.7 | −82.3% / −61.1% | 0.0217538204 / 0.0217478199 | 1.540% / 1.540% |
+| PhysicsNeMo 2.3.0 | 3/3 | 1.203 / 4.192 | 1.058 / 2.861 | 49.3 / 355.9 | −71.3% / −63.0% | 0.0217545941 / 0.0217536494 | 1.540% / 1.540% |
+| PINNx 0.0.4 | 3/3 | 1.184 / 5.241 | 1.057 / 1.931 | 49.9 / 669.6 | −77.5% / −45.3% | 0.0217545941 / 0.0217546611 | 1.540% / 1.540% |
+| NeuralPDE.jl 7.5.0 | 3/3 | 1.186 / 90.269 | 1.057 / 10.878 | 50.0 / 2643.0 | −98.7% / −90.3% | 0.0217545941 / 0.0217578913 | 1.540% / 1.541% |
 
 #### 1D transient heat with 4,096 interior points
 
-| Library | Qualified pairs | Fresh s | Warm s | Fresh / warm time change | Final common loss | Held-out L2 |
-|---|---:|---:|---:|---:|---:|---:|
-| DeepXDE 1.15.1 | 3/3 | 3.100 / 10.157 | 2.906 / 6.723 | −69.5% / −56.7% | 0.00423311619 / 0.00423311973 | 1.011% / 1.011% |
-| NeuroDiffEq 0.7.0 | 3/3 | 3.110 / 10.466 | 2.912 / 7.302 | −70.3% / −60.0% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
-| PINA 0.3.2.post2611 | 3/3 | 3.137 / 9.055 | 2.919 / 7.497 | −65.3% / −61.0% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
-| TorchPhysics 1.1.2 | 3/3 | 3.200 / 11.197 | 2.981 / 6.721 | −71.4% / −55.6% | 0.00423311834 / 0.00423311837 | 1.011% / 1.011% |
-| PhysicsNeMo 2.3.0 | 3/3 | 3.133 / 9.505 | 2.913 / 7.995 | −67.1% / −63.6% | 0.00423311619 / 0.00423311617 | 1.011% / 1.011% |
-| PINNx 0.0.4 | 3/3 | 3.094 / 6.766 | 2.901 / 3.519 | −54.2% / −17.6% | 0.00423311619 / 0.00423311513 | 1.011% / 1.011% |
-| NeuralPDE.jl 7.5.0 | 3/3 | 3.114 / 102.288 | 2.912 / 30.864 | −96.9% / −90.5% | 0.00423311619 / 0.00423311916 | 1.011% / 1.011% |
+| Library | Qualified pairs | Cold total s | Warm fit s | Peak RAM MiB | Cold / warm time change | Final common loss | Held-out L2 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| DeepXDE 1.15.1 | 3/3 | 3.100 / 10.157 | 2.906 / 6.723 | 66.0 / 606.4 | −69.5% / −56.7% | 0.00423311619 / 0.00423311973 | 1.011% / 1.011% |
+| NeuroDiffEq 0.7.0 | 3/3 | 3.110 / 10.466 | 2.912 / 7.302 | 66.0 / 606.3 | −70.3% / −60.0% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
+| PINA 0.3.2.post2611 | 3/3 | 3.137 / 9.055 | 2.919 / 7.497 | 66.2 / 556.1 | −65.3% / −61.0% | 0.00423311619 / 0.00423311175 | 1.011% / 1.011% |
+| TorchPhysics 1.1.2 | 3/3 | 3.200 / 11.197 | 2.981 / 6.721 | 68.5 / 512.4 | −71.4% / −55.6% | 0.00423311834 / 0.00423311837 | 1.011% / 1.011% |
+| PhysicsNeMo 2.3.0 | 3/3 | 3.133 / 9.505 | 2.913 / 7.995 | 66.3 / 414.5 | −67.1% / −63.6% | 0.00423311619 / 0.00423311617 | 1.011% / 1.011% |
+| PINNx 0.0.4 | 3/3 | 3.094 / 6.766 | 2.901 / 3.519 | 66.1 / 686.3 | −54.2% / −17.6% | 0.00423311619 / 0.00423311513 | 1.011% / 1.011% |
+| NeuralPDE.jl 7.5.0 | 3/3 | 3.114 / 102.288 | 2.912 / 30.864 | 66.5 / 2672.2 | −96.9% / −90.5% | 0.00423311619 / 0.00423311916 | 1.011% / 1.011% |
 
-42 of 42 same-seed pairs passed the final-loss and held-out accuracy checks. NeXDE used less total and warm time in all 42 pairs. The largest absolute same-seed final-loss difference was 0.198%. Paired median warm time saved ranged from 17.6% to 90.5%. NeuralPDE.jl's fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen comparison rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison) · [Earlier dev62 replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev62-three-seed.md)
+42 of 42 same-seed pairs passed the final-loss and held-out accuracy checks. NeXDE used less cold time, warm time, and peak process RAM in all 42 pairs. The median paired RAM reduction was 89.1%. All 42 cold-time wins also hold on the common process-to-exit clock. The largest absolute same-seed final-loss difference was 0.198%. Paired median warm time saved ranged from 17.6% to 90.5%. NeuralPDE.jl's fresh clock includes Julia startup, symbolic lowering, and Enzyme compilation. [Frozen comparison rules](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/nexde-protocol.md#frozen-direct-comparison) · [Independent audit](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev64-three-seed.md#verify-the-reported-values) · [Earlier dev62 replay](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/published-cpu-dev62-three-seed.md)
+
+### Linux CPU route comparison
+
+This panel uses 8,192-point 2D Poisson on the Xeon w7-2475X. Values are medians across the same three seeds at 1,500 observed Adam updates. The native route has the smallest process footprint. CPU-XLA compiles blocks of updates and has the shortest warm time in this case. The seven-library Apple CPU panel uses different workloads and a different host. [Linux timings, losses, and per-case results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/representative-dev64-linux-cpu.md)
+
+| Method | Cold total s | Warm fit s | Peak RAM MiB |
+|---|---:|---:|---:|
+| NeXDE native CPU | 40.933 | 39.415 | 99.8 |
+| NeXDE CPU-XLA | 5.942 | 4.298 | 730.0 |
+| PINNx 0.0.4 | 18.834 | 13.068 | 1397.4 |
+| Compiled JAX, JVP | 8.445 | 6.154 | 752.2 |
+| Compiled JAX, jet derivatives | 24.715 | 21.740 | 874.0 |
 
 ### Representative equal-update benchmarks
 
