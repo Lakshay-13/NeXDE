@@ -169,20 +169,84 @@ This panel uses 8,192-point 2D Poisson on the Xeon w7-2475X. Values are medians 
 | Compiled JAX, JVP | 8.445 | 6.154 | 752.2 |
 | Compiled JAX, jet derivatives | 24.715 | 21.740 | 874.0 |
 
-### Apple CPU L-BFGS
+### L-BFGS on Apple CPU and NVIDIA CUDA
 
-NeXDE 0.9.4 ran the same two PDEs at 150 accepted L-BFGS updates across three seeds. The replay counts accepted steps and objective/gradient evaluations, including line-search trials. At this budget every implementation missed the Poisson loss target. On heat, native NeXDE under the shared SciPy optimizer passed 17 of 18 fixed-budget comparisons with the six released Python libraries. It used less cold time, warm time and peak RAM in all 17. [Protocol, all controls and seed-level results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/cpu-lbfgs-workshop.md)
+The development build reran seeds `80311`, `80317`, and `80329` with identical float64 inputs, networks, and training objectives on both devices. The main Python comparison uses shared SciPy L-BFGS-B. Each row reports median cold wall time through process exit, warm optimizer time after the first block, peak process RAM, final common loss, and held-out relative L2 error. NeuralPDE.jl completed the native Optim.jl comparison on Apple CPU. Its matched CUDA fixture failed during symbolic setup or derivative compilation across three attempts. [Full L-BFGS report, paired speed changes, and raw data](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/lbfgs-cuda-recheck.md)
 
-| Heat with shared SciPy L-BFGS-B | Cold s | Warm s | Peak RAM MiB | Final common loss | Held-out L2 |
+**Heat with 4,096 interior points and 150 accepted updates**
+
+Apple M3 Max CPU
+
+| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 |
 |---|---:|---:|---:|---:|---:|
-| NeXDE native CPU | 1.101 | 0.348 | 111.1 | 0.001719 | 0.511% |
-| DeepXDE 1.15.1 | 6.728 | 0.725 | 571.0 | 0.001668 | 0.544% |
-| Compiled JAX JVP | 2.613 | 0.287 | 377.4 | 0.001778 | 0.613% |
-| NeXDE CPU-XLA | 2.482 | 0.257 | 357.2 | 0.001503 | 0.472% |
+| NeXDE native CPU | 1.047 | 0.352 | 110.8 | 0.00171947 | 0.511% |
+| NeXDE CPU-XLA | 1.720 | 0.245 | 319.8 | 0.00169867 | 0.622% |
+| DeepXDE 1.15.1 | 6.706 | 0.746 | 574.8 | 0.0016683 | 0.544% |
+| NeuroDiffEq 0.7.0 | 6.271 | 0.816 | 551.3 | 0.00165202 | 0.571% |
+| PINA 0.3.2.post2611 | 6.755 | 0.834 | 569.6 | 0.00165202 | 0.571% |
+| TorchPhysics 1.1.2 | 6.104 | 0.749 | 467.5 | 0.00176725 | 0.562% |
+| PhysicsNeMo 2.3.0 | 6.228 | 0.929 | 473.8 | 0.00169627 | 0.555% |
+| PINNx 0.0.4 | 7.301 | 0.419 | 675.4 | 0.00167899 | 0.560% |
+| Compiled JAX JVP | 1.848 | 0.294 | 314.4 | 0.00145141 | 0.609% |
+| Compiled JAX jet AD | 2.039 | 0.468 | 363.6 | 0.00166341 | 0.468% |
+| NeuralPDE.jl 7.5.0 / Optim.jl 2.3.2 | 75.441 | 3.415 | 2501.9 | 0.00178077 | 0.725% |
 
-Native NeXDE used 20.7% more warm time than compiled JAX JVP on the two qualified heat pairs. CPU-XLA saved 9.9% warm time against JAX JVP on its two qualified pairs. Under their own line searches, NeXDE reached the shared heat target sooner than DeepXDE/PyTorch and NeuralPDE.jl/Optim.jl in all three seeds. The stricter final-loss and field-error gate qualified one DeepXDE pair and two NeuralPDE.jl pairs. [Full tables, misses and line-search accounting](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/cpu-lbfgs-workshop.md) · [Earlier moving-quadrature results](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/moving-quadrature/README.md)
+NVIDIA RTX PRO 5000 Blackwell
 
-In a separately frozen 600-update Poisson follow-up, all 39 Python runs reached the same loss and error target. Native NeXDE under shared SciPy reached the target sooner in all 18 same-seed comparisons with the released Python libraries, and used less cold time, warm time and RAM in all 13 pairs that also passed the final-loss and field-error checks. Against DeepXDE, the two qualified equal-update pairs used 56.9% less warm time. [600-update timings, losses and raw trials](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/cpu-lbfgs-workshop.md#separately-frozen-poisson-follow-up-at-600-updates)
+| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 |
+|---|---:|---:|---:|---:|---:|
+| NeXDE CUDA-XLA | 3.441 | 0.342 | 955.4 | 0.0012864 | 0.557% |
+| DeepXDE 1.15.1 | 5.161 | 0.571 | 1447.5 | 0.00173354 | 0.634% |
+| NeuroDiffEq 0.7.0 | 5.035 | 0.646 | 1425.7 | 0.00166307 | 0.517% |
+| PINA 0.3.2.post2611 | 7.499 | 0.741 | 1773.4 | 0.00164035 | 0.572% |
+| TorchPhysics 1.1.2 | 7.824 | 0.589 | 1501.8 | 0.00173354 | 0.634% |
+| PhysicsNeMo 2.3.0 | 4.792 | 0.436 | 1411.4 | 0.00166633 | 0.663% |
+| PINNx 0.0.4 | 11.035 | 0.753 | 1593.6 | 0.00166255 | 0.544% |
+| Compiled JAX JVP | 4.265 | 0.694 | 961.8 | 0.00170973 | 0.586% |
+| Compiled JAX jet AD | 3.924 | 0.319 | 975.7 | 0.00171547 | 0.608% |
+| NeuralPDE.jl 7.5.0 / Optim.jl 2.3.2 | — | — | — | — | — |
+
+On CUDA heat, NeXDE used 33.2% less cold time, 40.4% less warm time, and 33.9% less peak RAM than DeepXDE across the three matched seeds. Its median held-out error was 0.557% versus 0.634%, and median loss was 0.001286 versus 0.001734. On each device, 17 of 18 heat pairs against the six released Python libraries passed the quality gate. NeXDE used less time and RAM in all 17. Compiled JAX jet AD used less warm time than NeXDE in the two qualifying CUDA heat pairs. [Quality gates and elapsed time to target](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/lbfgs-cuda-recheck.md#paired-timing-and-ram-changes)
+
+**2D Poisson with 1,024 interior points and 600 accepted updates**
+
+Every completed run missed the Poisson loss target at 150 updates. All Python runs passed the joint loss and held-out error target in the 600-update follow-up. NeXDE used less cold time, warm time, and peak RAM in all 13 qualifying Apple pairs and all 11 qualifying CUDA pairs against the six released Python libraries.
+
+<details>
+<summary>Poisson timings, RAM, and accuracy on both devices</summary>
+
+Apple M3 Max CPU
+
+| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 |
+|---|---:|---:|---:|---:|---:|
+| NeXDE native CPU | 1.293 | 0.581 | 101.7 | 0.000845157 | 0.192% |
+| NeXDE CPU-XLA | 2.308 | 0.594 | 310.4 | 0.000855538 | 0.242% |
+| DeepXDE 1.15.1 | 8.094 | 1.396 | 518.5 | 0.000953645 | 0.230% |
+| NeuroDiffEq 0.7.0 | 7.380 | 1.510 | 491.8 | 0.00112073 | 0.229% |
+| PINA 0.3.2.post2611 | 8.196 | 1.600 | 495.8 | 0.00112073 | 0.229% |
+| TorchPhysics 1.1.2 | 7.190 | 1.390 | 474.4 | 0.000845122 | 0.222% |
+| PhysicsNeMo 2.3.0 | 6.555 | 1.337 | 422.2 | 0.000809823 | 0.230% |
+| PINNx 0.0.4 | 8.071 | 1.104 | 663.1 | 0.000890487 | 0.238% |
+| Compiled JAX JVP | 2.325 | 0.742 | 304.1 | 0.000927088 | 0.194% |
+| Compiled JAX jet AD | 2.921 | 1.175 | 344.5 | 0.00117181 | 0.251% |
+
+NVIDIA RTX PRO 5000 Blackwell
+
+| Method | Cold (s) | Warm (s) | Peak RAM (MiB) | Final loss | Held-out L2 |
+|---|---:|---:|---:|---:|---:|
+| NeXDE CUDA-XLA | 4.236 | 1.099 | 949.4 | 0.00102807 | 0.214% |
+| DeepXDE 1.15.1 | 7.606 | 3.000 | 1424.8 | 0.00109587 | 0.242% |
+| NeuroDiffEq 0.7.0 | 7.455 | 3.055 | 1400.7 | 0.00097595 | 0.181% |
+| PINA 0.3.2.post2611 | 10.365 | 3.844 | 1749.5 | 0.00097595 | 0.181% |
+| TorchPhysics 1.1.2 | 10.050 | 2.881 | 1475.5 | 0.00109587 | 0.242% |
+| PhysicsNeMo 2.3.0 | 6.148 | 1.944 | 1403.9 | 0.00109587 | 0.242% |
+| PINNx 0.0.4 | 12.821 | 1.983 | 1597.6 | 0.000851739 | 0.220% |
+| Compiled JAX JVP | 5.209 | 1.676 | 960.2 | 0.00100224 | 0.233% |
+| Compiled JAX jet AD | 5.316 | 1.408 | 964.1 | 0.000986767 | 0.243% |
+
+</details>
+
+Native CUDA strong Wolfe reduced NeXDE's median warm heat fit from 1.223 s to 0.468 s compared with its Armijo line search. One of three heat pairs against DeepXDE's native strong-Wolfe route met the stricter final-loss and held-out error tolerances. The updated Apple replay also corrects a historical float32 parameter reload in three JAX-based shared-SciPy controls. [Native optimizer and precision evidence](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/lbfgs-cuda-recheck.md)
 
 ### Representative equal-update benchmarks
 

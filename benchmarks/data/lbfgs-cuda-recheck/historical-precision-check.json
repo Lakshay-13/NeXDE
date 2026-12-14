@@ -1,0 +1,210 @@
+{
+  "scope": "Apple CPU shared SciPy arms under the 150-accepted-update plan",
+  "probe": "The first installed parameter block was float64 at construction and float32 after calling the archived engine.load with JAX_ENABLE_X64 unset, for each of nexde-xla, jax-jvp and jax-jet-ad.",
+  "paired_reproduction": [
+    {
+      "case": "heat1d-large",
+      "seed": 80311,
+      "method": "jax-jet-ad",
+      "old_final_loss_and_l2": [
+        0.0027351831932812126,
+        0.009119898300473281
+      ],
+      "rerun_with_x64_unset_final_loss_and_l2": [
+        0.0027351831932812126,
+        0.009119898300473281
+      ],
+      "rerun_with_x64_true_final_loss_and_l2": [
+        0.0020273201093270916,
+        0.007794414343333302
+      ]
+    },
+    {
+      "case": "heat1d-large",
+      "seed": 80311,
+      "method": "jax-jvp",
+      "old_final_loss_and_l2": [
+        0.0028437990547982477,
+        0.011239384345261094
+      ],
+      "rerun_with_x64_unset_final_loss_and_l2": [
+        0.0028437990547982477,
+        0.011239384345261094
+      ],
+      "rerun_with_x64_true_final_loss_and_l2": [
+        0.0014514084426437924,
+        0.006746282647821006
+      ]
+    },
+    {
+      "case": "heat1d-large",
+      "seed": 80311,
+      "method": "nexde-xla",
+      "old_final_loss_and_l2": [
+        0.0021395002152758366,
+        0.014403081836808636
+      ],
+      "rerun_with_x64_unset_final_loss_and_l2": [
+        0.0021395002152758366,
+        0.014403081836808636
+      ],
+      "rerun_with_x64_true_final_loss_and_l2": [
+        0.0025771732513197167,
+        0.009266076973289902
+      ]
+    },
+    {
+      "case": "poisson2d",
+      "seed": 80311,
+      "method": "jax-jet-ad",
+      "old_final_loss_and_l2": [
+        0.11627503620118058,
+        0.0378860705927401
+      ],
+      "rerun_with_x64_unset_final_loss_and_l2": [
+        0.11627503620118058,
+        0.0378860705927401
+      ],
+      "rerun_with_x64_true_final_loss_and_l2": [
+        0.10404907771578721,
+        0.03497389761856082
+      ]
+    },
+    {
+      "case": "poisson2d",
+      "seed": 80311,
+      "method": "jax-jvp",
+      "old_final_loss_and_l2": [
+        0.0991844950650821,
+        0.031236366928900205
+      ],
+      "rerun_with_x64_unset_final_loss_and_l2": [
+        0.0991844950650821,
+        0.031236366928900205
+      ],
+      "rerun_with_x64_true_final_loss_and_l2": [
+        0.10834934951664968,
+        0.03641533709972165
+      ]
+    },
+    {
+      "case": "poisson2d",
+      "seed": 80311,
+      "method": "nexde-xla",
+      "old_final_loss_and_l2": [
+        0.10863459477097144,
+        0.03894722243694808
+      ],
+      "rerun_with_x64_unset_final_loss_and_l2": [
+        0.10863459477097144,
+        0.03894722243694808
+      ],
+      "rerun_with_x64_true_final_loss_and_l2": [
+        0.102123273295571,
+        0.03273467799864344
+      ]
+    },
+    {
+      "case": "poisson2d",
+      "seed": 80317,
+      "method": "jax-jet-ad",
+      "old_final_loss_and_l2": [
+        0.1308734540553962,
+        0.05921154171491515
+      ],
+      "rerun_with_x64_unset_final_loss_and_l2": [
+        0.1308734540553962,
+        0.05921154171491515
+      ],
+      "rerun_with_x64_true_final_loss_and_l2": [
+        0.13332497009974245,
+        0.05912071055205169
+      ]
+    },
+    {
+      "case": "poisson2d",
+      "seed": 80317,
+      "method": "jax-jvp",
+      "old_final_loss_and_l2": [
+        0.12596026105790817,
+        0.052853259228567505
+      ],
+      "rerun_with_x64_unset_final_loss_and_l2": [
+        0.12596026105790817,
+        0.052853259228567505
+      ],
+      "rerun_with_x64_true_final_loss_and_l2": [
+        0.13109457641206182,
+        0.06128770606377091
+      ]
+    },
+    {
+      "case": "poisson2d",
+      "seed": 80317,
+      "method": "nexde-xla",
+      "old_final_loss_and_l2": [
+        0.1605583343316025,
+        0.0622237918331576
+      ],
+      "rerun_with_x64_unset_final_loss_and_l2": [
+        0.1605583343316025,
+        0.0622237918331576
+      ],
+      "rerun_with_x64_true_final_loss_and_l2": [
+        0.13510740983279232,
+        0.06286963997573626
+      ]
+    },
+    {
+      "case": "poisson2d",
+      "seed": 80329,
+      "method": "jax-jet-ad",
+      "old_final_loss_and_l2": [
+        0.07825268119252764,
+        0.0297591173670368
+      ],
+      "rerun_with_x64_unset_final_loss_and_l2": [
+        0.07825268119252764,
+        0.0297591173670368
+      ],
+      "rerun_with_x64_true_final_loss_and_l2": [
+        0.07861578126536285,
+        0.026420331217822158
+      ]
+    },
+    {
+      "case": "poisson2d",
+      "seed": 80329,
+      "method": "jax-jvp",
+      "old_final_loss_and_l2": [
+        0.059293518379767374,
+        0.02984986048702092
+      ],
+      "rerun_with_x64_unset_final_loss_and_l2": [
+        0.059293518379767374,
+        0.02984986048702092
+      ],
+      "rerun_with_x64_true_final_loss_and_l2": [
+        0.07455162081141067,
+        0.026916114499185965
+      ]
+    },
+    {
+      "case": "poisson2d",
+      "seed": 80329,
+      "method": "nexde-xla",
+      "old_final_loss_and_l2": [
+        0.07823240428755224,
+        0.026301944339814753
+      ],
+      "rerun_with_x64_unset_final_loss_and_l2": [
+        0.07823240428755224,
+        0.026301944339814753
+      ],
+      "rerun_with_x64_true_final_loss_and_l2": [
+        0.07212355245688563,
+        0.025045609472703033
+      ]
+    }
+  ]
+}

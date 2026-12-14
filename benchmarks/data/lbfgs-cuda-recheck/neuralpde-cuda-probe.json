@@ -1,0 +1,46 @@
+{
+  "status": "exact CUDA fixture could not be scored",
+  "hardware": "NVIDIA RTX PRO 5000 Blackwell",
+  "case": "heat1d-large",
+  "seed": 80317,
+  "smoke_iteration_cap": 10,
+  "precision": "float64",
+  "versions": {
+    "julia": "1.13.4",
+    "CUDA.jl": "6.4.2",
+    "NeuralPDE": "7.5.0",
+    "Optim": "2.3.2"
+  },
+  "cuda_functional_reported": true,
+  "scalar_fallback_disabled": true,
+  "attempts": [
+    {
+      "enzyme": "0.13.221",
+      "placement": "cuarray initial parameters and symbolic collocation values",
+      "exit_code": 1,
+      "failure": "SymbolicUtils tried to hash CUDA Float64 collocation arrays with host scalar indexing",
+      "source_patch": "neuralpde-cuda-symbolic.patch",
+      "probe_source_sha256": "31411633199b93b16f4c029e2540efa8ec3721294b4330630f914810d9de82e1",
+      "stderr_sha256": "91e7c402844381bccbf00bd7d18b601bf3010e3b60a1b2e05e8259718370d8c0"
+    },
+    {
+      "enzyme": "0.13.221",
+      "placement": "post-lowering remake_buffer with CUDA collocation values",
+      "exit_code": 134,
+      "failure": "Enzyme LLVM assertion getParamType() out of range in BLAS derivative handling (handle_gemm, attribute_axpy)",
+      "source_patch": "neuralpde-cuda-remake.patch",
+      "probe_source_sha256": "c82f014f2aab0ea40779252d496e38dbfbdadb713f47417ec59e587df535afd4",
+      "stderr_sha256": "0003cdd61d1bd7c0015abf824aaccdfe475fd6d9c6c674205f9efd7f26ab7ccc"
+    },
+    {
+      "enzyme": "0.13.222",
+      "placement": "post-lowering remake_buffer with CUDA collocation values on updated Enzyme",
+      "exit_code": 134,
+      "failure": "Enzyme LLVM assertion getParamType() out of range in BLAS derivative handling (handle_gemm, attribute_axpy)",
+      "source_patch": "neuralpde-cuda-remake.patch",
+      "probe_source_sha256": "c82f014f2aab0ea40779252d496e38dbfbdadb713f47417ec59e587df535afd4",
+      "stderr_sha256": "fca61ca2622b53c07d5cc7051aa306b12ddfd0957aff20b05b14e737b4df447c"
+    }
+  ],
+  "apple_cpu_evidence": "apple-neuralpde.jsonl"
+}

@@ -1,0 +1,40 @@
+--- a/benchmarks/neuralpde_lbfgs.jl
++++ b/benchmarks/neuralpde_lbfgs.jl
+@@ -14,0 +15 @@
++using CUDA
+@@ -30,0 +32,4 @@
++    CUDA.functional() || error("CUDA.jl has no functional GPU")
++    CUDA.allowscalar(false)
++    only(collect(CUDA.devices()))
++    println(stderr, "CUDA functional, scalar fallback disabled")
+@@ -61,3 +66,2 @@
+-        init_params=theta, derivative=EnzymeForwardDerivative(), rng=Xoshiro(1))
+-    problem = discretize(system, discretization; adtype=AutoEnzyme(), weights=[1.; fill(10., length(boundaries))])
+-    metadata = pinn_metadata(problem)
++        init_params=CUDA.CuArray(theta), derivative=EnzymeForwardDerivative(), rng=Xoshiro(1))
++    metadata = pinn_metadata(symbolic_discretize(system, discretization))
+@@ -66,0 +71,5 @@
++    device_points = [block.xs => CUDA.CuArray(cloud[block.ivpos, :])
++        for (block, cloud) in zip(metadata.blocks, all_clouds)]
++    problem = discretize(system, discretization; adtype=AutoEnzyme(),
++        weights=[1.; fill(10., length(boundaries))], p=device_points)
++    metadata = pinn_metadata(problem)
+@@ -72 +81,2 @@
+-        copyto!(sampled, exact)
++        sampled isa CUDA.CuArray{Float64} || error("NeuralPDE's lowered collocation points are not CUDA Float64")
++        Array(sampled) == exact || error("lowered CUDA collocation values differ from the frozen fixture")
+@@ -76 +86,3 @@
+-    parameters = copy(problem.u0)
++    println(stderr, "verified all symbolic collocation points are CUDA Float64")
++    parameters = CUDA.CuArray(problem.u0)
++    holdout, truth = CUDA.CuArray(holdout), CUDA.CuArray(truth)
+@@ -85,0 +98,2 @@
++    CUDA.synchronize()
++    println(stderr, "exact Enzyme CUDA initial value and gradient succeeded")
+@@ -96,0 +111 @@
++        CUDA.synchronize()
+@@ -112,0 +128 @@
++        CUDA.synchronize()
+@@ -160 +176 @@
+-    open(file -> write(file, initial_gradient), gradient_path, "w")
++    open(file -> write(file, Array(initial_gradient)), gradient_path, "w")

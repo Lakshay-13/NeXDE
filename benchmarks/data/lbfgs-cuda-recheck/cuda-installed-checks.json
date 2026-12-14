@@ -1,0 +1,82 @@
+{
+  "device": "NVIDIA RTX PRO 5000 Blackwell",
+  "driver": "580.95.05",
+  "host_cpu": "Intel Xeon w7-2475X",
+  "wheel_sha256": "99d4c935f0d72f71fca25fad406ffd99baf2faeaaa520421f032738a69e2a9fb",
+  "jax_cuda12_plugin": "0.10.2",
+  "jax_cuda12_runtime": "12.9.79",
+  "sampled_shared_gpu_telemetry": {
+    "samples": 235,
+    "sampling_interval_s": 3,
+    "min_median_max_whole_device_ram_mib": [
+      25011,
+      25423,
+      25667
+    ],
+    "min_median_max_whole_device_utilization_pct": [
+      0,
+      1,
+      60
+    ]
+  },
+  "installed_wheel_pytest": {
+    "fixture": "tests/test_cuda_lbfgs.py",
+    "fixture_sha256": "6cba4780816fcb2c7da7c8407e8111ae9e08a23ed6fe67bedd5ad9f9ac73b055",
+    "cases": [
+      {
+        "device": "cuda-xla",
+        "dtype": "float64",
+        "passed_line_searches": [
+          "armijo",
+          "strong-wolfe"
+        ]
+      },
+      {
+        "device": "cuda",
+        "dtype": "float64",
+        "passed_line_searches": [
+          "armijo",
+          "strong-wolfe"
+        ]
+      },
+      {
+        "device": "cuda-mlx",
+        "dtype": "float32",
+        "passed_line_searches": [
+          "armijo",
+          "strong-wolfe"
+        ]
+      }
+    ],
+    "passed": 6,
+    "skipped": 0
+  },
+  "public_cli": {
+    "problem": "nexde example poisson",
+    "options": "--device cuda-xla --dtype float64 --optimizer lbfgs --line-search strong-wolfe --steps 150 --seed 80317",
+    "result": {
+      "device": "cuda-xla",
+      "dtype": "float64",
+      "optimizer": "lbfgs",
+      "line_search": "strong-wolfe",
+      "iterations": 150,
+      "final_training_loss": 1.9659759352649024e-05,
+      "validation": {
+        "relative_l2_error": 5.945843630478771e-05,
+        "target_met": true
+      }
+    }
+  },
+  "data_publication": {
+    "cuda-150.jsonl": {
+      "original_sha256": "c183928001443f5dcf819c253219041112e212ec8e2f61dc0021dd679a807a7a",
+      "published_sha256": "ad63f446ae9df6ed874760e2b23ec5cf8e896b38c2c2cff3d92fb33f66807dea",
+      "change": "Device UUID in the metadata row only"
+    },
+    "cuda-poisson-600.jsonl": {
+      "original_sha256": "b6fb9b7387e483bebaf9227e99eb0bb50620858071dad346f5000f977340efef",
+      "published_sha256": "c607702db1894cae13ad93f98728e2bcad98d3414918e0eae0363b51b9587897",
+      "change": "Device UUID in the metadata row only"
+    }
+  }
+}

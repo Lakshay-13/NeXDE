@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "precision": "float64",
+  "device": "cpu",
+  "numerical_threads": 1,
+  "candidate_version": "0.9.4",
+  "wheel_sha256": {
+    "cp313": "ec985756ce06cfd68ad5d0575487a66482658f0a6043f35105c686be20e6c3dc",
+    "cp311": "eb8a22a497aa93484e0957a199e2d3156900e786c02103fc20dbeda76b739fae"
+  },
+  "source_inputs": "The published CPU Adam suite supplies the network, points, reference fields, initial weights, and common objective.",
+  "cases": {
+    "poisson2d": {
+      "field_l2": 0.05,
+      "loss": 0.03
+    }
+  },
+  "seeds": [
+    80311,
+    80317,
+    80329
+  ],
+  "iteration_cap": 600,
+  "validation_every": 10,
+  "history_size": 20,
+  "starting_objective_check": {
+    "loss_relative_difference": 1e-10,
+    "gradient_relative_l2": 2e-09
+  },
+  "paired_final_quality": {
+    "field_multiplier": 1.1,
+    "field_floor": 1e-05,
+    "loss_relative": 0.05,
+    "loss_floor": 1e-12
+  },
+  "scipy_version": "1.17.1",
+  "scipy": {
+    "maxfun": 2400,
+    "maxls": 26,
+    "ftol": 1e-15,
+    "gtol": 1e-08
+  },
+  "pytorch": {
+    "max_eval_per_block": 600,
+    "tolerance_grad": 1e-08,
+    "tolerance_change": 1e-12,
+    "line_search_fn": "strong_wolfe"
+  },
+  "nexde_initial_step": 1.0,
+  "methods": [
+    "nexde",
+    "nexde-xla",
+    "deepxde",
+    "neurodiffeq",
+    "pina",
+    "torchphysics",
+    "physicsnemo",
+    "pinnx",
+    "jax-jvp",
+    "jax-jet-ad",
+    "nexde-native",
+    "nexde-xla-native",
+    "deepxde-native"
+  ],
+  "fixed_iteration_gate": "Both finish 600 accepted updates, reach the common quality target, and satisfy the archived paired field and final-loss tolerance.",
+  "time_to_target_gate": "Both start from the matching objective and gradient and pass the independent field and common training loss limits at a scheduled check.",
+  "scopes": {
+    "shared_optimizer": "SciPy L-BFGS-B with no bounds isolates the objective and gradient engines under the same optimizer.",
+    "native_optimizers": "The native NeXDE Armijo L-BFGS and DeepXDE PyTorch strong-Wolfe L-BFGS exercise their different line searches. Comparisons use quality gates and keep evaluation counts.",
+    "cold": "Full fresh process wall time, including setup, compilation, line-search calls, and validation.",
+    "warm": "Optimizer time after the first recorded block, excluding validation.",
+    "quality_thresholds": "The held-out limits come from the frozen Adam workloads. Round common-loss caps above the published Adam medians so timing only qualifies when both field and residual accuracy are useful."
+  },
+  "followup": "The original Poisson trials missed the loss target at 150 updates. This separately frozen run increases the cap for every Python method by the same factor. The initializations, independent endpoint and pairwise quality gates, and all line-search methods remain the same.",
+  "jax_enable_x64": true
+}

@@ -1,5 +1,7 @@
 # Matched CPU L-BFGS benchmark
 
+> The [CPU and CUDA rerun](lbfgs-cuda-recheck.md) supersedes these historical tables. With JAX x64 unset, the shared SciPy arms for NeXDE CPU-XLA, JAX JVP, and JAX jet AD loaded later iterates in float32. A diagnostic rerun reproduced 12 affected archived endpoints exactly. The corrected run keeps those iterates in float64. [Precision check](data/lbfgs-cuda-recheck/historical-precision-check.json)
+
 NeXDE 0.9.4 ran two PDEs on an Apple M3 Max with 36 GiB RAM and macOS 26.6.2. The primary plan fixed three seeds and 150 accepted updates. The initial objective and full gradient matched across all Python trials. The largest relative differences were 4.45 × 10⁻¹⁶ for loss and 1.45 × 10⁻¹⁵ for the gradient. [Frozen plan](data/cpu-lbfgs-workshop/plan.json) · [Raw Python trials](data/cpu-lbfgs-workshop/runs.jsonl)
 
 Both workloads use a float64 2–32–32–1 tanh network, identical initial weights, and identical interior and boundary point clouds. The common training loss is mean squared PDE residual plus ten times the mean squared residual of each boundary condition. Held-out error is relative L2 against the analytic solution on a separate 48 × 48 grid. The joint targets are loss ≤ 0.03 and L2 ≤ 5% for Poisson, and loss ≤ 0.006 and L2 ≤ 4% for heat. The fixed-update speed comparison also requires the candidate's final loss within 5% of the control and its held-out error within 10%, with the frozen numerical floors.
