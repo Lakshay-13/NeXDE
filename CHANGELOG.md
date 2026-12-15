@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.5
+
+- Add opt-in strong-Wolfe line search for L-BFGS in Python, the CLI, and MCP. Checkpoints save the selected line search, and older L-BFGS checkpoints load with Armijo. [Optimization options](docs/python.md#inverse-fitting-and-optimization)
+- Compile the L-BFGS curvature-history recursion on eligible XLA fits and rebuild compiled objectives when training terms change.
+- Report same-seed Apple CPU and NVIDIA CUDA L-BFGS timings, peak RAM, final losses, and held-out errors. [Matched benchmark results](benchmarks/lbfgs-cuda-recheck.md)
+
 ## 0.9.4
 
 - Fit physics-informed Fourier operators on Cartesian grids and multiscale, rotation-equivariant mesh operators on fixed or prescribed moving meshes. The Fourier and mesh builders use the same Python, JSON CLI, and MCP interfaces. [Fourier example](examples/periodic_fourier.py) · [Moving mesh example](examples/moving_mesh.py) · [Python API](docs/python.md)

@@ -673,6 +673,11 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+**0.9.5**
+
+- Select `line_search="strong-wolfe"` with `optimizer="lbfgs"` in Python or JSON, or pass `--line-search strong-wolfe` to the CLI. Checkpoints preserve the line search for resumed fits. [Optimization options](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#inverse-fitting-and-optimization)
+- Eligible XLA fits compile the strong-Wolfe curvature-history recursion. The matched Apple CPU and NVIDIA CUDA tables show timing, peak RAM, loss, and held-out error for native and shared-optimizer runs. [L-BFGS benchmarks](#l-bfgs-on-apple-cpu-and-nvidia-cuda)
+
 **0.9.4**
 
 - Fit physics-informed Fourier operators on Cartesian grids and multiscale, rotation-equivariant mesh operators on fixed or prescribed moving meshes. The Fourier and mesh builders use the same Python, JSON CLI, and MCP interfaces. [Fourier example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/periodic_fourier.py) · [Moving mesh example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/moving_mesh.py) · [Python API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md)
