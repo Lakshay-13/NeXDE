@@ -673,7 +673,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
-**0.9.6**
+**0.9.7**
 
 - Save checkpoints on exFAT drives and other filesystems without hard links. The fix covers model weights, optimizer state, and repeated fits in Python and the CLI. Use a new path for each save to preserve earlier checkpoints. [Save and resume a fit](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#save-and-resume-a-fit)
 

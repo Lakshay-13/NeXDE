@@ -8,7 +8,7 @@ NeXDE 0.9.4 published 30 wheels and one source distribution. Clean installs on A
 
 NeXDE 0.9.5 published 30 wheels and one source distribution with strong-Wolfe L-BFGS and the matched CPU and CUDA results. [PyPI files](https://pypi.org/project/nexde/0.9.5/#files) · [Publishing run](https://github.com/Lakshay-13/NeXDE/actions/runs/49465326649)
 
-From 0.9.6, the source and wheel jobs also exercise checkpoint recovery, concurrent saves, and overwrite protection. When checking a release on a removable drive, use a new temporary directory on that volume. Compare a resumed run with an uninterrupted one and verify that a second save to the same path preserves the first file.
+The source and wheel jobs also exercise checkpoint recovery, concurrent saves, and overwrite protection. Check the model and optimizer state for exact equality immediately after reload. Compare independently trained float64 runs within numerical tolerance. When checking a release on a removable drive, use a new temporary directory on that volume and verify that a second save to the same path preserves the first file.
 
 The project uses a Trusted Publisher with the following configuration. A new PyPI project can register the same fields through the pending-publisher form. [Trusted Publishing documentation](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
 

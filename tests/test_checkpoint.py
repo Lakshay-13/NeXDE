@@ -8,7 +8,7 @@ from threading import Barrier
 import numpy as np
 import pytest
 
-from nexde import example, load_model, solve
+from nexde import Trainer, example, load_model, solve
 from nexde._checkpoint import write_new
 
 
@@ -21,7 +21,7 @@ def no_links(monkeypatch):
 
 
 @pytest.mark.parametrize("optimizer", ["adam", "lbfgs"])
-def test_save_without_hard_links_resumes_exactly(no_links, tmp_path, optimizer):
+def test_save_without_hard_links_preserves_state_and_resumes(no_links, tmp_path, optimizer):
     spec = example("inverse")
     options = {"optimizer": optimizer}
     if optimizer == "lbfgs":
@@ -31,11 +31,24 @@ def test_save_without_hard_links_resumes_exactly(no_links, tmp_path, optimizer):
     first.save(path)
     points = [[.2], [.7]]
     np.testing.assert_array_equal(load_model(path).predict(points), first(points))
+    restored = Trainer.load(path, first.trainer.terms)
+    saved_spec, weights, state = first.trainer._checkpoint_contents()
+    loaded_spec, loaded_weights, loaded_state = restored._checkpoint_contents()
+    assert loaded_spec == saved_spec
+    for actual, expected in zip(loaded_weights, weights, strict=True):
+        np.testing.assert_array_equal(actual, expected)
+    assert state and loaded_state.keys() == state.keys()
+    for name in state:
+        np.testing.assert_array_equal(loaded_state[name], state[name])
+
+    # Independent float64 fits can differ by a few ulps after further updates.
     resumed = solve(spec, steps=5, **options, resume=path)
     full = solve(spec, steps=10, **options)
     assert resumed.report["iterations"] == 10
-    assert resumed.model.coefficients == full.model.coefficients
-    np.testing.assert_array_equal(resumed(points), full(points))
+    assert resumed.model.coefficients == pytest.approx(full.model.coefficients, rel=1e-12, abs=1e-12)
+    for actual, expected in zip(resumed.model.host_parameters(), full.model.host_parameters(), strict=True):
+        np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-12)
+    np.testing.assert_allclose(resumed(points), full(points), rtol=1e-12, atol=1e-12)
     before = path.read_bytes()
     with pytest.raises(FileExistsError):
         resumed.save(path)

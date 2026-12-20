@@ -1,8 +1,13 @@
 # Changelog
 
-## 0.9.6
+## 0.9.7
 
 - Save model weights, resumable training state, and per-seed results on drives without hard links, including exFAT. Existing checkpoints remain protected. [Saving and resuming](docs/python.md#save-and-resume-a-fit)
+- Release tests check that weights and optimizer state survive a save and reload exactly. Continued training is compared with a separate float64 run within `1e-12` relative and absolute tolerance.
+
+## 0.9.6 (tag only)
+
+- Publication stopped when the Intel Mac test required bitwise equality after additional L-BFGS updates. The two fitted coefficients differed by less than `1e-15`. [Build log](https://github.com/Lakshay-13/NeXDE/actions/runs/50643053038/job/156267459925)
 
 ## 0.9.5
 
