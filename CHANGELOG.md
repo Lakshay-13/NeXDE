@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.6
 
 - Save model weights, resumable training state, and per-seed results on drives without hard links, including exFAT. Existing checkpoints remain protected. [Saving and resuming](docs/python.md#save-and-resume-a-fit)
 

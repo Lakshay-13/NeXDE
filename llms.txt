@@ -112,6 +112,8 @@ Share a mesh fit across local XLA devices with `MeshSolver.fit(..., device="cpu-
 4. Run `nexde solve problem.json --device cpu --checkpoint fit.npz` to fit and save a new trainable checkpoint. Resume with `--resume fit.npz --steps N` for N additional updates.
 5. Run `nexde predict fit.npz points.json` to get a JSON `values` array. Use `-` to read points from stdin.
 
+Choose a new checkpoint path in an existing directory. Use `fit.save(path)` to resume training later or `fit.model.save(path)` for prediction weights only. Existing checkpoints are preserved. [Saving and resuming on local and external drives](docs/python.md#save-and-resume-a-fit)
+
 Use `--repeats 4 --workers 2` for independent fits. `--seeds 19 27 41 53` sets their order explicitly. Repeat reports contain individual `runs` plus summary statistics. `--checkpoint` creates a directory of per-seed checkpoints in repeat mode. [Repeat API](docs/python.md#repeat-a-fit)
 
 Use `solve(problem, warm_start=fitted_solution)` or `nexde solve target.json --warm-start source.npz` to transfer network weights to a compatible problem. The new solve uses its own optimizer, equations and physical coefficients. [Transfer learning](docs/python.md#reuse-weights-on-a-related-problem)

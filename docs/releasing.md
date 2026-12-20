@@ -6,6 +6,10 @@ The first publication uploaded 30 native wheels and one source distribution for 
 
 NeXDE 0.9.4 published 30 wheels and one source distribution. Clean installs on Apple silicon and Linux verified the lowercase package and CLI, JSON Schema, the MCP server, and coupled PDE and Fourier examples. The published Linux wheel passed on an NVIDIA RTX PRO 5000 Blackwell, including CUDA XLA, PyTorch CUDA, and MLX with CUDA 12 and 13. Two-worker fits matched serial fits on Metal, Linux CPU-XLA, and CUDA XLA. The tagged Windows job tested automatic and explicit Ray execution. Older `pinnrun` weights and `pinnfit` optimizer checkpoints reproduced their predictions after migration. [PyPI files](https://pypi.org/project/nexde/0.9.4/#files) · [Published install evidence](../benchmarks/data/nexde-094-public-installed.json) · [Publishing run](https://github.com/Lakshay-13/NeXDE/actions/runs/47479343299)
 
+NeXDE 0.9.5 published 30 wheels and one source distribution with strong-Wolfe L-BFGS and the matched CPU and CUDA results. [PyPI files](https://pypi.org/project/nexde/0.9.5/#files) · [Publishing run](https://github.com/Lakshay-13/NeXDE/actions/runs/49465326649)
+
+From 0.9.6, the source and wheel jobs also exercise checkpoint recovery, concurrent saves, and overwrite protection. When checking a release on a removable drive, use a new temporary directory on that volume. Compare a resumed run with an uninterrupted one and verify that a second save to the same path preserves the first file.
+
 The project uses a Trusted Publisher with the following configuration. A new PyPI project can register the same fields through the pending-publisher form. [Trusted Publishing documentation](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
 
 | PyPI field | Value |
