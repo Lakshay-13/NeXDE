@@ -1,5 +1,6 @@
-"""Atomic, pickle-free checkpoints."""
+"""Pickle-free checkpoints with exclusive file creation."""
 
+import errno
 import hashlib
 from io import BytesIO
 import json
@@ -22,7 +23,7 @@ def encode_npz(spec, *weights, **arrays):
 
 
 def write_new(path, write):
-    """Write a file completely before linking it into its new destination."""
+    """Flush a complete file before publishing it at a new destination."""
     path = Path(path)
     with NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}-", delete=False) as file:
         temporary = Path(file.name)
@@ -31,9 +32,35 @@ def write_new(path, write):
             file.flush()
             os.fsync(file.fileno())
             file.close()
-            os.link(temporary, path)
+            _publish_new(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
+
+
+def _publish_new(temporary, path):
+    if os.name == "nt":
+        # Windows rename fails if the destination already exists.
+        os.rename(temporary, path)
+        return
+    try:
+        os.link(temporary, path)
+        return
+    except OSError as error:
+        if error.errno not in (errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS, errno.EPERM):
+            raise
+
+    # exFAT has no hard links. Reserve the name exclusively before replacing
+    # our empty file, so competing writers cannot overwrite each other.
+    with path.open("xb") as reservation:
+        try:
+            os.replace(temporary, path)
+        except BaseException:
+            try:
+                if os.path.samestat(os.fstat(reservation.fileno()), path.lstat()):
+                    path.unlink()
+            except FileNotFoundError:
+                pass
+            raise
 
 
 def read_spec(file):

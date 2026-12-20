@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Save model weights, resumable training state, and per-seed results on drives without hard links, including exFAT. Existing checkpoints remain protected. [Saving and resuming](docs/python.md#save-and-resume-a-fit)
+
 ## 0.9.5
 
 - Add opt-in strong-Wolfe line search for L-BFGS in Python, the CLI, and MCP. Checkpoints save the selected line search, and older L-BFGS checkpoints load with Armijo. [Optimization options](docs/python.md#inverse-fitting-and-optimization)

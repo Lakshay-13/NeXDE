@@ -629,6 +629,8 @@ Choose `sampling="latin"` for Latin hypercube collocation or supply points direc
 
 For example, call `solver.fit(adaptive_every=35, adaptive_weights="gradient", adaptive_sampling=False)`. The CLI accepts `--adaptive-every 35 --adaptive-weights gradient --no-adaptive-sampling`. Inspect the resulting weights in `report["adaptation"]["final_weights"]`. [Runnable example](../examples/gradient_weighting.py) · [NeuralPDE adaptive loss methods](https://docs.sciml.ai/NeuralPDE/stable/manual/adaptive_losses/)
 
+### Save and resume a fit
+
 ```python
 from nexde import MLP, example, solve
 
@@ -640,6 +642,8 @@ restored = MLP.load("fit.npz", device="cpu")
 ```
 
 `Solution.save` and `Trainer.save` include optimizer state. Resume with the same problem and sampling settings. Specify the number of additional updates in `steps`. Python users can call `Trainer.load(path, terms)` with their original terms. `MLP.save` writes a weight-only model for prediction. Checkpoints use pickle-free NumPy archives, preserve existing files, and can be loaded on another supported device or dtype. Predict from old `pinnrun` weight checkpoints through `MLP.load`.
+
+Choose a new filename in an existing directory for every save. An existing file raises `FileExistsError`. On filesystems without hard links such as exFAT, NeXDE reserves the name with an empty file before replacing it with the completed checkpoint. If the process is killed during that brief interval, a zero-byte file can remain. Resume from the previous complete checkpoint in that case.
 
 ## Sample a Bayesian posterior
 
