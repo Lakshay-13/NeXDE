@@ -145,6 +145,10 @@ The packaged bundle uses elapsed time `t`, defines physical time as `t + start`,
 
 When inputs are samples of a forcing or boundary function, declare their values as bundle parameters and reconstruct the function in the residual. The sensor example fits one rod solution over a three-dimensional forcing family. It binds three previously unseen measured profiles and checks each against an independently integrated solution. [Sampled forcing example](../examples/sensor_bundle.py)
 
+For a one-dimensional family you can specify exact per-field initial data directly. For example, `initial={"u": "a"}`, `initial_at="start"` and `initial_derivatives={"u": "b"}` give `u=a+b*(t-start)+(t-start)**2*N`. With just the initial value, the correction is `(t-start)*N`. The default starting position is the lower coordinate endpoint. The solver samples the full coordinate interval, including any times before a variable start. Use elapsed time for forward-only training. For a two-point problem use `boundary_values={"u": ("left", "right")}` instead. These shortcuts accept numbers and expressions in the parameters, and cannot replace another exact constraint on the same field.
+
+Use `fit.predict_bundle(t[:, None], a=[[.3], [.5]], b=.2, start=.1, rate=[1.3, 1.6, 1.9])` to evaluate six parameter combinations in one call. The returned shape is `(2, 3, len(t), n_fields)`. For one physical coordinate you can also pass a flat vector. Repeated fits prepend a seed axis. Scalar parameters broadcast. A pair of equally sized vectors selects pairs, so give independent axes singleton dimensions to form a product. JSON can express the same lifts using `hard_constraints`. [Full example](../examples/solution_families.py) · [Solution bundles, Flamant et al.](https://arxiv.org/abs/2006.14372) · [NeuroDiffEq bundle API](https://neurodiffeq.readthedocs.io/en/latest/api.html)
+
 ## Fit a neural operator
 
 `operator_solver(coordinates, sensors, equations, ...)` fits a DeepONet with separate coordinate and sensor networks. Give `sensors` a name and range for each sampled value in column order. A condition or equation can refer to those names. `rank` is the number of trunk–branch products per output. Set `training.hidden` for the trunk, `branch_hidden` for the branches, and optionally group the sensor names with `branches`, one group per input function. Each group uses its own branch network. `features` can map physical coordinates before they enter the trunk. The model accepts equation, observation-only, and mixed training objectives, as well as exact output constraints.
@@ -434,6 +438,46 @@ nexde solve target.json --warm-start source.npz --steps 100
 
 Use `resume` to advance an existing optimizer and preserve its sampled objective. Use `warm_start` when the objective changes. [Independent ODE example](../examples/transfer_learning.py)
 
+## Transfer a solution
+
+| Goal | Call | What is reused |
+|---|---|---|
+| Continue exactly the same objective | `target.fit(20, resume=path)` | Weights, physical coefficients, optimizer, step counter and saved sampling state |
+| Fine-tune related equations | `target.fit(20, warm_start=source)` | Compatible network weights, with a fresh optimizer |
+| Solve an affine target on a fixed basis | `target.transfer(source)` | Dense hidden layers and activation scales. The target gets a new readout |
+| Teach another architecture | `Observation.from_solution(source, points)` | Predictions, fixed at the requested points |
+
+One-shot transfer accepts a dense model, solution or .npz file. Use `solve(target_problem, transfer=source)` or `nexde solve target.json --transfer source.npz`. Set the target device to `cpu`. The input feature map must match and the target may change the output field count. The target's equations, conditions and observations must be affine in the unknown output weights and any free coefficients, with fixed MSE weights. The solver forms the weighted residual system, including the target's lifts and sample weights, and uses NumPy least squares. Inspect `report["transfer"]` for the row count, column count, numerical rank and smallest returned singular value. A rank-deficient solution can have a small training loss and extrapolate poorly. Check independent points. For nonlinear equations use a compatible warm start and train, optionally with `optimizer="readout"`. [One-shot transfer, Desai et al.](https://arxiv.org/abs/2110.11286)
+
+`Observation.from_solution(fit.bind(**parameters), points, source_points=mapped, fields=["u"])` pairs source predictions on `mapped` with target coordinates `points`. Provide one target name per source field. Combine multiple teachers with independent names and loss weights in `observations`. Include target residuals and check teacher bias with independent data. [Example with a different student network](../examples/solution_families.py) · [NeuralPDE neural adapters](https://docs.sciml.ai/NeuralPDE/stable/tutorials/neural_adapter/)
+
+## Map residuals and bound errors
+
+`fit.residual_map(points)` returns one signed column per pointwise interior equation in declaration order. Supply `bind={...}` to evaluate a single parameter slice. Fixed row data and nonlocal operators cannot be moved to arbitrary points this way. Fourier solutions take complete input grids at training resolution and mesh solutions take `MeshData`. The last axis indexes equations. Residuals are in equation units. They can be small while the solution violates initial data or a global stability constraint.
+
+```python
+import numpy as np
+from nexde import solver_1d
+
+ode = solver_1d((0, 1), "D(u,x)+u", hard_constraints={"u": {"lift": 1, "factor": "x"}})
+fit = ode.fit(3, hidden=[5], seed=13)
+x = np.linspace(0, 1, 101)
+diagnostic = fit.error_bound(x, initial=1.)
+error = abs(fit(x[:, None])[:, 0] - np.exp(-x))
+assert np.all(error <= diagnostic.bound + 1e-12)
+```
+
+Supply strictly increasing physical coordinates with known data at the left end for an IVP, or both ends for Dirichlet Poisson. Bind all family parameters. The bound is conditional on these data, the equation and its coefficients, stability and regularity, and neglects numerical roundoff. It does not bound parameter identification error. For inverse fits it concerns the equation with the **fitted** coefficients.
+
+- **First-order systems.** The leading derivative matrix must be constant and invertible. NeXDE normalizes the residual to `r = y' - f(x,y)`. For linear dynamics with constant matrix `A` it uses the largest eigenvalue of `(A+A.T)/2` as the growth rate. For variable or nonlinear dynamics supply `growth`, a valid upper bound on the one-sided Lipschitz constant of `f` along the solution and approximation. Starting from the Euclidean initial mismatch, each interval of length `h` updates the envelope by `exp(growth*h)*E + M*expm1(growth*h)/growth`. The second term is `M*h` for zero growth. `residual_error_bound` accepts normalized defects directly, including along a known transport characteristic.
+- **Scalar Poisson.** Pass `boundary=(left, right)` for a 1D equation with constant leading coefficient and field-independent forcing. NeXDE integrates the nonnegative Dirichlet Green kernel against the cell bounds and adds the linearly interpolated endpoint mismatches. For a Cartesian box call `poisson_error_bound(axes, residuals, boundary_error=B, residual_lipschitz=L)` with the residual of `-Laplacian(u)=f` in `ij` grid order. `B` must bound error over the entire boundary. The solver adds the largest sampled absolute residual plus `L` times the grid covering radius, multiplied by the smallest of the axis barriers `(x-a)*(b-x)/2`. Results follow flattened grid order.
+- **Between samples.** A cell bound `M` is the larger endpoint residual norm plus `h*L/2` for a valid upper bound `L` on the normalized residual derivative norm. For supported dense networks, NeXDE propagates absolute derivative bounds through input features, layers, exact constraints and residuals. Automatic bounds support identity, tanh, sigmoid and sine activations and a subset of scalar expressions. They can be conservative. For other models supply `residual_lipschitz` globally or one value per interval. This must hold throughout each cell.
+- **Estimates.** With `sampled=True`, or when the standalone helpers have no variation bound, `.bound` is `None`. Use `.envelope` for the estimate. JSON returns `estimate` instead of `bound`. Sampled extrema can miss interior spikes. [Analytic tests and counterexample](../tests/test_solution_families.py)
+
+The approach builds on residual-based error analysis for differential equations. NeXDE implements the specific stability, interpolation and Poisson constructions above. [Liu, Huang and Protopapas, UAI 2023](https://proceedings.mlr.press/v216/liu23b.html)
+
+For `fit_and_predict` and `nexde fit-predict` send a single fit with `"residuals": true` and, where applicable, `"error_bound": {"initial": 1.0}` or `"error_bound": {"boundary": [0, 0]}`. For a source trained within the same request set `transfer_from` to its problem object. This interface takes no checkpoint path.
+
 ## Choose Metal compilation
 
 The `metal` device compiles the training graph by default. Set `compile=False` for eager updates. In dense tanh Adam fits, eager training uses device kernels for eligible second- through fourth-order derivatives. Those kernels use the same float32 operation order as the eager array solver. First-order-only plans use the array path.
@@ -625,6 +669,8 @@ Choose `sampling="latin"` for Latin hypercube collocation or supply points direc
 
 - `adaptive_weights="residual"` scales term weights using the relative RMS of their residuals. `True` selects the same policy.
 - `adaptive_weights="gradient"` balances condition and observation weights against the maximum absolute equation gradients, measured with respect to the model weights and biases.
+- `adaptive_weights="softadapt"` uses a stabilized softmax of the current unweighted losses divided by the previous losses plus `1e-12`. The multipliers sum to the number of terms and scale each original weight. The temperature is one and the smallest relative logit is −60.
+- `adaptive_weights="relobralo"` initially compares against the starting losses. Subsequent updates blend the latest relative weights with a 0.999 anchor weight. With probability 0.99 the anchor uses the previous multipliers, otherwise it compares current to initial losses. The lookback stream depends on the fit seed and iteration. Both methods store the initial and latest loss vectors at checkpoints. Use fixed points for consistent comparisons across updates. [NVIDIA loss balancing formulas](https://docs.nvidia.com/deeplearning/modulus/modulus-sym-v130/user_guide/theory/advanced_schemes.html) · [ReLoBRaLo](https://arxiv.org/abs/2110.09813)
 - `adaptive_weights="minimax"` takes a mirror-ascent step toward terms with higher loss. It retains the total initial weight and assigns at least 0.1% of each term's initial weight to that term. `adaptive_rate` controls the update rate and defaults to 0.2.
 
 For example, call `solver.fit(adaptive_every=35, adaptive_weights="gradient", adaptive_sampling=False)`. The CLI accepts `--adaptive-every 35 --adaptive-weights gradient --no-adaptive-sampling`. Inspect the resulting weights in `report["adaptation"]["final_weights"]`. [Runnable example](../examples/gradient_weighting.py) · [NeuralPDE adaptive loss methods](https://docs.sciml.ai/NeuralPDE/stable/manual/adaptive_losses/)
@@ -642,6 +688,8 @@ restored = MLP.load("fit.npz", device="cpu")
 ```
 
 `Solution.save` and `Trainer.save` include optimizer state. Resume with the same problem and sampling settings. Specify the number of additional updates in `steps`. Python users can call `Trainer.load(path, terms)` with their original terms. `MLP.save` writes a weight-only model for prediction. Checkpoints use pickle-free NumPy archives, preserve existing files, and can be loaded on another supported device or dtype. Predict from old `pinnrun` weight checkpoints through `MLP.load`.
+
+`checkpoint_info(path)` or `nexde checkpoint-info fit.npz` reads metadata without instantiating a model. `resumable` identifies trainer state. Loading still validates the objective and arrays. For a resumed fit check `report["initialization"] == "checkpoint"` and compare `report["resumed_from_iteration"]` with `checkpoint_info(path)["trainer"]["iteration"]`. The iteration count includes earlier updates. The default resume restores saved optimizer settings, seed, collocation and model overrides, and a repeat directory restores seed order. Supply the original problem and any Python callbacks. Choose the device and workers for this run. Older files may need the original overrides. For exact comparisons keep the same backend and precision. [State inspection tests](../tests/test_resume_matrix.py)
 
 Choose a new filename in an existing directory for every save. An existing file raises `FileExistsError`. On filesystems without hard links such as exFAT, NeXDE reserves the name with an empty file before replacing it with the completed checkpoint. If the process is killed during that brief interval, a zero-byte file can remain. Resume from the previous complete checkpoint in that case.
 

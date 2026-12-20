@@ -21,7 +21,7 @@ from numpy.typing import ArrayLike
 from ._checkpoint import write_new
 from .backend import _configure_cuda_xla_allocator
 from .mesh import MeshData
-from .prediction import SolutionSlice, _bind_prediction
+from .prediction import SolutionSlice, _bind_prediction, _predict_bundle
 from .solver import FieldModel, load_model
 
 
@@ -80,6 +80,10 @@ class RepeatRun:
         if "mesh_vertex_counts" in self.report:
             raise ValueError("mesh operator predictions need complete input meshes")
         return _bind_prediction(self.report["coordinate_order"], self.predict, coordinates)
+
+    def predict_bundle(self, points: ArrayLike, **parameters: ArrayLike) -> np.ndarray:
+        """Evaluate parameter combinations for this fitted seed."""
+        return _predict_bundle(self.report, self.predict, points, parameters)
 
     def save(self, path: str | Path) -> None:
         """Write this run's training checkpoint to a new file."""
@@ -143,6 +147,10 @@ class RepeatResult:
         if "mesh_vertex_counts" in self.runs[0].report:
             raise ValueError("mesh operator predictions need complete input meshes")
         return _bind_prediction(self.runs[0].report["coordinate_order"], self.predict, coordinates)
+
+    def predict_bundle(self, points: ArrayLike, **parameters: ArrayLike) -> np.ndarray:
+        """Evaluate a parameter grid with a leading seed axis."""
+        return np.stack([run.predict_bundle(points, **parameters) for run in self.runs])
 
     def save(self, directory: str | Path) -> None:
         """Write a new directory with a resumable checkpoint for every seed."""

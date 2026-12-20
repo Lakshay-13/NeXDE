@@ -495,9 +495,9 @@
         "loss": {"$ref": "#/$defs/loss"},
         "adaptive_every": {"type": ["integer", "null"], "minimum": 1, "default": null},
         "adaptive_weights": {
-          "enum": [false, true, "residual", "gradient", "minimax"],
+          "enum": [false, true, "residual", "gradient", "minimax", "softadapt", "relobralo"],
           "default": false,
-          "description": "Update loss weights from residual magnitudes, gradient scales, or minimax ascent."
+          "description": "Update loss weights from residual magnitudes, gradient scales, minimax ascent or relative loss progress."
         },
         "adaptive_sampling": {
           "type": "boolean",

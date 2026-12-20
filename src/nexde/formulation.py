@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, TypeAlias
 
+import numpy as np
 from numpy.typing import ArrayLike
 
 from .expression import Expr, TensorExpr
@@ -102,6 +103,24 @@ class Observation:
     name: str | None = None
     weight: float = 10.
     loss: str | Loss = "mse"
+
+    @classmethod
+    def from_solution(cls, source, points: ArrayLike, *, fields: Sequence[str] | None = None,
+                      source_points: ArrayLike | None = None, **options) -> "Observation":
+        """Sample a trained field or bound bundle member for a new architecture or coordinate system."""
+        query = points if source_points is None else source_points
+        predict = getattr(source, "predict", None)
+        if not callable(predict):
+            raise TypeError("from_solution needs a fitted solution, bound slice or loaded model")
+        targets = np.asarray(predict(query))
+        if targets.ndim != 2 or len(targets) != len(points) or not np.isfinite(targets).all():
+            raise ValueError("source predictions need one finite row per target point")
+        if fields is None:
+            fields = getattr(source, "report", {}).get("fields", ("u",))
+        if (isinstance(fields, str) or len(fields) != targets.shape[1] or len(set(fields)) != len(fields)
+                or not all(isinstance(f, str) and f for f in fields)):
+            raise ValueError("supply a distinct target field name for every source column")
+        return cls(points=points, values=dict(zip(fields, targets.copy().T)), **options)
 
     def _spec(self):
         data = {"points": self.points, "values": self.values, "weight": self.weight, "loss": self.loss}

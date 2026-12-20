@@ -44,6 +44,10 @@ _OBSERVATION_TILE_ROWS = 512
 _MIN_TILED_OBSERVATIONS = 4096
 OPTIMIZERS = ("adam", "lbfgs", "readout")
 
+# Operator solvers need grid/mesh metadata to validate a saved objective before
+# Trainer.load restores the actual model. Do not initialize throwaway parameters.
+_LAYOUT_ONLY = object()
+
 
 def _point_array(points, backend, dimensions):
     array = backend.array(points)
@@ -100,6 +104,8 @@ class _FieldModel:
             components.add(constraint.component)
             fixed_graph(constraint.lift, dimensions)
             fixed_graph(constraint.factor, dimensions)
+        if parameters is _LAYOUT_ONLY:
+            return
         self.backend = Backend(device, dtype)
         affines = tuple((n, m) for widths in layers for n, m in zip(widths, widths[1:]))
         shapes = tuple(shape for i, (n, m) in enumerate(affines)
@@ -207,6 +213,8 @@ class _FieldModel:
     def _restore_kwargs(file, spec, device, dtype, weight_count, feature_argument):
         try:
             weights = [file[f"arr_{i}"] for i in range(weight_count)]
+            if any(weight.dtype.kind != "f" or not np.isfinite(weight).all() for weight in weights):
+                raise ValueError("checkpoint weights must be finite floating-point arrays")
             stored_dtype = spec["dtype"]
         except (KeyError, TypeError) as error:
             raise ValueError("checkpoint is missing model dtype or weights") from error
@@ -1489,6 +1497,8 @@ class Trainer:
         self.history_size = history_size
         self.line_search = normalize_line_search(line_search, optimizer)
         self._checkpoint_context = None
+        self._fit_options = {}
+        self._balance_state = None
         self._checkpoint_base_objective = None
         self._checkpoint_adaptation = None
         self.backend = model.backend
@@ -1955,6 +1965,10 @@ class Trainer:
         spec["trainer"] = {"iteration": self.iteration, "optimizer": self.optimizer, "lr": self.lr,
                            "betas": self.betas, "epsilon": self.epsilon, "history_size": self.history_size,
                            "context": self._checkpoint_context, "objective": objective_signature(self.terms)}
+        if self._balance_state is not None:
+            spec["trainer"]["relative_losses"] = self._balance_state
+        if self._fit_options:
+            spec["trainer"]["fit_options"] = self._fit_options
         if self._lr_schedule:
             spec["trainer"]["lr_schedule"] = self._lr_schedule
         host = self.backend.host
@@ -2015,6 +2029,12 @@ class Trainer:
                     raise ValueError("checkpoint iteration must be a nonnegative integer")
                 trainer.iteration = iteration
                 trainer._checkpoint_context = state.get("context")
+                trainer._fit_options = state.get("fit_options", {})
+                if "relative_losses" in state:
+                    losses = np.asarray(state["relative_losses"], dtype=float)
+                    if losses.shape != (2, len(terms)) or not np.isfinite(losses).all() or np.any(losses < 0):
+                        raise ValueError("invalid checkpoint relative loss history")
+                    trainer._balance_state = losses.tolist()
                 trainer._checkpoint_base_objective = base_objective
                 trainer._checkpoint_adaptation = state.get("adaptation")
                 with trainer.backend.scope():

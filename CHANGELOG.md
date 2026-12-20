@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0
+
+- Added exact parameterized initial and endpoint conditions and broadcast bundle prediction. [Example](examples/solution_families.py)
+- Added one-shot linear readout transfer and teacher observations across architectures. [Transfer](docs/python.md#transfer-a-solution)
+- Added pointwise residual maps and conditional error bounds for first-order systems and Poisson problems. Sample-only estimates carry a separate label. Python, JSON and MCP expose the coordinate diagnostics. [Error maps](docs/python.md#map-residuals-and-bound-errors)
+- Added SoftAdapt and ReLoBRaLo loss balancing with checkpointed comparison history.
+- Added `checkpoint_info`, `nexde checkpoint-info`, automatic restoration of training overrides and repeat seeds, and the starting iteration in resume reports. Fourier and mesh resumes validate their layouts without initializing a random model. [State verification](tests/test_resume_matrix.py)
+
 ## 0.9.7
 
 - Save model weights, resumable training state, and per-seed results on drives without hard links, including exFAT. Existing checkpoints remain protected. [Saving and resuming](docs/python.md#save-and-resume-a-fit)

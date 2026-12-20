@@ -126,6 +126,14 @@ def test_mcp_stdio_publishes_valid_schema_and_executes_registered_tool():
             assert advertised.structuredContent["version"] == nexde.__version__
             assert {"hammersley", "sobol", "chebyshev"} <= set(advertised.structuredContent["generators"])
             assert advertised.structuredContent["tensor_residuals"] == {"python": ["tensor", "tensor_operation"]}
+            diagnostics = {"problem": _problem(), "bind": {"rate": 1.25},
+                           "points": [[0.], [.5], [1.]], "steps": 20, "residuals": True,
+                           "error_bound": {"initial": 1.}}
+            Draft202012Validator(listing["fit_and_predict"].inputSchema).validate(diagnostics)
+            mapped = await session.call_tool("fit_and_predict", diagnostics)
+            assert not mapped.isError
+            np.testing.assert_allclose(mapped.structuredContent["residuals"], 0., atol=1e-5)
+            assert max(mapped.structuredContent["error_map"]["bound"]) < 1e-5
             coupled_problem = example("coupled-heat")
             coupled_problem["train_generator"] = "hammersley"
             coupled_problem["validation_generator"] = {"type": "chebyshev", "shape": [27, 25]}

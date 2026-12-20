@@ -87,6 +87,36 @@ Use `solver_2d` or `solver_nd` for space–time and higher-dimensional systems, 
 
 The feature matrix compares public workflows and known gaps against DeepXDE, NeuroDiffEq, PINA, TorchPhysics, NVIDIA PhysicsNeMo, PINNx, and NeuralPDE.jl. It links to tests and worked examples. [Feature matrix](https://github.com/Lakshay-13/NeXDE/blob/main/docs/feature-matrix.md)
 
+## Fit a family once and check individual solutions
+
+This example fits `du/dt = rate` for a range of initial values and rates. A single call evaluates two solutions. The initial condition holds by construction, including before training.
+
+```python
+import numpy as np
+from nexde import bundle_solver, checkpoint_info
+
+family = bundle_solver(
+    {"t": (0, 1)}, {"a": (0, 1), "rate": (1, 2)}, "D(u,t) - rate",
+    initial={"u": "a"}, features=["rate"],
+    training={"hidden": [], "optimizer": "lbfgs", "seed": 29},
+)
+fit = family.fit(20)
+t = np.linspace(0, 1, 101)
+values = fit.predict_bundle(t[:, None], a=0.3, rate=[1.2, 1.8])
+print(values.shape)  # (2, 101, 1)
+check = fit.error_bound(t, initial=0.3, bind={"a": 0.3, "rate": 1.2})
+print(check.bound.max())
+
+fit.save("family.npz")  # choose an unused filename
+saved = checkpoint_info("family.npz")
+continued = family.fit(5, resume="family.npz")
+assert continued.report["resumed_from_iteration"] == saved["trainer"]["iteration"]
+```
+
+A small residual at sampled points can miss a large error between them. For supported first-order systems and scalar Dirichlet Poisson problems, `error_bound` accounts for the initial or boundary mismatch and variation between samples. Bounds depend on the equation, data and stability assumptions. Sample-only estimates have `bound=None`. Use `fit.residual_map(points)` for signed residuals.
+
+For a related equation, `target.transfer(fit)` freezes a compatible dense network's features and solves for new output weights in one CPU least-squares step. For a different architecture, use `Observation.from_solution` to teach it from a fitted solution. [Runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/solution_families.py) · [Transfer options](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#transfer-a-solution) · [Error assumptions](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#map-residuals-and-bound-errors)
+
 ## Choose a device
 
 | `device=` | Runtime | Precision |
@@ -672,6 +702,12 @@ Use this configuration in a local stdio MCP client, with the executable path fro
 Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_grid_and_predict`, and `fit_mesh_and_predict`. The command-line entry point emits JSON. [Agent tool contract](https://github.com/Lakshay-13/NeXDE/blob/main/llms.txt) · [Runnable Python tool](https://github.com/Lakshay-13/NeXDE/blob/main/examples/tool.py) · [MCP integration tests](https://github.com/Lakshay-13/NeXDE/blob/main/tests/test_public_tools.py)
 
 ## What's new
+
+**0.10.0**
+
+- Set initial values, slopes, starting times or endpoint values across a bundle. Query a grid of parameters without retraining. [Example](#fit-a-family-once-and-check-individual-solutions)
+- Transfer a learned basis to another equation, inspect residuals and compute conditional error bounds. SoftAdapt and ReLoBRaLo can balance losses during training.
+- Inspect `nexde checkpoint-info fit.npz` and resume with the saved fit settings and optimizer history. The [resume tests](https://github.com/Lakshay-13/NeXDE/blob/main/tests/test_resume_matrix.py) compare live state before the first resumed update with the saved arrays.
 
 **0.9.7**
 

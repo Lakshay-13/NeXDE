@@ -17,7 +17,7 @@ from .mesh_operator import MeshSolver
 from .prediction import _bind_prediction, _binding
 from .posterior import POSTERIOR_METHODS, sample_posterior
 from .problem import EXAMPLES, Problem, _cloud, problem_schema, solve
-from .repeats import EXECUTORS
+from .repeats import EXECUTORS, RepeatResult
 from .sampling import GENERATOR_KINDS
 from .solver import OPTIMIZERS
 
@@ -48,6 +48,11 @@ def capabilities() -> dict:
                               "time_axis": "problem.time_axis", "moving_vertices": "frame_vertices",
                               "temporal_modes": "problem.temporal_modes", "devices": "training.devices"},
             "warm_start": {"python": "warm_start", "cli": "--warm-start"},
+            "transfer": {"python": "transfer", "cli": "--transfer", "fit_and_predict": "transfer_from",
+                         "method": "one-shot", "device": "cpu"},
+            "checkpoint_info": {"python": "checkpoint_info", "cli": "checkpoint-info"},
+            "diagnostics": {"python": ["residual_map", "error_bound", "residual_error_bound", "poisson_error_bound"],
+                            "fit_and_predict": ["residuals", "error_bound"]},
             "stop_on_target": {"python": "stop_on_target", "training": "stop_on_target", "cli": "--stop-on-target"},
             "adaptive_quadrature": {"python": "AdaptiveQuadrature", "training": "adaptive_quadrature",
                                     "geometries": ["box", "ball", "ellipsoid", "concentric ellipsoidal shell",
@@ -69,10 +74,21 @@ def fit_predict_schema() -> dict:
     nonnegative = {"type": "integer", "minimum": 0}
     positive = {"type": "integer", "minimum": 1}
     named = {"type": "object", "minProperties": 1, "additionalProperties": {"type": "number"}}
+    number = {"type": "number"}
+    vector = {"type": "array", "minItems": 1, "items": number}
+    slope = {"type": "number", "minimum": 0}
+    bounds = {"type": "object", "additionalProperties": False,
+              "oneOf": [{"required": ["initial"]}, {"required": ["boundary"]}],
+              "properties": {"initial": {"oneOf": [number, vector]},
+                             "boundary": {**vector, "minItems": 2, "maxItems": 2},
+                             "growth": number, "sampled": {"type": "boolean"},
+                             "residual_lipschitz": {"oneOf": [slope, {**vector, "items": slope}]}}}
     return {"$schema": draft, "$defs": {**definitions, "problem": problem},
             "type": "object", "required": ["problem", "points"], "additionalProperties": False,
             "properties": {
                 "problem": {"$ref": "#/$defs/problem"},
+                "transfer_from": {"$ref": "#/$defs/problem"},
+                "residuals": {"type": "boolean"}, "error_bound": bounds,
                 "points": {"type": "array", "minItems": 1, "items": {"oneOf": [
                     {"type": "array", "minItems": 1, "items": {"type": "number"}}, named]}},
                 "bind": named, "device": {"type": "string", "description": DEVICE_CHOICES},
@@ -97,19 +113,36 @@ def fit_and_predict(problem: Problem | Mapping, points: ArrayLike | Sequence[Map
                     devices: Sequence[int] | None = None,
                     dtype: str | None = None, steps: int | None = None, seed: int | None = None,
                     repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
-                    executor: str | None = None) -> dict:
+                    executor: str | None = None, residuals: bool = False, error_bound: Mapping | None = None,
+                    transfer_from: Mapping | None = None) -> dict:
     """Fit once or by seed and return JSON-compatible predictions and diagnostics."""
     parsed = problem if isinstance(problem, Problem) else Problem.from_dict(problem)
     axes, queries = _tool_queries(parsed, points, bind)
     overrides = {name: value for name, value in
                  (("device", device), ("dtype", dtype), ("steps", steps), ("seed", seed)) if value is not None}
+    if type(residuals) is not bool or (error_bound is not None and not isinstance(error_bound, Mapping)):
+        raise ValueError("residuals must be boolean and error_bound must be an options object")
+    if transfer_from is not None:
+        if not isinstance(transfer_from, Mapping):
+            raise ValueError("transfer_from requires a problem description")
+        source = solve(transfer_from)
+        if isinstance(source, RepeatResult):
+            raise ValueError("transfer_from requires one source fit")
+        overrides["transfer"] = source
     solution = solve(parsed, repeats=repeats, workers=workers, seeds=seeds, executor=executor, devices=devices, **overrides)
+    extra = {}
+    if isinstance(solution, RepeatResult) and (residuals or error_bound is not None):
+        raise ValueError("request one fitted seed at a time for pointwise diagnostics")
+    if residuals:
+        extra["residuals"] = solution.residual_map(queries, bind=bind).tolist()
+    if error_bound is not None:
+        extra["error_map"] = solution.error_bound(queries, bind=bind, **error_bound).to_dict()
     prediction = solution if bind is None else solution.bind(**bind)
     values = prediction.predict(queries)
     if not np.isfinite(values).all():
         raise FloatingPointError("prediction contains non-finite values")
     return {"version": 1, "status": "completed", "coordinate_order": list(axes), "fields": list(parsed.fields),
-            "report": solution.report, "values": values.tolist()}
+            "report": solution.report, "values": values.tolist(), **extra}
 
 
 def fit_grid_predict_schema() -> dict:

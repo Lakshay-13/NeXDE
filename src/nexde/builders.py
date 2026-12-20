@@ -3,9 +3,10 @@
 from collections.abc import Callable, Mapping, Sequence
 
 from ._activation import ActivationSpec, AdaptiveActivation
-from .expression import Expr
+from .expression import Expr, coordinate, expression
+from .constraints import fixed_graph
 from .formulation import Condition, Residual
-from .problem import Solver
+from .problem import Solver, _parse
 from .sampling import GeneratorInput
 
 
@@ -62,8 +63,50 @@ def solver_nd(coordinates: Mapping[str, Sequence[float]], equations: Residual | 
 def bundle_solver(coordinates: Mapping[str, Sequence[float]], parameters: Mapping[str, Sequence[float]],
                   equations: Residual | None = None, *, conditions: Sequence[Condition | Mapping] = (),
                   train_generator: GeneratorInput | None = None, validation_generator: GeneratorInput | None = None,
+                  initial: Mapping[str, _Rate] | None = None, initial_at: _Rate | None = None,
+                  initial_derivatives: Mapping[str, _Rate] | None = None,
+                  boundary_values: Mapping[str, Sequence[_Rate]] | None = None,
                   **components) -> Solver:
-    """Fit one family over parameter intervals, then use solution.bind() to select a member."""
+    """Fit a family over named parameters with optional exact 1D initial or endpoint data."""
+    if any(v is not None for v in (initial, initial_at, initial_derivatives, boundary_values)):
+        if not isinstance(coordinates, Mapping) or len(coordinates) != 1 or not isinstance(parameters, Mapping):
+            raise ValueError("bundle initial and endpoint shortcuts need one physical coordinate and named parameters")
+        axes = (*coordinates, *parameters)
+        lo, hi = next(iter(coordinates.values()))
+        fixed = dict(components.pop("hard_constraints", {}) or {})
+
+        def value(raw):
+            expr = expression(_parse(raw, axes, (), reference=True) if isinstance(raw, str) else raw)
+            graph = fixed_graph(expr, len(axes))
+            if any(node.op == "coordinate" and node.value == 0 for node, _ in graph.nodes):
+                raise ValueError("bundle data may depend on parameters only")
+            return expr
+
+        def impose(name, lift, factor):
+            if name in fixed:
+                raise ValueError(f"duplicate hard constraint for {name!r}")
+            fixed[name] = {"lift": lift, "factor": factor}
+
+        initial = {} if initial is None else initial
+        slopes = {} if initial_derivatives is None else initial_derivatives
+        endpoints = {} if boundary_values is None else boundary_values
+        if any(not isinstance(data, Mapping) for data in (initial, slopes, endpoints)):
+            raise ValueError("bundle conditions must map field names to values")
+        if slopes.keys() - initial.keys() or (initial_at is not None and not initial):
+            raise ValueError("each initial derivative and initial_at needs an initial value")
+        t = coordinate(0)
+        delta = t - value(lo if initial_at is None else initial_at)
+        for name, start in initial.items():
+            if name in slopes:
+                impose(name, value(start) + delta * value(slopes[name]), delta**2)
+            else:
+                impose(name, value(start), delta)
+        for name, pair in endpoints.items():
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2 or not hi > lo:
+                raise ValueError("bundle endpoints need two values on an increasing interval")
+            fraction = (t - lo) / (hi - lo)
+            impose(name, (1 - fraction)*value(pair[0]) + fraction*value(pair[1]), (t - lo)*(hi - t))
+        components["hard_constraints"] = fixed
     if not isinstance(parameters, Mapping) or not parameters:
         raise ValueError("a bundle needs at least one named parameter interval")
     return Solver(coordinates=coordinates, parameters=parameters, equations=equations, conditions=conditions,

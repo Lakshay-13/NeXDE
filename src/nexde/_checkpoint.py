@@ -75,6 +75,17 @@ def read_spec(file):
     return value
 
 
+def checkpoint_info(path: str | Path) -> dict:
+    """Read JSON checkpoint metadata without constructing a network or loading pickled objects."""
+    with np.load(path, allow_pickle=False) as archive:
+        spec = read_spec(archive)
+        trainer = spec.get("trainer")
+        if trainer is not None and not isinstance(trainer, dict):
+            raise ValueError("invalid checkpoint trainer metadata")
+        return {"resumable": trainer is not None, "model": {k: v for k, v in spec.items() if k != "trainer"},
+                "trainer": trainer, "arrays": [name for name in archive.files if name != "spec"]}
+
+
 def objective_signature(terms):
     from .expression import EquationGraph
     from .losses import Loss

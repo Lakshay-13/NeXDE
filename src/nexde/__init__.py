@@ -27,6 +27,10 @@ if TYPE_CHECKING:
         spherical_to_cartesian as spherical_to_cartesian, tanh as tanh, tensor as tensor,
         tensor_operation as tensor_operation,
     )
+    from ._checkpoint import checkpoint_info as checkpoint_info
+    from .diagnostics import (
+        ErrorMap as ErrorMap, poisson_error_bound as poisson_error_bound, residual_error_bound as residual_error_bound,
+    )
     from .formulation import Condition as Condition, Observation as Observation, Region as Region
     from .fourier import (
         FourierData as FourierData, FourierSolution as FourierSolution, FourierSolver as FourierSolver,
@@ -90,6 +94,7 @@ _EXPORTS = {
     "DeepONet": "solver",
     "Ellipsoid": "geometry",
     "Expr": "expression",
+    "ErrorMap": "diagnostics",
     "Extrusion": "geometry",
     "FeatureMap": "constraints",
     "FourierData": "fourier",
@@ -138,6 +143,7 @@ _EXPORTS = {
     "Term": "solver",
     "Trainer": "solver",
     "bundle_solver": "builders",
+    "checkpoint_info": "_checkpoint",
     "capabilities": "tooling",
     "caputo": "nonlocal_ops",
     "coefficient": "expression",
@@ -169,8 +175,10 @@ _EXPORTS = {
     "normal_derivative": "expression",
     "operation": "expression",
     "operator_solver": "builders",
+    "poisson_error_bound": "diagnostics",
     "problem_schema": "problem",
     "quadrature": "expression",
+    "residual_error_bound": "diagnostics",
     "residual_values": "solver",
     "right": "expression",
     "sample_and_predict": "tooling",

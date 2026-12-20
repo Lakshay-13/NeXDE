@@ -15,10 +15,10 @@ from ._fourier import FourierDifferentiation
 from .expression import field
 from .formulation import Condition, Residual
 from .losses import Loss, normalized_weights
-from .problem import (_expressions, _hard_constraints, _known_keys, _loss_name, _mapping, _name, _number,
+from .problem import (_expressions, _fit_settings, _hard_constraints, _known_keys, _loss_name, _mapping, _name, _number,
                       _positions, _settings)
 from .repeats import RepeatResult, repeat_seeds, run_repeats
-from .solver import FourierOperator, Term, Trainer, _FitTarget, _real_grid_array
+from .solver import FourierOperator, Term, Trainer, _FitTarget, _LAYOUT_ONLY, _real_grid_array, residual_values
 
 
 GridInputs: TypeAlias = Mapping[str, ArrayLike] | ArrayLike
@@ -49,6 +49,15 @@ class FourierSolution:
         return self.model.predict_grid(inputs)
 
     __call__ = predict
+
+    def residual_map(self, inputs: GridInputs) -> np.ndarray:
+        """Evaluate the learned physics on complete input grids in sample, grid, equation order."""
+        term = self.trainer.terms[0]
+        if term.name != "physics":
+            raise ValueError("a residual map needs physics equations")
+        points = self.model.training_points(inputs)
+        values = residual_values(self.model, points, term.residual)
+        return np.column_stack(values).reshape(-1, *self.model.grid.shape, len(values))
 
     def save(self, path: str | Path) -> None:
         """Save a portable checkpoint including the optimizer state."""
@@ -222,7 +231,7 @@ class FourierSolver:
                    (("devices", devices), ("repeats", repeats), ("workers", workers), ("seeds", seeds), ("executor", executor),
                     ("steps", steps), ("stop_on_target", stop_on_target)) if value is not None}}
         _known_keys(options, _FIT_OPTIONS, "Fourier training")
-        cfg = _settings({**self.training, **options})
+        cfg = _fit_settings(self.training, options, resume)
         if cfg["accuracy_target"] is not None and (validation is None or validation.observations is None):
             raise ValueError("accuracy_target needs held-out output observations")
         if not self.equations and not self.conditions and train.observations is None:
@@ -281,7 +290,8 @@ def _fit_one(request, cfg, resume):
                             positional_encoding=solver.positional_encoding, activation=solver.activation,
                             decoder_width=solver.decoder_width, differentiation=solver.differentiation,
                             device=cfg["device"], dtype=cfg["dtype"],
-                            seed=cfg["seed"], coefficients=solver.coefficients, hard_constraints=solver.constraints)
+                            seed=cfg["seed"], coefficients=solver.coefficients, hard_constraints=solver.constraints,
+                            parameters=None if resume is None else _LAYOUT_ONLY)
     packed, grid = model._pack_inputs(raw)
     points = model._grid_cloud(packed, grid)
     terms = []
@@ -306,11 +316,18 @@ def _fit_one(request, cfg, resume):
                                devices=cfg["devices"])
         if not isinstance(trainer.model, FourierOperator) or trainer.model._architecture() != model._architecture():
             raise ValueError("checkpoint Fourier architecture differs from the requested architecture")
+        if trainer.optimizer != cfg["optimizer"] or trainer.history_size != cfg["history_size"]:
+            raise ValueError("checkpoint optimizer settings differ from the problem")
+        if trainer._checkpoint_context is not None and trainer._checkpoint_context.get("seed") != cfg["seed"]:
+            raise ValueError("checkpoint seed differs from the requested seed")
+        if cfg["lr"] is not None:
+            trainer.lr = cfg["lr"]
         if cfg["line_search"] is not None and trainer.line_search != cfg["line_search"]:
             raise ValueError("checkpoint line_search differs from the requested line search")
         model = trainer.model
         if cfg["lr_schedule"] is not None:
             trainer.lr_schedule = cfg["lr_schedule"]
+    trainer._checkpoint_context = {"seed": cfg["seed"]}
     initial = trainer.loss()
     initial_iteration = trainer.iteration
     target = (_FitTarget(lambda: _held_out(model, validation, cfg["accuracy_target"]))
@@ -330,6 +347,9 @@ def _fit_one(request, cfg, resume):
                                                                  "total": perf_counter() - start}}
     if target is not None:
         report.update(target.summary(cfg["steps"], trainer.iteration - initial_iteration))
+    report["iterations"] = trainer.iteration
+    if resume is not None:
+        report.update(initialization="checkpoint", resumed_from_iteration=initial_iteration)
     if trainer.devices is not None:
         report["devices"] = list(trainer.devices)
     return FourierSolution(model, report, tuple(history), trainer)

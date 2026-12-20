@@ -241,6 +241,31 @@ class ReadoutLeastSquares:
                     matrices.append(scales[:, None] * columns)
         return xp.concatenate(residuals), xp.concatenate(matrices, axis=0) if linearize else None
 
+    def transfer(self):
+        """Solve the affine target's weighted system in one rank-revealing least-squares solve."""
+        if not self._affine:
+            raise ValueError("one-shot transfer requires affine equations and conditions. "
+                             "For nonlinear residuals use warm_start with optimizer='readout'")
+        if self.backend.device != "cpu":
+            raise ValueError("one-shot transfer uses NumPy on device='cpu'. "
+                             "For device-native refinement use warm_start with optimizer='readout'")
+        self._prepare(self.model.parameters)
+        zero = np.zeros(self.column_count, dtype=self.model.parameters[0].dtype)
+        offset, design = self._residual_system(zero, True)
+        if not (np.isfinite(offset).all() and np.isfinite(design).all()):
+            raise FloatingPointError("nonfinite one-shot transfer system")
+        vector, _, rank, singular = np.linalg.lstsq(design, -offset, rcond=None)
+        if not np.isfinite(vector).all():
+            raise FloatingPointError("nonfinite transferred weights")
+        weights, bias, coefficients = self._split(vector)
+        i = self.readout_start
+        parameters = self.model.parameters
+        updated = (*parameters[:i], weights, bias, *parameters[i + 2:])
+        self.model._set_state(updated if coefficients is None else (*updated, coefficients))
+        self.accepted = 1
+        return {"rows": len(offset), "columns": self.column_count, "rank": int(rank),
+                "smallest_singular_value": float(singular[-1])}
+
     def advance(self, parameters, lr):
         xp = self.xp
         count = len(self.model.parameters)

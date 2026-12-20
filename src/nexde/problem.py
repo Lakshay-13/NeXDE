@@ -19,7 +19,7 @@ from ._activation import (ActivationSpec, AdaptiveActivation, activation_name, a
                           adaptive_activation_mode, stage_activations)
 from .adaptive_quadrature import AdaptiveQuadrature, _refine_box
 from .backend import Backend, COMPILE_CHOICES, check_precision, normalize_device
-from ._checkpoint import objective_signature
+from ._checkpoint import checkpoint_info, objective_signature
 from ._data_parallel import data_parallel_devices
 from ._lbfgs import normalize_line_search
 from ._quadrature_geometry import _quadrature_mapping
@@ -30,13 +30,14 @@ from .formulation import Condition, Observation, Region, Residual
 from .geometry import Box, Extrusion, Geometry, MovingGeometry, geometry_from_dict
 from .jets import JetPlan
 from .losses import LOSS_NAMES, Loss, normalized_weights
-from .prediction import SolutionSlice, _bind_prediction
+from .prediction import SolutionSlice, _bind_prediction, _predict_bundle
 from .repeats import EXECUTORS, RepeatResult, repeat_seeds, run_repeats
 from .sampling import GeneratorInput, PointGenerator, _checked_generator, _draw, _grid_count, _validate_generator
 from .solver import (OPTIMIZERS, DeepGalerkin, DeepONet, MLP, MultiFidelity, Term, Trainer, _FitTarget, _normalize_lr_schedule,
                      load_model, residual_values)
 
 if TYPE_CHECKING:
+    from .diagnostics import ErrorMap
     from ._dae import _DAEReport
     from .stochastic import _WienerBasis
 
@@ -769,8 +770,8 @@ def _settings(settings):
         _positive_integer(new["adaptive_every"], "adaptive_every")
     weighting = new["adaptive_weights"]
     if type(weighting) is not bool and (
-            not isinstance(weighting, str) or weighting not in ("residual", "gradient", "minimax")):
-        raise ValueError("adaptive_weights must be a boolean, 'residual', 'gradient', or 'minimax'")
+            not isinstance(weighting, str) or weighting not in ("residual", "gradient", "minimax", "softadapt", "relobralo")):
+        raise ValueError("adaptive_weights must be a boolean, 'residual', 'gradient', 'minimax', 'softadapt', or 'relobralo'")
     if type(new["adaptive_sampling"]) is not bool:
         raise ValueError("adaptive_sampling must be a boolean")
     quadrature = new["adaptive_quadrature"]
@@ -854,6 +855,25 @@ class Solution:
         """Fix parameter or coordinate values to evaluate a slice of this field."""
         return _bind_prediction(self.report["coordinate_order"], self.predict, coordinates)
 
+    def residual_map(self, points: ArrayLike, *, bind: Mapping[str, float] | None = None) -> np.ndarray:
+        """Return signed pointwise residuals with one column per interior equation."""
+        from .diagnostics import _residual_map
+
+        return _residual_map(self, points, bind)
+
+    def error_bound(self, points: ArrayLike, *, initial: ArrayLike | None = None,
+                    boundary: ArrayLike | None = None, bind: Mapping[str, float] | None = None,
+                    growth: float | None = None, residual_lipschitz: ArrayLike | None = None,
+                    sampled: bool = False) -> "ErrorMap":
+        """Bound 1D IVP or Dirichlet Poisson errors. Supply exact data at the ends of the query grid."""
+        from .diagnostics import _error_bound
+
+        return _error_bound(self, points, initial, boundary, bind, growth, residual_lipschitz, sampled)
+
+    def predict_bundle(self, points: ArrayLike, **parameters: ArrayLike) -> np.ndarray:
+        """Evaluate a broadcast parameter grid. The final two axes are points and fields."""
+        return _predict_bundle(self.report, self.predict, points, parameters)
+
     def save(self, path: str | Path) -> None:
         """Write a checkpoint that supports both prediction and training resume."""
         if self.trainer is None:
@@ -910,6 +930,36 @@ def _minimax_weights(trainer, terms, initial_terms, rate):
     return [replace(term, weight=float(weight)) for term, weight in zip(terms, weights)]
 
 
+def _progress_losses(trainer, terms):
+    losses = trainer._measure_terms(terms).astype(float)
+    if not np.isfinite(losses).all() or np.any(losses < 0):
+        raise ValueError("relative loss balancing requires finite nonnegative term losses")
+    return losses
+
+
+def _progress_weights(trainer, terms, initial_terms, cfg):
+    # Compare unweighted objectives. Preserve the user's original term scales.
+    current = _progress_losses(trainer, terms)
+    initial, previous = np.asarray(trainer._balance_state)
+    base = np.array([t.weight for t in initial_terms])
+
+    def relative(reference):
+        ratios = current / (reference + 1e-12)
+        if not np.isfinite(ratios).all():
+            raise FloatingPointError("nonfinite relative loss ratio")
+        mass = np.exp(np.maximum(ratios - ratios.max(), -60.))
+        return len(mass) * mass / mass.sum()
+
+    factors = relative(previous)
+    if cfg["adaptive_weights"] == "relobralo" and trainer.iteration > cfg["adaptive_every"]:
+        # A separate stream keeps lookbacks independent of the sampling workload.
+        rng = np.random.default_rng([cfg["seed"], 21703, trainer.iteration])
+        anchor = np.array([t.weight for t in terms]) / base if rng.random() < .99 else relative(initial)
+        factors = .999 * anchor + .001 * factors
+    trainer._balance_state = [initial.tolist(), current.tolist()]
+    return [replace(term, weight=float(w)) for term, w in zip(terms, base * factors)]
+
+
 def _check_gradient_weighting(problem, cfg):
     if cfg["adaptive_weights"] == "gradient" and not (
             (problem.equations or problem.regions) and (problem.conditions or problem.observations)):
@@ -953,6 +1003,11 @@ def _quadrature_term(model, term, bounds, settings, mapping):
 
 def _adaptive_fit(trainer, cfg, interior_regions, initial_terms, target=None, *, quadrature_mappings=()):
     interval = cfg["adaptive_every"]
+    if cfg["adaptive_weights"] in ("softadapt", "relobralo") and trainer._balance_state is None:
+        if trainer.iteration:
+            raise ValueError("checkpoint lacks relative loss history")
+        initial = _progress_losses(trainer, trainer.terms).tolist()
+        trainer._balance_state = [initial, initial]
     quadrature = cfg["adaptive_quadrature"]
     end = trainer.iteration + cfg["steps"]
     history = []
@@ -984,6 +1039,8 @@ def _adaptive_fit(trainer, cfg, interior_regions, initial_terms, target=None, *,
             terms[i] = replace(terms[i], points=np.concatenate((candidates.points[selected], explore.points)))
         if cfg["adaptive_weights"] == "gradient":
             terms = _gradient_weights(trainer, terms, initial_terms, len(interior_regions))
+        elif cfg["adaptive_weights"] in ("softadapt", "relobralo"):
+            terms = _progress_weights(trainer, terms, initial_terms, cfg)
         elif cfg["adaptive_weights"] == "minimax":
             terms = _minimax_weights(trainer, terms, initial_terms, cfg["adaptive_rate"] or .2)
         elif cfg["adaptive_weights"]:
@@ -1005,8 +1062,46 @@ def _adaptive_fit(trainer, cfg, interior_regions, initial_terms, target=None, *,
     return history
 
 
+# Only restore fit overrides that affect the network or objective. Device, worker
+# policy, reporting, stopping and the requested number of *additional* steps stay local.
+_REPLAY_KEYS = {"hidden", "activation", "adaptive_activation", "interior", "sampling", "adaptive_every",
+                "adaptive_weights", "adaptive_rate", "adaptive_sampling", "adaptive_quadrature", "loss"}
+
+
+def _fit_settings(training, overrides, resume):
+    replay = {}
+    start = {}
+    if resume is not None:
+        path = Path(resume)
+        if path.is_dir():
+            with (path / "repeat.json").open(encoding="utf8") as stream:
+                seeds = json.load(stream).get("seeds")
+            if not isinstance(seeds, list) or len(seeds) < 2 or any(type(s) is not int or s < 0 for s in seeds):
+                raise ValueError("repeat checkpoint needs a valid seed list")
+            if not {"seeds", "seed", "repeats"} & overrides.keys():
+                start.update(seeds=seeds, repeats=len(seeds))
+            path = path / f"seed-{seeds[0]}.npz"
+        state = checkpoint_info(path)["trainer"]
+        if state is None:
+            raise ValueError("checkpoint contains weights only and cannot resume optimizer state")
+        options = state.get("fit_options", {})
+        if not isinstance(options, dict):
+            raise ValueError("invalid checkpoint fit options")
+        replay.update((k, v) for k, v in options.items() if k in _REPLAY_KEYS)
+        start.update((k, state.get(k)) for k in ("optimizer", "history_size", "line_search", "lr", "lr_schedule"))
+        context = state.get("context")
+        if isinstance(context, dict) and "seed" in context:
+            start["seed"] = context["seed"]
+    cfg = _settings({**training, **replay, **start, **overrides})
+    replay_keys = _REPLAY_KEYS.intersection(replay.keys() | overrides.keys())
+    cfg["_fit_options"] = {k: asdict(cfg[k]) if isinstance(cfg[k], AdaptiveQuadrature) else cfg[k]
+                           for k in sorted(replay_keys) if not isinstance(cfg[k], Loss)}
+    return cfg
+
+
 def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
           warm_start: str | Path | MLP | DeepONet | MultiFidelity | DeepGalerkin | Solution | None = None,
+          transfer: str | Path | MLP | Solution | None = None,
           repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
           executor: str | None = None, devices: Sequence[int] | None = None, activation: ActivationSpec | None = None,
           adaptive_activation: AdaptiveActivation | None = None, stop_on_target: bool | None = None,
@@ -1017,14 +1112,36 @@ def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
     options = {"repeats": repeats, "workers": workers, "seeds": seeds, "executor": executor, "devices": devices,
                "activation": activation, "adaptive_activation": adaptive_activation, "stop_on_target": stop_on_target}
     overrides.update((name, value) for name, value in options.items() if value is not None)
-    cfg = _settings({**problem.training, **overrides})
+    if warm_start is not None and resume is not None:
+        raise ValueError("choose either a warm start or checkpoint resume")
+    if transfer is not None:
+        if warm_start is not None or resume is not None:
+            raise ValueError("choose only one of transfer, warm_start and resume")
+        if overrides.get("steps", 1) != 1 or overrides.get("optimizer", "readout") != "readout":
+            raise ValueError("one-shot transfer takes one readout step")
+        source = load_model(transfer) if isinstance(transfer, (str, Path)) else transfer
+        source = source.model if isinstance(source, Solution) else source
+        if type(source) is not MLP:
+            raise TypeError("one-shot transfer needs a dense MLP, Solution or checkpoint")
+        if (source.feature_map.to_spec() if source.feature_map else None) != (
+                problem.feature_map.to_spec() if problem.feature_map else None):
+            raise ValueError("one-shot transfer requires the same input feature map")
+        overrides.setdefault("hidden", source.widths[1:-1])
+        overrides.setdefault("activation", source.activations)
+        overrides.setdefault("adaptive_activation", source.adaptive_activation)
+        overrides.update(steps=1, optimizer="readout")
+        overrides.setdefault("line_search", None)
+        warm_start = source
+    cfg = _fit_settings(problem.training, overrides, resume)
+    if transfer is not None:
+        if cfg["adaptive_every"] is not None or cfg["stop_on_target"]:
+            raise ValueError("one-shot transfer needs a fixed objective without early stopping")
+        cfg["_transfer"] = True
     _check_network_training(problem.dgm, problem.operator, problem.multifidelity, cfg)
     _check_gradient_weighting(problem, cfg)
     if cfg["accuracy_target"] is not None and problem.reference is None:
         raise ValueError("an accuracy target needs independent reference expressions")
     if warm_start is not None:
-        if resume is not None:
-            raise ValueError("choose either a warm start or checkpoint resume")
         source = (load_model(warm_start) if isinstance(warm_start, (str, Path)) else
                   warm_start.model if isinstance(warm_start, Solution) else warm_start)
         if not isinstance(source, (MLP, DeepONet, MultiFidelity, DeepGalerkin)):
@@ -1080,6 +1197,10 @@ class Solver:
             overrides["steps"] = steps
         return solve(self.problem, resume=resume, warm_start=warm_start, repeats=repeats, workers=workers, seeds=seeds,
                      executor=executor, devices=devices, stop_on_target=stop_on_target, **overrides)
+
+    def transfer(self, source: str | Path | MLP | Solution, **options) -> Solution | RepeatResult:
+        """Freeze a dense source feature basis and solve a new affine problem in one CPU step."""
+        return solve(self.problem, transfer=source, **options)
 
     def describe(self) -> dict:
         """Check sample sizes and return the input layout and sampling counts."""
@@ -1253,6 +1374,14 @@ def _solve_one(problem, cfg, resume):
                 # Pretrained weights can be reused with a different freeze policy.
                 expected = {k: v for k, v in architecture.items() if k != "trainable"}
                 source_architecture = {k: v for k, v in source_architecture.items() if k != "trainable"}
+            if cfg.get("_transfer") and model_type is MLP:
+                # The target may have a different number of fields from the training bundle.
+                hidden = source_architecture["widths"][:-1]
+                source_architecture = {**source_architecture, "widths": (*hidden, len(problem.fields))}
+                i = 2 * (len(hidden) - 1)
+                weights = settings["parameters"]
+                settings["parameters"] = (*weights[:i], np.zeros((hidden[-1], len(problem.fields))),
+                                          np.zeros(len(problem.fields)), *weights[i + 2:])
             if source_architecture != expected:
                 raise ValueError(f"warm-start architecture {source_architecture} differs from {expected}")
         model = model_type(**definition, **settings)
@@ -1286,6 +1415,7 @@ def _solve_one(problem, cfg, resume):
         if cfg["lr_schedule"] is not None:
             trainer.lr_schedule = cfg["lr_schedule"]
     trainer._checkpoint_context = context
+    trainer._fit_options = cfg["_fit_options"]
     initial_iteration = trainer.iteration
 
     def validation_batch():
@@ -1296,7 +1426,12 @@ def _solve_one(problem, cfg, resume):
     if cfg["stop_on_target"]:
         validation = validation_batch()
         target = _FitTarget(lambda: _reference_report(model, validation, problem, cfg["accuracy_target"]))
-    if cfg["adaptive_every"] is not None:
+    if cfg.get("_transfer"):
+        initial_loss = trainer.loss()
+        transfer_report = trainer._readout.transfer()
+        trainer.iteration = 1
+        history = [(1, initial_loss)]
+    elif cfg["adaptive_every"] is not None:
         trainer._checkpoint_base_objective = objective_signature(terms)
         history = _adaptive_fit(trainer, cfg, regions, terms, target, quadrature_mappings=quadrature_mappings)
     else:
@@ -1350,7 +1485,11 @@ def _solve_one(problem, cfg, resume):
         report["activation_scales"] = model.activation_scales
     if problem.sde is not None:
         report["stochastic"] = problem.sde.describe()
-    if "_initial_weights" in cfg:
+    if resume is not None:
+        report.update(initialization="checkpoint", resumed_from_iteration=initial_iteration)
+    if cfg.get("_transfer"):
+        report.update(initialization="one-shot-transfer", transfer=transfer_report)
+    elif "_initial_weights" in cfg:
         report["initialization"] = "pretrained-weights"
     if region_rms:
         report["validation"]["region_rms"] = region_rms

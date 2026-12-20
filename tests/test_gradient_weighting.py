@@ -148,3 +148,28 @@ def test_minimax_tool_schema_and_cli_rate(tmp_path):
         solve(definition, adaptive_weights="residual")
     with pytest.raises(ValueError, match="adaptive_rate must be positive"):
         solve(definition, adaptive_rate=0)
+
+
+@pytest.mark.parametrize("mode", ["softadapt", "relobralo"])
+def test_relative_progress_matches_hand_computation_and_resume(mode, tmp_path):
+    data = _problem()
+    data["training"]["adaptive_weights"] = mode
+    first = solve(data)
+    weight, bias = (p.item() for p in first.model.host_parameters())
+    base = MLP((1, 1), seed=data["training"]["seed"])
+    w0, b0 = (p.item() for p in base.host_parameters())
+    initial = np.array([25*(w0-2)**2, (b0-1)**2])
+    current = np.array([25*(weight-2)**2, (bias-1)**2])
+    scores = current / (initial + 1e-12)
+    expected = 2*np.exp(scores-scores.max())
+    expected *= np.array([1., 2.]) / np.exp(scores-scores.max()).sum()
+    np.testing.assert_allclose([t.weight for t in first.trainer.terms], expected, rtol=1e-12, atol=1e-12)
+    settings = {"adaptive_sampling": True, "adaptive_every": 2, "seed": 981}
+    partial = solve(data, steps=5, **settings)
+    path = tmp_path/"progress.npz"
+    partial.save(path)
+    resumed = solve(data, resume=path, steps=6)
+    full = solve(data, steps=11, **settings)
+    assert resumed.report["adaptation"] == full.report["adaptation"]
+    assert resumed.trainer._balance_state == full.trainer._balance_state
+    np.testing.assert_array_equal(resumed([[.22], [.77]]), full([[.22], [.77]]))

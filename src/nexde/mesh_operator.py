@@ -14,10 +14,10 @@ from .expression import EquationGraph, field
 from .formulation import Residual
 from .losses import Loss, normalized_weights
 from .mesh import MeshData, _real_array
-from .problem import (_expressions, _hard_constraints, _known_keys, _loss_name, _mapping, _name,
+from .problem import (_expressions, _fit_settings, _hard_constraints, _known_keys, _loss_name, _mapping, _name,
                       _number, _settings)
 from .repeats import RepeatResult, repeat_seeds, run_repeats
-from .solver import FourierOperator, MeshOperator, Term, Trainer, _FitTarget
+from .solver import FourierOperator, MeshOperator, Term, Trainer, _FitTarget, _LAYOUT_ONLY, residual_values
 
 
 _FIT_OPTIONS = ("steps", "device", "devices", "dtype", "compile", "seed", "lr", "lr_schedule", "optimizer",
@@ -60,6 +60,15 @@ class MeshSolution:
         return self.model.predict(data)
 
     __call__ = predict
+
+    def residual_map(self, data: MeshData | Sequence[MeshData]) -> np.ndarray | tuple[np.ndarray, ...]:
+        """Return signed physics residuals at each mesh vertex, preserving the trajectory layout."""
+        term = self.trainer.terms[0]
+        if term.name != "physics":
+            raise ValueError("a residual map needs physics equations")
+        batch = self.model.training_points(data)
+        values = batch.unpack(np.column_stack(residual_values(self.model, batch, term.residual)))
+        return values[0] if isinstance(data, MeshData) else values
 
     def save(self, path: str | Path) -> None:
         self.trainer.save(path)
@@ -274,7 +283,7 @@ class MeshSolver:
                     (("steps", steps), ("devices", devices), ("repeats", repeats), ("workers", workers), ("seeds", seeds),
                      ("executor", executor), ("stop_on_target", stop_on_target)) if value is not None}}
         _known_keys(options, _FIT_OPTIONS, "mesh operator training")
-        cfg = _settings({**self.training, **options})
+        cfg = _fit_settings(self.training, options, resume)
         if cfg["accuracy_target"] is not None and validation is None:
             raise ValueError("accuracy_target needs held-out mesh observations")
         count = cfg["repeats"] or (len(cfg["seeds"]) if cfg["seeds"] is not None else 1)
@@ -329,7 +338,8 @@ def _fit_one(request, cfg, resume):
     start = perf_counter()
     model = MeshOperator(solver.coordinates, solver.input_fields, solver.fields, **solver.architecture,
                          coefficients=solver.coefficients, hard_constraints=solver.constraints,
-                         device=cfg["device"], dtype=cfg["dtype"], seed=cfg["seed"])
+                         device=cfg["device"], dtype=cfg["dtype"], seed=cfg["seed"],
+                         parameters=None if resume is None else _LAYOUT_ONLY)
     batch = model.training_points(train)
     terms = _mesh_terms(solver, model, batch)
     if resume is None:
@@ -341,11 +351,18 @@ def _fit_one(request, cfg, resume):
                                devices=cfg["devices"])
         if not isinstance(trainer.model, MeshOperator) or trainer.model._architecture() != model._architecture():
             raise ValueError("checkpoint mesh architecture differs from the requested architecture")
+        if trainer.optimizer != cfg["optimizer"] or trainer.history_size != cfg["history_size"]:
+            raise ValueError("checkpoint optimizer settings differ from the problem")
+        if trainer._checkpoint_context is not None and trainer._checkpoint_context.get("seed") != cfg["seed"]:
+            raise ValueError("checkpoint seed differs from the requested seed")
+        if cfg["lr"] is not None:
+            trainer.lr = cfg["lr"]
         if cfg["line_search"] is not None and trainer.line_search != cfg["line_search"]:
             raise ValueError("checkpoint line_search differs from the requested line search")
         model = trainer.model
         if cfg["lr_schedule"] is not None:
             trainer.lr_schedule = cfg["lr_schedule"]
+    trainer._checkpoint_context = {"seed": cfg["seed"]}
     initial = trainer.loss()
     initial_iteration = trainer.iteration
     target = None
@@ -364,6 +381,9 @@ def _fit_one(request, cfg, resume):
               "steps": trainer.iteration, "initial_training_loss": initial, "final_training_loss": final,
               "validation": validated, "time_seconds": {"prepare": setup, "fit": fit_time,
                                                         "total": perf_counter()-start}}
+    report["iterations"] = trainer.iteration
+    if resume is not None:
+        report.update(initialization="checkpoint", resumed_from_iteration=initial_iteration)
     if trainer.devices is not None:
         report["devices"] = list(trainer.devices)
     if target is not None:

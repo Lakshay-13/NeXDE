@@ -58,7 +58,7 @@ Use `nexde example dae-index3` for a semi-explicit differential-algebraic system
 
 Use `"hammersley"` or `"sobol"` for a seeded collocation design and `{"type":"chebyshev","shape":[12,9]}` for a fixed grid. The shape has one size per unfixed coordinate. Sobol requires the `qmc` installation extra. Read `capabilities.generators` to discover supported names. [Sampler API](docs/python.md#compose-a-solver-from-components)
 
-In `problem.training`, set `adaptive_every` and set `adaptive_weights` to `"residual"`, `"gradient"`, or `"minimax"`. Use `adaptive_sampling=false` to keep the collocation points fixed while changing loss weights. Inspect the final weights in `report.adaptation.final_weights`. [Adaptive fitting](docs/python.md#inverse-fitting-and-optimization)
+In `problem.training`, set `adaptive_every` and set `adaptive_weights` to `"residual"`, `"gradient"`, `"softadapt"`, `"relobralo"`, or `"minimax"`. Use `adaptive_sampling=false` to keep the collocation points fixed while changing loss weights. Inspect the final weights in `report.adaptation.final_weights`. [Adaptive fitting](docs/python.md#inverse-fitting-and-optimization)
 
 Use `nexde example cubature` for an adaptive quadrature specification. Set `problem.training.adaptive_every` and `problem.training.adaptive_quadrature` to a positive interval and a settings object with `order`, `atol`, `rtol`, and `max_points`. Use pointwise MSE equations over boxes, ellipsoids, concentric shells, their extrusions, or affine moving versions of those domains. Read `report.adaptation.quadrature.last_refresh` for per-region estimates and tolerance results. Run `nexde example moving-quadrature` to see a moving-domain PDE with a weighted initial condition at fixed time. [Adaptive quadrature](docs/python.md#refine-quadrature-during-training)
 
@@ -111,6 +111,10 @@ Share a mesh fit across local XLA devices with `MeshSolver.fit(..., device="cpu-
 3. Run `nexde device-info --device cpu --dtype float64` to check availability. A valid request for an unavailable route returns `available=false` and a message.
 4. Run `nexde solve problem.json --device cpu --checkpoint fit.npz` to fit and save a new trainable checkpoint. Resume with `--resume fit.npz --steps N` for N additional updates.
 5. Run `nexde predict fit.npz points.json` to get a JSON `values` array. Use `-` to read points from stdin.
+
+Use `nexde checkpoint-info fit.npz` to inspect `resumable` and `trainer.iteration`. Verify `report.initialization == "checkpoint"` and `report.resumed_from_iteration` against that counter. Directory resumes reuse the original seed order.
+
+For the `fit_and_predict` tool or `nexde fit-predict`, use a single fit and request `"residuals": true` for signed pointwise residuals. To get `error_map`, send increasing 1D points, bind all family parameters and pass `"error_bound": {"initial": 1.0}` for a first-order IVP or `"error_bound": {"boundary": [0, 0]}` for scalar Poisson. Read `source` and `method`. Only `bound` carries a conditional bound. Never treat `estimate` as a guarantee. Send `transfer_from` as a source problem object for a one-step CPU transfer to an affine target. The tool fits that source. For an existing local checkpoint use `nexde solve target.json --transfer source.npz`. [Math and assumptions](docs/python.md#map-residuals-and-bound-errors)
 
 Choose a new checkpoint path in an existing directory. Use `fit.save(path)` to resume training later or `fit.model.save(path)` for prediction weights only. Existing checkpoints are preserved. [Saving and resuming on local and external drives](docs/python.md#save-and-resume-a-fit)
 
