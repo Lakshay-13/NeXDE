@@ -1,7 +1,7 @@
 """A human- and machine-readable problem description and one-call solver."""
 
 import ast
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 import json
 import keyword
@@ -583,6 +583,10 @@ def _check_network_training(dgm, operator, multifidelity, settings):
         raise ValueError("the readout optimizer requires a dense MLP")
 
 
+class _InteriorLoss(Term):
+    """A loss that follows the main interior points during adaptive resampling."""
+
+
 @dataclass(frozen=True)
 class Problem:
     """Validated description of a differential equation problem."""
@@ -608,6 +612,7 @@ class Problem:
     multifidelity: _MultiFidelityConfig | None = None
     dgm: _DGMConfig | None = None
     dae: "_DAEReport | None" = None
+    additional_loss: Callable | Mapping | None = None
 
     @classmethod
     def from_dict(cls, description):
@@ -1037,6 +1042,10 @@ def _adaptive_fit(trainer, cfg, interior_regions, initial_terms, target=None, *,
             if candidates.weights is not None or explore.weights is not None:
                 raise ValueError(f"generator for region {region.name!r} changed its use of sample weights")
             terms[i] = replace(terms[i], points=np.concatenate((candidates.points[selected], explore.points)))
+        if interior_regions and cfg["adaptive_sampling"]:
+            for i in range(len(interior_regions), len(terms)):
+                if isinstance(terms[i], _InteriorLoss):
+                    terms[i] = replace(terms[i], points=terms[0].points)
         if cfg["adaptive_weights"] == "gradient":
             terms = _gradient_weights(trainer, terms, initial_terms, len(interior_regions))
         elif cfg["adaptive_weights"] in ("softadapt", "relobralo"):
@@ -1102,6 +1111,7 @@ def _fit_settings(training, overrides, resume):
 def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
           warm_start: str | Path | MLP | DeepONet | MultiFidelity | DeepGalerkin | Solution | None = None,
           transfer: str | Path | MLP | Solution | None = None,
+          additional_loss: Callable | Mapping | None = None,
           repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
           executor: str | None = None, devices: Sequence[int] | None = None, activation: ActivationSpec | None = None,
           adaptive_activation: AdaptiveActivation | None = None, stop_on_target: bool | None = None,
@@ -1109,6 +1119,8 @@ def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
     """Fit once or by seed, optionally starting with existing network weights."""
     if not isinstance(problem, Problem):
         problem = Problem.from_dict(problem)
+    if additional_loss is not None:
+        problem = replace(problem, additional_loss=additional_loss)
     options = {"repeats": repeats, "workers": workers, "seeds": seeds, "executor": executor, "devices": devices,
                "activation": activation, "adaptive_activation": adaptive_activation, "stop_on_target": stop_on_target}
     overrides.update((name, value) for name, value in options.items() if value is not None)
@@ -1163,6 +1175,7 @@ class Solver:
                  fields: Sequence[str] | None = None, conditions: Sequence[Condition | Mapping] = (),
                  coefficients: Mapping[str, float] | None = None,
                  observations: Sequence[Observation | Mapping] = (),
+                 additional_loss: Callable | Mapping | None = None,
                  geometry: Geometry | Mapping | None = None, regions: Sequence[Region | Mapping] = (),
                  hard_constraints: Mapping | None = None, features: Residual | None = None,
                  reference: Residual | None = None, training: Mapping | None = None, activation: ActivationSpec | None = None,
@@ -1185,7 +1198,7 @@ class Solver:
                             ("train_generator", train_generator), ("validation_generator", validation_generator)):
             if value is not None:
                 description[name] = value
-        self.problem = Problem.from_dict(description)
+        self.problem = replace(Problem.from_dict(description), additional_loss=additional_loss)
 
     def fit(self, steps: int | None = None, *, resume: str | Path | None = None,
             warm_start: str | Path | MLP | DeepONet | MultiFidelity | DeepGalerkin | Solution | None = None,
@@ -1309,6 +1322,17 @@ def _solve_one(problem, cfg, resume):
     for c in problem.conditions:
         terms.append(c.term(geometry, c.points, training, cfg["sampling"]))
     terms.extend(problem.observations)
+    if problem.additional_loss is not None:
+        from ._additional import additional_terms
+        if cfg["optimizer"] == "readout" or cfg["devices"] is not None:
+            raise ValueError("additional_loss requires single-device Adam or L-BFGS")
+        if cfg["adaptive_quadrature"] or cfg["adaptive_weights"] in (True, "residual"):
+            raise ValueError("additional_loss requires fixed batch size and objective-based loss weighting")
+        points = terms[0].points if problem.equations else _draw(
+            problem.train_generator, geometry, cfg["interior"], training,
+            method=cfg["sampling"], label="train_generator").points
+        terms.extend(additional_terms(problem.additional_loss, problem, points, used_names | {name},
+                                      _InteriorLoss if problem.equations else Term))
     start = perf_counter()
     dimensions = len(problem.coordinates)
     feature_count = len(problem.feature_map.features) if problem.feature_map is not None else dimensions

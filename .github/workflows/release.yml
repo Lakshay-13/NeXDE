@@ -1,9 +1,6 @@
 name: Python distributions
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       publish:
@@ -47,7 +44,7 @@ jobs:
           cd "$source_tree"
           "$py" -m pytest -q tests/test_examples.py tests/test_activations.py tests/test_adaptive_activations.py \
             -k "coupled_heat_cli or packaged_examples_conform or activation_configuration or scaled_solver_schema or scaling_resumes"
-          "$py" -m pytest -q tests/test_sampling.py tests/test_checkpoint.py tests/test_resume_matrix.py tests/test_solution_families.py tests/test_gradient_weighting.py
+          "$py" -m pytest -q tests/test_sampling.py tests/test_checkpoint.py tests/test_resume_matrix.py tests/test_solution_families.py tests/test_gradient_weighting.py tests/test_autograd.py
           "$py" -m pytest -q tests/test_readout.py -k "readout_resume or available_in_json"
           "$py" -m pytest -q tests/test_matched_benchmark.py tests/test_representative_schedules.py tests/test_cuda_benchmark.py
       - name: Test the optional Sobol sampler
@@ -83,7 +80,7 @@ jobs:
             python -c "from nexde import _cpu_jets" &&
             python -m pytest -q "{project}/tests/test_examples.py" "{project}/tests/test_repeats.py" "{project}/tests/test_activations.py" "{project}/tests/test_adaptive_activations.py"
             -k "coupled_heat_cli or packaged_examples_conform or process_repeats_checkpoint or activation_configuration or scaled_solver_schema or scaling_resumes" &&
-            python -m pytest -q "{project}/tests/test_sampling.py" "{project}/tests/test_checkpoint.py" "{project}/tests/test_resume_matrix.py" "{project}/tests/test_solution_families.py" "{project}/tests/test_gradient_weighting.py" &&
+            python -m pytest -q "{project}/tests/test_sampling.py" "{project}/tests/test_checkpoint.py" "{project}/tests/test_resume_matrix.py" "{project}/tests/test_solution_families.py" "{project}/tests/test_gradient_weighting.py" "{project}/tests/test_autograd.py" &&
             python -m pytest -q "{project}/tests/test_readout.py" -k "readout_resume or available_in_json" &&
             python -m pytest -q "{project}/tests/test_mesh_operator.py" -k "cpu_graph or cpu_mesh" &&
             python -m pytest -q "{project}/tests/test_solver.py" -k native_scalar_readout &&

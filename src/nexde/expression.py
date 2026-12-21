@@ -258,24 +258,32 @@ def tensor_operation(name: str, evaluate: Callable, pullback: Callable, *argumen
                            _TensorOperation(name, tuple(shape), evaluate, pullback, derivative, pushforward)))
 
 
+def _unary(op, x):
+    if not isinstance(x, (Expr, Real)):
+        from .autograd import Tensor
+        if isinstance(x, Tensor):
+            return getattr(x, op)()
+    return Expr(op, (expression(x),))
+
+
 def sin(x):
-    return Expr("sin", (expression(x),))
+    return _unary("sin", x)
 
 
 def cos(x):
-    return Expr("cos", (expression(x),))
+    return _unary("cos", x)
 
 
 def exp(x):
-    return Expr("exp", (expression(x),))
+    return _unary("exp", x)
 
 
 def log(x):
-    return Expr("log", (expression(x),))
+    return _unary("log", x)
 
 
 def tanh(x):
-    return Expr("tanh", (expression(x),))
+    return _unary("tanh", x)
 
 
 def spherical_to_cartesian(radius, polar, azimuth) -> tuple[Expr, Expr, Expr]:

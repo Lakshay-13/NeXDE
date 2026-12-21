@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0
+
+- Added differentiable tensor operations, reusable scalar value-and-gradient programs and automatic [additional losses](docs/python.md#add-an-objective-to-a-solver).
+- Added installed-wheel checks on pushes and pull requests. The manually started release workflow builds and tests each distribution once before an optional PyPI upload.
+
 ## 0.10.0
 
 - Added exact parameterized initial and endpoint conditions and broadcast bundle prediction. [Example](examples/solution_families.py)

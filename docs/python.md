@@ -799,6 +799,48 @@ The initial density is exact at the lower time bound. Supply a density expressio
 
 Put the dynamics under `fokker_planck` in JSON, then use the same CLI and MCP tools as other problems. The example verifies the density against an analytic solution, total mass with separate Gauss nodes, and boundary flux on held-out points. For exact positivity, use the separate log-density formulation and exponentiate the output. It demonstrates adding an explicit mass condition with `quadrature`. [Python density builder example](../examples/density_from_dynamics.py) · [Packaged JSON](../src/nexde/data/fokker-planck.json) · [Log-density example](../examples/fokker_planck.py) · [NeuralPDE SDE solvers](https://docs.sciml.ai/NeuralPDE/dev/manual/pinns/#SDE-Solvers)
 
+## Differentiate a Python function
+
+```python
+import nexde as nx
+
+x = nx.Tensor([.25, .75])
+loss = (x.sin() + x**3).sum()
+g = nx.grad(loss, x, create_graph=True)
+print(g.numpy())                      # cos(x) + 3*x**2
+print(nx.hessian(loss, x).numpy())     # diagonal entries 6*x - sin(x)
+print(nx.jvp(g, x, [1., 0.]).numpy())
+```
+
+`Tensor` holds real float32 or float64 arrays. Gradients use reverse accumulation. For a vector output supply an output-shaped seed as the third argument to `grad`. `jvp` propagates an input direction, and `jacobian` materializes all rows. `loss.backward()` accumulates into each leaf's `.grad` array. Clear it with `zero_grad()`. Call `numpy()` for a detached copy outside a traced function.
+
+Use arithmetic, powers, matrix multiplication, positive-step basic slicing, reshape, transpose, broadcasting, sum, mean, sin, cos, tanh, sigmoid, ReLU, square root, abs, exp, log and log1p. Use `nx.cat`, `nx.stack` and `nx.where` for composition. Comparisons `>` and `<` return masks. The switching condition contributes zero derivative. Some NumPy calls such as `np.sin` dispatch to the same operators. Unsupported operations fail instead of detaching silently.
+
+For repeated CPU evaluations use `run = nx.compile_value_and_grad(lambda a: (a**2).mean(), [1., 2.])` and `value, (gradient,) = run([3., 4.])`. The result is 12.5 with gradient [3, 4]. This traces a pure function into a fixed program of array operations. Shapes, dtypes and captured constants stay fixed. Python control flow based on input data, conversion to scalars, mutation and arbitrary external library calls are outside the trace contract. Use `where` for data-dependent selection. Supply trainable tensors as arguments.
+
+## Add an objective to a solver
+
+`solver_1d`, `solver_2d`, `solver_nd`, `Solver`, `fit` and `solve` accept `additional_loss`. Keep using `Observation` for data with its own coordinates. Each additional function returns one differentiable scalar, including its multiplier. Pass a dictionary of named functions to add several terms. No derivative callback is required.
+
+```python
+import nexde as nx
+
+def penalty(c):
+    u, v = c.fields["u"], c.fields["v"]
+    return .1*((u*u + v*v - 1)**2).mean()
+
+solver = nx.solver_1d(
+    (0, 1), ["D(u,x)-v", "D(v,x)+u"], fields=["u", "v"],
+    conditions=[nx.Condition.initial({"x": 0}, ["u-1", "v"])],
+    additional_loss={"energy": penalty, "smooth": lambda c: .001*c.derivative("u", "x").square().mean()},
+)
+fit = solver.fit(50)
+```
+
+The callback is traced once per fit. Its tensors are evaluated on the current interior points at each objective evaluation. `fields` and `coords` contain named vectors, `coefficients` contains fitted scalars and `residuals` is the unweighted point-by-equation matrix for scalar interior equations. Use `derivative("u", "x", "y")` for a mixed partial. The original equation and condition losses remain in the objective. An extra term is added directly, with no implicit squaring. [Independent gradient and resume tests](../tests/test_autograd.py) · [Data example](../examples/additional_loss.py)
+
+Use a single device and Adam or L-BFGS. Scalar reductions use the weighting written in the callback, independent of quadrature sample weights. Variable-size adaptive quadrature, residual-RMS balancing and the readout optimizer are unsupported with additional objectives. For a checkpoint, supply the original function again. NeXDE checks its operations and constants against the saved objective signature and never deserializes callback code.
+
 ## Supply terms and losses
 
 ```python

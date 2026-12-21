@@ -87,6 +87,24 @@ Use `solver_2d` or `solver_nd` for space–time and higher-dimensional systems, 
 
 The feature matrix compares public workflows and known gaps against DeepXDE, NeuroDiffEq, PINA, TorchPhysics, NVIDIA PhysicsNeMo, PINNx, and NeuralPDE.jl. It links to tests and worked examples. [Feature matrix](https://github.com/Lakshay-13/NeXDE/blob/main/docs/feature-matrix.md)
 
+## Add data and custom losses
+
+Combine the equation loss with measured data and a scalar Python objective. NeXDE differentiates the penalty with respect to the network and fitted coefficients.
+
+```python
+import nexde as nx
+
+solver = nx.solver_1d(
+    (0, 1), "D(u,x)+u",
+    conditions=[nx.Condition.initial({"x": 0}, "u-1", weight=10)],
+    observations=[nx.Observation(points=[[.25], [.75]], values={"u": [.78, .47]}, weight=5)],
+    additional_loss=lambda c: .1*((c.derivative("u", "x", "x") - c.fields["u"])**2).mean(),
+)
+fit = solver.fit(100)
+```
+
+Use `nx.Tensor` and `nx.grad` for standalone automatic differentiation. [Python API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#differentiate-a-python-function) · [Runnable example with an analytic check](https://github.com/Lakshay-13/NeXDE/blob/main/examples/additional_loss.py)
+
 ## Fit a family once and check individual solutions
 
 This example fits `du/dt = rate` for a range of initial values and rates. A single call evaluates two solutions. The initial condition holds by construction, including before training.
@@ -702,6 +720,10 @@ Use this configuration in a local stdio MCP client, with the executable path fro
 Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_grid_and_predict`, and `fit_mesh_and_predict`. The command-line entry point emits JSON. [Agent tool contract](https://github.com/Lakshay-13/NeXDE/blob/main/llms.txt) · [Runnable Python tool](https://github.com/Lakshay-13/NeXDE/blob/main/examples/tool.py) · [MCP integration tests](https://github.com/Lakshay-13/NeXDE/blob/main/tests/test_public_tools.py)
 
 ## What's new
+
+**0.11.0**
+
+- Differentiate real tensor functions, including higher derivatives, using NeXDE's own autodiff engine. Add named Python objectives through `additional_loss` alongside observations, equations and conditions.
 
 **0.10.0**
 

@@ -1002,6 +1002,9 @@ class _PreparedTerm:
         if not isinstance(term.loss, Loss) and term.loss not in LOSS_NAMES:
             raise ValueError(f"term loss must be one of {', '.join(LOSS_NAMES)} or a Loss instance")
         self.loss_function = term.loss
+        if isinstance(term.loss, Loss):
+            from ._additional import bind_loss
+            self.loss_function = bind_loss(term.loss, model.backend)
         expressions = term.residual if isinstance(term.residual, (list, tuple)) else (term.residual,)
         self.graphs = tuple(EquationGraph(eq) for eq in expressions)
         if not self.graphs:

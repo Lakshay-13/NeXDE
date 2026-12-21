@@ -6,6 +6,11 @@ from typing import TYPE_CHECKING
 from ._version import __version__
 
 if TYPE_CHECKING:
+    from ._additional import LossContext as LossContext
+    from .autograd import (
+        Tensor as Tensor, grad as grad, jacobian as jacobian, hessian as hessian, jvp as jvp,
+        compile_value_and_grad as compile_value_and_grad, cat as cat, stack as stack, where as where,
+    )
     from .backend import device_info as device_info
     from ._activation import (
         Activation as Activation, ActivationSpec as ActivationSpec, AdaptiveActivation as AdaptiveActivation,
@@ -82,6 +87,16 @@ if TYPE_CHECKING:
 
 
 _EXPORTS = {
+    "LossContext": "_additional",
+    "Tensor": "autograd",
+    "grad": "autograd",
+    "jacobian": "autograd",
+    "hessian": "autograd",
+    "jvp": "autograd",
+    "compile_value_and_grad": "autograd",
+    "cat": "autograd",
+    "stack": "autograd",
+    "where": "autograd",
     "Activation": "_activation",
     "ActivationSpec": "_activation",
     "AdaptiveActivation": "_activation",

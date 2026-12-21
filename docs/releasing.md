@@ -1,6 +1,6 @@
 # Python package releases
 
-Tagged versions run the [Python distributions workflow](../.github/workflows/release.yml). It checks the source distribution, builds native wheels for Linux, macOS, and Windows, and tests installed artifacts outside the source directory. A tag-triggered run leaves its artifacts on GitHub. The `publish` job requires a manual run on a version tag with the publish input selected.
+Pushes and pull requests run the [installed-package checks](../.github/workflows/checks.yml). Start the [Python distributions workflow](../.github/workflows/release.yml) manually on the desired version tag. It checks the source distribution, builds native wheels for Linux, macOS, and Windows, and tests installed artifacts outside the source directory. Leave `publish` unchecked for a dry run. Selecting it on a version tag publishes the same tested files through the PyPI environment after every build succeeds. A tag push by itself does not start a second distribution build.
 
 The first publication uploaded 30 native wheels and one source distribution for 0.9.3. Clean macOS and Linux environments installed the stable package from PyPI, verified the lowercase import and CLI, and exercised the packaged coupled heat example. [PyPI files](https://pypi.org/project/nexde/0.9.3/#files) · [Publishing run](https://github.com/Lakshay-13/NeXDE/actions/runs/47107291421)
 
