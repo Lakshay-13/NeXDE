@@ -1,0 +1,48 @@
+{
+  "nexde": "0.14.0",
+  "torch": "2.15.0",
+  "records": [
+    {
+      "device": "cpu",
+      "dtype": "float32",
+      "loss": 7.793000221252441,
+      "predictions": [
+        -1.6825618743896484,
+        -1.689542293548584
+      ],
+      "resume_error": 0.0,
+      "torch_loss": 1.0562642812728882
+    },
+    {
+      "device": "cpu-xla",
+      "dtype": "float32",
+      "loss": 7.793000221252441,
+      "predictions": [
+        -1.6825621128082275,
+        -1.6895424127578735
+      ],
+      "resume_error": 0.0
+    },
+    {
+      "device": "metal",
+      "dtype": "float32",
+      "loss": 7.792999744415283,
+      "predictions": [
+        -1.6825618743896484,
+        -1.689542293548584
+      ],
+      "resume_error": 0.0
+    },
+    {
+      "device": "mps",
+      "dtype": "float32",
+      "loss": 7.792999744415283,
+      "predictions": [
+        -1.6825618743896484,
+        -1.689542293548584
+      ],
+      "resume_error": 0.0,
+      "torch_loss": 1.0562641620635986
+    }
+  ]
+}

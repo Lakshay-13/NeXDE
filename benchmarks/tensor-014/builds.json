@@ -1,0 +1,22 @@
+{
+  "mac_and_sdist": {
+    "nexde-0.14.0-cp313-cp313-macosx_11_0_arm64.whl": "3e59054c54575db3e10014b57da5c194729016380f11aa1d7d3ef9ccd6e81005",
+    "nexde-0.14.0.tar.gz": "9c15d9b803072564006edf7f37211d847ee59ecb3a12d23bd8e4b98ef9642a74"
+  },
+  "nexde-0.14.0-cp312-cp312-linux_x86_64.whl": "700cf2b9d68906ca572240e515ccd8f203251a9464e7cbf7f7571065ade0c5ac",
+  "note": "Local installed candidates before the final CPU buffer error message fix and documentation edits. Published wheel files have their own hashes on PyPI.",
+  "sources": {
+    "benchmarks/startup.py": "e735fd8caebede8b0def473086db1e8174b18165af8a294b7234d37c3c59e0ab",
+    "benchmarks/tensor_devices.py": "49e959364a415b1ae979597c8395a1ecf7490e4db87ea032400c466f0ba25a0a",
+    "benchmarks/tensor_ops.py": "47509bcda94ab1fea95596e36415e784d0885851403d9880f18ee3ba6298037a",
+    "setup.py": "c2d1b7be1d9f2eb7c82d2a837c8d6466c42d9c4f1ee1af7f102840b961aff74b",
+    "src/nexde/_additional.py": "9f9e4004d03c548ce668e678b8d41dd6058848ce75892eb66e150cf1fb312572",
+    "src/nexde/_cpu_jets.cpp": "baed7c07ab39229acafa91453fbadddbbe27a798da1fcc447eea184723c20472",
+    "src/nexde/_module.py": "72ef7d3b3284014d63df3d87c46d541c645e41bb8c13426ba0db4edb8354ddc7",
+    "src/nexde/_precompile.py": "921edfefc5e86d085a869e12bee15de9cf2a3d73a9f7689d5fed9ccba99260bd",
+    "src/nexde/autograd.py": "ea64c1cbbd1bd931026a71b59f569947b179ea50d0b0396f640ca3c6bfbcaedb",
+    "src/nexde/cli.py": "17ab1c885abbee9eb51f6d1de447614c4a7c0e9d6b6d2598721c045a59ea3fd7",
+    "src/nexde/nn.py": "9e0b518bc5251de1fcd63684847eb786e3c95e2a3c5726b45dbf29926fda0ed3",
+    "src/nexde/problem.py": "3c647b4e444de5cc73b4238afa440e7c293465927a82d9656e1d60dfc43960f6"
+  }
+}

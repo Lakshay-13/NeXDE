@@ -1344,7 +1344,7 @@ def _solve_one(problem, cfg, resume):
             problem.train_generator, geometry, cfg["interior"], training,
             method=cfg["sampling"], label="train_generator").points
         terms.extend(additional_terms(problem.additional_loss, problem, points, used_names | {name},
-                                      _InteriorLoss if problem.equations else Term))
+                                      _InteriorLoss if problem.equations else Term, training=cfg))
     start = perf_counter()
     dimensions = len(problem.coordinates)
     feature_count = len(problem.feature_map.features) if problem.feature_map is not None else dimensions

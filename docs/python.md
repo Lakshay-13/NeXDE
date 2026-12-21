@@ -814,9 +814,64 @@ print(nx.jvp(g, x, [1., 0.]).numpy())
 
 `Tensor` holds real float32 or float64 arrays. Gradients use reverse accumulation. For a vector output supply an output-shaped seed as the third argument to `grad`. `jvp` propagates an input direction, and `jacobian` materializes all rows. `loss.backward()` accumulates into each leaf's `.grad` array. Clear it with `zero_grad()`. Call `numpy()` for a detached copy outside a traced function.
 
-Use arithmetic, powers, matrix multiplication, positive-step basic slicing, reshape, transpose, broadcasting, sum, mean, sin, cos, tanh, sigmoid, ReLU, square root, abs, exp, log and log1p. Use `nx.cat`, `nx.stack` and `nx.where` for composition. Comparisons `>` and `<` return masks. The switching condition contributes zero derivative. Some NumPy calls such as `np.sin` dispatch to the same operators. Unsupported operations fail instead of detaching silently.
+### Tensor operations and graph reuse
 
-For repeated CPU evaluations use `run = nx.compile_value_and_grad(lambda a: (a**2).mean(), [1., 2.])` and `value, (gradient,) = run([3., 4.])`. The result is 12.5 with gradient [3, 4]. This traces a pure function into a fixed program of array operations. Shapes, dtypes and captured constants stay fixed. Python control flow based on input data, conversion to scalars, mutation and arbitrary external library calls are outside the trace contract. Use `where` for data-dependent selection. Supply trainable tensors as arguments.
+For a scalar objective, `nx.value_and_grad(fn, *inputs)` returns a NumPy value and a tuple of gradients in input order. Use `nx.hvp(loss, x, direction)` for a Hessian-vector product without constructing the full Hessian. The [probability example](../examples/tensor_graph.py) checks the gradient analytically and tests an invariant direction.
+
+```python
+import numpy as np
+import nexde as nx
+
+def nll(logits):
+    return -logits.log_softmax(axis=1)[:, 0].mean()
+
+batch = np.array([[3., 1., 2.], [1., 2., 3.]])
+run = nx.compile_value_and_grad(nll, batch, dynamic=True, max_graphs=4)
+value, (gradient,) = run(batch)
+value_one, (gradient_one,) = run(batch[:1])
+print(run.backend, run.operation_count, run.cache_info())
+```
+
+Each pure function traces into a sequence of array operations. The evaluator shares repeated subexpressions, folds scalar constants and reuses storage slots once the last consumer has read them. The default requires fixed shapes and dtypes. `dynamic=True` caches up to `max_graphs` signatures (default eight), evicting the least recently used signature. A scalar Python branch such as `if x.sum() > 0` then executes eagerly on each call. Use `nx.where` to keep both branches in the graph. Call `run.clear_cache()` after changing a captured constant. Pass trainable values explicitly. Avoid mutation, side effects and conversion to detached arrays inside the function.
+
+| Operation family | Supported examples |
+|---|---|
+| Matrix and array operations | Arithmetic, powers, `@`, `tensordot`, `outer`, `reshape`, `flatten`, `transpose`, `permute`, `swapaxes`, `moveaxis`, `broadcast_to` |
+| Assembly | Positive-step basic slices, `squeeze`, `unsqueeze`, `split` by chunk size, `unbind`, `repeat_interleave` by scalar count, `flip`, `nx.cat`, `nx.stack` |
+| Reductions | `sum`, `mean`, `var`, `std`, Euclidean `norm`, `min`, `max`, `cumsum`, `diff`, single-axis `softmax`, `log_softmax` and `logsumexp` |
+| Scalar functions | `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh` and inverses, `erf`, `exp`, `expm1`, `log`, `log1p`, `log2`, `log10`, `logaddexp`, `sqrt`, `rsqrt`, `reciprocal`, `square` |
+| Nonlinearities | `sigmoid`, `relu`, `softplus`, `silu`, `gelu` (tanh approximation), `abs`, `sign`, `minimum`, `maximum`, `clip`, `ceil`, `floor`, `round`, `nx.where` |
+
+Use `axis` for dimensions. Some NumPy functions dispatch to the same operators, including `np.sin`, `np.diff`, `np.var` and `np.tensordot`. Variance and standard deviation default to `ddof=0`. Equally extreme entries share the derivative of a minimum or maximum. The norm at zero has a zero subgradient. Comparisons `>`, `<`, `>=`, `<=`, `==` and `!=` produce masks with zero derivative. A field network must preserve independent collocation rows. Apply normalization across features, never across the point axis. `nx.SiLU`, `nx.Softplus`, `nx.GELU` and `nx.Softmax` are available as layers.
+
+### Use PyTorch for an unsupported function
+
+With `nexde[torch]`, `backend="auto"` can rerun a pure function with PyTorch when a tensor method is missing, for example `lambda x: x.lgamma().sum()`. Set `backend="native"` to disable retries. If the same function cannot run on both tensor types, pass `torch_fn=` and raise `NotImplementedError` for an unsupported native operation, or select PyTorch directly.
+
+```python
+import nexde as nx
+import torch
+
+value, (gradient,) = nx.value_and_grad(
+    lambda x: torch.linalg.svdvals(x).sum(), [[2., 0.], [0., 1.]], backend="torch"
+)
+assert value == 3.
+```
+
+These standalone functions take real CPU arrays. A PyTorch fallback runs the whole scalar function eagerly and returns first derivatives. It does not splice libraries into one graph. Check `run.backend` for `native`, `eager` or `torch`. Validation failures such as invalid shapes propagate to the caller. PyTorch-specific functions like `torch.linalg.svdvals` need an explicit backend.
+
+### Prepare the XLA cache after installation
+
+Python wheels already include the native CPU extension on supported platforms. For a known XLA workload, add the following step to your environment setup. Set the same cache variable before launching later fits. The cache is executable code, so use a trusted directory private to your account (mode `0700` on Unix).
+
+```sh
+python -m pip install "nexde[xla]"
+export JAX_COMPILATION_CACHE_DIR="$HOME/.cache/nexde/xla"
+nexde precompile poisson --device cpu-xla --seed 7
+nexde demo poisson --device cpu-xla --seed 7 --compile
+```
+
+Use `nexde precompile --problem problem.json` or `nx.precompile(nx.example("poisson"), seed=7)` for your own JSON definition. Pass `cache_dir=` or `--cache-dir` to choose a directory explicitly. The returned report gives the resolved path, device, dtype, iterations, elapsed seconds and total cache contents. NeXDE runs a disposable one-step fit in a separate process with a five-minute timeout. It saves no model and leaves your current process configuration unchanged. Use `steps=` or `--steps` to exercise more of a schedule. This supports a single Adam or L-BFGS fit on `cpu-xla` or `cuda-xla[:index]` with the corresponding JAX installation. Prepare on the target machine. Changes to the program, shapes, precision, driver, hardware or XLA version can trigger new compilation. [JAX cache guidance](https://docs.jax.dev/en/latest/persistent_compilation_cache.html) · [Measured preparation and reuse](../benchmarks/tensor-014/README.md)
 
 ## Build your own network
 
@@ -877,6 +932,19 @@ External networks are copied, converted to the solver dtype and evaluated in eva
 For a custom PyTorch class, use `nx.load_model(path, model=network())` or `nx.load_model(path, model=field_dict)` for prediction. Pass the same class, forward code and frozen state. NeXDE stores weights and an architecture fingerprint, never executable Python. The fingerprint checks module representation and frozen tensors and cannot detect every edit to a forward method. Keep the original code under version control. To continue training use the same solver and `solver.fit(steps, resume=path)`. See [the runnable PyTorch example](../examples/torch_network.py) for a prediction check outside NeXDE.
 
 These Python hooks do not accept executable code from JSON, the CLI or MCP. For a declarative agent workflow, use the equation and observation fields of the existing schema.
+
+### Use a PyTorch operation in one loss
+
+```python
+import nexde as nx
+import torch
+
+penalty = nx.torch_loss(lambda u, ux: torch.special.i0(u + ux).mean() - 1,
+                        "u", ("u", "x"), key="bessel-v1")
+fit = nx.solver_1d((0, 1), "D(u,x)+u", additional_loss=penalty).fit(10)
+```
+
+Specify the inputs in callback order. Strings select a field, coordinate or fitted coefficient. Tuples such as `("u", "x", "y")` select a mixed partial. Each input is a vector on the interior points, including a repeated value for a fitted coefficient. Return a differentiable scalar on the input device and dtype. NeXDE uses PyTorch only to differentiate that term, then passes the result to the solver. Use eager `cpu`, `mps` or `cuda` with `compile=False`. A CPU NumPy fit copies the term inputs into PyTorch. Reattach your function with the same key on resume. Change the key when the objective or its constants change. [Robust data loss example](../examples/torch_penalty.py)
 
 ## Add an objective to a solver
 

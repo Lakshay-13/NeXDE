@@ -1,0 +1,300 @@
+{
+  "cpu-xla": {
+    "prepared": {
+      "version": 1,
+      "status": "completed",
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "seed": 7,
+      "iterations": 1,
+      "seconds": 1.3571737501770258,
+      "cache_entries": 72,
+      "cache_bytes": 231555
+    },
+    "validation": {
+      "version": 1,
+      "status": "completed",
+      "device": "cpu-xla",
+      "dtype": "float64",
+      "coordinate_order": [
+        "x"
+      ],
+      "fields": [
+        "u"
+      ],
+      "compile": true,
+      "steps": 80,
+      "seed": 7,
+      "training_seconds": 0.2899864185601473,
+      "iterations": 80,
+      "optimizer": "adam",
+      "final_training_loss": 1.8713013958853013,
+      "validation": {
+        "points_per_term": 256,
+        "sample_counts": {
+          "interior": {
+            "train": 256,
+            "validation": 256
+          },
+          "regions": {},
+          "conditions": {
+            "left": {
+              "train": 32,
+              "validation": 256
+            },
+            "right": {
+              "train": 32,
+              "validation": 256
+            }
+          }
+        },
+        "interior_rms": [
+          1.2520906709948243
+        ],
+        "condition_rms": {
+          "left": [
+            0.007586935494058838
+          ],
+          "right": [
+            0.053081280679647
+          ]
+        },
+        "field_errors": {
+          "u": {
+            "rms": 0.05218474306130888,
+            "relative_l2": 0.07441547658123197
+          }
+        },
+        "absolute_field_rms": 0.05218474306130888,
+        "relative_l2_error": 0.07441547658123197,
+        "accuracy_target": 0.02,
+        "target_met": false
+      }
+    },
+    "cache_hit_modules": [
+      "jit_concatenate",
+      "jit_convert_element_type",
+      "jit_broadcast_in_dim",
+      "jit_broadcast_in_dim",
+      "jit_broadcast_in_dim",
+      "jit_broadcast_in_dim",
+      "jit_broadcast_in_dim",
+      "jit_convert_element_type",
+      "jit_block",
+      "jit_matmul",
+      "jit_add",
+      "jit_squeeze",
+      "jit_broadcast_in_dim",
+      "jit_broadcast_in_dim",
+      "jit_stack",
+      "jit_dynamic_slice",
+      "jit_squeeze",
+      "jit_tanh",
+      "jit_multiply",
+      "jit_subtract",
+      "jit_multiply",
+      "jit_add",
+      "jit_reshape",
+      "jit_matmul",
+      "jit_reshape",
+      "jit_broadcast_in_dim",
+      "jit_dynamic_slice",
+      "jit_concatenate",
+      "jit_matmul",
+      "jit_reshape",
+      "jit_dynamic_slice",
+      "jit_squeeze",
+      "jit_add",
+      "jit_broadcast_in_dim",
+      "jit_dynamic_slice",
+      "jit_concatenate",
+      "jit_squeeze",
+      "jit_add",
+      "jit_reshape",
+      "jit_matmul",
+      "jit_reshape",
+      "jit_add",
+      "jit_matmul",
+      "jit_reshape",
+      "jit_add",
+      "jit_subtract",
+      "jit_evaluate",
+      "jit_broadcast_in_dim",
+      "jit_stack",
+      "jit_multiply",
+      "jit__mean",
+      "jit_multiply",
+      "jit_add",
+      "jit_matmul",
+      "jit_add",
+      "jit_broadcast_in_dim",
+      "jit_squeeze",
+      "jit_tanh",
+      "jit_multiply",
+      "jit_subtract",
+      "jit_reshape",
+      "jit_matmul",
+      "jit_reshape",
+      "jit_add",
+      "jit_matmul",
+      "jit_reshape",
+      "jit_add",
+      "jit_dynamic_slice",
+      "jit_squeeze",
+      "jit_multiply",
+      "jit__mean",
+      "jit_add"
+    ],
+    "cache_miss_modules": []
+  },
+  "cuda-xla": {
+    "prepared": {
+      "version": 1,
+      "status": "completed",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "seed": 7,
+      "iterations": 1,
+      "seconds": 4.956130586564541,
+      "cache_entries": 74,
+      "cache_bytes": 324193
+    },
+    "validation": {
+      "version": 1,
+      "status": "completed",
+      "device": "cuda-xla",
+      "dtype": "float32",
+      "coordinate_order": [
+        "x"
+      ],
+      "fields": [
+        "u"
+      ],
+      "compile": true,
+      "steps": 80,
+      "seed": 7,
+      "training_seconds": 1.2136927396059036,
+      "iterations": 80,
+      "optimizer": "adam",
+      "final_training_loss": 1.8713032007217407,
+      "validation": {
+        "points_per_term": 256,
+        "sample_counts": {
+          "interior": {
+            "train": 256,
+            "validation": 256
+          },
+          "regions": {},
+          "conditions": {
+            "left": {
+              "train": 32,
+              "validation": 256
+            },
+            "right": {
+              "train": 32,
+              "validation": 256
+            }
+          }
+        },
+        "interior_rms": [
+          1.2520912773631006
+        ],
+        "condition_rms": {
+          "left": [
+            0.007586851716041565
+          ],
+          "right": [
+            0.05308142304420471
+          ]
+        },
+        "field_errors": {
+          "u": {
+            "rms": 0.05218476733495566,
+            "relative_l2": 0.0744155125255766
+          }
+        },
+        "absolute_field_rms": 0.05218476733495566,
+        "relative_l2_error": 0.0744155125255766,
+        "accuracy_target": 0.02,
+        "target_met": false
+      }
+    },
+    "cache_hit_modules": [
+      "jit_convert_element_type",
+      "jit_convert_element_type",
+      "jit_convert_element_type",
+      "jit_convert_element_type",
+      "jit_convert_element_type",
+      "jit_convert_element_type",
+      "jit_convert_element_type",
+      "jit_concatenate",
+      "jit_convert_element_type",
+      "jit_block",
+      "jit_matmul",
+      "jit_add",
+      "jit_squeeze",
+      "jit_broadcast_in_dim",
+      "jit_convert_element_type",
+      "jit_broadcast_in_dim",
+      "jit_stack",
+      "jit_dynamic_slice",
+      "jit_squeeze",
+      "jit_tanh",
+      "jit_multiply",
+      "jit_subtract",
+      "jit_multiply",
+      "jit_add",
+      "jit_reshape",
+      "jit_matmul",
+      "jit_reshape",
+      "jit_broadcast_in_dim",
+      "jit_dynamic_slice",
+      "jit_concatenate",
+      "jit_matmul",
+      "jit_reshape",
+      "jit_dynamic_slice",
+      "jit_squeeze",
+      "jit_add",
+      "jit_broadcast_in_dim",
+      "jit_dynamic_slice",
+      "jit_concatenate",
+      "jit_squeeze",
+      "jit_add",
+      "jit_reshape",
+      "jit_matmul",
+      "jit_reshape",
+      "jit_add",
+      "jit_matmul",
+      "jit_reshape",
+      "jit_add",
+      "jit_subtract",
+      "jit_evaluate",
+      "jit_broadcast_in_dim",
+      "jit_stack",
+      "jit_multiply",
+      "jit__mean",
+      "jit_multiply",
+      "jit_add",
+      "jit_matmul",
+      "jit_add",
+      "jit_broadcast_in_dim",
+      "jit_squeeze",
+      "jit_tanh",
+      "jit_multiply",
+      "jit_subtract",
+      "jit_reshape",
+      "jit_matmul",
+      "jit_reshape",
+      "jit_add",
+      "jit_matmul",
+      "jit_reshape",
+      "jit_add",
+      "jit_dynamic_slice",
+      "jit_squeeze",
+      "jit_multiply",
+      "jit__mean",
+      "jit_add"
+    ],
+    "cache_miss_modules": []
+  }
+}

@@ -130,3 +130,39 @@ def test_lazy_torch_import_in_spawned_factory_matches_serial_resume(tmp_path):
     serial = solver.fit(6, seeds=opts["seeds"], workers=1)
     assert not np.allclose(partial(points), split(points))
     np.testing.assert_allclose(split(points), serial(points), atol=1e-12, rtol=1e-12)
+
+
+@pytest.mark.parametrize("optimizer", ["adam", "lbfgs"])
+def test_torch_only_loss_with_native_solver(tmp_path, optimizer):
+    def penalty(u, ux, x, k):
+        return ((u + k*ux - x)**2).mean()
+
+    def native(c):
+        return penalty(c.fields["u"], c.derivative("u", "x"), c.coords["x"], c.coefficients["k"])
+
+    def wrapped(key):
+        return nx.torch_loss(penalty, "u", ("u", "x"), "x", "k", key=key)
+
+    solver = nx.solver_1d((0, 1), "D(u,x)+u", coefficients={"k": .1},
+                          training={"optimizer": optimizer, "interior": 16, "hidden": [5]})
+    partial = solver.fit(2, additional_loss=wrapped("obs-v1"))
+    path = tmp_path/"torch-loss.npz"
+    partial.save(path)
+    continued = solver.fit(2, additional_loss=wrapped("obs-v1"), resume=path)
+    full = solver.fit(4, additional_loss=native)
+    for a, b in zip(continued.model.parameters, full.model.parameters, strict=True):
+        np.testing.assert_allclose(a, b, rtol=1e-10, atol=1e-12)
+    with pytest.raises(ValueError):
+        solver.fit(1, additional_loss=wrapped("obs-v2"), resume=path)
+
+
+def test_torch_extra_loss_validation():
+    solver = nx.solver_1d((0, 1), "D(u,x)+u")
+    loss = nx.torch_loss(lambda u: torch.special.i0(u).mean(), "u", key="i0")
+    assert np.isfinite(solver.fit(1, additional_loss=loss).report["final_training_loss"])
+    with pytest.raises(ValueError, match="eager"):
+        solver.fit(1, additional_loss=loss, device="cpu-xla")
+    with pytest.raises(ValueError, match="scalar"):
+        solver.fit(1, additional_loss=nx.torch_loss(lambda u: u, "u", key="bad"))
+    with pytest.raises(ValueError, match="unknown"):
+        solver.fit(1, additional_loss=nx.torch_loss(lambda u: u.sum(), "w", key="bad"))

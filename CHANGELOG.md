@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0
+
+- Add stable probability functions, contractions, reductions, shape operations, four activation layers and Hessian-vector products. [Tensor API](docs/python.md#tensor-operations-and-graph-reuse)
+- Reuse subexpressions and temporary slots, cache multiple signatures with a size limit, and evaluate scalar Python branches eagerly when requested.
+- Differentiate unsupported functions or one extra loss with optional PyTorch. [Examples](docs/python.md#use-pytorch-for-an-unsupported-function)
+- Accelerate CPU softmax and integer powers. Use Apple Accelerate or glibc vector trigonometry on eligible CPUs. [Matched timings](benchmarks/tensor-014/README.md)
+- Add opt-in `nexde precompile` and `nx.precompile` for a trusted XLA cache on the target machine.
+
 ## 0.13.1
 
 - Seed PyTorch before a factory imports it in a spawned worker. Verify two-process continuation against a single-worker run. The 0.13.0 candidate was withheld from PyPI after this regression was detected.

@@ -17,6 +17,17 @@ python -c "import nexde; print(nexde.__version__)"
 
 The distribution, import, and CLI are named `nexde`. Install the development version from a source checkout with `python -m pip install .`. [PyPI package](https://pypi.org/project/nexde/) · [Release workflow](https://github.com/Lakshay-13/NeXDE/blob/main/docs/releasing.md)
 
+If you know the first XLA problem in advance, you can prepare its executable cache when setting up the environment. The example below uses a trusted directory private to your account. Keep the same environment variable for later runs. Ordinary CPU wheels already include compiled C++ kernels.
+
+```sh
+export JAX_COMPILATION_CACHE_DIR="$HOME/.cache/nexde/xla"
+python -m pip install "nexde[xla]" && nexde precompile poisson --device cpu-xla --seed 7
+```
+
+For an 80-step CPU-XLA Poisson run, median fresh-process time fell from 1.219 s to 0.482 s on an Apple M3 Max and from 3.383 s to 1.900 s on an Intel Xeon. The separate setup step took 1.382 s and 3.675 s respectively. A one-off fit is cheaper with an empty cache. Each pair reached the same loss and held-out error.
+
+[Prepare a custom problem](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#prepare-the-xla-cache-after-installation) · [Measured startup cost](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/tensor-014/README.md)
+
 ## Define and fit a problem
 
 ### Coupled PDEs
@@ -110,6 +121,43 @@ Use `nx.Tensor` and `nx.grad` for standalone automatic differentiation. [Python 
 ### Native or PyTorch
 
 Use `backend="auto"` to select native differentiation for NeXDE modules or PyTorch autograd for a supplied `torch.nn.Module`. Install `nexde[torch]` for the latter. You can require `backend="native"` or `backend="torch"` explicitly. [Backend guide](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#choose-the-differentiation-backend)
+
+You can also keep a native model and use [PyTorch for a single loss](https://github.com/Lakshay-13/NeXDE/blob/main/examples/torch_penalty.py). For standalone functions, `nx.value_and_grad` and `nx.compile_value_and_grad` can retry a missing tensor method in PyTorch. Pass `backend="torch"` directly for operations such as `torch.linalg.svdvals`.
+
+### Reuse a tensor graph
+
+```python
+import numpy as np
+import nexde as nx
+
+def loss(x):
+    return -x.log_softmax(axis=1)[:, 0].mean()
+
+batch = np.array([[3., 1., 2.], [1., 2., 3.]])
+run = nx.compile_value_and_grad(loss, batch, dynamic=True, max_graphs=4)
+value, (gradient,) = run(batch)
+single, (gradient_one,) = run(batch[:1])
+print(run.backend, run.cache_info())
+```
+
+NeXDE traces a pure function once per shape and dtype, shares repeated expressions and reuses temporary slots. `dynamic=True` also handles scalar Python branches by executing them eagerly. [Operations and limitations](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#tensor-operations-and-graph-reuse) · [Analytic example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/tensor_graph.py)
+
+### Tensor gradients in 0.14.0
+
+These are warm speed ratios for the reusable CPU graph. Each pair shows `baseline time / NeXDE time` at **128 / 4,096 rows**. Higher than 1× favors NeXDE. We used eight columns, float64, one thread and three paired seeds. The largest absolute difference in values or gradients across these comparisons was below `3e-15`.
+
+| Host | Objective | vs PyTorch eager | vs PyTorch Inductor |
+|---|---|---:|---:|
+| Apple M3 Max | Nonlinear functions | 2.42× / 2.45× | 1.32× / 2.07× |
+| Apple M3 Max | Softmax | 2.01× / 1.65× | 1.58× / 1.22× |
+| Apple M3 Max | Repeated expressions | 2.92× / 3.62× | 1.21× / 1.67× |
+| Intel Xeon w7-2475X | Nonlinear functions | 3.36× / 1.59× | 0.91× / 0.74× |
+| Intel Xeon w7-2475X | Softmax | 3.05× / 2.87× | 2.23× / 2.78× |
+| Intel Xeon w7-2475X | Repeated expressions | 2.63× / 1.36× | 0.54× / 0.58× |
+
+The reused graph beat eager PyTorch in all 12 cases. Inductor was faster in four Xeon cases. Native row reductions and a fused softmax gradient save intermediate array operations. General expressions still dispatch multiple array operations, which gives Inductor room to combine more work. Tracing can cost more than a single eager call. [First and warm times, solver loss, accuracy and cache costs](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/tensor-014/README.md) · [Frozen protocol](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/tensor-protocol.md)
+
+On the Apple CPU we also repeated the 80-step PINN test below with 0.14.0. Median paired warm speedups over eager PyTorch were **1.91×, 1.98× and 1.59×** at 128, 1,024 and 4,096 points. The first 4,096-point call took 158.63 ms against 82.58 ms for eager PyTorch. Median loss (0.1203323) and held-out RMSE (0.0915252) agreed at that size.
 
 ### Direct PyTorch comparison in 0.13.0
 
@@ -747,6 +795,12 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+**0.14.0**
+
+- Differentiate stable probability functions, array contractions, reductions and new activation layers. Compute Hessian-vector products with `nx.hvp`.
+- Reuse graphs across batch sizes, fall back to PyTorch for a standalone function, or attach one PyTorch objective with `nx.torch_loss`.
+- Prepare an XLA workload after installation. See the [new measurements](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/tensor-014/README.md) for setup cost, first execution, warm timings and accuracy.
+
 **0.13.1**
 
 - Seed PyTorch factories consistently in spawned workers, including factories that import PyTorch inside the function. Two-worker checkpoint continuation is tested against uninterrupted serial training.
@@ -790,6 +844,7 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's next
 
+- Reduce the cost of nonlinear and repeated expressions on x86 CPUs where Inductor still leads. Reduce single-call graph preparation time.
 - Speed up large collocation fits on the native CPU route and large Fourier fits on Metal. Close the CUDA XLA warm-fit gap to the 15% mesh target.
 - Shorten warm CUDA fits on the beam and condition bundle, and reduce fresh setup time on inverse and coupled systems.
 - Partition individual Fourier grids, learn mesh motion, and extend trainable activation modules. Measure single-fit scaling across physical GPUs.

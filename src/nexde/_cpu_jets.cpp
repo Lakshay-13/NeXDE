@@ -22,8 +22,11 @@
 #endif
 #endif
 #include <Accelerate/Accelerate.h>
-#include <limits>
+#elif defined(__GLIBC__) && defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+#define NEXDE_GLIBC_VEC
+#include <dlfcn.h>
 #endif
+#include <limits>
 
 namespace {
 
@@ -772,7 +775,42 @@ PyObject* readout_pull_python(PyObject*, PyObject* args) {
     Py_RETURN_NONE;
 }
 
-#if defined(__APPLE__) && defined(__aarch64__)
+#ifdef NEXDE_GLIBC_VEC
+// Use the system vector math ABI for double precision on compatible x86 CPUs.
+// Resolve both symbols at runtime so the wheel still works without libmvec.
+using Vec4d = double __attribute__((vector_size(32)));
+using Unary4d = Vec4d (*)(Vec4d);
+struct Trig {
+    Unary4d sin, cos;
+};
+
+const Trig& vector_trig() {
+    static const Trig ops = [] {
+        if (!__builtin_cpu_supports("avx2") || !__builtin_cpu_supports("fma")) return Trig{};
+        void* lib = dlopen("libmvec.so.1", RTLD_NOW | RTLD_LOCAL);
+        if (!lib) return Trig{};
+        return Trig{reinterpret_cast<Unary4d>(dlsym(lib, "_ZGVdN4v_sin")),
+                    reinterpret_cast<Unary4d>(dlsym(lib, "_ZGVdN4v_cos"))};
+    }();
+    return ops;
+}
+
+template<bool Sine>
+__attribute__((target("avx2,fma")))
+void trig64(double* out, const double* x, const int* count) {
+    const auto fn = Sine ? vector_trig().sin : vector_trig().cos;
+    int i = 0;
+    for (; i <= *count-4; i += 4) {
+        Vec4d v;
+        std::memcpy(&v, x+i, sizeof(v));
+        v = fn(v);
+        std::memcpy(out+i, &v, sizeof(v));
+    }
+    for (; i < *count; ++i) out[i] = Sine ? std::sin(x[i]) : std::cos(x[i]);
+}
+#endif
+
+#if (defined(__APPLE__) && defined(__aarch64__)) || defined(NEXDE_GLIBC_VEC)
 template <class T>
 bool vector_math(void (*function)(T*, const T*, const int*), char format,
                  const Buffer& input, const Buffer& output) {
@@ -808,13 +846,92 @@ PyObject* unary_python(PyObject*, PyObject* args) {
         PyErr_SetString(PyExc_ValueError, "CPU unary buffers must be disjoint");
         return nullptr;
     }
-    if (!vector_math(Single, 'f', input, output) && !vector_math(Double, 'd', input, output)) {
-        PyErr_SetString(PyExc_TypeError, "CPU unary buffers must have the same native, aligned float32 or float64 type");
+    if constexpr (!std::is_same_v<decltype(Single), std::nullptr_t>) {
+        if (vector_math(Single, 'f', input, output)) Py_RETURN_NONE;
+    }
+    if (!vector_math(Double, 'd', input, output)) {
+        PyErr_SetString(PyExc_TypeError, std::is_same_v<decltype(Single), std::nullptr_t>
+            ? "CPU unary buffers must have the same native, aligned float64 type"
+            : "CPU unary buffers must have the same native, aligned float32 or float64 type");
         return nullptr;
     }
     Py_RETURN_NONE;
 }
 #endif
+
+// Normalize each contiguous feature row. Batch the exponential across rows so
+// Accelerate can vectorize even for narrow field heads.
+template <class T>
+void softmax_rows(const T* input, T* output, std::size_t size, std::size_t width) {
+    for (std::size_t i = 0; i < size; i += width) {
+        const T high = *std::max_element(input+i, input+i+width);
+        for (std::size_t j = 0; j < width; ++j) output[i+j] = input[i+j]-high;
+    }
+#if defined(__APPLE__) && defined(__aarch64__)
+    std::array<T, 2048> tmp;
+    for (std::size_t i = 0; i < size; i += tmp.size()) {
+        const int count = static_cast<int>(std::min(size-i, tmp.size()));
+        if constexpr (std::is_same_v<T, double>) vvexp(tmp.data(), output+i, &count);
+        else vvexpf(tmp.data(), output+i, &count);
+        std::copy_n(tmp.data(), count, output+i);
+    }
+#else
+    for (std::size_t i = 0; i < size; ++i) output[i] = std::exp(output[i]);
+#endif
+    for (std::size_t i = 0; i < size; i += width) {
+        T total = 0;
+        for (std::size_t j = 0; j < width; ++j) total += output[i+j];
+        const T scale = T(1)/total;
+        for (std::size_t j = 0; j < width; ++j) output[i+j] *= scale;
+    }
+}
+
+template <class T>
+void softmax_gradient(const T* p, const T* g, T* output, std::size_t size, std::size_t width) {
+    for (std::size_t i = 0; i < size; i += width) {
+        T dot = 0;
+        for (std::size_t j = 0; j < width; ++j) dot += p[i+j]*g[i+j];
+        for (std::size_t j = 0; j < width; ++j) output[i+j] = p[i+j]*(g[i+j]-dot);
+    }
+}
+
+template<class T>
+void run_softmax(Buffer& input, Buffer& output, Buffer& adjoint, std::size_t width) {
+    const auto size = input.view.len/sizeof(T);
+    Py_BEGIN_ALLOW_THREADS
+    if (adjoint.view.obj) {
+        softmax_gradient(input.data<T>(), adjoint.data<T>(), output.data<T>(), size, width);
+    } else {
+        softmax_rows(input.data<T>(), output.data<T>(), size, width);
+    }
+    Py_END_ALLOW_THREADS
+}
+
+PyObject* softmax_python(PyObject*, PyObject* args) {
+    PyObject *x, *y, *g = nullptr;
+    if (!PyArg_ParseTuple(args, "OO|O", &x, &y, &g)) return nullptr;
+    Buffer input, output, adjoint;
+    if (!input.get(x) || !output.get(y, true) || (g && !adjoint.get(g))) return nullptr;
+    if (!input.has_shape(output) || input.view.ndim < 1 || input.view.len <= 0 || input.overlaps(output)
+            || (g && (!adjoint.has_shape(input) || adjoint.overlaps(output)))) {
+        PyErr_SetString(PyExc_ValueError, "softmax needs matching nonempty, disjoint buffers");
+        return nullptr;
+    }
+    const auto width = static_cast<std::size_t>(input.view.shape[input.view.ndim-1]);
+    auto match = [&](char code, std::size_t size, std::size_t align) {
+        return input.has_type(code, size, align) && output.has_type(code, size, align)
+            && (!g || adjoint.has_type(code, size, align));
+    };
+    if (match('d', sizeof(double), alignof(double))) {
+        run_softmax<double>(input, output, adjoint, width);
+    } else if (match('f', sizeof(float), alignof(float))) {
+        run_softmax<float>(input, output, adjoint, width);
+    } else {
+        PyErr_SetString(PyExc_TypeError, "softmax needs matching float32 or float64 arrays");
+        return nullptr;
+    }
+    Py_RETURN_NONE;
+}
 
 inline std::int32_t read_int32_index(const char* data, Py_ssize_t index) {
     // A signed C long on Windows can have the same width as int without aliasing int.
@@ -1200,10 +1317,16 @@ PyMethodDef methods[] = {
     {"mesh_stencil_forward", mesh_stencil_python<false>, METH_VARARGS, nullptr},
     {"mesh_stencil_pullback", mesh_stencil_python<true>, METH_VARARGS, nullptr},
     {"erf", erf_python, METH_VARARGS, nullptr},
+    {"softmax", softmax_python, METH_VARARGS, nullptr},
 #if defined(__APPLE__) && defined(__aarch64__)
     {"tanh", unary_python<vvtanhf, vvtanh>, METH_VARARGS, nullptr},
     {"sin", unary_python<vvsinf, vvsin>, METH_VARARGS, nullptr},
     {"cos", unary_python<vvcosf, vvcos>, METH_VARARGS, nullptr},
+    {"sinh", unary_python<vvsinhf, vvsinh>, METH_VARARGS, nullptr},
+    {"cosh", unary_python<vvcoshf, vvcosh>, METH_VARARGS, nullptr},
+    {"arctan", unary_python<vvatanf, vvatan>, METH_VARARGS, nullptr},
+    {"expm1", unary_python<vvexpm1f, vvexpm1>, METH_VARARGS, nullptr},
+    {"exp", unary_python<vvexpf, vvexp>, METH_VARARGS, nullptr},
 #endif
     {nullptr, nullptr, 0, nullptr}
 };
@@ -1214,6 +1337,17 @@ PyModuleDef module = {PyModuleDef_HEAD_INIT, "_cpu_jets", nullptr, -1, methods};
 
 PyMODINIT_FUNC PyInit__cpu_jets() {
     PyObject* result = PyModule_Create(&module);
+#ifdef NEXDE_GLIBC_VEC
+    static PyMethodDef trig_methods[] = {
+        {"sin64", unary_python<nullptr, trig64<true>>, METH_VARARGS, nullptr},
+        {"cos64", unary_python<nullptr, trig64<false>>, METH_VARARGS, nullptr},
+        {nullptr, nullptr, 0, nullptr}
+    };
+    if (result && vector_trig().sin && vector_trig().cos && PyModule_AddFunctions(result, trig_methods) < 0) {
+        Py_DECREF(result);
+        return nullptr;
+    }
+#endif
 #ifdef NEXDE_APPLE_GEMM
     if (__builtin_available(macOS 13.3, *)) {
         if (result && PyModule_AddFunctions(result, apple_gemm_methods) < 0) {

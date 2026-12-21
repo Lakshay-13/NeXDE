@@ -118,6 +118,31 @@ class ReLU(Module):
         return x.relu()
 
 
+class SiLU(Module):
+    def forward(self, x):
+        return x.silu()
+
+
+class Softplus(Module):
+    def forward(self, x):
+        return x.softplus()
+
+
+class GELU(Module):
+    """Gaussian error linear unit using the tanh approximation."""
+
+    def forward(self, x):
+        return x.gelu()
+
+
+class Softmax(Module):
+    def __init__(self, axis: int = -1):
+        self.axis = axis
+
+    def forward(self, x):
+        return x.softmax(self.axis)
+
+
 class Sequential(Module):
     """Apply a sequence of layers from left to right."""
 

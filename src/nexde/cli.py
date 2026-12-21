@@ -91,6 +91,15 @@ def main(argv=None):
     sample_predict.add_argument("request", help="path to request JSON, or - for stdin")
     describe = commands.add_parser("example", help="print a runnable example problem")
     describe.add_argument("name", choices=EXAMPLES)
+    prime = commands.add_parser("precompile", help="prepare a private JAX cache with a disposable fit")
+    source = prime.add_mutually_exclusive_group()
+    source.add_argument("name", nargs="?", choices=EXAMPLES)
+    source.add_argument("--problem", help="path to problem JSON, or - for stdin")
+    prime.add_argument("--device", default="cpu-xla", help="cpu-xla or cuda-xla[:index]")
+    prime.add_argument("--cache-dir", type=Path, help="trusted private JAX_COMPILATION_CACHE_DIR")
+    prime.add_argument("--dtype", choices=("float32", "float64"))
+    prime.add_argument("--seed", type=int)
+    prime.add_argument("--steps", type=int, default=1)
     probe = commands.add_parser("device-info", help="check a device and dtype without training")
     probe.add_argument("--device", default="cpu", help=DEVICE_CHOICES)
     probe.add_argument("--dtype", choices=("float32", "float64"))
@@ -146,6 +155,12 @@ def main(argv=None):
             return 0
         if args.command == "example":
             _json(example(args.name))
+            return 0
+        if args.command == "precompile":
+            from ._precompile import precompile
+            spec = _read_json(args.problem) if args.problem is not None else args.name or "poisson"
+            _json(precompile(spec, device=args.device, cache_dir=args.cache_dir, dtype=args.dtype,
+                             seed=args.seed, steps=args.steps))
             return 0
         if args.command == "device-info":
             _json({"version": 1, "status": "completed", **device_info(args.device, dtype=args.dtype)})

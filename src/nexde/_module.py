@@ -6,13 +6,11 @@ from math import prod
 
 import numpy as np
 
-from .autograd import Tensor, _apply, _constant, _jvp, _order, _Program, _reverse, _tracing
+from .autograd import (Tensor, _apply, _BINARY_OPS, _constant, _jvp, _NORMALIZE, _order, _Program,
+                       _REDUCTIONS, _reverse, _tracing, _UNARY_OPS)
 from .jets import forward, pullback
 from .nn import Module
 from .solver import _FieldModel
-
-_UNARY = {"neg", "sin", "cos", "exp", "log", "log1p", "sqrt", "abs", "tanh", "positive", "sign"}
-_BINARY = {"add", "sub", "mul", "div", "power", "matmul"}
 
 
 def _trace(module, x, params, outputs):
@@ -38,15 +36,18 @@ def _trace(module, x, params, outputs):
             rows.add(t)
             if (not t.shape or t.shape[0] != len(x) or
                     op == "matmul" and (args[1] in rows or args[0].ndim != 2 or args[1].ndim != 2) or
-                    op == "sum" and 0 in attr or op == "cat" and attr == 0 or
+                    op in _REDUCTIONS | {"flip"} and 0 in attr or
+                    op in _NORMALIZE | {"cat", "cumsum"} and attr == 0 or
                     op == "transpose" and attr[0] != 0 or
                     op == "slice" and attr[0] != slice(None) or
                     op == "broadcast" and len(attr) != args[0].ndim or
-                    op in _BINARY - {"matmul"} | {"where"} and any(
+                    op in _BINARY_OPS - {"matmul"} | {"where"} and any(
                         a.ndim != t.ndim if a in rows else a.ndim == t.ndim and a.shape[0] != 1 for a in args)):
                 raise ValueError("forward must act independently on each point, preserving the batch axis")
             if op in ("reshape", "broadcast"):
                 attr = (-1, *t.shape[1:])
+        elif op == "reshape":
+            attr = t.shape
         if op == "slice":
             attr = [([s.start, s.stop, s.step] if isinstance(s, slice) else None if s is None else int(s))
                     for s in attr]
@@ -73,7 +74,7 @@ def _replay(graph, x, params, *, torch=None):
             continue
         if op == "slice":
             attr = tuple(slice(*s) if isinstance(s, list) else s for s in attr)
-        elif op in ("reshape", "broadcast", "sum", "transpose"):
+        elif op in _REDUCTIONS | {"reshape", "broadcast", "transpose", "flip"}:
             attr = tuple(attr)
             if op in ("reshape", "broadcast") and attr and attr[0] == -1:
                 attr = (len(x), *attr[1:])
@@ -81,9 +82,9 @@ def _replay(graph, x, params, *, torch=None):
                 raise ValueError("module broadcast exceeds supported size")
         elif op == "pow":
             attr = float(attr)
-        elif op == "cat":
+        elif op in _NORMALIZE | {"cat", "cumsum"}:
             attr = int(attr)
-        elif op not in _UNARY | _BINARY | {"where"}:
+        elif op not in _UNARY_OPS | _BINARY_OPS | {"where"}:
             raise ValueError(f"unknown module operation {op!r}")
         if torch is None:
             values.append(_apply(op, *args, attr=attr))

@@ -8,6 +8,9 @@ Install the stable package with `python -m pip install nexde`. Use `nexde[mcp]` 
 - [Python API](docs/python.md)
 - [Custom networks](docs/python.md#build-your-own-network) use `model=` or `models=` in Python only. Return one row per point and one column per field.
 - [Backend selection](docs/python.md#choose-the-differentiation-backend) defaults to `auto`. Use `native` for NeXDE modules or `torch` for PyTorch autograd. For external PyTorch checkpoints reattach the trusted model definition.
+- [Tensor operations and graph reuse](docs/python.md#tensor-operations-and-graph-reuse) · [Differentiable example](examples/tensor_graph.py). Use `dynamic=True` for varying batch sizes and inspect `run.backend`.
+- [PyTorch for one loss](docs/python.md#use-a-pytorch-operation-in-one-loss) requires `nexde[torch]` and a stable checkpoint key. This Python hook accepts trusted code only.
+- [XLA cache setup](docs/python.md#prepare-the-xla-cache-after-installation) runs a disposable fit. Use `nexde precompile --problem problem.json` with a private `JAX_COMPILATION_CACHE_DIR`.
 - [Native automatic differentiation and Python loss callbacks](docs/python.md#differentiate-a-python-function) · [Example](examples/additional_loss.py)
 
 Use `observations` for measured field values. For extra objectives use `additional_loss=fn` or a dictionary of named functions. Each function maps a `LossContext` to a scalar NeXDE tensor. Python callbacks require trusted Python code and cannot be submitted in JSON or MCP requests.

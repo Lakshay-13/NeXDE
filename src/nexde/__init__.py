@@ -6,12 +6,14 @@ from typing import TYPE_CHECKING
 from ._version import __version__
 
 if TYPE_CHECKING:
-    from ._additional import LossContext as LossContext
+    from ._precompile import precompile as precompile
+    from ._additional import LossContext as LossContext, torch_loss as torch_loss
     from . import nn
-    from .nn import Module, Linear, Parameter, Sequential, Tanh, ReLU, Sin, Sigmoid
+    from .nn import Module, Linear, Parameter, Sequential, Tanh, ReLU, Sin, Sigmoid, GELU, SiLU, Softmax, Softplus
     from .autograd import (
         Tensor as Tensor, grad as grad, jacobian as jacobian, hessian as hessian, jvp as jvp,
         compile_value_and_grad as compile_value_and_grad, cat as cat, stack as stack, where as where,
+        CompiledFunction as CompiledFunction, value_and_grad as value_and_grad, hvp as hvp,
     )
     from .backend import device_info as device_info
     from ._activation import (
@@ -89,7 +91,9 @@ if TYPE_CHECKING:
 
 
 _EXPORTS = {
+    "precompile": "_precompile",
     "LossContext": "_additional",
+    "torch_loss": "_additional",
     "Module": "nn",
     "Linear": "nn",
     "Parameter": "nn",
@@ -98,6 +102,13 @@ _EXPORTS = {
     "ReLU": "nn",
     "Sin": "nn",
     "Sigmoid": "nn",
+    "GELU": "nn",
+    "SiLU": "nn",
+    "Softplus": "nn",
+    "Softmax": "nn",
+    "hvp": "autograd",
+    "value_and_grad": "autograd",
+    "CompiledFunction": "autograd",
     "Tensor": "autograd",
     "grad": "autograd",
     "jacobian": "autograd",

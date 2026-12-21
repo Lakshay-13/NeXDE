@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -78,7 +79,55 @@ class _Objective:
         raise RuntimeError("additional_loss needs to be bound to the training backend")
 
 
-def additional_terms(callbacks, problem, points, used_names, term_type):
+@dataclass(frozen=True)
+class _TorchLoss:
+    fn: Callable
+    channels: tuple
+    key: str
+
+    def expressions(self, ctx):
+        for name in self.channels:
+            if isinstance(name, tuple) and len(name) > 1 and name[0] in ctx.fields:
+                yield ctx._inputs[ctx.derivative(*name)]
+            elif name in ctx.fields:
+                yield ctx._inputs[ctx.fields[name]]
+            elif name in ctx.coords:
+                yield ctx._inputs[ctx.coords[name]]
+            elif name in ctx.coefficients:
+                yield coefficient(name)
+            else:
+                raise ValueError(f"unknown torch_loss channel {name!r}")
+
+    def __call__(self, residual, xp):
+        try:
+            import torch
+        except ImportError as error:
+            raise RuntimeError("install nexde[torch] to use torch_loss") from error
+        with torch.enable_grad():
+            x = torch.from_numpy(residual.copy()) if xp is np else residual.detach().clone()
+            x.requires_grad_(True)
+            loss = self.fn(*x.reshape(-1, len(self.channels)).unbind(1))
+            if (not isinstance(loss, torch.Tensor) or loss.ndim or not loss.requires_grad
+                    or loss.device != x.device or loss.dtype != x.dtype):
+                raise ValueError("torch_loss must return one differentiable scalar on the input device and dtype")
+            direction, = torch.autograd.grad(loss, x)
+        if xp is np:
+            return loss.detach().numpy(), direction.detach().numpy()
+        return loss.detach(), direction.detach()
+
+
+def torch_loss(fn: Callable, *channels: str | tuple[str, ...], key: str) -> _TorchLoss:
+    """Wrap a PyTorch scalar objective for additional_loss. Change key when the objective changes."""
+    if not callable(fn) or not channels or not isinstance(key, str) or not key.strip():
+        raise ValueError("torch_loss needs a callable, one or more channels and a stable checkpoint key")
+    for name in channels:
+        names = name if isinstance(name, tuple) else (name,)
+        if not names or not all(isinstance(s, str) and s for s in names):
+            raise ValueError("torch_loss channels must be names or tuples of field and derivative axes")
+    return _TorchLoss(fn, channels, key)
+
+
+def additional_terms(callbacks, problem, points, used_names, term_type, *, training):
     if callable(callbacks):
         callbacks = {"additional_loss": callbacks}
     if not isinstance(callbacks, Mapping) or not callbacks:
@@ -87,6 +136,15 @@ def additional_terms(callbacks, problem, points, used_names, term_type):
         if not isinstance(name, str) or not name or name in used_names or not isinstance(fn, Callable):
             raise ValueError("each additional_loss needs a unique nonempty term name and callable")
         ctx = LossContext(problem, len(points))
+        if isinstance(fn, _TorchLoss):
+            if training["device"].split(":")[0] not in ("cpu", "mps", "cuda") or training["compile"]:
+                raise ValueError("torch_loss requires eager cpu, mps or cuda with compile=False")
+            exprs = list(fn.expressions(ctx))
+            if all(expr.op == "coordinate" for expr in exprs):
+                raise ValueError("torch_loss requires a field, derivative or fitted coefficient")
+            identity = f"{name}:torch:{fn.channels!r}:{fn.key}"
+            yield term_type(points, tensor(exprs), name=name, loss=Loss(identity, fn))
+            continue
         with _tracing():
             loss = fn(ctx)
         if not isinstance(loss, Tensor) or loss.ndim != 0:
