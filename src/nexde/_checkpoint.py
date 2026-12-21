@@ -68,7 +68,7 @@ def read_spec(file):
         value = json.loads(file["spec"].item())
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError("checkpoint needs valid JSON metadata") from error
-    if isinstance(value, dict) and value.get("format") == "nexde-module-1":
+    if isinstance(value, dict) and value.get("format") in ("nexde-module-1", "nexde-torch-1"):
         return value
     if not isinstance(value, dict) or value.get("format", "pinnfit-1") not in (
             "pinnfit-1", "nexde-dense-1", "nexde-operator-1", "nexde-multifidelity-1", "nexde-dgm-1", "nexde-fourier-1",

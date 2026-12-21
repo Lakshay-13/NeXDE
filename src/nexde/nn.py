@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from contextvars import ContextVar
+from itertools import count
+import sys
 
 import numpy as np
 
@@ -153,8 +155,14 @@ def _materialize(model, models, fields, seed):
             return m
         if not callable(m):
             raise TypeError("expected a Module or a zero-argument factory")
-        return m()
+        torch = sys.modules.get("torch")
+        if torch is None:
+            return m()
+        with torch.random.fork_rng(devices=[]):
+            torch.random.default_generator.manual_seed(next(seeds))
+            return m()
 
+    seeds = count(seed)
     token = _rng.set(np.random.default_rng(seed))
     try:
         if models is None:

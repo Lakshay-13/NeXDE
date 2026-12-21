@@ -615,6 +615,7 @@ class Problem:
     additional_loss: Callable | Mapping | None = None
     model: object | None = None
     models: Mapping | None = None
+    backend: str = "auto"
 
     @classmethod
     def from_dict(cls, description):
@@ -1114,7 +1115,7 @@ def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
           warm_start: str | Path | MLP | DeepONet | MultiFidelity | DeepGalerkin | Solution | None = None,
           transfer: str | Path | MLP | Solution | None = None,
           additional_loss: Callable | Mapping | None = None,
-          model: object | None = None, models: Mapping | None = None,
+          model: object | None = None, models: Mapping | None = None, backend: str | None = None,
           repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
           executor: str | None = None, devices: Sequence[int] | None = None, activation: ActivationSpec | None = None,
           adaptive_activation: AdaptiveActivation | None = None, stop_on_target: bool | None = None,
@@ -1122,6 +1123,10 @@ def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
     """Fit once or by seed, optionally starting with existing network weights."""
     if not isinstance(problem, Problem):
         problem = Problem.from_dict(problem)
+    if backend is not None:
+        problem = replace(problem, backend=backend)
+    if problem.backend not in ("native", "auto", "torch"):
+        raise ValueError("backend must be 'native', 'auto' or 'torch'")
     if model is not None or models is not None:
         problem = replace(problem, model=model, models=models)
     if additional_loss is not None:
@@ -1159,7 +1164,7 @@ def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
     if cfg["accuracy_target"] is not None and problem.reference is None:
         raise ValueError("an accuracy target needs independent reference expressions")
     if warm_start is not None:
-        source = (load_model(warm_start) if isinstance(warm_start, (str, Path)) else
+        source = (load_model(warm_start, model=problem.model or problem.models) if isinstance(warm_start, (str, Path)) else
                   warm_start.model if isinstance(warm_start, Solution) else warm_start)
         if not isinstance(source, (MLP, DeepONet, MultiFidelity, DeepGalerkin)) and not getattr(source, "_custom_module", False):
             raise TypeError("warm_start needs a checkpoint path, field model, or Solution")
@@ -1181,7 +1186,7 @@ class Solver:
                  coefficients: Mapping[str, float] | None = None,
                  observations: Sequence[Observation | Mapping] = (),
                  additional_loss: Callable | Mapping | None = None,
-                 model: object | None = None, models: Mapping | None = None,
+                 model: object | None = None, models: Mapping | None = None, backend: str = "auto",
                  geometry: Geometry | Mapping | None = None, regions: Sequence[Region | Mapping] = (),
                  hard_constraints: Mapping | None = None, features: Residual | None = None,
                  reference: Residual | None = None, training: Mapping | None = None, activation: ActivationSpec | None = None,
@@ -1205,7 +1210,7 @@ class Solver:
             if value is not None:
                 description[name] = value
         self.problem = replace(Problem.from_dict(description), additional_loss=additional_loss,
-                               model=model, models=models)
+                               model=model, models=models, backend=backend)
 
     def fit(self, steps: int | None = None, *, resume: str | Path | None = None,
             warm_start: str | Path | MLP | DeepONet | MultiFidelity | DeepGalerkin | Solution | None = None,
@@ -1375,14 +1380,23 @@ def _solve_one(problem, cfg, resume):
         model_type = DeepGalerkin
         architecture = {"dimensions": dimensions, "outputs": len(problem.fields), **asdict(problem.dgm)}
         definition = {**architecture, "feature_map": problem.feature_map}
-    if problem.model is not None or problem.models is not None:
-        from .nn import _materialize
+    module = None
+    if problem.model is not None or problem.models is not None or problem.backend == "torch":
+        from .nn import Module, _materialize
         from ._module import module_definition
         if operator or multifidelity or problem.dgm or cfg["devices"] or cfg["adaptive_activation"]:
             raise ValueError("custom models require a single device and define their own architecture")
-        module = _materialize(problem.model, problem.models, problem.fields, cfg["seed"])
-        model_type, architecture, definition = module_definition(
-            module, feature_count, len(problem.fields), problem.feature_map)
+        if problem.model is not None or problem.models is not None:
+            module = _materialize(problem.model, problem.models, problem.fields, cfg["seed"])
+        if problem.backend == "torch" or (problem.backend == "auto" and not isinstance(module, Module)):
+            from ._torch_bridge import torch_definition
+            if cfg["compile"]:
+                raise ValueError("the PyTorch bridge uses eager autograd. Set compile=False")
+            model_type, architecture, definition = torch_definition(
+                module, widths, activation, problem.feature_map, cfg["seed"])
+        else:
+            model_type, architecture, definition = module_definition(
+                module, feature_count, len(problem.fields), problem.feature_map)
     context = {"coordinates": list(problem.coordinates), "fields": list(problem.fields), "seed": cfg["seed"],
                "adaptive_every": cfg["adaptive_every"], "adaptive_weights": cfg["adaptive_weights"]}
     if not cfg["adaptive_sampling"]:
@@ -1430,7 +1444,7 @@ def _solve_one(problem, cfg, resume):
                           lr_schedule=cfg["lr_schedule"], devices=cfg["devices"],
                           _dynamic_weights=dynamic_weights)
     else:
-        trainer = Trainer.load(resume, terms, device=cfg["device"], dtype=cfg["dtype"], compile=cfg["compile"],
+        trainer = Trainer.load(resume, terms, model=module, device=cfg["device"], dtype=cfg["dtype"], compile=cfg["compile"],
                                devices=cfg["devices"], restore_samples=cfg["adaptive_every"] is not None,
                                _dynamic_weights=dynamic_weights)
         model = trainer.model
@@ -1497,6 +1511,8 @@ def _solve_one(problem, cfg, resume):
               "final_training_loss": trainer.loss(),
               "validation": {"points_per_term": cfg["validation"], "sample_counts": sampling,
                              "interior_rms": rms, "condition_rms": boundary, **fields}}
+    if getattr(model, "_custom_module", False):
+        report["backend"] = "torch" if getattr(model, "_torch_backend", False) else "native"
     if trainer.devices is not None:
         report["devices"] = list(trainer.devices)
     if target is not None:

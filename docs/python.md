@@ -847,6 +847,37 @@ For independent fields use `models={"u": Skip, "v": Skip}` in place of `model`. 
 
 `fit.save(path)` stores the operation graph, weights and trainer state without pickling Python. Use `nx.load_model(path)` for standalone prediction. For exact continuation call `solver.fit(more_steps, resume=path)` with the same architecture and objectives. For a fresh optimizer pass `warm_start=fit`.
 
+## Choose the differentiation backend
+
+`backend="auto"` is the default. NeXDE uses its own derivatives for built-in architectures and `nx.Module`. Pass a `torch.nn.Module` to select PyTorch automatically. Choose `backend="native"` to require a native model, or `backend="torch"` to run the standard dense architecture or a native module graph with PyTorch autograd. The solver, objective assembly, Adam and L-BFGS stay in NeXDE. Existing applications can keep calling `solve` with no backend argument.
+
+```sh
+python -m pip install "nexde[torch]"
+```
+
+```python
+import nexde as nx
+import torch
+
+def network():
+    return torch.nn.Sequential(torch.nn.Linear(1, 16), torch.nn.Tanh(), torch.nn.Linear(16, 1))
+
+solver = nx.solver_1d((0, 1), "D(u,x)+u", model=network,
+                      conditions=[nx.Condition.initial({"x": 0}, "u-1")])
+fit = solver.fit(100, backend="auto", seed=7)
+trained = network().double()
+trained.load_state_dict(fit.model.state_dict())
+print(fit.report["backend"], fit([[0.25]]))
+```
+
+The PyTorch bridge requires single-device CPU, MPS or CUDA and eager autograd. Pick `device="mps"` for PyTorch on Apple GPUs. `device="metal"` runs the native path on MLX. `device="cuda"` uses PyTorch array primitives with native derivatives by default. For MLX use `device="cuda-mlx"`. PyTorch is optional on the standard CPU path.
+
+External networks are copied, converted to the solver dtype and evaluated in eval mode with pointwise `torch.vmap` and `torch.func.functional_call`. Return a real matrix with one row per point and one column per field. Use deterministic, differentiable operations compatible with these transforms. Stateful updates, stochastic layers in training mode and cross-sample interactions are outside the contract. Use `models=` for separate networks with a single backend across fields. An external factory should construct its layers on CPU. The solver seeds PyTorch's CPU generator during construction and restores its state.
+
+For a custom PyTorch class, use `nx.load_model(path, model=network())` or `nx.load_model(path, model=field_dict)` for prediction. Pass the same class, forward code and frozen state. NeXDE stores weights and an architecture fingerprint, never executable Python. The fingerprint checks module representation and frozen tensors and cannot detect every edit to a forward method. Keep the original code under version control. To continue training use the same solver and `solver.fit(steps, resume=path)`. See [the runnable PyTorch example](../examples/torch_network.py) for a prediction check outside NeXDE.
+
+These Python hooks do not accept executable code from JSON, the CLI or MCP. For a declarative agent workflow, use the equation and observation fields of the existing schema.
+
 ## Add an objective to a solver
 
 `solver_1d`, `solver_2d`, `solver_nd`, `Solver`, `fit` and `solve` accept `additional_loss`. Keep using `Observation` for data with its own coordinates. Each additional function returns one differentiable scalar, including its multiplier. Pass a dictionary of named functions to add several terms. No derivative callback is required.

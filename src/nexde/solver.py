@@ -106,7 +106,7 @@ class _FieldModel:
             fixed_graph(constraint.factor, dimensions)
         if parameters is _LAYOUT_ONLY:
             return
-        self.backend = Backend(device, dtype)
+        self.backend = Backend(device, dtype, torch_cpu=getattr(self, "_torch_backend", False))
         affines = tuple((n, m) for widths in layers for n, m in zip(widths, widths[1:]))
         shapes = tuple(shape for i, (n, m) in enumerate(affines)
                        for shape in (((n, m),) if i in without_bias else ((n, m), (m,)))) + tuple(extras)
@@ -955,11 +955,14 @@ class MeshOperator(_FieldModel):
             raise ValueError("checkpoint contains incomplete mesh operator metadata") from error
 
 
-def _model_from_checkpoint(file, spec, device, dtype):
+def _model_from_checkpoint(file, spec, device, dtype, model=None):
     architectures = {"nexde-operator-1": DeepONet, "nexde-multifidelity-1": MultiFidelity, "nexde-dgm-1": DeepGalerkin,
                      "nexde-fourier-1": FourierOperator, "nexde-fourier-2": FourierOperator,
                      "nexde-mesh-1": MeshOperator, "nexde-mesh-2": MeshOperator, "nexde-mesh-3": MeshOperator,
                      "nexde-mesh-4": MeshOperator, "nexde-mesh-5": MeshOperator}
+    if spec.get("format") == "nexde-torch-1":
+        from ._torch_bridge import TorchModel
+        return TorchModel.restore(file, spec, device, dtype, model)
     if spec.get("format") == "nexde-module-1":
         from ._module import ModuleModel
         return ModuleModel._from_checkpoint(file, spec, device, dtype)
@@ -970,10 +973,10 @@ def _model_from_checkpoint(file, spec, device, dtype):
 FieldModel = MLP | DeepONet | MultiFidelity | DeepGalerkin | FourierOperator | MeshOperator
 
 
-def load_model(path, *, device: str = "cpu", dtype: str | None = None) -> FieldModel:
+def load_model(path, *, device: str = "cpu", dtype: str | None = None, model=None) -> FieldModel:
     """Load the network architecture and weights stored in a portable checkpoint."""
     with np.load(path, allow_pickle=False) as file:
-        return _model_from_checkpoint(file, read_spec(file), device, dtype)
+        return _model_from_checkpoint(file, read_spec(file), device, dtype, model)
 
 
 @dataclass(frozen=True)
@@ -1182,7 +1185,8 @@ class _TermGroup:
         self.shared_points = shared_points
         if shared_points:
             self.stack = self.terms[0].stack
-            self.ranges = ((0, len(self.stack)),) * len(self.terms)
+            count = self.stack.shape[-2] if getattr(operator, "_custom_module", False) else len(self.stack)
+            self.ranges = ((0, count),) * len(self.terms)
         else:
             self.ranges, self.stack = _group_points(self.terms, backend)
         self.coordinate_reduction = (coordinate_reduction and len(plan.keys[-1]) <= 1
@@ -1201,7 +1205,7 @@ class _TermGroup:
                  for term, (a, b) in zip(self.terms, self.ranges)]
         losses, adjoints, coefficient_bars = zip(*parts)
         if self.shared_points:
-            adjoint = sum(adjoints)
+            adjoint = sum(adjoints[1:], adjoints[0])
         else:
             adjoint = adjoints[0] if len(adjoints) == 1 else self.xp.concatenate(adjoints, axis=1)
         return sum(losses), adjoint, sum(coefficient_bars) if coefficients is not None else None
@@ -1593,7 +1597,28 @@ class Trainer:
         with self.backend.scope():
             by_plan = {}
             projected = []
+            # Interior penalties on the same sites can use one jet and one pullback.
+            from ._additional import _Objective
+            shared = [i for i, t in enumerate(terms)
+                      if i and isinstance(t.loss, Loss) and isinstance(t.loss.value_and_gradient, _Objective)
+                      and (t.points is terms[0].points or np.array_equal(t.points, terms[0].points))]
+            if shared and getattr(self.model, "_custom_module", False):
+                shared = sorted(set([0, *shared]))
+                joined = [terms[i] for i in shared]
+                axes = (key for term in joined
+                        for eq in (term.residual if isinstance(term.residual, (list, tuple)) else (term.residual,))
+                        for _, key in EquationGraph(eq).fields)
+                plan = JetPlan.from_derivatives(axes, self.model.input_dimensions)
+                data = _point_array(terms[0].points, self.backend, self.model.input_dimensions), plan
+                batch = [_PreparedTerm(term, self.model, grid_data=data) for term in joined]
+                for index, term in zip(shared, batch, strict=True):
+                    term.weight_index = index
+                projected.append(_TermGroup(plan, batch, self.backend, operator=operator, shared_points=True))
+            else:
+                shared = []
             for index, term in enumerate(terms):
+                if index in shared:
+                    continue
                 tiled = _tile_observation(term, self.model, index) if tile_observations else None
                 if tiled is not None:
                     projected.append(tiled)
@@ -2004,7 +2029,7 @@ class Trainer:
 
     @classmethod
     def load(cls, path, terms, *, device="cpu", dtype=None, compile=None, devices: Sequence[int] | None = None,
-             restore_samples=False,
+             restore_samples=False, model=None,
              _dynamic_weights=False):
         """Restore a trainer on a chosen device with the supplied objective terms."""
         with np.load(path, allow_pickle=False) as file:
@@ -2026,7 +2051,7 @@ class Trainer:
                     raise ValueError("checkpoint contains incomplete adaptive samples") from error
             if state.get("objective") != objective_signature(terms):
                 raise ValueError("checkpoint objective differs from the supplied training terms")
-            model = _model_from_checkpoint(file, spec, device, dtype)
+            model = _model_from_checkpoint(file, spec, device, dtype, model)
             try:
                 trainer = cls(model, terms, lr=state["lr"], betas=state["betas"], epsilon=state["epsilon"],
                               optimizer=state["optimizer"], history_size=state["history_size"], compile=compile,

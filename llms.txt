@@ -7,6 +7,7 @@ Install the stable package with `python -m pip install nexde`. Use `nexde[mcp]` 
 - [Input JSON Schema, version 1](src/nexde/data/schema.json)
 - [Python API](docs/python.md)
 - [Custom networks](docs/python.md#build-your-own-network) use `model=` or `models=` in Python only. Return one row per point and one column per field.
+- [Backend selection](docs/python.md#choose-the-differentiation-backend) defaults to `auto`. Use `native` for NeXDE modules or `torch` for PyTorch autograd. For external PyTorch checkpoints reattach the trusted model definition.
 - [Native automatic differentiation and Python loss callbacks](docs/python.md#differentiate-a-python-function) · [Example](examples/additional_loss.py)
 
 Use `observations` for measured field values. For extra objectives use `additional_loss=fn` or a dictionary of named functions. Each function maps a `LossContext` to a scalar NeXDE tensor. Python callbacks require trusted Python code and cannot be submitted in JSON or MCP requests.

@@ -85,12 +85,41 @@ _BINARY = {"add": operator.add, "sub": operator.sub, "mul": operator.mul, "div":
            "matmul": operator.matmul, "power": operator.pow}
 
 
+def _cpu_unary(name):
+    try:
+        from . import _cpu_jets
+    except ImportError:
+        return getattr(np, name)
+    kernel = getattr(_cpu_jets, name, None)
+    fallback = getattr(np, name)
+    if kernel is None:
+        return fallback
+
+    def run(x):
+        if (x.size < 256 or not x.flags.c_contiguous or not x.flags.aligned or
+                x.dtype not in (np.float32, np.float64)):
+            return fallback(x)
+        out = np.empty_like(x)
+        kernel(x, out)
+        return out
+    return run
+
+
+_UNARY = {key: _cpu_unary(key) for key in ("sin", "cos", "tanh")}
+
+
 def _kernel(op, attr, xp):
+    if xp is np and op in _UNARY:
+        return _UNARY[op]
     if op in _BINARY:
         return _BINARY[op]
     if op == "neg":
         return operator.neg
     if op == "pow":
+        if attr == 2:
+            return xp.square
+        if attr == 1:
+            return lambda x: x
         return lambda x: x ** attr
     if op == "reshape":
         return lambda x: x.reshape(attr)
@@ -336,8 +365,11 @@ def _unbroadcast(g, shape):
     return g.sum(axes, keepdims=True).reshape(shape)
 
 
-def _partial(y, i):
+def _partial(y, i, raw=False):
     op, args, attr = y._op, y._args, y._attr
+    if raw:
+        y = y._value
+        args = tuple(a._value for a in args)
     x = args[0]
     if op == "add": return 1
     if op == "sub": return -1 if i else 1
@@ -347,61 +379,71 @@ def _partial(y, i):
     if op == "pow":
         if attr == 0: return 0
         if attr == 1: return 1
-        return attr*(x**(attr-1))
-    if op == "power": return y*x.log() if i else args[1]*(x**(args[1]-1))
-    if op == "sin": return x.cos()
-    if op == "cos": return -x.sin()
+        return attr*x if attr == 2 else attr*(x**(attr-1))
+    if op == "power": return y*(np.log(x) if raw else x.log()) if i else args[1]*(x**(args[1]-1))
+    if op == "sin": return _UNARY["cos"](x) if raw else x.cos()
+    if op == "cos": return -_UNARY["sin"](x) if raw else -x.sin()
     if op == "log": return 1/x
     if op == "log1p": return 1/(1+x)
     if op == "exp": return y
     if op == "sqrt": return .5/y
     if op == "tanh": return 1-y*y
-    if op == "abs": return _apply("sign", x)
+    if op == "abs": return np.sign(x) if raw else _apply("sign", x)
     if op in ("positive", "sign"): return 0
     if op == "where":
         if i == 0: return 0
+        if raw: return (x > 0) if i == 1 else ~(x > 0)
         return where(x, 1., 0.) if i == 1 else where(x, 0., 1.)
     raise ValueError(f"no derivative for {op}")
 
 
-def _pullback(y, i, g):
+def _pullback(y, i, g, raw=False):
     op, args, attr = y._op, y._args, y._attr
     x = args[i]
     if op == "reshape": return g.reshape(x.shape)
     if op == "transpose": return g.transpose(tuple(attr.index(k) for k in range(len(attr))))
-    if op == "sum": return g.broadcast_to(x.shape)
-    if op == "slice": return _apply("scatter", g, attr=(x.shape, attr))
+    if op == "sum": return np.broadcast_to(g, x.shape) if raw else g.broadcast_to(x.shape)
+    if op == "slice": return _scatter(np, (x.shape, attr), g) if raw else _apply("scatter", g, attr=(x.shape, attr))
     if op == "scatter": return g[attr[1]]
     if op == "cat":
         start = sum(a.shape[attr] for a in args[:i])
         return g[(slice(None),)*attr + (slice(start, start+x.shape[attr]),)]
     if op == "matmul":
-        g = args[0].swapaxes(-1, -2) @ g if i else g @ args[1].swapaxes(-1, -2)
+        operand = args[1-i]._value if raw else args[1-i]
+        transposed = operand.swapaxes(-1, -2)
+        g = transposed @ g if i else g @ transposed
     elif op != "broadcast":
-        slope = _partial(y, i)
-        if isinstance(slope, Tensor) or slope != 1:
+        slope = _partial(y, i, raw)
+        if type(slope) is not int or slope != 1:
             g = g * slope
     return _unbroadcast(g, x.shape)
 
 
-def _reverse(outputs, inputs, seeds):
+def _reverse(outputs, inputs, seeds, *, raw=False):
     order = _order(outputs)
-    active = set(inputs)
-    for x in order:
-        if any(a in active for a in x._args):
-            active.add(x)
+    active = None
+    if not raw or any(x._args for x in inputs):
+        active = set(inputs)
+        for x in order:
+            if any(a in active for a in x._args):
+                active.add(x)
     bars = {}
     for y, seed in zip(outputs, seeds, strict=True):
         if seed.shape != y.shape:
             raise ValueError(f"gradient shape {seed.shape} must match output shape {y.shape}")
+        if raw:
+            seed = seed._value
         bars[y] = bars[y] + seed if y in bars else seed
     for y in reversed(order):
         if y not in bars:
             continue
         for i, x in enumerate(y._args):
-            if x in active:
-                part = _pullback(y, i, bars[y])
+            if (x.requires_grad if active is None else x in active):
+                part = _pullback(y, i, bars[y], raw)
                 bars[x] = bars[x] + part if x in bars else part
+    if raw:
+        return tuple(Tensor._node(np.asarray(bars[x]).copy() if x in bars else np.zeros_like(x._value),
+                                  False, None, (), None) for x in inputs)
     return tuple(bars[x] if x in bars else _constant(0., x.dtype).broadcast_to(x.shape) for x in inputs)
 
 
@@ -417,9 +459,9 @@ def grad(output: Tensor, inputs: Tensor | Sequence[Tensor], gradient: ArrayLike 
     if any(not isinstance(x, Tensor) or not x.requires_grad for x in nodes):
         raise ValueError("grad inputs must be tensors with requires_grad=True")
     seed = _constant(1. if gradient is None else gradient, output.dtype)
-    result = _reverse((output,), nodes, (seed,))
-    if not create_graph:
-        result = tuple(v.detach() for v in result)
+    if not create_graph and _TRACING.get():
+        raise ValueError("use create_graph=True when differentiating inside a traced program")
+    result = _reverse((output,), nodes, (seed,), raw=not create_graph)
     return result[0] if single else result
 
 

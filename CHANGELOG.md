@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0
+
+- Select native, automatic or PyTorch differentiation from the [Python API](docs/python.md#choose-the-differentiation-backend). Use external networks with the existing objective, optimizer and resumable checkpoints.
+- Reuse derivative evaluations for coincident physics and data terms on custom networks, dispatch eligible dense subgraphs to the native CPU kernels, and accelerate standalone tensor gradients. [Matched measurements](benchmarks/autodiff-013/README.md)
+
 ## 0.12.0
 
 - Added native modules, shared parameters, independent field networks, mixed coordinate derivatives, portable graph checkpoints and optimizer continuation. [Python guide](docs/python.md#build-your-own-network)

@@ -110,7 +110,7 @@ def device_info(device: str = "cpu", *, dtype: str | None = None) -> DeviceInfo:
 class Backend:
     """Use NumPy, XLA, MLX, or PyTorch array primitives on the requested device."""
 
-    def __init__(self, device="cpu", dtype=None):
+    def __init__(self, device="cpu", dtype=None, *, torch_cpu=False):
         self.device, self.dtype_name = _configuration(device, dtype)
         family, _, index = self.device.partition(":")
         if family.startswith("cuda"):
@@ -119,7 +119,7 @@ class Backend:
                 raise RuntimeError("CUDA_VISIBLE_DEVICES hides all NVIDIA devices")
         self.gpu_kernel = None
         self._cuda_vendor_gemm = False
-        if self.device == "cpu":
+        if self.device == "cpu" and not torch_cpu:
             self.xp = np
             self.kind = "numpy"
         elif family in ("cpu-xla", "cuda-xla"):

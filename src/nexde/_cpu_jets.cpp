@@ -774,7 +774,7 @@ PyObject* readout_pull_python(PyObject*, PyObject* args) {
 
 #if defined(__APPLE__) && defined(__aarch64__)
 template <class T>
-bool vector_tanh(void (*function)(T*, const T*, const int*), char format,
+bool vector_math(void (*function)(T*, const T*, const int*), char format,
                  const Buffer& input, const Buffer& output) {
     if (!input.has_type(format, sizeof(T), alignof(T))
             || !output.has_type(format, sizeof(T), alignof(T))) return false;
@@ -794,21 +794,22 @@ bool vector_tanh(void (*function)(T*, const T*, const int*), char format,
     return true;
 }
 
-PyObject* tanh_python(PyObject*, PyObject* args) {
+template <auto Single, auto Double>
+PyObject* unary_python(PyObject*, PyObject* args) {
     PyObject *input_obj, *output_obj;
     if (!PyArg_ParseTuple(args, "OO", &input_obj, &output_obj)) return nullptr;
     Buffer input, output;
     if (!input.get(input_obj) || !output.get(output_obj, true)) return nullptr;
     if (!output.has_shape(input)) {
-        PyErr_SetString(PyExc_ValueError, "CPU tanh buffers must have the same shape");
+        PyErr_SetString(PyExc_ValueError, "CPU unary buffers must have the same shape");
         return nullptr;
     }
     if (output.overlaps(input)) {
-        PyErr_SetString(PyExc_ValueError, "CPU tanh buffers must be disjoint");
+        PyErr_SetString(PyExc_ValueError, "CPU unary buffers must be disjoint");
         return nullptr;
     }
-    if (!vector_tanh(vvtanhf, 'f', input, output) && !vector_tanh(vvtanh, 'd', input, output)) {
-        PyErr_SetString(PyExc_TypeError, "CPU tanh buffers must have the same native, aligned float32 or float64 type");
+    if (!vector_math(Single, 'f', input, output) && !vector_math(Double, 'd', input, output)) {
+        PyErr_SetString(PyExc_TypeError, "CPU unary buffers must have the same native, aligned float32 or float64 type");
         return nullptr;
     }
     Py_RETURN_NONE;
@@ -1200,7 +1201,9 @@ PyMethodDef methods[] = {
     {"mesh_stencil_pullback", mesh_stencil_python<true>, METH_VARARGS, nullptr},
     {"erf", erf_python, METH_VARARGS, nullptr},
 #if defined(__APPLE__) && defined(__aarch64__)
-    {"tanh", tanh_python, METH_VARARGS, nullptr},
+    {"tanh", unary_python<vvtanhf, vvtanh>, METH_VARARGS, nullptr},
+    {"sin", unary_python<vvsinf, vvsin>, METH_VARARGS, nullptr},
+    {"cos", unary_python<vvcosf, vvcos>, METH_VARARGS, nullptr},
 #endif
     {nullptr, nullptr, 0, nullptr}
 };

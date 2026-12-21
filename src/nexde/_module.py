@@ -7,6 +7,7 @@ from math import prod
 import numpy as np
 
 from .autograd import Tensor, _apply, _constant, _jvp, _order, _Program, _reverse, _tracing
+from .jets import forward, pullback
 from .nn import Module
 from .solver import _FieldModel
 
@@ -32,7 +33,7 @@ def _trace(module, x, params, outputs):
         if op is None:
             if t.requires_grad:
                 raise ValueError("store trainable leaves as Parameter attributes of the Module")
-            attr = t.numpy().tolist()
+            attr = t._value.tolist()
         if any(a in rows for a in args):
             rows.add(t)
             if (not t.shape or t.shape[0] != len(x) or
@@ -58,7 +59,7 @@ def _trace(module, x, params, outputs):
     return records
 
 
-def _replay(graph, x, params):
+def _replay(graph, x, params, *, torch=None):
     # Checkpoint metadata is data only. Never dispatch a stored opcode by arbitrary name.
     values = [x, *params]
     if not isinstance(graph, list) or not 0 < len(graph) <= 10000:
@@ -68,7 +69,7 @@ def _replay(graph, x, params):
             raise ValueError("invalid module graph reference")
         args = [values[i] for i in indices]
         if op is None and not args:
-            values.append(_constant(attr, x.dtype))
+            values.append(_constant(attr, x.dtype) if torch is None else x.new_tensor(attr))
             continue
         if op == "slice":
             attr = tuple(slice(*s) if isinstance(s, list) else s for s in attr)
@@ -84,7 +85,11 @@ def _replay(graph, x, params):
             attr = int(attr)
         elif op not in _UNARY | _BINARY | {"where"}:
             raise ValueError(f"unknown module operation {op!r}")
-        values.append(_apply(op, *args, attr=attr))
+        if torch is None:
+            values.append(_apply(op, *args, attr=attr))
+        else:
+            from .autograd import _kernel
+            values.append(_kernel(op, attr, torch)(*args))
     return values[-1]
 
 
@@ -116,6 +121,7 @@ class ModuleModel(_FieldModel):
             raise ValueError("invalid module parameter metadata")
         self._initialize((), device, dtype, seed, initial if parameters is None else parameters,
                          coefficients, hard_constraints, extras=tuple(map(tuple, shapes)))
+        self._dense = _dense_path(self._spec) if self.backend.kind == "numpy" else None
         self._programs = lru_cache(maxsize=8)(partial(_lower, self._spec, backend=self.backend))
 
     def state_dict(self):
@@ -144,9 +150,13 @@ class ModuleModel(_FieldModel):
             raise ValueError("invalid NeXDE module checkpoint") from exc
 
     def _bind_jets(self, points, plan, kernel_platform, components):
+        if self._dense is not None:
+            return _DenseBound(self._dense, points, plan, self.backend)
         return _Bound(points, self._programs(tuple(points.shape), plan.keys, True), self.backend.xp)
 
     def _predict_jets(self, parameters, stack, plan):
+        if self._dense is not None:
+            return _DenseBound(self._dense, stack, plan, self.backend).forward(parameters, retain=False)[0]
         programs = self._programs(tuple(stack.shape), plan.keys, False)
         return _Bound(stack, programs, self.backend.xp).forward(parameters, retain=False)[0]
 
@@ -192,3 +202,62 @@ class _Bound:
 
     def pullback(self, adjoint, tape):
         return self.reverse(*tape, *(adjoint[i] for i in range(self.count)))
+
+
+@_tracing()
+def _dense_path(spec):
+    """Recognize a dense tanh chain, optionally plus a fixed function of the inputs."""
+    shapes = spec["shapes"]
+    if not shapes or len(shapes) % 2:
+        return None
+    width = spec["inputs"]
+    for a, b in zip(shapes[::2], shapes[1::2]):
+        if len(a) != 2 or a[0] != width or b != [a[1]]:
+            return None
+        width = a[1]
+    if width != spec["outputs"]:
+        return None
+    x = Tensor(np.ones((2, spec["inputs"])))
+    params = tuple(Tensor(np.ones(s)) for s in shapes)
+    root = _replay(spec["graph"], x, params)
+    skip = None
+    if root._op == "add":
+        for i, branch in enumerate(root._args):
+            used = set(_order((branch,)))
+            if x in used and not used.intersection(params) and branch.shape == root.shape:
+                skip = _trace(lambda _: branch if branch is not x else x*1., x, (), spec["outputs"])
+                root = root._args[1-i]
+                break
+    for i in reversed(range(0, len(params), 2)):
+        if root._op != "add" or root._args[1] is not params[i+1]:
+            return None
+        product = root._args[0]
+        if product._op != "matmul" or product._args[1] is not params[i]:
+            return None
+        root = product._args[0]
+        if i:
+            if root._op != "tanh":
+                return None
+            root = root._args[0]
+    return (skip,) if root is x else None
+
+
+class _DenseBound:
+    """Reuse the MLP derivative kernels and precompute the parameter-free residual branch."""
+
+    def __init__(self, path, points, plan, backend):
+        self.points, self.plan = points, plan
+        self.fixed = None
+        if path[0] is not None:
+            spec = {"shapes": [], "graph": path[0]}
+            programs = _lower(spec, points.shape, plan.keys, False, backend)
+            self.fixed = _Bound(points, programs, np).forward((), retain=False)[0]
+
+    def forward(self, parameters, *, retain=True):
+        y, tape = forward(parameters, self.points, self.plan, np, retain=retain)
+        if self.fixed is not None:
+            y = y + self.fixed
+        return y, tape
+
+    def pullback(self, adjoint, tape):
+        return pullback(adjoint, tape, self.plan, np)

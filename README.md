@@ -107,6 +107,30 @@ Choose `model=` for a shared custom network or `models=` for independent fields.
 
 Use `nx.Tensor` and `nx.grad` for standalone automatic differentiation. [Python API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#differentiate-a-python-function) · [Runnable example with an analytic check](https://github.com/Lakshay-13/NeXDE/blob/main/examples/additional_loss.py)
 
+### Native or PyTorch
+
+Use `backend="auto"` to select native differentiation for NeXDE modules or PyTorch autograd for a supplied `torch.nn.Module`. Install `nexde[torch]` for the latter. You can require `backend="native"` or `backend="torch"` explicitly. [Backend guide](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#choose-the-differentiation-backend)
+
+### Direct PyTorch comparison in 0.13.0
+
+We fit the same custom network with a skip connection, a second derivative and an extra data loss. Each pair uses the same weights, points, precision and 80 Adam steps. NeXDE evaluates both losses on a shared derivative graph. On CPU it recognizes the dense layers, precomputes the fixed skip branch and uses native derivative kernels. On GPU, MLX compiles the repeated array operations. The reference uses PyTorch directly, outside NeXDE.
+
+**Each time pair is NeXDE / eager PyTorch in milliseconds.** First use includes observed setup and compilation on seed 7. The next column is the median setup and fit across seeds 7, 19 and 41. Warm is another 80 steps on each fitted trainer. Speedup is the median of paired warm ratios. Loss and held-out RMSE after 80 steps agree for both implementations to the displayed precision.
+
+| Device | Points | First use | Median setup + fit | Warm | Speedup | Loss | RMSE |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Apple M3 Max CPU | 128 | 43.68 / 25.59 | 13.27 / 24.11 | 12.04 / 21.43 | 1.82× | 0.120331 | 0.091527 |
+| Apple M3 Max CPU | 1,024 | 21.20 / 40.33 | 21.06 / 40.33 | 19.12 / 38.23 | 2.01× | 0.120332 | 0.091525 |
+| Apple M3 Max CPU | 4,096 | 169.24 / 89.04 | 77.18 / 93.55 | 60.60 / 92.88 | 1.53× | 0.120332 | 0.091525 |
+| Apple M3 Max Metal | 128 | 2632.42 / 665.13 | 21.95 / 42.07 | 16.14 / 37.74 | 2.34× | 0.120331 | 0.091527 |
+| Apple M3 Max Metal | 1,024 | 505.38 / 43.70 | 22.95 / 41.46 | 15.51 / 37.00 | 2.35× | 0.120332 | 0.091525 |
+| Apple M3 Max Metal | 4,096 | 526.03 / 69.90 | 24.87 / 42.30 | 15.66 / 36.35 | 2.31× | 0.120332 | 0.091525 |
+| NVIDIA RTX PRO 5000 | 128 | 515.87 / 789.70 | 40.85 / 76.75 | 27.29 / 76.69 | 2.70× | 0.120331 | 0.091527 |
+| NVIDIA RTX PRO 5000 | 1,024 | 95.09 / 78.48 | 52.05 / 78.48 | 39.79 / 79.50 | 1.99× | 0.120332 | 0.091525 |
+| NVIDIA RTX PRO 5000 | 4,096 | 66.75 / 95.45 | 50.97 / 80.38 | 28.33 / 73.24 | 2.60× | 0.120332 | 0.091525 |
+
+**First-use costs matter.** Apple Metal was slower on the first fit at every size. The first CPU fit also lost at 128 and 4,096 points, as did CUDA at 1,024. Warm speedups apply to the native path, and the optional PyTorch adapter adds overhead. These are fixed-budget fits with visible residual error. [All measurements, individual losses, eager and compiled CPU controls, device checks and limitations](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/autodiff-013/README.md)
+
 ## Fit a family once and check individual solutions
 
 This example fits `du/dt = rate` for a range of initial values and rates. A single call evaluates two solutions. The initial condition holds by construction, including before training.
@@ -722,6 +746,11 @@ Use this configuration in a local stdio MCP client, with the executable path fro
 Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_grid_and_predict`, and `fit_mesh_and_predict`. The command-line entry point emits JSON. [Agent tool contract](https://github.com/Lakshay-13/NeXDE/blob/main/llms.txt) · [Runnable Python tool](https://github.com/Lakshay-13/NeXDE/blob/main/examples/tool.py) · [MCP integration tests](https://github.com/Lakshay-13/NeXDE/blob/main/tests/test_public_tools.py)
 
 ## What's new
+
+**0.13.0**
+
+- Pass a PyTorch module directly to a NeXDE solver. The default `backend="auto"` selects the derivative engine. [Runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/torch_network.py)
+- Custom networks can share the derivative calculation for physics and data losses. [Performance, accuracy and first-use costs](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/autodiff-013/README.md)
 
 **0.12.0**
 

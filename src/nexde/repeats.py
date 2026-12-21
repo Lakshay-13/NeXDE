@@ -1,7 +1,7 @@
 """Deterministic independent fits with optional local concurrency."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field as dataclass_field
+from dataclasses import dataclass, field as dataclass_field, replace
 from functools import cached_property
 from importlib.util import find_spec
 from io import BytesIO
@@ -57,11 +57,12 @@ class RepeatRun:
     report: dict
     history: tuple
     _checkpoint: bytes = dataclass_field(repr=False)
+    _template: object = dataclass_field(default=None, repr=False, compare=False)
 
     def load_model(self, *, device: str | None = None, dtype: str | None = None) -> FieldModel:
         """Load the fitted model on the original or an explicitly selected device."""
         route = self.report["device"] if device is None else device
-        return load_model(BytesIO(self._checkpoint), device=route, dtype=dtype)
+        return load_model(BytesIO(self._checkpoint), device=route, dtype=dtype, model=self._template)
 
     @cached_property
     def model(self) -> FieldModel:
@@ -248,4 +249,9 @@ def run_repeats(problem, settings, resume, seeds, *, solve_one=None) -> RepeatRe
                      for seed, checkpoint in jobs)
     else:
         rows = _run_parallel(problem, settings, jobs, engine, workers, solve_one)
+    if any(row.report.get("backend") == "torch" for row in rows):
+        if problem.model is not None or problem.models is not None:
+            from .nn import _materialize
+            rows = tuple(replace(row, _template=_materialize(problem.model, problem.models, problem.fields, row.seed))
+                         for row in rows)
     return RepeatResult(rows, engine, workers, perf_counter()-start)
