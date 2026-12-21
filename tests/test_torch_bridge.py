@@ -111,3 +111,22 @@ def test_neural_skip_with_joint_physics_and_data_on_same_points():
     for a, b in zip(native.model.host_parameters(), other.model.host_parameters(), strict=True):
         np.testing.assert_allclose(a, b, atol=1e-12)
     assert native.trainer.loss() == pytest.approx(other.trainer.loss(), abs=1e-12)
+
+
+def test_lazy_torch_import_in_spawned_factory_matches_serial_resume(tmp_path):
+    def make():
+        import torch as local_torch
+        return local_torch.nn.Sequential(local_torch.nn.Linear(1, 6), local_torch.nn.Tanh(),
+                                         local_torch.nn.Linear(6, 1))
+
+    solver = nx.solver_1d((0, 1), "D(u,x,x)+u", model=make,
+                          training={"interior": 24, "validation": 12})
+    points = [[.1], [.7]]
+    opts = dict(seeds=[2, 5], workers=2, executor="process")
+    partial = solver.fit(3, **opts)
+    folder = tmp_path/"split"
+    partial.save(folder)
+    split = solver.fit(3, resume=folder, **opts)
+    serial = solver.fit(6, seeds=opts["seeds"], workers=1)
+    assert not np.allclose(partial(points), split(points))
+    np.testing.assert_allclose(split(points), serial(points), atol=1e-12, rtol=1e-12)

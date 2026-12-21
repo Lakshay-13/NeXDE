@@ -747,6 +747,10 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
+**0.13.1**
+
+- Seed PyTorch factories consistently in spawned workers, including factories that import PyTorch inside the function. Two-worker checkpoint continuation is tested against uninterrupted serial training.
+
 **0.13.0**
 
 - Pass a PyTorch module directly to a NeXDE solver. The default `backend="auto"` selects the derivative engine. [Runnable example](https://github.com/Lakshay-13/NeXDE/blob/main/examples/torch_network.py)

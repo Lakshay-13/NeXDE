@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from contextvars import ContextVar
+from importlib.util import find_spec
 from itertools import count
-import sys
 
 import numpy as np
 
@@ -146,7 +146,7 @@ class _Fields(Module):
         return cat(values, axis=1)
 
 
-def _materialize(model, models, fields, seed):
+def _materialize(model, models, fields, seed, backend="auto"):
     if model is not None and models is not None:
         raise ValueError("choose model or models, not both")
 
@@ -155,9 +155,13 @@ def _materialize(model, models, fields, seed):
             return m
         if not callable(m):
             raise TypeError("expected a Module or a zero-argument factory")
-        torch = sys.modules.get("torch")
-        if torch is None:
+        if backend == "native" or isinstance(m, type) and issubclass(m, Module):
             return m()
+        # A spawned worker can import torch for the first time inside the factory.
+        # Seed before that first call, without invoking a user factory twice.
+        if find_spec("torch") is None:
+            return m()
+        import torch
         with torch.random.fork_rng(devices=[]):
             torch.random.default_generator.manual_seed(next(seeds))
             return m()

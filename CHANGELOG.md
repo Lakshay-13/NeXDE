@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1
+
+- Seed PyTorch before a factory imports it in a spawned worker. Verify two-process continuation against a single-worker run. The 0.13.0 candidate was withheld from PyPI after this regression was detected.
+
 ## 0.13.0
 
 - Select native, automatic or PyTorch differentiation from the [Python API](docs/python.md#choose-the-differentiation-backend). Use external networks with the existing objective, optimizer and resumable checkpoints.

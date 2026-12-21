@@ -1387,7 +1387,7 @@ def _solve_one(problem, cfg, resume):
         if operator or multifidelity or problem.dgm or cfg["devices"] or cfg["adaptive_activation"]:
             raise ValueError("custom models require a single device and define their own architecture")
         if problem.model is not None or problem.models is not None:
-            module = _materialize(problem.model, problem.models, problem.fields, cfg["seed"])
+            module = _materialize(problem.model, problem.models, problem.fields, cfg["seed"], problem.backend)
         if problem.backend == "torch" or (problem.backend == "auto" and not isinstance(module, Module)):
             from ._torch_bridge import torch_definition
             if cfg["compile"]:
