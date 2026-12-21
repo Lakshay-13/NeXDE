@@ -4,7 +4,7 @@ We compare the value and all input gradients of the same function on the same fl
 
 **Reading the tables.** NeXDE uses `compile_value_and_grad` for the reusable CPU graph. Each comparison is the median of three paired time ratios, baseline divided by NeXDE. Values below one favor the baseline. Timings include the first evaluation for seed 7, with tracing or compilation, and the median warm evaluation across seeds 7, 19 and 41. Imports and common input generation are outside these timings. Inductor starts with an empty cache per script and can reuse compilation across seeds. Every tensor trial measures nine blocks of 50 calls following three warmups. Max Δ is the largest absolute discrepancy across every implementation and seed against direct eager PyTorch.
 
-The existing PINN control uses 80 Adam steps with the same initial weights and extra data penalty on both sides. Its warm time is a second 80-step block. Accuracy is checked at 257 held-out points. CPU-XLA startup measures another workload, Poisson, end to end. It includes startup, imports, 80 Adam steps, validation and interpreter exit in a fresh process with the same seed. The prepared run uses the cache from a separate one-step fit. This moves work earlier. It adds cost if the environment is prepared for a single fit and then discarded. The 80-step run tests startup and numerical agreement and does not reach the example's 0.02 accuracy target.
+The existing PINN control uses 80 Adam steps with the same initial weights and extra data penalty on both sides. Its warm time is a second 80-step block. The original 257-point evaluation grid includes all training sites at 128 rows and none at 1,024 or 4,096 rows. We report its grid RMSE and a [disjoint replay](#disjoint-evaluation) separately. CPU-XLA startup measures another workload, Poisson, end to end. It includes startup, imports, 80 Adam steps, validation and interpreter exit in a fresh process with the same seed. The prepared run uses the cache from a separate one-step fit. This moves work earlier. It adds cost if the environment is prepared for a single fit and then discarded. The 80-step run tests startup and numerical agreement and does not reach the example's 0.02 accuracy target.
 
 **Why the results differ.** The graph evaluator shares identical operations, releases temporary slots after their final read and reuses a fixed program on later calls. It still dispatches array operations separately. CPU softmax uses a native row reduction and a fused terminal gradient. Small fixed powers avoid general exponentiation. Contiguous arrays can use Accelerate on Apple silicon or the system vector sine and cosine functions on compatible glibc x86-64 hosts. Inductor can fuse more operations into one generated kernel. On the Xeon it wins the two nonlinear and two repeated-expression comparisons. For one call, creating a graph can cost more than direct eager execution.
 
@@ -75,13 +75,32 @@ Each cell gives first observed / warm time in ms.
 | pinn | 1,024 | 19.16 / 17.83 | 51.46 / 48.62 | 36.05 / 35.35 | 6,001.27 / 36.01 | 1.98× | 2.02× | 5.8e-16 |
 | pinn | 4,096 | 158.63 / 51.53 | 111.42 / 104.62 | 82.58 / 81.86 | 4,730.43 / 116.47 | 1.59× | 2.26× | 7.8e-16 |
 
-Median loss / held-out RMSE after the first 80 steps across the same three seeds.
+Median loss / grid RMSE after the first 80 steps across the same three seeds.
 
 | Rows | NeXDE | NeXDE Torch | PyTorch eager | Inductor |
 |---:|---:|---:|---:|---:|
 | 128 | 0.1203311 / 0.0915268 | 0.1203311 / 0.0915268 | 0.1203311 / 0.0915268 | 0.1203311 / 0.0915268 |
 | 1,024 | 0.1203323 / 0.0915252 | 0.1203323 / 0.0915252 | 0.1203323 / 0.0915252 | 0.1203323 / 0.0915252 |
 | 4,096 | 0.1203323 / 0.0915252 | 0.1203323 / 0.0915252 | 0.1203323 / 0.0915252 | 0.1203323 / 0.0915252 |
+
+## Disjoint evaluation
+
+We repeated the Apple M3 Max CPU PINN comparison with the published 0.14.0 wheel. The new grid has 258 points and zero training-site overlap at every size. All training losses matched the original records at both checkpoints within the protocol tolerances. First use includes the first 80 updates and endpoint checks on seed 7. Warm time covers the next 80 updates. Loss and held-out RMSE are medians after the first block. The ratio is the median paired warm time divided by native NeXDE time. [Protocol](../disjoint-pinn.md) · [Driver](../disjoint_pinn.py) · [Raw results](disjoint.json)
+
+| Points | Route | First (ms) | Warm (ms) | Ratio | Loss | Held-out RMSE |
+|---:|---|---:|---:|---:|---:|---:|
+| 128 | NeXDE | 42.57 | 11.06 | 1.00× | 0.12033106 | 0.09152625 |
+| 128 | NeXDE Torch | 33.52 | 29.85 | 2.68× | 0.12033106 | 0.09152625 |
+| 128 | PyTorch eager | 572.02 | 20.22 | 1.81× | 0.12033106 | 0.09152625 |
+| 128 | Inductor | 10123.36 | 12.61 | 1.15× | 0.12033106 | 0.09152625 |
+| 1,024 | NeXDE | 19.49 | 17.74 | 1.00× | 0.12033231 | 0.09152460 |
+| 1,024 | NeXDE Torch | 52.06 | 51.16 | 2.82× | 0.12033231 | 0.09152460 |
+| 1,024 | PyTorch eager | 37.88 | 35.67 | 2.01× | 0.12033231 | 0.09152460 |
+| 1,024 | Inductor | 6054.47 | 37.14 | 2.09× | 0.12033231 | 0.09152460 |
+| 4,096 | NeXDE | 57.56 | 53.37 | 1.00× | 0.12033232 | 0.09152458 |
+| 4,096 | NeXDE Torch | 116.77 | 110.37 | 2.06× | 0.12033232 | 0.09152458 |
+| 4,096 | PyTorch eager | 87.70 | 85.11 | 1.59× | 0.12033232 | 0.09152458 |
+| 4,096 | Inductor | 6244.24 | 121.78 | 2.31× | 0.12033232 | 0.09152458 |
 
 ## Installed device checks
 

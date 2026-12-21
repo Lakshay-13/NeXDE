@@ -41,7 +41,7 @@ def main():
             unit, scale = ("ms", 1000) if section == "pinn" else ("µs", 1000000)
             print(f"### {'PINN' if section == 'pinn' else 'Tensor'} times in {unit}\n")
             print("| Case | Rows | Implementation | First use | Median setup + run | Warm | Warm ratio | "
-                  "Loss or value | Held-out RMSE |")
+                  "Loss or value | Grid RMSE |")
             print("|---|---:|---|---:|---:|---:|---:|---:|---:|")
             for case, n, rec in rows(key):
                 if (case == "pinn") != (section == "pinn"):

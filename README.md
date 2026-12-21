@@ -163,7 +163,7 @@ On the Apple CPU we also repeated the 80-step PINN test below with 0.14.0. Media
 
 We fit the same custom network with a skip connection, a second derivative and an extra data loss. Each pair uses the same weights, points, precision and 80 Adam steps. NeXDE evaluates both losses on a shared derivative graph. On CPU it recognizes the dense layers, precomputes the fixed skip branch and uses native derivative kernels. On GPU, MLX compiles the repeated array operations. The reference uses PyTorch directly, outside NeXDE.
 
-**Each time pair is NeXDE / eager PyTorch in milliseconds.** First use includes observed setup and compilation on seed 7. The next column is the median setup and fit across seeds 7, 19 and 41. Warm is another 80 steps on each fitted trainer. Speedup is the median of paired warm ratios. Loss and held-out RMSE after 80 steps agree for both implementations to the displayed precision.
+**Each time pair is NeXDE / eager PyTorch in milliseconds.** First use includes observed setup and compilation on seed 7. The next column is the median setup and fit across seeds 7, 19 and 41. Warm is another 80 steps on each fitted trainer. Speedup is the median of paired warm ratios. Loss and grid RMSE after 80 steps agree for both implementations to the displayed precision. The historical 257-point evaluation grid includes all 128 training sites in the smallest case. It is disjoint at 1,024 and 4,096 points. We kept the original numbers here and [repeated the CPU comparison on 258 disjoint sites](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/tensor-014/README.md#disjoint-evaluation).
 
 | Device | Points | First use | Median setup + fit | Warm | Speedup | Loss | RMSE |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -794,6 +794,10 @@ Use this configuration in a local stdio MCP client, with the executable path fro
 Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_grid_and_predict`, and `fit_mesh_and_predict`. The command-line entry point emits JSON. [Agent tool contract](https://github.com/Lakshay-13/NeXDE/blob/main/llms.txt) · [Runnable Python tool](https://github.com/Lakshay-13/NeXDE/blob/main/examples/tool.py) · [MCP integration tests](https://github.com/Lakshay-13/NeXDE/blob/main/tests/test_public_tools.py)
 
 ## What's new
+
+**0.14.1**
+
+- Corrected the grid RMSE label for the 128-point custom network benchmark. A [fresh CPU comparison](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/tensor-014/README.md#disjoint-evaluation) checks all three sizes on sites excluded from training. Solver behavior is unchanged.
 
 **0.14.0**
 

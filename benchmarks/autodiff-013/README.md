@@ -6,7 +6,7 @@ The network learns `sin(x)` on (0,1) from `u'' + sin(x)` and an additional obser
 
 - **First use** is the first observed construction and call for each shape (seed 7), including any compilation in that call. Imports, common data, GPU context selection and synchronization before the timer are excluded. This is an in-process measure. Caches can already be populated. The median setup + run column includes separate calls for all three seeds, which can reuse compiler caches.
 - **Warm** is a second block of 80 Adam steps on the same trainer. For tensors it is a repeated value and gradient call. The warm ratio is the median of three paired implementation times divided by native NeXDE time. Above 1 means native NeXDE took less time. Ratios can differ from the ratio of the medians.
-- **Loss** and **held-out RMSE** are after the first 80 steps, on identical points and 257 independent evaluation sites respectively. This tests speed at a fixed budget. RMSE near 0.092 indicates an unfinished fit. The raw records include both blocks. Each run checks all four arrays, gradients, losses and predictions against PyTorch at both 80 and 160 steps. The largest absolute discrepancy over all checks was 7.11e-15 on CPU, 4.18e-7 on Metal and 4.18e-7 on the RTX PRO 5000.
+- **Loss** and **grid RMSE** are after the first 80 steps. The 257-point evaluation grid overlaps all 128 training sites in the smallest case. It is disjoint at 1,024 and 4,096 points. The frozen protocol originally described the grid as independent at every size. We preserve its measurements and report a [separate CPU replay on disjoint sites](../tensor-014/README.md#disjoint-evaluation). This tests speed at a fixed budget. RMSE near 0.092 indicates an unfinished fit. The raw records include both blocks. Each run checks all four arrays, gradients, losses and predictions against PyTorch at both 80 and 160 steps. The largest absolute discrepancy over all checks was 7.11e-15 on CPU, 4.18e-7 on Metal and 4.18e-7 on the RTX PRO 5000.
 - Use eager `nx.grad` for one evaluation. Tracing a reusable function can cost more than one PyTorch backward pass. The native solver was faster in each warm median here. Some individual calls were slower, especially when MLX first compiled a shape on Metal. PyTorch inside NeXDE has additional overhead. The native speedups do not apply to that adapter.
 
 Run [autodiff.py](../autodiff.py) and [autodiff_gpu.py](../autodiff_gpu.py) according to the protocols. Run `python benchmarks/autodiff-013/report.py` to print the report. Versions, seeds, protocol hashes, timing blocks and discrepancies are in the raw [CPU](cpu.json), [Metal](apple.json) and [CUDA](nvidia.json) records. macOS used an M3 Max with PyTorch 2.15.0 and NumPy 2.5.5. Linux used PyTorch 2.10.0+cu130 and NumPy 2.4.6. The hosts had other processes. The first CUDA run selected a [shared RTX PRO 6000](nvidia-shared.json) because CUDA and the management utility enumerated devices differently. Its results are shown separately. The second run selected the RTX PRO 5000 with `CUDA_DEVICE_ORDER=PCI_BUS_ID`. Both framework device names were checked. Caches were not purged between GPU runs.
@@ -19,7 +19,7 @@ The initial [CPU development profile](cpu-development.json) found a 153 ms vs 84
 
 ### Tensor times in µs
 
-| Case | Rows | Implementation | First use | Median setup + run | Warm | Warm ratio | Loss or value | Held-out RMSE |
+| Case | Rows | Implementation | First use | Median setup + run | Warm | Warm ratio | Loss or value | Grid RMSE |
 |---|---:|---|---:|---:|---:|---:|---:|---:|
 | pointwise | 128 | NeXDE native | 411.58 | 235.29 | 24.71 | 1.00× | 4.2968816 | — |
 | pointwise | 128 | PyTorch eager | 14152.21 | 294.42 | 50.25 | 2.05× | 4.2968816 | — |
@@ -40,7 +40,7 @@ The initial [CPU development profile](cpu-development.json) found a 153 ms vs 84
 
 ### PINN times in ms
 
-| Case | Rows | Implementation | First use | Median setup + run | Warm | Warm ratio | Loss or value | Held-out RMSE |
+| Case | Rows | Implementation | First use | Median setup + run | Warm | Warm ratio | Loss or value | Grid RMSE |
 |---|---:|---|---:|---:|---:|---:|---:|---:|
 | pinn | 128 | NeXDE native | 43.68 | 13.27 | 12.04 | 1.00× | 0.12033106 | 0.091526838 |
 | pinn | 128 | PyTorch eager | 25.59 | 24.11 | 21.43 | 1.82× | 0.12033106 | 0.091526838 |
@@ -59,7 +59,7 @@ The initial [CPU development profile](cpu-development.json) found a 153 ms vs 84
 
 ### PINN times in ms
 
-| Case | Rows | Implementation | First use | Median setup + run | Warm | Warm ratio | Loss or value | Held-out RMSE |
+| Case | Rows | Implementation | First use | Median setup + run | Warm | Warm ratio | Loss or value | Grid RMSE |
 |---|---:|---|---:|---:|---:|---:|---:|---:|
 | pinn | 128 | NeXDE native | 2632.42 | 21.95 | 16.14 | 1.00× | 0.12033111 | 0.091526881 |
 | pinn | 128 | PyTorch eager | 665.13 | 42.07 | 37.74 | 2.34× | 0.12033106 | 0.091526859 |
@@ -72,7 +72,7 @@ The initial [CPU development profile](cpu-development.json) found a 153 ms vs 84
 
 ### PINN times in ms
 
-| Case | Rows | Implementation | First use | Median setup + run | Warm | Warm ratio | Loss or value | Held-out RMSE |
+| Case | Rows | Implementation | First use | Median setup + run | Warm | Warm ratio | Loss or value | Grid RMSE |
 |---|---:|---|---:|---:|---:|---:|---:|---:|
 | pinn | 128 | NeXDE native | 515.87 | 40.85 | 27.29 | 1.00× | 0.1203311 | 0.091526881 |
 | pinn | 128 | PyTorch eager | 789.70 | 76.75 | 76.69 | 2.70× | 0.12033105 | 0.091526844 |
@@ -85,7 +85,7 @@ The initial [CPU development profile](cpu-development.json) found a 153 ms vs 84
 
 ### PINN times in ms
 
-| Case | Rows | Implementation | First use | Median setup + run | Warm | Warm ratio | Loss or value | Held-out RMSE |
+| Case | Rows | Implementation | First use | Median setup + run | Warm | Warm ratio | Loss or value | Grid RMSE |
 |---|---:|---|---:|---:|---:|---:|---:|---:|
 | pinn | 128 | NeXDE native | 7684.47 | 44.66 | 31.61 | 1.00× | 0.1203311 | 0.091526881 |
 | pinn | 128 | PyTorch eager | 870.57 | 86.12 | 76.83 | 2.39× | 0.12033105 | 0.091526844 |

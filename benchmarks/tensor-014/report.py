@@ -55,6 +55,32 @@ def table(name, pinn=False):
     print()
 
 
+def disjoint():
+    data = load("disjoint.json")
+    assert data["steps"] == 80 and data["threads"] == 1 and len(data["records"]) == 36
+    print("## Disjoint evaluation\n")
+    print("We repeated the Apple M3 Max CPU PINN comparison with the published 0.14.0 wheel. "
+          "The new grid has 258 points and zero training-site overlap at every size. All training losses "
+          "matched the original records at both checkpoints within the protocol tolerances. First use "
+          "includes the first 80 updates and endpoint checks on seed 7. Warm time covers the next 80 updates. "
+          "Loss and held-out RMSE are medians after the first block. The ratio is the median paired warm "
+          "time divided by native NeXDE time. [Protocol](../disjoint-pinn.md) · [Driver](../disjoint_pinn.py) "
+          "· [Raw results](disjoint.json)\n")
+    print("| Points | Route | First (ms) | Warm (ms) | Ratio | Loss | Held-out RMSE |")
+    print("|---:|---|---:|---:|---:|---:|---:|")
+    for n in (128, 1024, 4096):
+        pairs = {(r["route"], r["seed"]): r for r in data["records"] if r["n"] == n}
+        assert len(pairs) == 12
+        for route, label in (("nexde", "NeXDE"), ("nexde-torch", "NeXDE Torch"),
+                             ("torch", "PyTorch eager"), ("inductor", "Inductor")):
+            rows = [pairs[route, s] for s in SEEDS]
+            assert all(r["overlap"] == 0 and r["evaluation_points"] == 258 for r in rows)
+            warm, loss, rmse = (median(r[k] for r in rows) for k in ("warm", "loss", "rmse"))
+            print(f"| {n:,} | {label} | {rows[0]['first']*1000:.2f} | {warm*1000:.2f} | "
+                  f"{ratio(pairs, route):.2f}× | {loss:.8f} | {rmse:.8f} |")
+    print()
+
+
 def main():
     print((ROOT/"methods.md").read_text().rstrip(), end="\n\n")
     for title, file in [("Apple M3 Max", "mac"), ("Intel Xeon w7-2475X", "linux")]:
@@ -77,7 +103,7 @@ def main():
     print("## Existing tensor and PINN controls on Apple CPU\n")
     table("control.json")
     table("control.json", pinn=True)
-    print("Median loss / held-out RMSE after the first 80 steps across the same three seeds.\n")
+    print("Median loss / grid RMSE after the first 80 steps across the same three seeds.\n")
     print("| Rows | NeXDE | NeXDE Torch | PyTorch eager | Inductor |")
     print("|---:|---:|---:|---:|---:|")
     for case, n, pair in timing("control.json"):
@@ -86,7 +112,9 @@ def main():
         cells = [" / ".join(f"{median(pair[r, s][k] for s in SEEDS):.7f}" for k in ("loss", "rmse"))
                  for r in ("nexde", "nexde-torch", "torch", "inductor")]
         print(f"| {n:,} | " + " | ".join(cells) + " |")
-    print("\n## Installed device checks\n")
+    print()
+    disjoint()
+    print("## Installed device checks\n")
     print("A four-feature head uses SiLU, Softplus, GELU, softmax, a reversed cumulative sum and log-softmax. "
           "Fit a mixed derivative with an extra derivative loss in float32. Compare two Adam steps with one "
           "step plus a saved and resumed step at two held-out points. The final column checks an independent "

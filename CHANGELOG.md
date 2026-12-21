@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.1
+
+- Correct the evaluation-grid description for the 128-point custom PINN benchmark. Preserve the original grid measurements and add a [disjoint CPU replay](benchmarks/tensor-014/README.md#disjoint-evaluation) for all three sizes. Solver and checkpoint code are unchanged.
+
 ## 0.14.0
 
 - Add stable probability functions, contractions, reductions, shape operations, four activation layers and Hessian-vector products. [Tensor API](docs/python.md#tensor-operations-and-graph-reuse)
