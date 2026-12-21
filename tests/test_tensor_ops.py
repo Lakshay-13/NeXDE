@@ -124,6 +124,48 @@ def test_conditional_graph_never_freezes_input_values():
         nx.compile_value_and_grad(lambda x: x.lgamma().sum(), a, backend="native")
 
 
+def test_named_products_and_powers_stay_native():
+    def loss(x, w):
+        y = x.matmul(w)
+        return y.dot(y) + x.pow(3).mean()
+
+    x = np.array([[.1, -.3], [.2, .5], [.8, -.4]])
+    w = np.array([.4, -.6])
+    expected = np.dot(x @ w, x @ w) + np.mean(x**3)
+    dx = 2*np.outer(x @ w, w) + 3*x**2/x.size
+    dw = 2*x.T @ (x @ w)
+    run = nx.compile_value_and_grad(loss, x, w)
+    assert run.backend == "native"
+    for value, (gx, gw) in (run(x, w), nx.value_and_grad(loss, x, w, backend="native")):
+        np.testing.assert_allclose(value, expected)
+        np.testing.assert_allclose(gx, dx)
+        np.testing.assert_allclose(gw, dw)
+    t = nx.Tensor(w)
+    np.testing.assert_allclose(nx.hessian(t.dot(t), t).numpy(), 2*np.eye(2))
+    with pytest.raises(ValueError, match="vectors"):
+        nx.Tensor(x).dot(t)
+    with pytest.raises(ValueError, match="vectors"):
+        t.dot(nx.Tensor([.1]))
+
+
+def test_dynamic_branch_reports_backend_for_each_call():
+    torch = pytest.importorskip("torch")
+
+    def branch(x):
+        return x.lgamma().sum() if x.sum() > 0 else x.square().sum()
+
+    a = np.array([.2, .5])
+    f = nx.compile_value_and_grad(branch, a, dynamic=True)
+    for values, route in ((a, "torch"), (-a, "eager"), (a, "torch")):
+        _, (grad,) = f(values)
+        assert f.backend == route
+        expected = torch.from_numpy(a).digamma().numpy() if route == "torch" else 2*values
+        np.testing.assert_allclose(grad, expected)
+    assert f.cache_info().currsize == 1
+    with pytest.raises(AttributeError):
+        nx.compile_value_and_grad(branch, a, dynamic=True, backend="native")(a)
+
+
 def test_torch_reference_and_explicit_fallback():
     torch = pytest.importorskip("torch")
     a = np.random.default_rng(5).uniform(.1, .9, (4, 3))

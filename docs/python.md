@@ -836,7 +836,7 @@ Each pure function traces into a sequence of array operations. The evaluator sha
 
 | Operation family | Supported examples |
 |---|---|
-| Matrix and array operations | Arithmetic, powers, `@`, `tensordot`, `outer`, `reshape`, `flatten`, `transpose`, `permute`, `swapaxes`, `moveaxis`, `broadcast_to` |
+| Matrix and array operations | Arithmetic, `**` or `pow`, `@` or `matmul`, `dot` for two equal-length vectors, `tensordot`, `outer`, `reshape`, `flatten`, `transpose`, `permute`, `swapaxes`, `moveaxis`, `broadcast_to` |
 | Assembly | Positive-step basic slices, `squeeze`, `unsqueeze`, `split` by chunk size, `unbind`, `repeat_interleave` by scalar count, `flip`, `nx.cat`, `nx.stack` |
 | Reductions | `sum`, `mean`, `var`, `std`, Euclidean `norm`, `min`, `max`, `cumsum`, `diff`, single-axis `softmax`, `log_softmax` and `logsumexp` |
 | Scalar functions | `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh` and inverses, `erf`, `exp`, `expm1`, `log`, `log1p`, `log2`, `log10`, `logaddexp`, `sqrt`, `rsqrt`, `reciprocal`, `square` |
@@ -858,7 +858,9 @@ value, (gradient,) = nx.value_and_grad(
 assert value == 3.
 ```
 
-These standalone functions take real CPU arrays. A PyTorch fallback runs the whole scalar function eagerly and returns first derivatives. It does not splice libraries into one graph. Check `run.backend` for `native`, `eager` or `torch`. Validation failures such as invalid shapes propagate to the caller. PyTorch-specific functions like `torch.linalg.svdvals` need an explicit backend.
+These standalone functions take real CPU arrays. A PyTorch fallback runs the whole scalar function eagerly and returns first derivatives. Check `run.backend` after a call. It reports `native` for a reusable NeXDE graph, `eager` for a NeXDE branch evaluated directly, or `torch` for PyTorch. A data-dependent branch can change this value between calls with the same input shape. Validation failures such as invalid shapes propagate to the caller. PyTorch-specific functions like `torch.linalg.svdvals` need an explicit backend.
+
+Solver callbacks have a separate interface. Use [`torch_loss`](#use-a-pytorch-operation-in-one-loss) to delegate one penalty or supply a [PyTorch module](#choose-the-differentiation-backend) for a full network. Passing a native model to `device="cuda"` uses PyTorch for array operations and NeXDE for differentiation. The `cuda-mlx` and `cuda-xla` routes use their respective array runtimes.
 
 ### Prepare the XLA cache after installation
 

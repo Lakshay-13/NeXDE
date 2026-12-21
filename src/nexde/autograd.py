@@ -355,6 +355,17 @@ class Tensor:
     def __rmatmul__(self, other):
         return _constant(other, self.dtype) @ self
 
+    def pow(self, exponent):
+        return self ** exponent
+
+    matmul = __matmul__
+
+    def dot(self, other):
+        other = _constant(other, self.dtype)
+        if self.ndim != 1 or self.shape != other.shape:
+            raise ValueError("dot requires two vectors of the same length")
+        return self @ other
+
     def __getitem__(self, key):
         return _apply("slice", self, attr=_slices(key, self.shape))
 
@@ -987,20 +998,24 @@ def _check_backend(backend, torch_fn):
         raise ValueError("torch_fn needs a callable and the auto or torch backend")
 
 
-def value_and_grad(fn: Callable, *values: ArrayLike, backend: str = "auto", torch_fn: Callable | None = None):
-    """Evaluate a scalar function once with eager control flow. Return NumPy value and gradients."""
-    _check_backend(backend, torch_fn)
-    arrays = _arguments(values)
+def _eager_value_and_grad(fn, arrays, backend, torch_fn):
     if backend != "torch":
         inputs = tuple(map(Tensor, arrays))
         try:
             y = fn(*inputs)
             bars = grad(y, inputs)
-            return y.numpy(), tuple(g._value for g in bars)
+            return "eager", (y.numpy(), tuple(g._value for g in bars))
         except (AttributeError, NotImplementedError) as error:
             if not _fallback(error, backend, torch_fn):
                 raise
-    return _torch_run(torch_fn if torch_fn is not None else fn, arrays)
+    return "torch", _torch_run(torch_fn if torch_fn is not None else fn, arrays)
+
+
+def value_and_grad(fn: Callable, *values: ArrayLike, backend: str = "auto", torch_fn: Callable | None = None):
+    """Evaluate a scalar function with eager control flow. Return NumPy value and gradients."""
+    _check_backend(backend, torch_fn)
+    _, result = _eager_value_and_grad(fn, _arguments(values), backend, torch_fn)
+    return result
 
 
 def _trace_program(fn, specs):
@@ -1069,7 +1084,9 @@ class CompiledFunction:
         if route == "torch":
             return _torch_run(self._torch_fn if self._torch_fn is not None else self._fn, arrays)
         if route == "eager":
-            return value_and_grad(self._fn, *arrays, backend=self._backend, torch_fn=self._torch_fn)
+            # The same signature can take a different branch on the next call.
+            self.backend, result = _eager_value_and_grad(self._fn, arrays, self._backend, self._torch_fn)
+            return result
         result, *bars = program(*arrays)
         return np.asarray(result).copy(), tuple(np.asarray(g).copy() for g in bars)
 

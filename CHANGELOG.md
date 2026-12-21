@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.2
+
+- Use native derivatives for `Tensor.pow`, `Tensor.matmul` and equal-length vector `Tensor.dot`, including higher derivatives.
+- Report the engine used by a dynamic branch on each call. An unsupported tensor method can use PyTorch without changing how the next branch runs. [Backend guide](docs/python.md#use-pytorch-for-an-unsupported-function)
+
 ## 0.14.1
 
 - Correct the evaluation-grid description for the 128-point custom PINN benchmark. Preserve the original grid measurements and add a [disjoint CPU replay](benchmarks/tensor-014/README.md#disjoint-evaluation) for all three sizes. Solver and checkpoint code are unchanged.

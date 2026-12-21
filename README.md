@@ -124,6 +124,8 @@ Use `backend="auto"` to select native differentiation for NeXDE modules or PyTor
 
 You can also keep a native model and use [PyTorch for a single loss](https://github.com/Lakshay-13/NeXDE/blob/main/examples/torch_penalty.py). For standalone functions, `nx.value_and_grad` and `nx.compile_value_and_grad` can retry a missing tensor method in PyTorch. Pass `backend="torch"` directly for operations such as `torch.linalg.svdvals`.
 
+Device choice and differentiation are separate. With a native model, `device="cuda"` uses PyTorch arrays and NeXDE derivatives. Use `cuda-mlx` or `cuda-xla` to train on NVIDIA without PyTorch. The default CPU installation already supports the packaged problems.
+
 ### Reuse a tensor graph
 
 ```python
@@ -794,6 +796,10 @@ Use this configuration in a local stdio MCP client, with the executable path fro
 Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_grid_and_predict`, and `fit_mesh_and_predict`. The command-line entry point emits JSON. [Agent tool contract](https://github.com/Lakshay-13/NeXDE/blob/main/llms.txt) · [Runnable Python tool](https://github.com/Lakshay-13/NeXDE/blob/main/examples/tool.py) · [MCP integration tests](https://github.com/Lakshay-13/NeXDE/blob/main/tests/test_public_tools.py)
 
 ## What's new
+
+**0.14.2**
+
+- Tensor methods `pow`, `matmul` and vector `dot` now use NeXDE directly. After a data-dependent branch, `run.backend` reports which engine evaluated that call. [Fallback guide](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#use-pytorch-for-an-unsupported-function)
 
 **0.14.1**
 
