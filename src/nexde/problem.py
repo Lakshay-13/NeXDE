@@ -613,6 +613,8 @@ class Problem:
     dgm: _DGMConfig | None = None
     dae: "_DAEReport | None" = None
     additional_loss: Callable | Mapping | None = None
+    model: object | None = None
+    models: Mapping | None = None
 
     @classmethod
     def from_dict(cls, description):
@@ -1112,6 +1114,7 @@ def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
           warm_start: str | Path | MLP | DeepONet | MultiFidelity | DeepGalerkin | Solution | None = None,
           transfer: str | Path | MLP | Solution | None = None,
           additional_loss: Callable | Mapping | None = None,
+          model: object | None = None, models: Mapping | None = None,
           repeats: int | None = None, workers: int | None = None, seeds: Sequence[int] | None = None,
           executor: str | None = None, devices: Sequence[int] | None = None, activation: ActivationSpec | None = None,
           adaptive_activation: AdaptiveActivation | None = None, stop_on_target: bool | None = None,
@@ -1119,6 +1122,8 @@ def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
     """Fit once or by seed, optionally starting with existing network weights."""
     if not isinstance(problem, Problem):
         problem = Problem.from_dict(problem)
+    if model is not None or models is not None:
+        problem = replace(problem, model=model, models=models)
     if additional_loss is not None:
         problem = replace(problem, additional_loss=additional_loss)
     options = {"repeats": repeats, "workers": workers, "seeds": seeds, "executor": executor, "devices": devices,
@@ -1156,7 +1161,7 @@ def solve(problem: Problem | Mapping, *, resume: str | Path | None = None,
     if warm_start is not None:
         source = (load_model(warm_start) if isinstance(warm_start, (str, Path)) else
                   warm_start.model if isinstance(warm_start, Solution) else warm_start)
-        if not isinstance(source, (MLP, DeepONet, MultiFidelity, DeepGalerkin)):
+        if not isinstance(source, (MLP, DeepONet, MultiFidelity, DeepGalerkin)) and not getattr(source, "_custom_module", False):
             raise TypeError("warm_start needs a checkpoint path, field model, or Solution")
         cfg["_initial_weights"] = source._architecture(), tuple(np.array(w, copy=True) for w in source.host_parameters())
     count = cfg["repeats"] or (len(cfg["seeds"]) if cfg["seeds"] is not None else 1)
@@ -1176,6 +1181,7 @@ class Solver:
                  coefficients: Mapping[str, float] | None = None,
                  observations: Sequence[Observation | Mapping] = (),
                  additional_loss: Callable | Mapping | None = None,
+                 model: object | None = None, models: Mapping | None = None,
                  geometry: Geometry | Mapping | None = None, regions: Sequence[Region | Mapping] = (),
                  hard_constraints: Mapping | None = None, features: Residual | None = None,
                  reference: Residual | None = None, training: Mapping | None = None, activation: ActivationSpec | None = None,
@@ -1198,7 +1204,8 @@ class Solver:
                             ("train_generator", train_generator), ("validation_generator", validation_generator)):
             if value is not None:
                 description[name] = value
-        self.problem = replace(Problem.from_dict(description), additional_loss=additional_loss)
+        self.problem = replace(Problem.from_dict(description), additional_loss=additional_loss,
+                               model=model, models=models)
 
     def fit(self, steps: int | None = None, *, resume: str | Path | None = None,
             warm_start: str | Path | MLP | DeepONet | MultiFidelity | DeepGalerkin | Solution | None = None,
@@ -1368,6 +1375,14 @@ def _solve_one(problem, cfg, resume):
         model_type = DeepGalerkin
         architecture = {"dimensions": dimensions, "outputs": len(problem.fields), **asdict(problem.dgm)}
         definition = {**architecture, "feature_map": problem.feature_map}
+    if problem.model is not None or problem.models is not None:
+        from .nn import _materialize
+        from ._module import module_definition
+        if operator or multifidelity or problem.dgm or cfg["devices"] or cfg["adaptive_activation"]:
+            raise ValueError("custom models require a single device and define their own architecture")
+        module = _materialize(problem.model, problem.models, problem.fields, cfg["seed"])
+        model_type, architecture, definition = module_definition(
+            module, feature_count, len(problem.fields), problem.feature_map)
     context = {"coordinates": list(problem.coordinates), "fields": list(problem.fields), "seed": cfg["seed"],
                "adaptive_every": cfg["adaptive_every"], "adaptive_weights": cfg["adaptive_weights"]}
     if not cfg["adaptive_sampling"]:

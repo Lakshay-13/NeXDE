@@ -818,6 +818,35 @@ Use arithmetic, powers, matrix multiplication, positive-step basic slicing, resh
 
 For repeated CPU evaluations use `run = nx.compile_value_and_grad(lambda a: (a**2).mean(), [1., 2.])` and `value, (gradient,) = run([3., 4.])`. The result is 12.5 with gradient [3, 4]. This traces a pure function into a fixed program of array operations. Shapes, dtypes and captured constants stay fixed. Python control flow based on input data, conversion to scalars, mutation and arbitrary external library calls are outside the trace contract. Use `where` for data-dependent selection. Supply trainable tensors as arguments.
 
+## Build your own network
+
+Pass `model=` to `Solver`, the dimension-specific builders, `solve` or `fit`. Use a zero-argument factory to initialize a fresh network for each training seed. An instance supplies fixed starting weights and stays unchanged during training.
+
+```python
+import nexde as nx
+
+class Skip(nx.Module):
+    def __init__(self):
+        self.body = nx.Sequential(nx.Linear(1, 12), nx.Tanh(), nx.Linear(12, 1))
+        self.scale = nx.Parameter(0.2)
+
+    def forward(self, x):
+        return self.body(x) + self.scale * x
+
+solver = nx.solver_1d((0, 1), "D(u,x)+u", model=Skip,
+                      conditions=[nx.Condition.initial({"x": 0}, "u-1")])
+fit = solver.fit(200, seed=7)
+net = Skip()
+net.load_state_dict(fit.model.state_dict())
+print(fit([[0.4]]))
+```
+
+The input has shape `(points, features)`. Without a feature map, columns follow coordinate order. Return `(points, fields)` in field order. Keep the leading axis independent. Cross-point reductions or permutations invalidate pointwise partials. The trace supports native tensor operations, slicing, skip connections and shared layers. Use `nx.cat([a, b], axis=1)` for multiple heads. `nx.Linear` stores weights in input-by-output order. Attributes and nested lists or dictionaries register `Parameter` objects once per identity.
+
+For independent fields use `models={"u": Skip, "v": Skip}` in place of `model`. Each module must return one column. See the [coupled oscillator with two networks](../examples/custom_network.py). Use single-device Adam or L-BFGS. The model defines the layers and nonlinearities. Feature maps, hard conditions, observations and `additional_loss` still apply.
+
+`fit.save(path)` stores the operation graph, weights and trainer state without pickling Python. Use `nx.load_model(path)` for standalone prediction. For exact continuation call `solver.fit(more_steps, resume=path)` with the same architecture and objectives. For a fresh optimizer pass `warm_start=fit`.
+
 ## Add an objective to a solver
 
 `solver_1d`, `solver_2d`, `solver_nd`, `Solver`, `fit` and `solve` accept `additional_loss`. Keep using `Observation` for data with its own coordinates. Each additional function returns one differentiable scalar, including its multiplier. Pass a dictionary of named functions to add several terms. No derivative callback is required.

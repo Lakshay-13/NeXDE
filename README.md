@@ -103,6 +103,8 @@ solver = nx.solver_1d(
 fit = solver.fit(100)
 ```
 
+Choose `model=` for a shared custom network or `models=` for independent fields. [Build your own network](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#build-your-own-network)
+
 Use `nx.Tensor` and `nx.grad` for standalone automatic differentiation. [Python API](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#differentiate-a-python-function) · [Runnable example with an analytic check](https://github.com/Lakshay-13/NeXDE/blob/main/examples/additional_loss.py)
 
 ## Fit a family once and check individual solutions
@@ -720,6 +722,10 @@ Use this configuration in a local stdio MCP client, with the executable path fro
 Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_grid_and_predict`, and `fit_mesh_and_predict`. The command-line entry point emits JSON. [Agent tool contract](https://github.com/Lakshay-13/NeXDE/blob/main/llms.txt) · [Runnable Python tool](https://github.com/Lakshay-13/NeXDE/blob/main/examples/tool.py) · [MCP integration tests](https://github.com/Lakshay-13/NeXDE/blob/main/tests/test_public_tools.py)
 
 ## What's new
+
+**0.12.0**
+
+- Define a custom `nx.Module.forward` or supply one network per field with `models=`. Save the graph and resume Adam or L-BFGS. [Two-network oscillator](https://github.com/Lakshay-13/NeXDE/blob/main/examples/custom_network.py)
 
 **0.11.0**
 

@@ -7,6 +7,8 @@ from ._version import __version__
 
 if TYPE_CHECKING:
     from ._additional import LossContext as LossContext
+    from . import nn
+    from .nn import Module, Linear, Parameter, Sequential, Tanh, ReLU, Sin, Sigmoid
     from .autograd import (
         Tensor as Tensor, grad as grad, jacobian as jacobian, hessian as hessian, jvp as jvp,
         compile_value_and_grad as compile_value_and_grad, cat as cat, stack as stack, where as where,
@@ -88,6 +90,14 @@ if TYPE_CHECKING:
 
 _EXPORTS = {
     "LossContext": "_additional",
+    "Module": "nn",
+    "Linear": "nn",
+    "Parameter": "nn",
+    "Sequential": "nn",
+    "Tanh": "nn",
+    "ReLU": "nn",
+    "Sin": "nn",
+    "Sigmoid": "nn",
     "Tensor": "autograd",
     "grad": "autograd",
     "jacobian": "autograd",
@@ -219,6 +229,8 @@ __all__ = list(_EXPORTS)
 
 
 def __getattr__(name: str) -> object:
+    if name in ("nn", "autograd"):
+        return _import_module(f".{name}", __name__)
     try:
         source = _EXPORTS[name]
     except KeyError:

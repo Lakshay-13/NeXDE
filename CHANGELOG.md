@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0
+
+- Added native modules, shared parameters, independent field networks, mixed coordinate derivatives, portable graph checkpoints and optimizer continuation. [Python guide](docs/python.md#build-your-own-network)
+
 ## 0.11.0
 
 - Added differentiable tensor operations, reusable scalar value-and-gradient programs and automatic [additional losses](docs/python.md#add-an-objective-to-a-solver).

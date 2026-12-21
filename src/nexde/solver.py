@@ -960,6 +960,9 @@ def _model_from_checkpoint(file, spec, device, dtype):
                      "nexde-fourier-1": FourierOperator, "nexde-fourier-2": FourierOperator,
                      "nexde-mesh-1": MeshOperator, "nexde-mesh-2": MeshOperator, "nexde-mesh-3": MeshOperator,
                      "nexde-mesh-4": MeshOperator, "nexde-mesh-5": MeshOperator}
+    if spec.get("format") == "nexde-module-1":
+        from ._module import ModuleModel
+        return ModuleModel._from_checkpoint(file, spec, device, dtype)
     model_type = architectures.get(spec.get("format"), MLP)
     return model_type._from_checkpoint(file, spec, device, dtype)
 
@@ -1582,6 +1585,8 @@ class Trainer:
                 bind_mse = bind_affine_mse
             elif self.backend.device == "metal":
                 project_readout = self.compiled and self.model._has_hidden
+        if getattr(self.model, "_custom_module", False):
+            operator = self.model
         share_fidelities = isinstance(self.model, MultiFidelity) and self.backend.kind == "mlx"
         tile_observations = (isinstance(self.model, MultiFidelity) and self.backend.kind == "numpy"
                              and self.backend.dtype_name == "float64" and sys.platform == "linux")
