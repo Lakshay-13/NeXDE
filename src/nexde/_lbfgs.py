@@ -7,6 +7,7 @@ from typing import NamedTuple
 import numpy as np
 
 
+_NUMPY_VERSION = tuple(map(int, np.__version__.split(".")[:2]))
 LINE_SEARCHES = ("armijo", "strong-wolfe")
 _ARMIJO = 1e-4
 _WOLFE_CURVATURE = .9
@@ -115,7 +116,10 @@ class LBFGS:
         self._native_direction = None
         if backend.kind == "numpy" and history_size <= 65536:
             from .jets import _cpu_jets
-            self._native_direction = getattr(_cpu_jets, "lbfgs_direction", None)
+            # NumPy 1.x promotes scalar products with Python floats to float64.
+            # Preserve that mixed-precision path for its float32 line search.
+            if _NUMPY_VERSION >= (2, 0) or self.precision.dtype == np.float64:
+                self._native_direction = getattr(_cpu_jets, "lbfgs_direction", None)
 
     def flatten(self, state):
         return _flatten(self.xp, state)
@@ -126,7 +130,10 @@ class LBFGS:
     def _direction(self, gradient):
         if self._native_direction is not None and self.history:
             direction = gradient.copy()
-            self._native_direction(direction, tuple(self.history))
+            if _NUMPY_VERSION < (2, 3):
+                self._native_direction(direction, tuple(self.history), np.getbufsize())
+            else:
+                self._native_direction(direction, tuple(self.history))
             return direction
         coefficients = []
         direction = gradient

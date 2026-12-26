@@ -44,7 +44,7 @@ def pack(folder, output):
     output.write_bytes(gzip.compress(data.encode(), compresslevel=9, mtime=0))
 
 
-def read(archive, partial=False):
+def read(archive, partial=False, *, expected_version="0.15.0"):
     groups = defaultdict(dict)
     scopes = {}
     with gzip.open(archive, "rt") as stream:
@@ -60,7 +60,7 @@ def read(archive, partial=False):
                     require(meta["sha256"][name] == sha256((HERE/name).read_bytes()).hexdigest(),
                             f"changed worker input {name}")
                 if scope == "core":
-                    for name, version in [("candidate", "0.15.0"), ("base", "0.14.2")]:
+                    for name, version in [("candidate", expected_version), ("base", "0.14.2")]:
                         info = meta["versions"][name]
                         require(len(info["sha256"]) == 64 and info["versions"]["nexde"] == version,
                                 f"unverified wheel {name}")

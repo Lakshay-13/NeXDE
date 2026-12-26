@@ -4,7 +4,7 @@
 
 **A Python library for physics-informed neural networks, with a C++ training engine for CPUs and native kernels for Apple Metal and NVIDIA CUDA.**
 
-Fit differential equations directly from their residuals, initial and boundary conditions, and available observations. NeXDE can approximate a field without labeled solution data, estimate unknown parameters from measurements, or learn one model for a family of problems. Define the problem in Python or JSON, then evaluate the callable field and check its error on independent points. [How NeXDE saves time and memory](#what-makes-it-fast) · [0.15.0 benchmarks](#native-execution-in-0150) · [All seven libraries](#seven-library-comparison) · [Execution guide](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#inspect-native-execution)
+Fit differential equations directly from their residuals, initial and boundary conditions, and available observations. NeXDE can approximate a field without labeled solution data, estimate unknown parameters from measurements, or learn one model for a family of problems. Define the problem in Python or JSON, then evaluate the callable field and check its error on independent points. [How NeXDE saves time and memory](#what-makes-it-fast) · [0.15.1 benchmarks](#nexde-0151-release-check) · [All seven libraries](#seven-library-comparison) · [Execution guide](https://github.com/Lakshay-13/NeXDE/blob/main/docs/python.md#inspect-native-execution)
 
 ## Install
 
@@ -258,6 +258,21 @@ In a matched ablation, replacing DeepXDE's derivative interface with direct PyTo
 ## Compare libraries
 
 The primary comparison runs every solver to the same optimizer budget with the same seed, starting weights, data, and precision. On the full-batch Adam suite, each update is one epoch, and both solvers must report all 1,500 updates even if they reach the held-out target sooner. The loss comparison evaluates the same weighted objective at each solver's final parameters. NeXDE qualifies with a lower loss or one within 5% of the comparator, with a numerical floor for very small losses. Both solvers must also pass independent held-out accuracy checks. Fresh time includes startup, setup, compilation, fitting, and validation. Warm fit time and time to the independent error target have separate clocks. The tables retain slower runs and missed gates. [Benchmark index](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/README.md) · [Equal-update scoring](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/equal-updates.md)
+
+### NeXDE 0.15.1 release check
+
+The published build fixes L-BFGS reduction order on older NumPy releases. We repeated the full CPU comparison against 0.14.2 on both machines. All 24 pairs reached the same iteration counts and met the loss and held-out accuracy criteria. Changes below are geometric means of paired ratios. Negative time changes favor 0.15.1.
+
+| CPU | Matched | Fresh | Warm | Peak RAM |
+|---|---:|---:|---:|---:|
+| Apple M3 Max | 12/12 | −17.7% | −20.8% | +6.0% |
+| Linux Xeon w7-2475X | 12/12 | −60.5% | −64.5% | +6.3% |
+
+[0.15.1 per-case results and all seven CPU controls](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/native-015/patch/RESULTS.md) · [Compatibility fix and protocol](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/native-015/PATCH.md)
+
+On Apple CPU, 0.15.1 used less fresh time, warm time and RAM in all 42 Adam pairs against seven library controls. With shared SciPy L-BFGS, 30 of 36 pairs matched the quality limits. NeXDE was faster from launch in all 30 and faster warm in 29. Against PINNx on heat seed 80311, NeXDE used 5.6% more warm time and 78.3% less fresh time. [Every pair](https://github.com/Lakshay-13/NeXDE/blob/main/benchmarks/native-015/patch/pairs.csv)
+
+The original 0.15.0 tag passed the CPU performance study but failed a wheel test on NumPy 2.2.6. It did not go to PyPI. The tables below retain the original build numbers. We reused the external control timings in the 0.15.1 comparison. The GPU timings are from 0.15.0.
 
 ### Native execution in 0.15.0
 
@@ -1130,7 +1145,11 @@ Start with `nexde capabilities` or the installed tools `fit_and_predict`, `fit_g
 
 ## What's new
 
-**0.15.0**
+**0.15.1**
+
+- Install the native engine with `pip install --upgrade nexde`. This release includes the 0.15.0 changes and preserves NumPy's reduction order for long L-BFGS directions on older versions. [Release checks](#nexde-0151-release-check)
+
+**0.15.0 build**
 
 - Run eligible CPU objectives, coordinate derivatives, reverse gradients and Adam blocks in C++. Reuse the objective and a compiled two-loop recursion with L-BFGS.
 - Compile supported tensor expressions with `compile_value_and_grad`, inspect the executor and keep using the optional PyTorch bridge for unsupported functions.

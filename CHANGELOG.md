@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.15.0
+## 0.15.1
+
+- Ship the native training engine with a compatibility fix for long L-BFGS vectors on NumPy before 2.3. The native recursion now follows the active NumPy reduction buffer. Float32 on NumPy 1.x retains its mixed-precision NumPy recursion.
+- Repeat the installed CPU comparison against 0.14.2 and restore checkpoints on all nine tested host and device combinations. [Measurements](benchmarks/native-015/patch/RESULTS.md) · [Original build and compatibility findings](benchmarks/native-015/PATCH.md)
+
+## 0.15.0 (tagged, unpublished)
 
 - Report the existing 2% field-error target in the adaptive operator example so its validation status is defined.
 - Execute eligible CPU PINN objectives and derivatives in C++, reuse scratch buffers and run Adam in blocks. L-BFGS uses the native objective and a compiled two-loop recursion.

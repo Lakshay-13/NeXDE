@@ -1,0 +1,80 @@
+{
+  "apple": {
+    "passed": true,
+    "qualified": 12,
+    "pairs": 12,
+    "ratios": {
+      "fresh": 0.8233592907622406,
+      "wall": 0.8261686028257805,
+      "warm": 0.7924308243698007,
+      "rss": 1.0598976559634408,
+      "adam": 0.7733270653773117,
+      "lbfgs": 0.8766284694222329
+    },
+    "warm_medians": [
+      0.7244935635220598,
+      0.7941482346684177,
+      0.747048719954215,
+      0.8272349540778876
+    ]
+  },
+  "linux": {
+    "passed": true,
+    "qualified": 12,
+    "pairs": 12,
+    "ratios": {
+      "fresh": 0.3951092440685472,
+      "wall": 0.39867214943642637,
+      "warm": 0.35498395096270735,
+      "rss": 1.0627432507293866,
+      "adam": 0.3386206938160896,
+      "lbfgs": 0.4610211886022695
+    },
+    "warm_medians": [
+      0.25429907923264017,
+      0.42037139999466383,
+      0.2723430829963895,
+      0.5387027766815804
+    ]
+  },
+  "sha256": "5a7bfd9e00b740b9c5befae6870ed2def5c13ca41cddd77bd6937cf506238bfa",
+  "controls": {
+    "apple-cpu-SciPy": {
+      "pairs": 36,
+      "matched": 30,
+      "lower": {
+        "fresh": 30,
+        "wall": 30,
+        "warm": 29,
+        "rss": 30
+      },
+      "hits": 36,
+      "first": 36
+    },
+    "apple-cpu-Optim": {
+      "pairs": 6,
+      "matched": 2,
+      "lower": {
+        "fresh": 2,
+        "wall": 2,
+        "warm": 2,
+        "rss": 2
+      },
+      "hits": 6,
+      "first": 6
+    },
+    "apple-cpu-Adam": {
+      "pairs": 42,
+      "matched": 42,
+      "lower": {
+        "fresh": 42,
+        "wall": 42,
+        "warm": 42,
+        "rss": 42
+      },
+      "hits": 42,
+      "first": 42
+    }
+  },
+  "checkpoints": 18
+}

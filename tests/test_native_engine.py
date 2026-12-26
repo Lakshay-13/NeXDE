@@ -123,6 +123,30 @@ def test_lbfgs_correction_pairs_match_reduction_order(dtype, length):
 
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_blocked_direction_uses_the_requested_reduction_order(dtype):
+    rng = np.random.default_rng(2026)
+    gradient, delta, change = rng.standard_normal((3, 2049)).astype(dtype)
+    rho = dtype(.0001)
+    block = 256
+
+    def product(a, b):
+        total = dtype(0.)
+        for i in range(0, len(a), block):
+            total += np.sum(a[i:i+block] * b[i:i+block])
+        return total
+
+    alpha = rho * product(delta, gradient)
+    reference = (gradient - alpha * change) / (rho * product(change, change))
+    reference += delta * (alpha - rho * product(change, reference))
+    actual = gradient.copy()
+    history = ((delta, change, float(rho)),)
+    extension.lbfgs_direction(actual, history, block)
+    np.testing.assert_array_equal(actual, -reference)
+    with pytest.raises(ValueError, match="positive"):
+        extension.lbfgs_direction(actual, history, 0)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_compiled_primal_reverse_and_second_derivative(dtype):
     rng = np.random.default_rng(420)
     x, w, b, y = (rng.normal(size=s).astype(dtype) for s in ((187, 3), (3, 7), (7,), (187, 7)))

@@ -68,12 +68,13 @@ def verify_workflows(folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--records-only", action="store_true",
-                        help="check archived results on newer revisions, without requiring the 0.15.0 source tree")
+                        help="check archived results on newer revisions, without requiring the 0.15.1 source tree")
     if not parser.parse_args().records_only:
         verify("frozen.sha256")
         verify("sources.sha256")
-        print("Verified 0.15.0 benchmark inputs and sources")
+        print("Verified frozen benchmark inputs and 0.15.1 sources")
     verify("evidence.sha256")
     folder = ROOT / "verification"
+    print(f"Verified {verify_state(ROOT / 'patch')} additional 0.15.1 checkpoint continuations")
     print(f"Verified measurements, {verify_state(folder)} checkpoint continuations "
           f"and 39 workflows on {verify_workflows(folder)} configurations")

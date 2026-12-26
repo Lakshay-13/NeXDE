@@ -19,6 +19,8 @@ print(run.report["validation"]["field_errors"])
 
 ## Inspect native execution
 
+NeXDE 0.15.1 preserves the active NumPy reduction buffer when computing long CPU L-BFGS directions on NumPy before 2.3. With float32 on NumPy 1.x the recursion uses NumPy to preserve scalar promotion. The objective can still run in C++. [0.15.1 comparison](../benchmarks/native-015/patch/RESULTS.md)
+
 The same Python problem works with the CPU wheel, CPU-XLA, Metal and CUDA. Leave `compile` unset for automatic selection. At the end of a fit, read `fit.report["device"]`, `fit.report["dtype"]` and `fit.report["execution_engine"]`. A low-level `Trainer` exposes the same engine through `trainer.execution_engine`. The `compile` field reports graph compilation by an array backend. A CPU wheel can use its prebuilt C++ extension with that field set to false.
 
 ```python

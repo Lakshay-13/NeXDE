@@ -1,0 +1,10 @@
+{"optimizer": "adam", "route": "cpu", "engine": "cpp", "dtype": "float64", "state_arrays": 20, "exact_at_load": true, "next_max_difference": 1.3877787807814457e-17, "final_iteration": 11, "exact_after_replay": true}
+{"optimizer": "lbfgs", "route": "cpu", "engine": "cpp", "dtype": "float64", "state_arrays": 20, "exact_at_load": true, "next_max_difference": 1.6653345369377348e-16, "final_iteration": 11, "exact_after_replay": true}
+{"optimizer": "adam", "route": "cpu-xla", "engine": "jax", "dtype": "float64", "state_arrays": 20, "exact_at_load": true, "next_max_difference": 0.0, "final_iteration": 11, "exact_after_replay": true}
+{"optimizer": "lbfgs", "route": "cpu-xla", "engine": "jax", "dtype": "float64", "state_arrays": 20, "exact_at_load": true, "next_max_difference": 0.0, "final_iteration": 11, "exact_after_replay": true}
+{"optimizer": "adam", "route": "cuda", "engine": "torch", "dtype": "float32", "state_arrays": 20, "exact_at_load": true, "next_max_difference": 0.0, "final_iteration": 11, "exact_after_replay": true}
+{"optimizer": "lbfgs", "route": "cuda", "engine": "torch", "dtype": "float32", "state_arrays": 20, "exact_at_load": true, "next_max_difference": 0.0, "final_iteration": 11, "exact_after_replay": true}
+{"optimizer": "adam", "route": "cuda-mlx", "engine": "cuda", "dtype": "float32", "state_arrays": 20, "exact_at_load": true, "next_max_difference": 3.725290298461914e-09, "final_iteration": 11, "exact_after_replay": true}
+{"optimizer": "lbfgs", "route": "cuda-mlx", "engine": "cuda", "dtype": "float32", "state_arrays": 20, "exact_at_load": true, "next_max_difference": 7.82310962677002e-08, "final_iteration": 11, "exact_after_replay": true}
+{"optimizer": "adam", "route": "cuda-xla", "engine": "jax", "dtype": "float64", "state_arrays": 20, "exact_at_load": true, "next_max_difference": 0.0, "final_iteration": 11, "exact_after_replay": true}
+{"optimizer": "lbfgs", "route": "cuda-xla", "engine": "jax", "dtype": "float64", "state_arrays": 20, "exact_at_load": true, "next_max_difference": 0.0, "final_iteration": 11, "exact_after_replay": true}

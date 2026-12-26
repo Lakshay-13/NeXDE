@@ -1,4 +1,4 @@
-"""Run write under 0.14.2 and read under 0.15.0, using separate installed wheels."""
+"""Run write under 0.14.2 and read under 0.15.x, using separate installed wheels."""
 
 import argparse
 import json
@@ -79,10 +79,11 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=("write", "read"))
     parser.add_argument("folder", type=Path)
     parser.add_argument("devices", nargs="+")
+    parser.add_argument("--expected-version", default="0.15.0", choices=("0.15.0", "0.15.1"))
     args = parser.parse_args()
     args.folder.mkdir(exist_ok=True)
     write = args.action == "write"
-    assert nx.__version__ == ("0.14.2" if write else "0.15.0")
+    assert nx.__version__ == ("0.14.2" if write else args.expected_version)
     for route in args.devices:
         for opt in ("adam", "lbfgs"):
             result = replay(args.folder, route, opt, write)

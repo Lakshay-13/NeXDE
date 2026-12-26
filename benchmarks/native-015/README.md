@@ -1,4 +1,8 @@
-# NeXDE 0.15.0 native execution study
+# NeXDE 0.15 native execution study
+
+[0.15.1 release measurements](patch/RESULTS.md) · [0.15.1 decision](patch/release.json) · [What changed](PATCH.md) · [0.15.1 Apple checkpoints](patch/apple-checkpoints.jsonl) · [0.15.1 Linux checkpoints](patch/linux-checkpoints.jsonl)
+
+The [first distribution build](https://github.com/Lakshay-13/NeXDE/actions/runs/51950255254) exposed a reduction order mismatch on NumPy 2.2.6. No 0.15.0 files were published to PyPI. For 0.15.1 we repeated all 96 CPU runs between versions, reusing the original seven external controls and compiled references. The following sections preserve the original 0.15.0 study. The [original source digests](sources-0150.sha256) apply at the v0.15.0 tag. The [current digests](sources.sha256) apply at v0.15.1.
 
 [All timings and endpoints](RESULTS.md) · [Each paired decision](pairs.csv) · [Both CPU decisions](release.json) · [Same-wheel experiment](ABLATION_RESULTS.md) · [Recorded trials](trials.jsonl.gz)
 
@@ -52,9 +56,10 @@ python benchmarks/native-015/audit.py
 python benchmarks/native-015/summary.py
 python benchmarks/native-015/cache_report.py
 python benchmarks/native-015/tensor_report.py
+python benchmarks/native-015/patch_report.py
 ```
 
-The first command checks source and evidence hashes, checkpoint coverage, repeats and 39 workflows on 18 configurations. Use `--records-only` to verify just the archived evidence after a source change. The second verifies all required arms and seeds, objective and gradient agreement, update counts, loss and field gates, validation clocks and the version decision. The remaining commands score the same-wheel ablation, earlier attempts, compiler controls and custom tensor runs. The two scoring programs regenerate Markdown, CSV and JSON files. Use the recorded NumPy version for close numeric reproduction. Each archive line contains scope metadata or one raw worker result, including the initial gradient, training-block times and validation history. The SHA-256 files distinguish the measured local wheels from separately rebuilt distribution wheels.
+The first command checks source and evidence hashes, checkpoint coverage, repeats and 39 workflows on 18 configurations. Use `--records-only` to verify just the archived evidence after a source change. The second verifies all required arms and seeds, objective and gradient agreement, update counts, loss and field gates, validation clocks and the version decision. The remaining commands score the same-wheel ablation, earlier attempts, compiler controls and custom tensor runs. Scoring regenerates Markdown, CSV and JSON files. The final command checks the 0.15.1 repeat including its own checkpoint continuations. Use the recorded NumPy version for close numeric reproduction. Each archive line contains scope metadata or one raw worker result, including the initial gradient, training-block times and validation history. The SHA-256 files distinguish the measured local wheels from separately rebuilt distribution wheels.
 
 ### Prior attempts
 
@@ -98,3 +103,5 @@ For the same-wheel diagnostic, use the new installation as the active interprete
 The additional CUDA panels run under the same host and environment as the Linux version comparison. Use `python benchmarks/native-015/isolated_cuda.py cuda-default linux.json isolated` and `python benchmarks/native-015/xla_control.py cuda-lbfgs linux.json xla-fixed`. The latter uses the shared SciPy worker directly. Its initial wrapper stopped before launching a fit because the matched harness supplies a CPU thread flag. The corrected wrapper preserves that flag and adds only the two [GPU settings](XLA.md). The primary CUDA panel explicitly selects CUDA with the worker's normal GPU compilation defaults. The extra panel adopts the two compiler settings from the archived CUDA launcher.
 
 The shipped [CUDA source](residual.cu) can be compiled with [build_ptx.py](build_ptx.py) and a path to CUDA 12.4's NVRTC shared library. This is a maintainer step. Ordinary wheel users do not need NVRTC to execute the packaged short residual kernel.
+
+For a new 0.15.1 CPU run, follow the installation and `core` commands above with `0.15.1` in the candidate and nexde entries. Use the tag v0.15.0 when recreating the original measurements. Run the 0.15.1 checkpoint reader with `--expected-version 0.15.1` in a fresh folder containing only the 0.14.2 writer's files.

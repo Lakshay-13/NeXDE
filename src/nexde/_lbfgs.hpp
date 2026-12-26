@@ -22,7 +22,7 @@ T dot(const T* a, const T* b, int count) {
 }
 
 template<class T>
-PyObject* direction(Buffer& dst,PyObject* history) {
+PyObject* direction(Buffer& dst,PyObject* history,int block) {
     const int length=count(history,1,65536);
     const char dtype=sizeof(T)==8 ? 'd' : 'f';
     require(dst.has_type(dtype,sizeof(T),alignof(T)) && dst.view.ndim==1
@@ -41,18 +41,30 @@ PyObject* direction(Buffer& dst,PyObject* history) {
         pair.rho=T(rho);
     }
     auto* d=dst.data<T>();
+    // NumPy before 2.3 reduces chunks of getbufsize() elements independently.
+    // Keep its inter-block rounding when the line search needs a long vector.
+    const auto product = [n,block](const T* x,const T* y) {
+        if (block>=n) return dot(x,y,n);
+        T result=0;
+        for (int i=0;i<n;) {
+            const int size=std::min(block,n-i);
+            result+=dot(x+i,y+i,size);
+            i+=size;
+        }
+        return result;
+    };
     Py_BEGIN_ALLOW_THREADS
     for (int k=length-1;k>=0;--k) {
         auto& pair=pairs[k];
-        pair.alpha=dot(pair.s.template data<T>(),d,n)*pair.rho;
+        pair.alpha=product(pair.s.template data<T>(),d)*pair.rho;
         const T* y=pair.y.template data<T>();
         for (int i=0;i<n;++i) d[i]-=pair.alpha*y[i];
     }
     const T* last=pairs.back().y.template data<T>();
-    const T scale=pairs.back().rho*dot(last,last,n);
+    const T scale=pairs.back().rho*product(last,last);
     for (int i=0;i<n;++i) d[i]/=scale;
     for (auto& pair:pairs) {
-        const T adjustment=pair.alpha-pair.rho*dot(pair.y.template data<T>(),d,n);
+        const T adjustment=pair.alpha-pair.rho*product(pair.y.template data<T>(),d);
         const T* s=pair.s.template data<T>();
         for (int i=0;i<n;++i) d[i]+=s[i]*adjustment;
     }
@@ -63,11 +75,16 @@ PyObject* direction(Buffer& dst,PyObject* history) {
 
 PyObject* direction_python(PyObject*, PyObject* args) {
     PyObject *out,*history;
-    if (!PyArg_ParseTuple(args,"OO",&out,&history)) return nullptr;
+    int block=std::numeric_limits<int>::max();
+    if (!PyArg_ParseTuple(args,"OO|i",&out,&history,&block)) return nullptr;
+    if (block<1) {
+        PyErr_SetString(PyExc_ValueError,"L-BFGS reduction block must be positive");
+        return nullptr;
+    }
     Buffer dst;
     if (!dst.get(out,true)) return nullptr;
     try {
-        return dst.view.itemsize==8 ? direction<double>(dst,history) : direction<float>(dst,history);
+        return dst.view.itemsize==8 ? direction<double>(dst,history,block) : direction<float>(dst,history,block);
     } catch (Invalid&) {
         if (!PyErr_Occurred()) PyErr_SetString(PyExc_ValueError,"incompatible native L-BFGS history");
     } catch (const std::bad_alloc&) {
