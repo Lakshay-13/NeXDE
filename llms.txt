@@ -6,6 +6,7 @@ Install the stable package with `python -m pip install nexde`. Use `nexde[mcp]` 
 
 - [Input JSON Schema, version 1](src/nexde/data/schema.json)
 - [Python API](docs/python.md)
+- [Execution and checkpoints](docs/python.md#inspect-native-execution) · [Runnable example](examples/native_training.py). Leave `compile` unset to use the prebuilt CPU graph when supported. Read `report["execution_engine"]` separately from the device and dtype. Pass `compile=False` for CPU array comparisons. No new JSON or MCP fields are required.
 - [Custom networks](docs/python.md#build-your-own-network) use `model=` or `models=` in Python only. Return one row per point and one column per field.
 - [Backend selection](docs/python.md#choose-the-differentiation-backend) defaults to `auto`. Use `native` for NeXDE modules or `torch` for PyTorch autograd. For external PyTorch checkpoints reattach the trusted model definition.
 - [Tensor operations and graph reuse](docs/python.md#tensor-operations-and-graph-reuse) · [Differentiable example](examples/tensor_graph.py). Use `dynamic=True` for varying batch sizes and inspect `run.backend`.

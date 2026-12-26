@@ -1,0 +1,53 @@
+[
+  {
+    "device": "cpu",
+    "case": "poisson2d",
+    "budget": 600,
+    "seed": 80311,
+    "candidate": "candidate-native",
+    "comparator": "neuralpde",
+    "qualified": true,
+    "issues": "",
+    "loss_relative_difference": 3.3306690738754696e-16,
+    "gradient_relative_l2": 1.38916476736869e-15,
+    "fresh": 0.006448230781691953,
+    "wall": 0.006545272738185952,
+    "warm": 0.0789912597183307,
+    "rss": 0.024553508250544847,
+    "target": 0.002923258859526728
+  },
+  {
+    "device": "cpu",
+    "case": "poisson2d",
+    "budget": 600,
+    "seed": 80317,
+    "candidate": "candidate-native",
+    "comparator": "neuralpde",
+    "qualified": false,
+    "issues": "paired held-out field error / paired final loss",
+    "loss_relative_difference": 2.220446049250313e-16,
+    "gradient_relative_l2": 1.0066300428930966e-15,
+    "fresh": 0.006513106516487595,
+    "wall": 0.00661387523307855,
+    "warm": 0.07764640034665926,
+    "rss": 0.025123969215744262,
+    "target": 0.00320845125841801
+  },
+  {
+    "device": "cpu",
+    "case": "poisson2d",
+    "budget": 600,
+    "seed": 80329,
+    "candidate": "candidate-native",
+    "comparator": "neuralpde",
+    "qualified": false,
+    "issues": "paired final loss",
+    "loss_relative_difference": 1.1102230246251565e-16,
+    "gradient_relative_l2": 1.0691172055919614e-15,
+    "fresh": 0.006427420787117492,
+    "wall": 0.006546911387060009,
+    "warm": 0.07753478101861687,
+    "rss": 0.022562412609217965,
+    "target": 0.0032469000319462447
+  }
+]

@@ -288,6 +288,7 @@ def test_full_parameter_pullback_for_coupled_equations():
 
 @pytest.mark.parametrize("dtype", ["float32", "float64"])
 def test_native_cpu_matches_numpy_training(monkeypatch, dtype):
+    # Isolate the array backend so the fused trainer cannot bypass these individual kernels.
     native_module = pytest.importorskip("nexde._cpu_jets")
     monkeypatch.setattr(jets, "_CPU_TANH", None)
     assert device_info("cpu", dtype=dtype)["native_derivatives"] == "cpu"
@@ -301,7 +302,7 @@ def test_native_cpu_matches_numpy_training(monkeypatch, dtype):
 
     def train(module):
         monkeypatch.setattr(jets, "_cpu_jets", module)
-        trainer = Trainer(MLP((3, 9, 7, 2), dtype=dtype, seed=51), terms)
+        trainer = Trainer(MLP((3, 9, 7, 2), dtype=dtype, seed=51), terms, compile=False)
         loss, gradients = trainer.loss_and_gradient()
         history = trainer.fit(9, record_every=4)
         derivatives = trainer.model.derivatives(points, ((), (2, 0), (2,), (1, 1)))
@@ -329,6 +330,7 @@ def test_native_cpu_rejects_unsafe_buffers_and_plans():
 
 @pytest.mark.parametrize("dtype", ["float32", "float64"])
 def test_native_scalar_readout_matches_expanded_pullback(monkeypatch, dtype):
+    # Isolate the array backend so the fused trainer cannot bypass these individual kernels.
     native = pytest.importorskip("nexde._cpu_jets")
     original = native.readout_pull
     points = np.random.default_rng(211).uniform(-1, 1, size=(2053, 2))
@@ -345,7 +347,7 @@ def test_native_scalar_readout_matches_expanded_pullback(monkeypatch, dtype):
 
     def train(kernel):
         monkeypatch.setattr(jets, "_CPU_READOUT_PULL", kernel)
-        trainer = Trainer(MLP((2, 29, 33, 1), seed=125, dtype=dtype), terms)
+        trainer = Trainer(MLP((2, 29, 33, 1), seed=125, dtype=dtype), terms, compile=False)
         loss, gradients = trainer.loss_and_gradient()
         history = trainer.fit(3, record_every=2)
         return (loss, *gradients, history, *trainer.model.host_parameters(), *trainer.m, *trainer.v)
@@ -812,6 +814,7 @@ def test_poisson_python_and_checkpoint(tmp_path):
 
 @pytest.mark.parametrize("dtype", ["float32", "float64"])
 def test_large_cpu_tiles_match_the_array_derivative_path(monkeypatch, dtype):
+    # Isolate the array backend so the fused trainer cannot bypass these individual kernels.
     if not jets.cpu_acceleration_available():
         pytest.skip("optional CPU extension unavailable")
     rng = np.random.default_rng(521)
@@ -819,9 +822,9 @@ def test_large_cpu_tiles_match_the_array_derivative_path(monkeypatch, dtype):
     u = field()
     model = MLP((2, 32, 16, 1), dtype=dtype, seed=229)
     terms = [Term(points, u.d(0, 0) + u.d(1, 1) + u.d(0, 1))]
-    native_loss, native_gradient = Trainer(model, terms).loss_and_gradient()
+    native_loss, native_gradient = Trainer(model, terms, compile=False).loss_and_gradient()
     monkeypatch.setattr(jets, "_cpu_jets", None)
-    loss, gradient = Trainer(model, terms).loss_and_gradient()
+    loss, gradient = Trainer(model, terms, compile=False).loss_and_gradient()
     assert loss == native_loss
     for actual, expected in zip(gradient, native_gradient):
         np.testing.assert_array_equal(actual, expected)

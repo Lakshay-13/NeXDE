@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0
+
+- Report the existing 2% field-error target in the adaptive operator example so its validation status is defined.
+- Execute eligible CPU PINN objectives and derivatives in C++, reuse scratch buffers and run Adam in blocks. L-BFGS uses the native objective and a compiled two-loop recursion.
+- Run eligible traced tensor programs in C++ with reusable temporary storage. Keep the array and optional PyTorch routes for broader operations.
+- Share the pointwise residual graph with Metal and CUDA. Ship a precompiled CUDA kernel for short nonlinear residuals and inverse parameters.
+- Inspect `trainer.execution_engine`, `fit.report["execution_engine"]` or a compiled function's `execution_engine`. The JSON problem format and checkpoint format are unchanged. [Runtime guide](docs/python.md#inspect-native-execution) · [Measurements](benchmarks/native-015/RESULTS.md)
+
 ## 0.14.2
 
 - Use native derivatives for `Tensor.pow`, `Tensor.matmul` and equal-length vector `Tensor.dot`, including higher derivatives.

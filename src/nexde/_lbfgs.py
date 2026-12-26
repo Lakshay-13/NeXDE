@@ -112,6 +112,10 @@ class LBFGS:
             else None
         )
         self._empty_pair = None
+        self._native_direction = None
+        if backend.kind == "numpy" and history_size <= 65536:
+            from .jets import _cpu_jets
+            self._native_direction = getattr(_cpu_jets, "lbfgs_direction", None)
 
     def flatten(self, state):
         return _flatten(self.xp, state)
@@ -120,6 +124,10 @@ class LBFGS:
         return self.xp.sum(x * y)
 
     def _direction(self, gradient):
+        if self._native_direction is not None and self.history:
+            direction = gradient.copy()
+            self._native_direction(direction, tuple(self.history))
+            return direction
         coefficients = []
         direction = gradient
         for delta, gradient_change, inverse_curvature in reversed(self.history):

@@ -48,6 +48,14 @@ This matrix uses the public releases and primary documentation reviewed on 2–3
 
 The composable Python API exposes equations, condition objects, observations, regional equations and generators separately. NeuroDiffEq exposes solver classes with differential equation callables, conditions, and independent train and validation generators. DeepXDE groups geometry, a residual callable, initial and boundary conditions, and point distributions in `PDE` and `TimePDE`. [nexde example](../examples/composable_solver.py) · [NeuroDiffEq solver API](https://neurodiffeq.readthedocs.io/en/latest/api.html) · [DeepXDE data API](https://deepxde.readthedocs.io/en/v1.15.1/modules/deepxde.data.html)
 
+## Execution and migration in 0.15.0
+
+The [engine guide](python.md#inspect-native-execution) describes the C++ training and tensor paths and the MLX GPU residual kernels. The public problem format is unchanged. [Fit and resume example](../examples/native_training.py) · [Mixed derivatives, precision, inverse coefficients and replay](../tests/test_native_engine.py) · [Nonlinear Metal and CUDA checks](../tests/test_native_accelerators.py) · [Cross-version state checks](../benchmarks/native-015/checkpoints.py) · [Per-device timings and unsupported comparisons](../benchmarks/native-015/RESULTS.md)
+
+[Installed 0.15 device matrix](../benchmarks/native-015/verification/README.md) · [Same-wheel CPU execution](../benchmarks/native-015/ABLATION_RESULTS.md) · [Custom network and tensor replay](../benchmarks/native-015/TENSORS.md)
+
+The 0.15 study keeps the workshop environment pinned, including NeuralPDE.jl 7.5.0. The newer release in the documentation inventory above is a feature reference only.
+
 ## Differentiation and custom models in 0.11 through 0.13
 
 | Public workflow | Independent check | Evidence and limits |

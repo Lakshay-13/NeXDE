@@ -41,6 +41,7 @@ def test_apple_gemm_rejects_an_overlapping_output():
         apple_gemm(left, right, left.astype(np.float32))
 
 
+# Directly exercise the array backend. A fused native step bypasses these hooks.
 def test_apple_gemm_preserves_cpu_forward_and_parameter_pullback(monkeypatch):
     x, u = coordinate(0), field()
     points = np.linspace(.01, .99, 521)[:, None]
@@ -48,12 +49,12 @@ def test_apple_gemm_preserves_cpu_forward_and_parameter_pullback(monkeypatch):
     options = {"seed": 7317, "hard_constraints": (HardConstraint(0, 0., x*(1-x)),)}
 
     monkeypatch.setattr(jets, "_APPLE_GEMM", None)
-    reference = Trainer(MLP((1, 16, 17, 1), **options), terms)
+    reference = Trainer(MLP((1, 16, 17, 1), **options), terms, compile=False)
     expected_loss, expected_gradient = reference.loss_and_gradient()
     reference.fit(23)
 
     monkeypatch.setattr(jets, "_APPLE_GEMM", apple_gemm)
-    candidate = Trainer(MLP((1, 16, 17, 1), **options), terms)
+    candidate = Trainer(MLP((1, 16, 17, 1), **options), terms, compile=False)
     actual_loss, actual_gradient = candidate.loss_and_gradient()
     assert actual_loss == pytest.approx(expected_loss, rel=3e-13)
     for actual, expected in zip(actual_gradient, expected_gradient):
@@ -74,7 +75,7 @@ def test_apple_fusion_for_small_batches_preserves_mixed_derivatives_and_updates(
 
     with monkeypatch.context() as stock:
         stock.setattr(jets, "_CPU_FUSION_MIN_ELEMENTS", 65536)
-        reference = Trainer(MLP((2, 16, 17, 1), **options), terms)
+        reference = Trainer(MLP((2, 16, 17, 1), **options), terms, compile=False)
         initial_loss, initial_gradient = reference.loss_and_gradient()
         reference.fit(19)
         expected = reference.model.derivatives(points, ((), (0, 1)))
@@ -92,7 +93,7 @@ def test_apple_fusion_for_small_batches_preserves_mixed_derivatives_and_updates(
 
     monkeypatch.setattr(jets, "_CPU_COORDINATE_PUSH", push)
     monkeypatch.setattr(jets, "_CPU_READOUT_PULL", pull)
-    candidate = Trainer(MLP((2, 16, 17, 1), **options), terms)
+    candidate = Trainer(MLP((2, 16, 17, 1), **options), terms, compile=False)
     loss, gradients = candidate.loss_and_gradient()
     tolerance = 2e-5 if dtype == "float32" else 2e-12
     assert loss == pytest.approx(initial_loss, rel=tolerance)

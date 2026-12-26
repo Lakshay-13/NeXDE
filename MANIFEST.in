@@ -1,3 +1,7 @@
+include src/nexde/_native_tensor.hpp
+include src/nexde/_native_linux.hpp
+include src/nexde/_lbfgs.hpp
+include src/nexde/_native.hpp
 include CHANGELOG.md llms.txt
 recursive-include examples *.py *.json
 

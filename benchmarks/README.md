@@ -1,5 +1,9 @@
 # NeXDE benchmarks
 
+[0.15.0 native training study](native-015/README.md) · [Full time, memory and accuracy tables](native-015/RESULTS.md) · [Isolated execution comparison](native-015/ABLATION_RESULTS.md)
+
+## Earlier benchmark records
+
 The installed dev64 Apple CPU and Metal panels cleared all three 15% timing gates, with 39 qualified same-seed pairs per device at 1,500 observed updates. The report includes the native CPU losses against compiled JAX and the slower Metal oscillator and target-time cases. [Both devices, fixed-update clocks, losses, and memory](representative-dev64-apple.md)
 
 The dev64 Linux CPU replay qualified all 39 comparisons at 1,500 updates. It took 41.0% less time to the held-out target, 2.4% more fresh time, and 2.21 times as long in warm fitting against the selected controls. CPU-XLA used 23.3–29.4% less warm time than compiled JAX on the four large PDEs. [Linux CPU timings, losses, and raw runs](representative-dev64-linux-cpu.md)

@@ -7,7 +7,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <deque>
+#include <stdexcept>
 #include <new>
+#include <memory>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -25,6 +28,7 @@
 #elif defined(__GLIBC__) && defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
 #define NEXDE_GLIBC_VEC
 #include <dlfcn.h>
+#include <link.h>
 #endif
 #include <limits>
 
@@ -179,18 +183,19 @@ void pull(const T* __restrict linear, const T* __restrict value, const T* __rest
 // Keeping that lane's adjoints in registers avoids rereading derivative planes.
 template <class T, int first_count, int... pair_slots>
 void push_fixed(const T* __restrict linear, const T* __restrict value, T* __restrict first,
-                T* __restrict out, std::size_t size) {
+                T* __restrict out, std::size_t size, unsigned active=~0u) {
     constexpr std::array<int, sizeof...(pair_slots)> slots{pair_slots...};
     for (std::size_t i = 0; i < size; ++i) {
         const T h = value[i];
         const T d1 = T(1) - h*h;
         const T d2 = T(-2)*h*d1;
         first[i] = d1;
-        out[i] = h;
+        if (active & 1u) out[i] = h;
         for (int k = 1; k <= first_count; ++k) {
-            out[k*size+i] = d1*linear[k*size+i];
+            if (active & (1u<<k)) out[k*size+i] = d1*linear[k*size+i];
         }
         for (std::size_t k = 0; k < slots.size()/2; ++k) {
+            if (!(active & (1u<<(first_count+1+k)))) continue;
             const auto index = (first_count+1+k)*size+i;
             out[index] = d1*linear[index] + d2*linear[slots[2*k]*size+i]*linear[slots[2*k+1]*size+i];
         }
@@ -1301,7 +1306,17 @@ PyMethodDef apple_gemm_methods[] = {
 };
 #endif
 
+#include "_native_linux.hpp"
+#include "_native.hpp"
+#include "_lbfgs.hpp"
+#include "_native_tensor.hpp"
+
 PyMethodDef methods[] = {
+    {"lbfgs_direction", native::direction_python, METH_VARARGS, nullptr},
+    {"tensor_plan", native::tensor::compile_python, METH_VARARGS, nullptr},
+    {"tensor_run", native::tensor::run_python, METH_VARARGS, nullptr},
+    {"scratch", native::scratch_python, METH_NOARGS, nullptr},
+    {"execute", native::execute_python, METH_VARARGS, nullptr},
     {"push", push_python, METH_VARARGS, nullptr},
     {"pull", pull_python, METH_VARARGS, nullptr},
     {"activation_stencil", activation_stencil_python, METH_VARARGS, nullptr},

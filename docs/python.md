@@ -17,6 +17,36 @@ print(run.report["validation"]["field_errors"])
 
 `Solution.report` records field and coordinate names, the device and dtype, optimizer, training time, and final loss. `validation.interior_rms`, `region_rms`, and `condition_rms` report residuals on freshly sampled validation points. Deterministic point conditions reuse their supplied locations and appear in `fixed_conditions`. `observation_training_rms` reports errors at the fitted observation points. `relative_l2_error` divides the prediction error norm by the analytic field norm across held-out points. The relative metric is null when the reference norm is zero. Absolute RMS is available in that case.
 
+## Inspect native execution
+
+The same Python problem works with the CPU wheel, CPU-XLA, Metal and CUDA. Leave `compile` unset for automatic selection. At the end of a fit, read `fit.report["device"]`, `fit.report["dtype"]` and `fit.report["execution_engine"]`. A low-level `Trainer` exposes the same engine through `trainer.execution_engine`. The `compile` field reports graph compilation by an array backend. A CPU wheel can use its prebuilt C++ extension with that field set to false.
+
+```python
+import nexde as nx
+
+problem = nx.example("poisson")
+solution = nx.solve(problem, steps=100, seed=7)
+print(solution.report["execution_engine"])
+print(solution([[0.25], [0.50]]))
+```
+
+For a controlled CPU reference, pass `compile=False` to `solve`, `solver.fit` or `Trainer`. This runs the NumPy objective and update loop. Individual array operations may still use installed native kernels. Use the CLI flag `--no-compile` for the same setting. Ordinary CPU training needs neither a JIT compiler nor a compiler cache. [Runnable fit, checkpoint and gradient check](../examples/native_training.py)
+
+| Engine | When NeXDE uses it |
+|---|---|
+| `cpp` | An installed extension, a dense CPU tanh MLP with at least one hidden layer, pointwise mean-square residuals, fixed loss weights and Adam or L-BFGS. Supports float32 and float64, multiple outputs, trainable physical coefficients, eligible hard constraints, sample weights, mixed second partials and univariate third and fourth derivatives. |
+| `numpy` | CPU array execution, including unsupported graphs, adaptive loss weighting, other activations, nonlocal operators and installations without a compiled extension. |
+| `metal` or `cuda` | An MLX trainer with at least one specialized nonlinear or inverse residual kernel. Other groups in that trainer can still use array operations. Metal specializes a kernel to the graph. CUDA uses packaged PTX for short instructions and can specialize a longer supported graph at runtime. |
+| `mlx`, `jax` or `torch` | The corresponding array backend runs the objective. This can include existing affine, derivative and optimizer kernels. Choose `cuda-mlx` for CUDA via MLX, `cuda-xla` for XLA or `cuda` for the PyTorch device backend. |
+
+The C++ executor binds residual instructions and constants when training points change. It computes the requested coordinate derivatives and backpropagates through them. Adam keeps its moments in the same call for up to 50 updates, with blocks ending at report or callback boundaries. L-BFGS evaluates trial points with the same objective and uses a compiled two-loop direction. The Python driver owns the line search, stopping decisions and curvature history. On Linux, ordered L-BFGS evaluations use NumPy's vectorized tanh to limit rounding differences that can change line-search decisions.
+
+Execution depends on the entire problem. The dense program limits widths to 4,096, derivative planes to 64 and residual tapes to 512 instructions. A nonlocal residual or an unsupported operation takes the existing array route. A CPU array fallback preserves the requested dtype. Unsupported device and precision combinations raise a configuration error. A saved checkpoint contains model and optimizer state, without compiled programs or scratch buffers. Loading rebuilds the execution plan on the requested device.
+
+For standalone functions, `program = nx.compile_value_and_grad(fn, *examples)` traces the value and its gradients together. Inspect `program.backend` to distinguish native differentiation, eager control flow and the PyTorch bridge. Inspect `program.execution_engine` for the preferred implementation of the last signature. The C++ tensor plan supports contiguous real scalars, vectors and matrices, elementwise arithmetic, common unary functions, sums, broadcasting, reshaping, transposition and matrix products. NeXDE uses array primitives for strided inputs or more general graphs. Both paths use the same differentiation rules. Passing `backend="native"` excludes the optional PyTorch bridge.
+
+[Matched release protocol](../benchmarks/native-015/PROTOCOL.md) · [Timing, accuracy and exceptions](../benchmarks/native-015/RESULTS.md)
+
 ## Compose a solver from components
 
 Instantiate `Solver` with coordinate intervals, equations, conditions and generators, or call `solver_1d(bounds, equations, ...)`, `solver_2d(first_bounds, second_bounds, equations, axes=..., ...)`, or `solver_nd(coordinates, equations, ...)`. Each accepts the same conditions, observations, coefficients, regions, hard constraints, features, reference, and training options. Equations and conditions accept strings, expression objects, or a callable that builds expressions from a read-only mapping of coordinate, field, and coefficient names. A reference callable receives coordinates. Write systems by returning one residual per equation.
@@ -172,7 +202,7 @@ print(fit.model.predict_grid(np.linspace(0, 1, 5)[:, None], [[.2, .8], [-.4, .3]
 
 In JSON, put the sensor names under `parameters`. Set `"operator": {"rank": 3, "branch_hidden": []}` and optionally add `"branches": [["f0", "f1"], ["g0", "g1"]]` for multiple functions. Use `nexde example operator` for a complete problem or pass it to `fit_and_predict` through Python, the CLI or MCP. [Runnable analytic example](../examples/neural_operator.py) · [Packaged JSON](../src/nexde/data/operator.json)
 
-With hidden layers on the relevant network, set `trunk_adaptive_activation` or `branch_adaptive_activation` to `"shared"` or `"layerwise"`. Each branch owns its scales, starting at 1. In JSON and MCP, use `training.adaptive_activation` for the trunk and `operator.branch_adaptive_activation` for the branches. After fitting, read the learned values in `fit.model.activation_scales` or `report.operator.activation_scales`. Run `nexde demo adaptive-operator` for a Poisson problem with the solution `u(x) = a*b*sin(pi*x)`. The Python example checks four unseen pairs of sensor values. [Python](../examples/adaptive_operator.py) · [JSON](../src/nexde/data/adaptive-operator.json)
+With hidden layers on the relevant network, set `trunk_adaptive_activation` or `branch_adaptive_activation` to `"shared"` or `"layerwise"`. Each branch owns its scales, starting at 1. In JSON and MCP, use `training.adaptive_activation` for the trunk and `operator.branch_adaptive_activation` for the branches. After fitting, read the learned values in `fit.model.activation_scales` or `report.operator.activation_scales`. Run `nexde demo adaptive-operator` for a Poisson problem with the solution `u(x) = a*b*sin(pi*x)`. The packaged and Python examples both check a 2% relative field error limit. The Python example also checks four unseen pairs of sensor values. [Python](../examples/adaptive_operator.py) · [JSON](../src/nexde/data/adaptive-operator.json)
 
 A Cartesian generator can arrange collocation points so the trunk and each sensor branch evaluate their inputs once and reuse the results across the full grid. Float32 multi-branch fits use the contraction at 1,024 or more collocation rows. On CUDA XLA, scalar float32 fits with rank 4 or below use the rowwise contraction. For the Poisson example, the axes below are ordered `x`, `a`, and `b`. [Measured run times and losses](../benchmarks/experimental/adaptive-operator/README.md)
 

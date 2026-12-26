@@ -18,6 +18,7 @@ from nexde.problem import EXAMPLES as PACKAGED
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 ROUTES = {
+    "native": (("cpu", "float64", None), ("cpu", "float32", None)),
     "local": (("cpu", "float64", False), ("cpu", "float32", False), ("cpu-xla", "float64", True),
               ("cpu-xla", "float32", True), ("metal", "float32", True), ("metal", "float32", False),
               ("mps", "float32", False)),

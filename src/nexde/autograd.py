@@ -903,6 +903,7 @@ class _Program:
                 slots[x] = literals[key]
         offset = len(inputs)+len(self.constants)
         common = {}
+        nodes = []
         for x in order:
             if x in slots:
                 continue
@@ -911,9 +912,15 @@ class _Program:
             key = x._op, attr, args
             if key not in common:
                 common[key] = offset+len(self.operations)
+                nodes.append((x, args))
                 self.operations.append((_kernel(x._op, x._attr, xp), args))
             slots[x] = common[key]
         self.outputs = tuple(slots[x] for x in outputs)
+        self.native = None
+        if xp is np and inputs:
+            from ._tensor_plan import bind
+            dtype = inputs[0].dtype if backend is None else np.dtype(backend.dtype_name)
+            self.native = bind(inputs, self.constants, nodes, self.outputs, dtype)
         # Reuse list slots after their final read. Never mutate a buffer which
         # may still be shared by a view, the caller, or a later evaluation.
         last = {i: step for step, (_, args) in enumerate(self.operations) for i in args}
@@ -932,6 +939,10 @@ class _Program:
         self.scratch = offset-len(inputs)-len(self.constants)
 
     def __call__(self, *inputs):
+        if self.native is not None:
+            result = self.native(inputs)
+            if result is not None:
+                return result
         values = [*inputs, *self.constants, *([None]*self.scratch)]
         for fn, args, dest in self.operations:
             if len(args) == 1:
@@ -1058,6 +1069,13 @@ class CompiledFunction:
                 if not _fallback(error, backend, torch_fn):
                     raise
         return "torch", None
+
+    @property
+    def execution_engine(self) -> str:
+        """Preferred engine for the last signature. Strided inputs use array primitives."""
+        if self._program is None:
+            return self.backend
+        return "cpp" if self._program.native is not None else "numpy"
 
     @property
     def operation_count(self):

@@ -1506,6 +1506,7 @@ def _solve_one(problem, cfg, resume):
     updates = trainer.iteration - initial_iteration
     report = {"version": 1, "status": "completed", "device": model.backend.device, "dtype": model.backend.dtype_name,
               "coordinate_order": problem.coordinates, "fields": problem.fields,
+              "execution_engine": trainer.execution_engine,
               "compile": trainer.compiled, "steps": updates, "seed": cfg["seed"], "training_seconds": seconds,
               "iterations": trainer.iteration, **trainer._optimizer_report(),
               "final_training_loss": trainer.loss(),

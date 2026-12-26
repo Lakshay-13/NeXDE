@@ -1166,6 +1166,7 @@ class _TermGroup:
         self.xp = backend.xp
         self.activations = bind_activations(activations, len(plan.keys[-1]) + 1)
         self.affine_mse = None
+        self.residual_kernel = None
         self.readout_projection = None
         self.output_slots = None
         if operator is None and backend.kind in ("numpy", "jax") and all(term.transform is None for term in self.terms):
@@ -1198,6 +1199,8 @@ class _TermGroup:
                              if operator is not None and bound_operator is None else bound_operator)
 
     def loss_and_adjoint(self, jet, coefficients, weights):
+        if self.residual_kernel is not None and weights is None:
+            return self.residual_kernel(jet, coefficients)
         if self.affine_mse is not None and coefficients is None and weights is None:
             return self.affine_mse(jet)
         parts = [term.loss_and_adjoint(jet[:, a:b], coefficients,
@@ -1517,6 +1520,7 @@ class Trainer:
         self._adaptive_activation = getattr(model, "adaptive_activation", None)
         self.iteration = 0
         xp = self.backend.xp
+        self._allow_native = compile is None
         self.compiled = self.backend.kind in ("mlx", "jax") if compile is None else bool(compile)
         self._cuda_eager_adam = (not self.compiled and self.backend.gpu_kernel == "cuda"
                                  and type(model) is MLP and model._has_hidden and optimizer == "adam")
@@ -1557,6 +1561,15 @@ class Trainer:
     def current_lr(self) -> float:
         """Rate that will be used for the next update."""
         return self._rate_at(self.iteration) if self._lr_schedule else self.lr
+
+    @property
+    def execution_engine(self) -> str:
+        """Engine evaluating this trainer's current objective and parameter gradients."""
+        if self._native is not None:
+            return "cpp"
+        if any(getattr(g, "residual_kernel", None) is not None for g in self.groups):
+            return self.backend.gpu_kernel
+        return self.backend.kind
 
     def _optimizer_report(self):
         result = {"optimizer": self.optimizer}
@@ -1643,6 +1656,11 @@ class Trainer:
                                        data_parallel=self._data_parallel is not None)
                     if bind_mse is not None:
                         group.affine_mse = bind_mse(group.terms, group.ranges, self.backend)
+                    if (kernel in ("metal", "cuda") and self.backend.kind == "mlx"
+                            and type(self.model) is MLP and self.optimizer in ("adam", "lbfgs")
+                            and not self._dynamic_weights and group.affine_mse is None):
+                        from ._gpu_residual import bind
+                        group.residual_kernel = bind(group, self.backend, len(self.model.coefficient_names))
                 groups.append(group)
             if project_readout and len(groups) == 1 and not projected:
                 groups[0].readout_projection = bind_readout_projection(groups[0], self.backend)
@@ -1707,7 +1725,11 @@ class Trainer:
                        and sum(len(group.plan.keys) * group.stack.shape[-2]
                                for group in self.groups) <= _CUDA_XLA_STATIC_JET_ROWS)
         compile_gradient = self.compiled and (self.optimizer == "lbfgs" or static_cuda)
-        objective = self._loss_and_gradient
+        self._native = None
+        if self._allow_native and native_gradient and self.backend.kind == "numpy":
+            from ._native import bind
+            self._native = bind(self)
+        objective = self._native.evaluate if self._native is not None else self._loss_and_gradient
         if compile_gradient:
             # A fresh callable keeps a rebuilt objective from sharing a trace
             # with an earlier bound method that closed over different points.
@@ -1932,6 +1954,9 @@ class Trainer:
                 for i, rate in enumerate(rates, completed + 1))
 
     def _advance(self, count, *, report, submit=None):
+        if self._native is not None:
+            loss = self._native.adam(self, count)
+            return loss if report else None
         end = self.iteration + count
         state = (self.model._state(), self.m, self.v)
         initial = state
@@ -2106,7 +2131,9 @@ class Trainer:
         use_groups = default_step and self.optimizer == "adam"
         reuse_lbfgs = default_step and self._lbfgs is not None and self._reuse_lbfgs
         group_size, advance = 1, self._advance
-        if use_groups and self._training_block is not None:
+        if use_groups and self._native is not None:
+            group_size = 50
+        elif use_groups and self._training_block is not None:
             group_size, advance = _XLA_BLOCK_UPDATES, self._advance_compiled_block
         elif use_groups and self.backend.kind == "mlx" and (self.compiled or self._cuda_eager_adam):
             group_size = 8

@@ -19,7 +19,7 @@ def build_solver():
         reference="a*b*sin(pi*x)", train_generator="halton",
         training={"hidden": [14, 14], "interior": 384, "seed": 187,
                   "lr": .006, "lr_schedule": [[1200, .0015], [1400, .0003]],
-                  "steps": 1500},
+                  "steps": 1500, "accuracy_target": .02},
     )
 
 
@@ -34,6 +34,7 @@ def fit_operator(*, device="cpu", dtype=None):
     scales = fit.report["operator"]["activation_scales"]
     assert np.array_equal(decoded[:, [0, -1]], np.zeros((len(profiles), 2)))
     assert np.all(errors < .02), errors
+    assert fit.report["validation"]["target_met"]
     assert fit.report["iterations"] == 1500
     for group in (scales["trunk"], *scales["branches"]):
         assert max(abs(scale - 1) for scale in group) > .005, scales

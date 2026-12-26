@@ -20,6 +20,7 @@
     "adaptive_activation": "layerwise",
     "lr": 0.006,
     "lr_schedule": [[1200, 0.0015], [1400, 0.0003]],
+    "accuracy_target": 0.02,
     "steps": 1500
   }
 }

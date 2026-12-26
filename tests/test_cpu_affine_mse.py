@@ -22,10 +22,11 @@ def test_cpu_affine_mse_matches_weighted_system_and_resumes(dtype, tmp_path, mon
     def model():
         return MLP((2, 12, 12, 2), dtype=dtype, seed=321, hard_constraints=constraints)
 
+    # Exercise the affine tables independently of the fused dense executor.
     with monkeypatch.context() as ordinary:
         ordinary.setattr("nexde.solver.bind_numpy_affine_mse", lambda *a: None)
-        reference = Trainer(model(), terms)
-    candidate = Trainer(model(), terms)
+        reference = Trainer(model(), terms, compile=False)
+    candidate = Trainer(model(), terms, compile=False)
     assert all(group.affine_mse is not None for group in candidate.groups)
     tol = 40 * np.finfo(dtype).eps
     loss, gradient = candidate.loss_and_gradient()
@@ -41,7 +42,7 @@ def test_cpu_affine_mse_matches_weighted_system_and_resumes(dtype, tmp_path, mon
 
     saved = tmp_path / "affine-checkpoint.npz"
     candidate.save(saved)
-    resumed = Trainer.load(saved, terms)
+    resumed = Trainer.load(saved, terms, compile=False)
     assert resumed.iteration == 8
     for trainer in (candidate, resumed):
         trainer.fit(4)

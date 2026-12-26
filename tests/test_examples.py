@@ -23,7 +23,10 @@ def test_packaged_examples_conform_to_the_documented_schema():
     Draft202012Validator.check_schema(schema)
     validator = Draft202012Validator(schema)
     for name in PACKAGED_EXAMPLES:
-        validator.validate(example(name))
+        problem = example(name)
+        validator.validate(problem)
+        if "reference" in problem:
+            assert problem["training"].get("accuracy_target", 0) > 0, name
 
 
 def test_python_tool_example_returns_serializable_report_and_predictions():
